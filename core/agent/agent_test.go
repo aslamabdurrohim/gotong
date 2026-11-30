@@ -1,0 +1,106 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/aslamabdurrohim/gotong/core/llm"
+	"github.com/aslamabdurrohim/gotong/core/tools"
+)
+
+// scripted returns pre-made results in order and records the requests.
+type scripted struct {
+	results []*llm.Result
+	reqs    []llm.Request
+}
+
+func (s *scripted) StreamChat(_ context.Context, req llm.Request, onDelta func(llm.Delta)) (*llm.Result, error) {
+	s.reqs = append(s.reqs, req)
+	r := s.results[len(s.reqs)-1]
+	if onDelta != nil && r.Content != "" {
+		onDelta(llm.Delta{Content: r.Content})
+	}
+	return r, nil
+}
+
+func call(id, name, args string) llm.ToolCall {
+	return llm.ToolCall{ID: id, Type: "function", Function: llm.FunctionCall{Name: name, Arguments: args}}
+}
+
+func echoHost() *tools.FuncHost {
+	return tools.NewFuncHost(tools.FuncTool{
+		Tool: tools.Tool{Name: "echo"},
+		Fn: func(_ context.Context, args json.RawMessage) (string, error) {
+			var in struct{ Text string }
+			_ = json.Unmarshal(args, &in)
+			return "echo:" + in.Text, nil
+		},
+	})
+}
+
+func TestRun_ToolLoop(t *testing.T) {
+	llmFake := &scripted{results: []*llm.Result{
+		{ToolCalls: []llm.ToolCall{call("c1", "echo", `{"text":"hi"}`), call("c2", "echo", `not json`)}, Usage: llm.Usage{TotalTokens: 10, Cost: 0.01}},
+		{Content: "done", Usage: llm.Usage{TotalTokens: 5, Cost: 0.02}},
+	}}
+	r := &Runner{LLM: llmFake, Tools: echoHost()}
+
+	var seen []string
+	out, err := r.Run(context.Background(), Agent{Model: "m", UseTools: true},
+		[]llm.Message{{Role: llm.RoleUser, Content: "go"}},
+		Hooks{OnToolResult: func(c llm.ToolCall, res tools.Result) { seen = append(seen, c.ID+"="+res.Text) }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Final != "done" || out.Steps != 2 {
+		t.Fatalf("final=%q steps=%d", out.Final, out.Steps)
+	}
+	if out.Usage.TotalTokens != 15 {
+		t.Errorf("usage = %+v", out.Usage)
+	}
+	if len(seen) != 2 || seen[0] != "c1=echo:hi" || !strings.HasPrefix(seen[1], "c2=Invalid arguments") {
+		t.Errorf("tool results = %v", seen)
+	}
+	// Tools must be sent on every request.
+	for i, req := range llmFake.reqs {
+		if len(req.Tools) != 1 {
+			t.Errorf("request %d has %d tools", i, len(req.Tools))
+		}
+	}
+	// Second request: user, assistant(tool_calls), tool, tool.
+	second := llmFake.reqs[1].Messages
+	if len(second) != 4 || second[2].ToolCallID != "c1" || second[3].ToolCallID != "c2" {
+		t.Errorf("second request messages = %+v", second)
+	}
+}
+
+func TestRun_StepLimit(t *testing.T) {
+	loop := &llm.Result{ToolCalls: []llm.ToolCall{call("c", "echo", `{}`)}}
+	r := &Runner{LLM: &scripted{results: []*llm.Result{loop, loop}}, Tools: echoHost()}
+	out, err := r.Run(context.Background(), Agent{Model: "m", UseTools: true, MaxSteps: 2}, nil, Hooks{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !out.HitLimit || out.Steps != 2 {
+		t.Errorf("hitLimit=%v steps=%d", out.HitLimit, out.Steps)
+	}
+}
+
+func TestRun_DeniedTool(t *testing.T) {
+	llmFake := &scripted{results: []*llm.Result{
+		{ToolCalls: []llm.ToolCall{call("c1", "echo", `{}`)}},
+		{Content: "ok"},
+	}}
+	r := &Runner{LLM: llmFake, Tools: echoHost()}
+	_, err := r.Run(context.Background(), Agent{Model: "m", UseTools: true}, nil, Hooks{
+		Approve: func(context.Context, llm.ToolCall) (bool, error) { return false, nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := llmFake.reqs[1].Messages[1].Content; !strings.Contains(got, "denied") {
+		t.Errorf("tool message = %q", got)
+	}
+}
