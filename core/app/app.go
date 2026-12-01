@@ -1,5 +1,5 @@
-// Package app wires the core together (config → LLM client → tools →
-// agent runner → service). Both the CLI and the desktop shell call Start,
+// Package app wires the core together (config → keychain → database →
+// LLM client → tools → agent runner → service). Both the CLI and the desktop shell call Start,
 // so they always behave the same.
 package app
 
@@ -14,7 +14,10 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/config"
 	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/mcphost"
+	"github.com/aslamabdurrohim/gotong/core/secrets"
+	"github.com/aslamabdurrohim/gotong/core/secrets/oskeyring"
 	"github.com/aslamabdurrohim/gotong/core/service"
+	"github.com/aslamabdurrohim/gotong/core/store/sqlitestore"
 	"github.com/aslamabdurrohim/gotong/core/tools"
 )
 
@@ -32,17 +35,30 @@ type App struct {
 	LLM     *llm.Client
 	Info    Info
 	pool    *mcphost.Pool
+	db      *sqlitestore.DB
+}
+
+// Keychain is where Gotong keeps secrets such as the OpenRouter key.
+var Keychain secrets.Store = oskeyring.Keyring{Service: "gotong"}
+
+// SaveAPIKey stores the OpenRouter key (in the keychain when possible).
+func SaveAPIKey(key string) error {
+	dir, err := config.Dir()
+	if err != nil {
+		return err
+	}
+	return config.SaveAPIKey(dir, Keychain, key)
 }
 
 // Start builds everything. The OpenRouter key comes from OPENROUTER_API_KEY
-// or the key file in the config folder; without one, Start returns
-// config.ErrNoAPIKey so the UI can ask for it.
+// or the keychain; without one, Start returns config.ErrNoAPIKey so the UI
+// can ask for it.
 func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	dir, err := config.Dir()
 	if err != nil {
 		return nil, fmt.Errorf("config dir: %w", err)
 	}
-	key, err := config.LoadAPIKey(dir)
+	key, err := config.LoadAPIKey(dir, Keychain)
 	if err != nil {
 		return nil, err
 	}
@@ -75,18 +91,30 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 		info.Tools = append(info.Tools, t.Name)
 	}
 
-	runner := &agent.Runner{LLM: client, Tools: host}
-	svc, err := service.New(runner, agentsFile.Agents, agentsFile.Default, emit)
+	db, err := sqlitestore.Open(config.DBPath(dir))
 	if err != nil {
 		pool.Close()
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+	runner := &agent.Runner{LLM: client, Tools: host}
+	svc, err := service.New(runner, db, agentsFile.Agents, agentsFile.Default, emit)
+	if err != nil {
+		pool.Close()
+		db.Close()
 		return nil, err
 	}
-	return &App{Service: svc, LLM: client, Info: info, pool: pool}, nil
+	return &App{Service: svc, LLM: client, Info: info, pool: pool, db: db}, nil
 }
 
-// Close stops MCP servers.
+// Close stops MCP servers and closes the database.
 func (a *App) Close() {
-	if a != nil && a.pool != nil {
+	if a == nil {
+		return
+	}
+	if a.pool != nil {
 		a.pool.Close()
+	}
+	if a.db != nil {
+		a.db.Close()
 	}
 }

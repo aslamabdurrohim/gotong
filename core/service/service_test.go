@@ -2,20 +2,21 @@ package service
 
 import (
 	"context"
+	"fmt"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/llm"
+	"github.com/aslamabdurrohim/gotong/core/store"
 )
 
 // echoLLM replies "<model> saw N messages" and streams it in two pieces.
 type echoLLM struct{}
 
 func (echoLLM) StreamChat(_ context.Context, req llm.Request, onDelta func(llm.Delta)) (*llm.Result, error) {
-	text := req.Model + " saw " + string(rune('0'+len(req.Messages)))
+	text := fmt.Sprintf("%s saw %d", req.Model, len(req.Messages))
 	if onDelta != nil {
 		onDelta(llm.Delta{Content: text[:2]})
 		onDelta(llm.Delta{Content: text[2:]})
@@ -24,31 +25,46 @@ func (echoLLM) StreamChat(_ context.Context, req llm.Request, onDelta func(llm.D
 }
 
 type recorder struct {
-	mu     sync.Mutex
-	events []string
-	ends   chan RunEnd
+	ends chan RunEnd
 }
 
-func (r *recorder) Emit(ev string, data any) {
-	r.mu.Lock()
-	r.events = append(r.events, ev)
-	r.mu.Unlock()
+func (r *recorder) Emit(_ string, data any) {
 	if e, ok := data.(RunEnd); ok {
 		r.ends <- e
 	}
 }
 
-func TestSend_MentionsRunInOrder(t *testing.T) {
-	rec := &recorder{ends: make(chan RunEnd, 4)}
-	svc, err := New(&agent.Runner{LLM: echoLLM{}}, []agent.Agent{
+func newSvc(t *testing.T) (*Service, *recorder) {
+	t.Helper()
+	rec := &recorder{ends: make(chan RunEnd, 8)}
+	svc, err := New(&agent.Runner{LLM: echoLLM{}}, store.NewMem(), []agent.Agent{
 		{Handle: "assistant", Model: "A"},
 		{Handle: "@Writer", Model: "W"},
 	}, "assistant", rec)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return svc, rec
+}
 
-	res, err := svc.Send("c1", "hey @writer and @assistant, also email@writer.com")
+func TestNew_CreatesMainAndDMs(t *testing.T) {
+	svc, _ := newSvc(t)
+	chs, err := svc.Channels()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, c := range chs {
+		names = append(names, c.Kind+":"+c.Name)
+	}
+	if strings.Join(names, ",") != "channel:main,dm:assistant,dm:writer" {
+		t.Fatalf("channels = %v", names)
+	}
+}
+
+func TestSend_MentionsRunInOrder(t *testing.T) {
+	svc, rec := newSvc(t)
+	res, err := svc.Send(MainChannelID, "", "hey @writer and @assistant, also email@writer.com")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -63,26 +79,88 @@ func TestSend_MentionsRunInOrder(t *testing.T) {
 	if second.Message.Author != "assistant" || second.Message.Text != "A saw 3" {
 		t.Errorf("second = %+v", second.Message)
 	}
-	if n := len(svc.History("c1")); n != 3 {
-		t.Errorf("history length = %d", n)
+	if h, _ := svc.History(MainChannelID); len(h) != 3 {
+		t.Errorf("history length = %d", len(h))
 	}
 }
 
-func TestSend_DefaultAgent(t *testing.T) {
-	rec := &recorder{ends: make(chan RunEnd, 1)}
-	svc, _ := New(&agent.Runner{LLM: echoLLM{}}, []agent.Agent{{Handle: "a", Model: "A"}, {Handle: "b", Model: "B"}}, "b", rec)
-	res, _ := svc.Send("", "no mention")
-	if len(res.Agents) != 1 || res.Agents[0] != "b" {
-		t.Fatalf("agents = %v", res.Agents)
+func TestSend_Fallbacks(t *testing.T) {
+	svc, rec := newSvc(t)
+
+	// #main: default agent answers.
+	res, _ := svc.Send(MainChannelID, "", "no mention")
+	if len(res.Agents) != 1 || res.Agents[0] != "assistant" {
+		t.Fatalf("#main agents = %v", res.Agents)
 	}
-	if e := wait(t, rec); e.Status != "done" {
-		t.Errorf("status = %s", e.Status)
+	wait(t, rec)
+
+	// DM: the DM's agent answers.
+	res, _ = svc.Send(dmID("writer"), "", "hi")
+	if len(res.Agents) != 1 || res.Agents[0] != "writer" {
+		t.Fatalf("DM agents = %v", res.Agents)
+	}
+	wait(t, rec)
+
+	// A channel without a default agent: nobody answers unless mentioned.
+	ch, err := svc.CreateChannel("  Daily Report! ", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ch.Name != "daily-report" {
+		t.Errorf("name = %q", ch.Name)
+	}
+	res, _ = svc.Send(ch.ID, "", "just a note")
+	if len(res.Agents) != 0 {
+		t.Errorf("quiet channel agents = %v", res.Agents)
+	}
+	if _, err := svc.CreateChannel("daily report", ""); err == nil {
+		t.Error("duplicate channel name should fail")
+	}
+}
+
+func TestSend_ThreadContextAndReplies(t *testing.T) {
+	svc, rec := newSvc(t)
+	// Some channel noise that must not reach the thread.
+	svc.Send(MainChannelID, "", "unrelated one")
+	wait(t, rec)
+	root, _ := svc.Send(MainChannelID, "", "@writer draft")
+	wait(t, rec)
+
+	res, err := svc.Send(MainChannelID, root.Message.ID, "@writer shorter please")
+	if err != nil {
+		t.Fatal(err)
+	}
+	end := wait(t, rec)
+	// The writer's first answer was top-level, so the thread is only
+	// root + this reply = 2 messages, + system prompt = 3.
+	if end.Message.Text != "W saw 3" || end.Message.ThreadRootID != root.Message.ID {
+		t.Errorf("thread reply = %+v", end.Message)
+	}
+	thread, _ := svc.Thread(root.Message.ID)
+	if len(thread) != 3 || thread[1].ID != res.Message.ID {
+		t.Fatalf("thread = %+v", thread)
+	}
+	// Replying to a reply stays in the same thread.
+	res2, _ := svc.Send(MainChannelID, res.Message.ID, "@writer ok")
+	wait(t, rec)
+	if res2.Message.ThreadRootID != root.Message.ID {
+		t.Errorf("nested reply root = %q", res2.Message.ThreadRootID)
+	}
+	// Top-level listing shows reply counts and hides replies.
+	h, _ := svc.History(MainChannelID)
+	for _, m := range h {
+		if m.ThreadRootID != "" {
+			t.Errorf("reply in top-level history: %+v", m)
+		}
+		if m.ID == root.Message.ID && m.ReplyCount != 4 {
+			t.Errorf("reply count = %d, want 4", m.ReplyCount)
+		}
 	}
 }
 
 func TestBuildContext_Roles(t *testing.T) {
 	a := agent.Agent{Handle: "writer", SystemPrompt: "Write well."}
-	msgs := BuildContext(a, []string{"assistant"}, []Message{
+	msgs := BuildContext(a, []string{"assistant"}, false, []Message{
 		{AuthorType: "user", Author: "you", Text: "hi"},
 		{AuthorType: "agent", Author: "assistant", Text: "facts"},
 		{AuthorType: "agent", Author: "writer", Text: "my draft"},

@@ -95,3 +95,29 @@ pre code { background: none; padding: 0; }
 .key-setup input:focus { border-color: var(--accent); }
 .key-setup button { background: var(--accent); color: #111; border: 0; border-radius: 8px; padding: 0 14px; font-weight: 600; cursor: pointer; }
 .key-error { color: var(--err); margin-top: 8px; font-size: 12px; }
+
+/* ---- Phase 1a: channels, DMs, threads ---- */
+.app.with-thread { grid-template-columns: 240px 1fr 380px; }
+.sidebar h2 { display: flex; justify-content: space-between; align-items: center; }
+.icon-btn { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; padding: 0 4px; border-radius: 4px; }
+.icon-btn:hover { color: var(--text); background: #26262c; }
+.nav li { padding: 5px 8px; border-radius: 6px; cursor: pointer; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nav li:hover { background: #26262c; color: var(--text); }
+.nav li.active { background: #26262c; color: var(--text); }
+.nav li.unread { color: var(--text); font-weight: 600; }
+.nav li.unread::after { content: " •"; color: var(--accent); }
+.hint { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
+
+.new-channel { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
+.new-channel input, .new-channel select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; }
+.new-channel .row { display: flex; gap: 6px; }
+.new-channel button { flex: 1; background: var(--accent); color: #111; border: 0; border-radius: 6px; padding: 5px; font-weight: 600; cursor: pointer; }
+.new-channel button.secondary { background: #26262c; color: var(--text); }
+
+.thread { display: flex; flex-direction: column; min-width: 0; border-left: 1px solid var(--line); background: var(--bg); }
+.thread .chat-header { --wails-draggable: no-drag; }
+.divider { color: var(--muted); font-size: 11px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.thread-links { display: flex; gap: 12px; margin-top: 4px; font-size: 12px; }
+.thread-links a { color: var(--accent); cursor: pointer; }
+.thread-links .reply { color: var(--muted); visibility: hidden; }
+.msg:hover .thread-links .reply { visibility: visible; }

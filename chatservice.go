@@ -13,9 +13,6 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/service"
 )
 
-// conversationID: Phase 0 has a single conversation. Phase 1 adds channels.
-const conversationID = "main"
-
 // ChatService is bound to the frontend. Its exported methods can be called
 // from JavaScript as "main.ChatService.<Method>".
 type ChatService struct {
@@ -25,6 +22,8 @@ type ChatService struct {
 	core     *app.App
 	startErr error
 }
+
+var errNotReady = errors.New("not ready")
 
 // ServiceStartup runs when the app starts. A startup error (e.g. no API
 // key yet) is shown in the UI instead of crashing the app.
@@ -43,15 +42,20 @@ func (c *ChatService) start(ctx context.Context) {
 	c.core, c.startErr = core, err
 }
 
-func (c *ChatService) current() *app.App {
+func (c *ChatService) svc() (*service.Service, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.core
+	if c.core == nil {
+		return nil, errNotReady
+	}
+	return c.core.Service, nil
 }
 
-// ServiceShutdown stops MCP servers.
+// ServiceShutdown stops MCP servers and closes the database.
 func (c *ChatService) ServiceShutdown() error {
-	c.current().Close()
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.core.Close()
 	return nil
 }
 
@@ -62,10 +66,10 @@ type Status struct {
 	Error    string            `json:"error,omitempty"`
 	Info     app.Info          `json:"info"`
 	Agents   []agent.Agent     `json:"agents"`
-	History  []service.Message `json:"history"`
+	Channels []service.Channel `json:"channels"`
 }
 
-// Status returns the startup state, agents, tools and chat history.
+// Status returns the startup state, agents, tools and channels.
 func (c *ChatService) Status() Status {
 	c.mu.Lock()
 	core, startErr := c.core, c.startErr
@@ -77,43 +81,68 @@ func (c *ChatService) Status() Status {
 		}
 		return st
 	}
-	return Status{
-		Ready:   true,
-		Info:    core.Info,
-		Agents:  core.Service.Agents(),
-		History: core.Service.History(conversationID),
+	st := Status{Ready: true, Info: core.Info, Agents: core.Service.Agents()}
+	chs, err := core.Service.Channels()
+	if err != nil {
+		st.Error = err.Error()
 	}
+	st.Channels = chs
+	return st
 }
 
-// SetAPIKey saves the OpenRouter key in the config folder and starts the
+// SetAPIKey saves the OpenRouter key (in the macOS Keychain) and starts the
 // core. Only works before the core has started.
 func (c *ChatService) SetAPIKey(key string) (Status, error) {
-	if c.current() != nil {
-		return c.Status(), errors.New("already running; to change the key, edit the key file in the config folder and restart")
+	if _, err := c.svc(); err == nil {
+		return c.Status(), errors.New("already running")
 	}
-	dir, err := config.Dir()
-	if err != nil {
-		return c.Status(), err
-	}
-	if err := config.SaveAPIKey(dir, key); err != nil {
+	if err := app.SaveAPIKey(key); err != nil {
 		return c.Status(), err
 	}
 	c.start(context.Background())
 	return c.Status(), nil
 }
 
-// Send posts a message; replies arrive as events.
-func (c *ChatService) Send(text string) (service.SendResult, error) {
-	core := c.current()
-	if core == nil {
-		return service.SendResult{}, errors.New("not ready")
+// CreateChannel adds a channel. defaultAgent may be empty.
+func (c *ChatService) CreateChannel(name, defaultAgent string) (service.Channel, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.Channel{}, err
 	}
-	return core.Service.Send(conversationID, text)
+	return s.CreateChannel(name, defaultAgent)
+}
+
+// History returns the recent top-level messages of a channel.
+func (c *ChatService) History(channelID string) ([]service.Message, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.History(channelID)
+}
+
+// Thread returns a thread's root message and replies.
+func (c *ChatService) Thread(rootID string) ([]service.Message, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.Thread(rootID)
+}
+
+// Send posts a message to a channel, or to a thread when threadRootID is
+// set. Replies arrive as events.
+func (c *ChatService) Send(channelID, threadRootID, text string) (service.SendResult, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.SendResult{}, err
+	}
+	return s.Send(channelID, threadRootID, text)
 }
 
 // Cancel stops a running agent.
 func (c *ChatService) Cancel(runID string) {
-	if core := c.current(); core != nil {
-		core.Service.Cancel(runID)
+	if s, err := c.svc(); err == nil {
+		s.Cancel(runID)
 	}
 }

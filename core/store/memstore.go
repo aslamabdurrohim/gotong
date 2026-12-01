@@ -1,0 +1,114 @@
+package store
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"sync"
+)
+
+// Mem is an in-memory Store, used in tests.
+type Mem struct {
+	mu       sync.Mutex
+	channels map[string]Channel
+	messages []Message // in insert order
+}
+
+// NewMem returns an empty in-memory store.
+func NewMem() *Mem {
+	return &Mem{channels: map[string]Channel{}}
+}
+
+func (s *Mem) ListChannels(context.Context) ([]Channel, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := make([]Channel, 0, len(s.channels))
+	for _, c := range s.channels {
+		out = append(out, c)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	return out, nil
+}
+
+func (s *Mem) GetChannel(_ context.Context, id string) (Channel, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.channels[id]
+	if !ok {
+		return Channel{}, ErrNotFound
+	}
+	return c, nil
+}
+
+func (s *Mem) CreateChannel(_ context.Context, c Channel) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, dup := s.channels[c.ID]; dup {
+		return fmt.Errorf("channel %q already exists", c.ID)
+	}
+	s.channels[c.ID] = c
+	return nil
+}
+
+func (s *Mem) AddMessage(_ context.Context, m Message) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.channels[m.ChannelID]; !ok {
+		return fmt.Errorf("channel %q: %w", m.ChannelID, ErrNotFound)
+	}
+	m.ReplyCount = 0
+	s.messages = append(s.messages, m)
+	return nil
+}
+
+func (s *Mem) GetMessage(_ context.Context, id string) (Message, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.messages {
+		if m.ID == id {
+			return m, nil
+		}
+	}
+	return Message{}, ErrNotFound
+}
+
+func (s *Mem) ListMessages(_ context.Context, channelID string, limit int) ([]Message, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	replies := map[string]int{}
+	var top []Message
+	for _, m := range s.messages {
+		if m.ChannelID != channelID {
+			continue
+		}
+		if m.ThreadRootID != "" {
+			replies[m.ThreadRootID]++
+			continue
+		}
+		top = append(top, m)
+	}
+	if limit > 0 && len(top) > limit {
+		top = top[len(top)-limit:]
+	}
+	for i := range top {
+		top[i].ReplyCount = replies[top[i].ID]
+	}
+	return top, nil
+}
+
+func (s *Mem) ListThread(_ context.Context, rootID string) ([]Message, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Message
+	for _, m := range s.messages {
+		if m.ID == rootID || m.ThreadRootID == rootID {
+			out = append(out, m)
+		}
+	}
+	if len(out) == 0 || out[0].ID != rootID {
+		return nil, ErrNotFound
+	}
+	return out, nil
+}
+
+func (s *Mem) Close() error { return nil }
