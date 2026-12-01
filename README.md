@@ -37,6 +37,8 @@ Events the core emits (the UI listens to these): `chat:message`, `run:start`,
 ## Setup (macOS or Windows)
 
 Needs **Go 1.26+** (Wails v3 requires it), **Node.js 20+**, and the Wails CLI.
+The Wails build files (`build/`, `Taskfile.yml`, `frontend/package.json`,
+`vite.config.js`) and `go.sum` are already in the repo.
 
 ```bash
 go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
@@ -45,18 +47,6 @@ wails3 doctor
 git clone https://github.com/aslamabdurrohim/gotong.git
 cd gotong
 
-# 1. One time only: get the Wails build files (build/, Taskfile.yml, vite setup)
-#    from a throwaway project, then commit them to this repo.
-wails3 init -n gotong -t vanilla-js -mod github.com/aslamabdurrohim/gotong -d /tmp/gotong-init
-cp -r /tmp/gotong-init/build /tmp/gotong-init/Taskfile.yml .
-cp /tmp/gotong-init/frontend/package.json /tmp/gotong-init/frontend/vite.config.js frontend/
-cp -rn /tmp/gotong-init/frontend/public/. frontend/public/   # icons/fonts; keeps our style.css
-git add build Taskfile.yml frontend && git commit -m "Add Wails build files"
-
-# 2. Fetch Go dependencies (creates go.sum — commit it too)
-go mod tidy
-
-# 3. Run
 export OPENROUTER_API_KEY=sk-or-...          # Windows PowerShell: $env:OPENROUTER_API_KEY="sk-or-..."
 go run ./cmd/gotong-cli -models gpt          # check model IDs that support tools
 go run ./cmd/gotong-cli                      # test in the terminal first
@@ -66,6 +56,17 @@ wails3 build                                 # release build in bin/
 
 During Phase 0 the key comes from the environment, so start the app from a
 terminal (`wails3 dev`, or run the built binary from the terminal).
+
+## CI
+
+`.github/workflows/ci.yml` runs on every push:
+
+- **Setup** – if the Wails build files or `go.sum` are missing, generates them
+  with `wails3 init` + `go mod tidy` and commits them to the branch.
+- **Core tests + CLI** – gofmt, `go vet`, `go test -race ./core/...`, builds the CLI.
+- **Desktop** – `wails3 build` on macOS and Windows. The built app is uploaded as
+  a workflow artifact (`gotong-macOS`, `gotong-Windows`). The builds are not
+  signed, so macOS and Windows will warn the first time you open them.
 
 ## Config files
 
