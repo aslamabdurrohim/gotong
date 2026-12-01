@@ -48,6 +48,9 @@ jobs:
       - name: Generate Wails build files
         if: contains(steps.check.outputs.missing, 'Taskfile.yml') || contains(steps.check.outputs.missing, 'build/config.yml') || contains(steps.check.outputs.missing, 'frontend/package.json')
         run: |
+          # The wails3 CLI links the Linux webview libraries, even just to run init.
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libgtk-4-dev libwebkitgtk-6.0-dev
           go install github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}
           init_dir="$RUNNER_TEMP/gotong-init"
           wails3 init -n gotong -t vanilla-js -mod "$MODULE" -d "$init_dir"
