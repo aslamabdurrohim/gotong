@@ -1,0 +1,199 @@
+// Package agent runs the agent loop: call the model, run the tools it asks
+// for, feed the results back, and repeat until it gives a final answer.
+//
+// Analogy: a chef working through one order ticket. Cook (call the model);
+// if the recipe needs something from the pantry (a tool call), fetch it and
+// keep cooking; plate the dish when nothing else is needed; give up after
+// MaxSteps trips to the pantry.
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/llm"
+	"github.com/aslamabdurrohim/gotong/core/tools"
+)
+
+// Agent is the definition of one bot: its job, its brain, its limits.
+type Agent struct {
+	ID           string   `json:"id"`
+	Handle       string   `json:"handle"` // used in @mentions, without "@"
+	Name         string   `json:"name"`
+	SystemPrompt string   `json:"systemPrompt"`
+	Model        string   `json:"model"` // OpenRouter model ID
+	Temperature  *float64 `json:"temperature,omitempty"`
+	MaxSteps     int      `json:"maxSteps,omitempty"` // model calls per turn; default 8
+	UseTools     bool     `json:"useTools"`
+}
+
+// Chatter is the part of the LLM client the loop needs (lets tests fake it).
+type Chatter interface {
+	StreamChat(ctx context.Context, req llm.Request, onDelta func(llm.Delta)) (*llm.Result, error)
+}
+
+// Hooks lets the caller watch a run. Any field may be nil.
+type Hooks struct {
+	OnDelta      func(d llm.Delta)
+	OnToolCall   func(call llm.ToolCall)
+	OnToolResult func(call llm.ToolCall, res tools.Result)
+	// Approve is asked before each tool call. Nil means auto-approve.
+	// Phase 1 will show an approval card in the UI here.
+	Approve func(ctx context.Context, call llm.ToolCall) (bool, error)
+}
+
+// Outcome is the result of one agent turn.
+type Outcome struct {
+	Final    string        // final answer text shown in the chat
+	Messages []llm.Message // assistant + tool messages produced in this turn
+	Usage    llm.Usage     // summed over all model calls
+	Steps    int           // number of model calls
+	HitLimit bool          // stopped because MaxSteps was reached
+}
+
+// Runner executes agent turns.
+type Runner struct {
+	LLM         Chatter
+	Tools       tools.Host    // may be nil: the agent then has no tools
+	ToolTimeout time.Duration // per tool call; default 60s
+}
+
+// Run executes one turn. history must already contain the system prompt
+// and the conversation so far (see service.BuildContext).
+func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hooks) (Outcome, error) {
+	var out Outcome
+	maxSteps := a.MaxSteps
+	if maxSteps <= 0 {
+		maxSteps = 8
+	}
+
+	var toolDefs []llm.Tool
+	if a.UseTools && r.Tools != nil {
+		ts, err := r.Tools.List(ctx)
+		if err != nil && len(ts) == 0 {
+			return out, fmt.Errorf("list tools: %w", err)
+		}
+		// A partly failing host still gives us the healthy tools.
+		toolDefs = toLLMTools(ts)
+	}
+
+	msgs := append([]llm.Message(nil), history...)
+	for out.Steps < maxSteps {
+		out.Steps++
+		// OpenRouter requires the tools list on every request, not only the first.
+		res, err := r.LLM.StreamChat(ctx, llm.Request{
+			Model:       a.Model,
+			Messages:    msgs,
+			Tools:       toolDefs,
+			Temperature: a.Temperature,
+		}, h.OnDelta)
+		if res != nil {
+			out.Usage = out.Usage.Add(res.Usage)
+		}
+		if err != nil {
+			if res != nil {
+				out.Final = res.Content // keep partial text for the UI
+			}
+			return out, err
+		}
+
+		assistant := llm.Message{Role: llm.RoleAssistant, Content: res.Content, ToolCalls: res.ToolCalls}
+		msgs = append(msgs, assistant)
+		out.Messages = append(out.Messages, assistant)
+
+		if len(res.ToolCalls) == 0 {
+			out.Final = res.Content
+			return out, nil
+		}
+
+		for _, call := range res.ToolCalls {
+			result := r.runTool(ctx, call, h)
+			if err := ctx.Err(); err != nil {
+				return out, err
+			}
+			toolMsg := llm.Message{Role: llm.RoleTool, ToolCallID: call.ID, Content: result.Text}
+			msgs = append(msgs, toolMsg)
+			out.Messages = append(out.Messages, toolMsg)
+		}
+	}
+
+	out.HitLimit = true
+	out.Final = fmt.Sprintf("(Stopped after %d steps without a final answer. Try a simpler request or raise the step limit.)", maxSteps)
+	return out, nil
+}
+
+// runTool never returns a Go error: every problem becomes a tool result the
+// model can read and recover from (e.g. retry with fixed JSON).
+func (r *Runner) runTool(ctx context.Context, call llm.ToolCall, h Hooks) tools.Result {
+	if h.OnToolCall != nil {
+		h.OnToolCall(call)
+	}
+	res := r.execTool(ctx, call, h)
+	if h.OnToolResult != nil {
+		h.OnToolResult(call, res)
+	}
+	return res
+}
+
+func (r *Runner) execTool(ctx context.Context, call llm.ToolCall, h Hooks) tools.Result {
+	if r.Tools == nil {
+		return tools.Result{Text: "No tools are available.", IsError: true}
+	}
+	args := json.RawMessage(call.Function.Arguments)
+	if len(args) == 0 {
+		args = json.RawMessage(`{}`)
+	}
+	var obj map[string]any
+	if err := json.Unmarshal(args, &obj); err != nil {
+		return tools.Result{
+			Text:    fmt.Sprintf("Invalid arguments: expected a JSON object (%v). Please call the tool again with valid JSON.", err),
+			IsError: true,
+		}
+	}
+
+	if h.Approve != nil {
+		ok, err := h.Approve(ctx, call)
+		if err != nil {
+			return tools.Result{Text: "Approval failed: " + err.Error(), IsError: true}
+		}
+		if !ok {
+			return tools.Result{Text: "The user denied this tool call. Do not retry it; continue without it or ask the user.", IsError: true}
+		}
+	}
+
+	timeout := r.ToolTimeout
+	if timeout <= 0 {
+		timeout = 60 * time.Second
+	}
+	tctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	res, err := r.Tools.Call(tctx, call.Function.Name, args)
+	if err != nil {
+		if errors.Is(tctx.Err(), context.DeadlineExceeded) {
+			return tools.Result{Text: fmt.Sprintf("Tool timed out after %s.", timeout), IsError: true}
+		}
+		return tools.Result{Text: "Tool error: " + err.Error(), IsError: true}
+	}
+	if res.Text == "" {
+		res.Text = "(no output)"
+	}
+	return res
+}
+
+func toLLMTools(ts []tools.Tool) []llm.Tool {
+	out := make([]llm.Tool, 0, len(ts))
+	for _, t := range ts {
+		schema := t.InputSchema
+		if len(schema) == 0 {
+			schema = tools.EmptySchema
+		}
+		out = append(out, llm.Tool{
+			Type:     "function",
+			Function: llm.ToolFunction{Name: t.Name, Description: t.Description, Parameters: schema},
+		})
+	}
+	return out
+}

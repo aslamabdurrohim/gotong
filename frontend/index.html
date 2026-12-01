@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <link rel="stylesheet" href="/style.css"/>
+    <title>Gotong</title>
+</head>
+<body>
+<div class="app">
+    <aside class="sidebar">
+        <div class="brand">Gotong</div>
+
+        <section>
+            <h2>Channel</h2>
+            <div class="channel active"># main</div>
+        </section>
+
+        <section>
+            <h2>Agents</h2>
+            <ul id="agents" class="agents"></ul>
+        </section>
+
+        <section>
+            <h2>Tools</h2>
+            <ul id="tools" class="tools"></ul>
+            <ul id="mcp-errors" class="errors"></ul>
+        </section>
+
+        <footer id="config-dir" class="config-dir"></footer>
+    </aside>
+
+    <main class="chat">
+        <header class="chat-header"># main <span id="cost" class="cost"></span></header>
+        <div id="banner" class="banner hidden"></div>
+        <div id="key-setup" class="key-setup hidden">
+            <h3>Welcome to Gotong</h3>
+            <p>Paste your OpenRouter API key to start. It is saved only on this computer,
+                in Gotong's config folder.</p>
+            <form id="key-form">
+                <input id="key-input" type="password" placeholder="sk-or-..." autocomplete="off"/>
+                <button type="submit">Save and start</button>
+            </form>
+            <div id="key-error" class="key-error"></div>
+        </div>
+        <div id="messages" class="messages"></div>
+
+        <form id="composer" class="composer">
+            <div id="mention-menu" class="mention-menu hidden"></div>
+            <textarea id="input" rows="1" placeholder="Message #main — use @handle to ask a specific agent" autocomplete="off"></textarea>
+            <button type="submit" id="send">Send</button>
+        </form>
+    </main>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

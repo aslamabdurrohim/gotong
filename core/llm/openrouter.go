@@ -1,0 +1,352 @@
+package llm
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// DefaultBaseURL is OpenRouter's API root.
+const DefaultBaseURL = "https://openrouter.ai/api/v1"
+
+// Client talks to OpenRouter. The zero value is not usable; set at least APIKey.
+type Client struct {
+	BaseURL  string       // defaults to DefaultBaseURL
+	APIKey   string       // OpenRouter key (sk-or-...)
+	AppTitle string       // optional attribution header (X-OpenRouter-Title / X-Title)
+	AppURL   string       // optional attribution header (HTTP-Referer)
+	HTTP     *http.Client // defaults to a client with no overall timeout (streams can be long)
+
+	MaxRetries    int           // retries before the stream starts; default 2
+	MaxRetryAfter time.Duration // cap on waiting for Retry-After; default 30s
+}
+
+func (c *Client) baseURL() string {
+	if c.BaseURL != "" {
+		return strings.TrimRight(c.BaseURL, "/")
+	}
+	return DefaultBaseURL
+}
+
+func (c *Client) httpClient() *http.Client {
+	if c.HTTP != nil {
+		return c.HTTP
+	}
+	return http.DefaultClient
+}
+
+func (c *Client) newRequest(ctx context.Context, method, path string, body io.Reader) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, method, c.baseURL()+path, body)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.APIKey)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if c.AppURL != "" {
+		req.Header.Set("HTTP-Referer", c.AppURL)
+	}
+	if c.AppTitle != "" {
+		req.Header.Set("X-OpenRouter-Title", c.AppTitle)
+		req.Header.Set("X-Title", c.AppTitle)
+	}
+	return req, nil
+}
+
+// StreamChat sends a streaming chat completion request. onDelta (may be nil)
+// is called for every content/reasoning piece as it arrives. The returned
+// Result holds the full content, assembled tool calls and usage.
+//
+// Retries (for 429/5xx and 402 with Retry-After) only happen before any
+// output was streamed, so the caller never sees duplicated text.
+func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta)) (*Result, error) {
+	req.Stream = true
+	body, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("encode request: %w", err)
+	}
+
+	maxRetries := c.MaxRetries
+	if maxRetries == 0 {
+		maxRetries = 2
+	}
+	for attempt := 0; ; attempt++ {
+		resp, err := c.post(ctx, body)
+		if err == nil {
+			defer resp.Body.Close()
+			return parseStream(resp.Body, onDelta)
+		}
+		var apiErr *APIError
+		if attempt >= maxRetries || !errors.As(err, &apiErr) || !apiErr.Retryable() {
+			return nil, err
+		}
+		if err := sleep(ctx, c.retryDelay(apiErr, attempt)); err != nil {
+			return nil, err
+		}
+	}
+}
+
+func (c *Client) post(ctx context.Context, body []byte) (*http.Response, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPost, "/chat/completions", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	httpReq.Header.Set("Accept", "text/event-stream")
+	resp, err := c.httpClient().Do(httpReq)
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode != http.StatusOK {
+		defer resp.Body.Close()
+		return nil, readHTTPError(resp)
+	}
+	return resp, nil
+}
+
+func (c *Client) retryDelay(e *APIError, attempt int) time.Duration {
+	max := c.MaxRetryAfter
+	if max == 0 {
+		max = 30 * time.Second
+	}
+	d := e.RetryAfter
+	if d <= 0 {
+		d = time.Duration(1<<attempt) * time.Second // 1s, 2s, 4s...
+	}
+	if d > max {
+		d = max
+	}
+	return d
+}
+
+func sleep(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+// errorBody is the JSON error shape: {"error": {"code": ..., "message": ...}}.
+type errorBody struct {
+	Error *struct {
+		Code    any    `json:"code"`
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+func readHTTPError(resp *http.Response) error {
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 64<<10))
+	e := &APIError{Status: resp.StatusCode, Message: strings.TrimSpace(string(raw))}
+	var eb errorBody
+	if json.Unmarshal(raw, &eb) == nil && eb.Error != nil {
+		e.Code, e.Message = eb.Error.Code, eb.Error.Message
+	}
+	if e.Message == "" {
+		e.Message = http.StatusText(resp.StatusCode)
+	}
+	if ra := resp.Header.Get("Retry-After"); ra != "" {
+		if secs, err := strconv.Atoi(ra); err == nil {
+			e.RetryAfter = time.Duration(secs) * time.Second
+		} else if t, err := http.ParseTime(ra); err == nil {
+			e.RetryAfter = time.Until(t)
+		}
+	}
+	return e
+}
+
+// streamChunk is one SSE "data:" payload.
+type streamChunk struct {
+	ID      string `json:"id"`
+	Model   string `json:"model"`
+	Choices []struct {
+		Delta struct {
+			Content   string `json:"content"`
+			Reasoning string `json:"reasoning"`
+			ToolCalls []struct {
+				Index    int    `json:"index"`
+				ID       string `json:"id"`
+				Type     string `json:"type"`
+				Function struct {
+					Name      string `json:"name"`
+					Arguments string `json:"arguments"`
+				} `json:"function"`
+			} `json:"tool_calls"`
+		} `json:"delta"`
+		FinishReason *string `json:"finish_reason"`
+	} `json:"choices"`
+	Usage *Usage `json:"usage"`
+	Error *struct {
+		Code    any    `json:"code"`
+		Message string `json:"message"`
+	} `json:"error"`
+}
+
+// parseStream reads an SSE body until [DONE] or EOF and assembles the result.
+func parseStream(r io.Reader, onDelta func(Delta)) (*Result, error) {
+	res := &Result{}
+	var content, reasoning strings.Builder
+	calls := map[int]*ToolCall{} // tool calls arrive in pieces, keyed by index
+
+	handle := func(data string) (done bool, err error) {
+		if data == "[DONE]" {
+			return true, nil
+		}
+		var ch streamChunk
+		if err := json.Unmarshal([]byte(data), &ch); err != nil {
+			return false, fmt.Errorf("decode stream chunk: %w", err)
+		}
+		if ch.Error != nil {
+			return false, &APIError{Code: ch.Error.Code, Message: ch.Error.Message}
+		}
+		if ch.ID != "" {
+			res.GenerationID = ch.ID
+		}
+		if ch.Model != "" {
+			res.Model = ch.Model
+		}
+		if ch.Usage != nil {
+			// The usage chunk is an accounting frame; it may repeat finish_reason.
+			res.Usage = *ch.Usage
+		}
+		for _, c := range ch.Choices {
+			d := c.Delta
+			if d.Content != "" || d.Reasoning != "" {
+				content.WriteString(d.Content)
+				reasoning.WriteString(d.Reasoning)
+				if onDelta != nil {
+					onDelta(Delta{Content: d.Content, Reasoning: d.Reasoning})
+				}
+			}
+			for _, tc := range d.ToolCalls {
+				call, ok := calls[tc.Index]
+				if !ok {
+					call = &ToolCall{Type: "function"}
+					calls[tc.Index] = call
+				}
+				if tc.ID != "" {
+					call.ID = tc.ID
+				}
+				if tc.Function.Name != "" {
+					call.Function.Name = tc.Function.Name
+				}
+				call.Function.Arguments += tc.Function.Arguments
+			}
+			if c.FinishReason != nil && *c.FinishReason != "" {
+				res.FinishReason = *c.FinishReason
+			}
+		}
+		return false, nil
+	}
+
+	sc := bufio.NewScanner(r)
+	sc.Buffer(make([]byte, 64<<10), 8<<20)
+	var data []string
+	flush := func() (bool, error) {
+		if len(data) == 0 {
+			return false, nil
+		}
+		payload := strings.Join(data, "\n")
+		data = data[:0]
+		return handle(payload)
+	}
+	for sc.Scan() {
+		line := sc.Text()
+		switch {
+		case line == "":
+			if done, err := flush(); err != nil || done {
+				return finish(res, &content, &reasoning, calls), err
+			}
+		case strings.HasPrefix(line, ":"):
+			// SSE comment, e.g. ": OPENROUTER PROCESSING" keep-alives. Ignore.
+		case strings.HasPrefix(line, "data:"):
+			data = append(data, strings.TrimPrefix(strings.TrimPrefix(line, "data:"), " "))
+		}
+	}
+	if err := sc.Err(); err != nil {
+		return finish(res, &content, &reasoning, calls), fmt.Errorf("read stream: %w", err)
+	}
+	_, err := flush()
+	return finish(res, &content, &reasoning, calls), err
+}
+
+func finish(res *Result, content, reasoning *strings.Builder, calls map[int]*ToolCall) *Result {
+	res.Content = content.String()
+	res.Reasoning = reasoning.String()
+	idx := make([]int, 0, len(calls))
+	for i := range calls {
+		idx = append(idx, i)
+	}
+	sort.Ints(idx)
+	for _, i := range idx {
+		c := calls[i]
+		if c.ID == "" {
+			c.ID = fmt.Sprintf("call_%d", i) // some providers omit IDs
+		}
+		res.ToolCalls = append(res.ToolCalls, *c)
+	}
+	return res
+}
+
+// Model is an entry from GET /models.
+type Model struct {
+	ID                  string   `json:"id"`
+	Name                string   `json:"name"`
+	ContextLength       int      `json:"context_length"`
+	SupportedParameters []string `json:"supported_parameters"`
+	Pricing             struct {
+		Prompt     string `json:"prompt"`     // USD per token, as a string
+		Completion string `json:"completion"` // USD per token, as a string
+	} `json:"pricing"`
+}
+
+// SupportsTools reports whether the model accepts the tools parameter.
+func (m Model) SupportsTools() bool {
+	for _, p := range m.SupportedParameters {
+		if p == "tools" {
+			return true
+		}
+	}
+	return false
+}
+
+// ListModels returns available models. If toolsOnly is true, only models
+// that support tool calling are returned.
+func (c *Client) ListModels(ctx context.Context, toolsOnly bool) ([]Model, error) {
+	path := "/models"
+	if toolsOnly {
+		path += "?" + url.Values{"supported_parameters": {"tools"}}.Encode()
+	}
+	req, err := c.newRequest(ctx, http.MethodGet, path, nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, readHTTPError(resp)
+	}
+	var out struct {
+		Data []Model `json:"data"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return nil, fmt.Errorf("decode models: %w", err)
+	}
+	return out.Data, nil
+}
