@@ -33,6 +33,16 @@
     <main class="chat">
         <header class="chat-header"># main <span id="cost" class="cost"></span></header>
         <div id="banner" class="banner hidden"></div>
+        <div id="key-setup" class="key-setup hidden">
+            <h3>Welcome to Gotong</h3>
+            <p>Paste your OpenRouter API key to start. It is saved only on this computer,
+                in Gotong's config folder.</p>
+            <form id="key-form">
+                <input id="key-input" type="password" placeholder="sk-or-..." autocomplete="off"/>
+                <button type="submit">Save and start</button>
+            </form>
+            <div id="key-error" class="key-error"></div>
+        </div>
         <div id="messages" class="messages"></div>
 
         <form id="composer" class="composer">

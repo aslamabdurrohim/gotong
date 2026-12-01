@@ -6,6 +6,7 @@ const go = {
     status: () => Call.ByName("main.ChatService.Status"),
     send: (text) => Call.ByName("main.ChatService.Send", text),
     cancel: (runId) => Call.ByName("main.ChatService.Cancel", runId),
+    setKey: (key) => Call.ByName("main.ChatService.SetAPIKey", key),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -21,14 +22,44 @@ let totalCost = 0;
 
 async function init() {
     const st = await go.status();
-    if (!st.ready) {
-        showBanner(`Not ready: ${st.error}. Set OPENROUTER_API_KEY and restart the app.`);
+    if (st.needsKey) {
+        showKeyForm();
         return;
     }
+    if (!st.ready) {
+        showBanner(`Not ready: ${st.error}`);
+        return;
+    }
+    showReady(st);
+}
+
+function showReady(st) {
+    $("key-setup").classList.add("hidden");
+    $("banner").classList.add("hidden");
     agents = st.agents || [];
     renderSidebar(st);
     for (const m of st.history || []) addMessage(m);
     input.focus();
+}
+
+// First run: ask for the OpenRouter key and save it in the config folder.
+function showKeyForm() {
+    $("key-setup").classList.remove("hidden");
+    $("key-input").focus();
+    $("key-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const key = $("key-input").value.trim();
+        if (!key) return;
+        $("key-error").textContent = "";
+        try {
+            const st = await go.setKey(key);
+            $("key-input").value = "";
+            if (st.ready) showReady(st);
+            else $("key-error").textContent = st.error || "Could not start.";
+        } catch (err) {
+            $("key-error").textContent = String(err.message || err);
+        }
+    };
 }
 
 function renderSidebar(st) {

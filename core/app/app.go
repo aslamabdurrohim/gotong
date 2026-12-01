@@ -5,7 +5,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -36,15 +35,16 @@ type App struct {
 }
 
 // Start builds everything. The OpenRouter key comes from OPENROUTER_API_KEY
-// for now (Phase 1 moves it to the OS keychain).
+// or the key file in the config folder; without one, Start returns
+// config.ErrNoAPIKey so the UI can ask for it.
 func Start(ctx context.Context, emit service.Emitter) (*App, error) {
-	key := os.Getenv("OPENROUTER_API_KEY")
-	if key == "" {
-		return nil, errors.New("OPENROUTER_API_KEY is not set")
-	}
 	dir, err := config.Dir()
 	if err != nil {
 		return nil, fmt.Errorf("config dir: %w", err)
+	}
+	key, err := config.LoadAPIKey(dir)
+	if err != nil {
+		return nil, err
 	}
 	agentsFile, err := config.LoadAgents(dir)
 	if err != nil {

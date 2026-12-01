@@ -5,15 +5,18 @@
 //   - Windows: %AppData%\gotong\
 //   - Linux:   ~/.config/gotong/
 //
-// agents.json  – list of agents (optional; defaults are used if missing)
+// agents.json    – list of agents (optional; defaults are used if missing)
+// openrouter.key – the OpenRouter key, if entered in the app
 // mcp.json     – {"mcpServers": {...}} (optional)
 package config
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
 )
@@ -89,4 +92,38 @@ func LoadAgents(dir string) (AgentsFile, error) {
 		}
 	}
 	return af, nil
+}
+
+// ErrNoAPIKey means no OpenRouter key was found.
+var ErrNoAPIKey = errors.New("no OpenRouter API key: set OPENROUTER_API_KEY or enter it in the app")
+
+const keyFileName = "openrouter.key"
+
+// LoadAPIKey returns OPENROUTER_API_KEY if set, otherwise the key saved in
+// the config folder. Phase 1 moves the saved key to the OS keychain.
+func LoadAPIKey(dir string) (string, error) {
+	if k := strings.TrimSpace(os.Getenv("OPENROUTER_API_KEY")); k != "" {
+		return k, nil
+	}
+	b, err := os.ReadFile(filepath.Join(dir, keyFileName))
+	if os.IsNotExist(err) {
+		return "", ErrNoAPIKey
+	}
+	if err != nil {
+		return "", err
+	}
+	k := strings.TrimSpace(string(b))
+	if k == "" {
+		return "", ErrNoAPIKey
+	}
+	return k, nil
+}
+
+// SaveAPIKey stores the key in the config folder, readable only by the user.
+func SaveAPIKey(dir, key string) error {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return errors.New("the key is empty")
+	}
+	return os.WriteFile(filepath.Join(dir, keyFileName), []byte(key+"\n"), 0o600)
 }

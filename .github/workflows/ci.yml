@@ -149,11 +149,25 @@ jobs:
       - name: Install Wails CLI
         run: go install github.com/wailsapp/wails/v3/cmd/wails3@${WAILS_VERSION}
 
-      - name: Build app
+      - name: Build app (Windows)
+        if: runner.os == 'Windows'
         run: wails3 build
+
+      # macOS: build Gotong.app (ad-hoc signed by the Wails task) and tar it,
+      # because zip artifacts drop the executable bit.
+      - name: Package Gotong.app (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          wails3 package
+          ls -la bin
+          app=$(ls -d bin/*.app | head -1)
+          mv "$app" bin/Gotong.app
+          tar -C bin -czf bin/Gotong-macOS-arm64.tar.gz Gotong.app
 
       - uses: actions/upload-artifact@v4
         with:
           name: gotong-${{ runner.os }}
-          path: bin/
+          path: |
+            bin/*.exe
+            bin/*.tar.gz
           if-no-files-found: error
