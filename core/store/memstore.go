@@ -11,6 +11,7 @@ import (
 type Mem struct {
 	mu       sync.Mutex
 	channels map[string]Channel
+	order    []string  // channel IDs in insert order
 	messages []Message // in insert order
 }
 
@@ -22,11 +23,12 @@ func NewMem() *Mem {
 func (s *Mem) ListChannels(context.Context) ([]Channel, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	out := make([]Channel, 0, len(s.channels))
-	for _, c := range s.channels {
-		out = append(out, c)
+	out := make([]Channel, 0, len(s.order))
+	for _, id := range s.order {
+		out = append(out, s.channels[id])
 	}
-	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
+	// Same order as SQLite: by creation time, then insert order.
+	sort.SliceStable(out, func(i, j int) bool { return out[i].CreatedAt.Before(out[j].CreatedAt) })
 	return out, nil
 }
 
@@ -47,6 +49,7 @@ func (s *Mem) CreateChannel(_ context.Context, c Channel) error {
 		return fmt.Errorf("channel %q already exists", c.ID)
 	}
 	s.channels[c.ID] = c
+	s.order = append(s.order, c.ID)
 	return nil
 }
 

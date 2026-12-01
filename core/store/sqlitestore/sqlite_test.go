@@ -89,3 +89,25 @@ func TestMessageNeedsChannel(t *testing.T) {
 		t.Error("expected a foreign key error")
 	}
 }
+
+func TestChannelsKeepInsertOrder(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "x.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	now := time.Now()
+	for _, c := range []store.Channel{
+		{ID: "main", Kind: store.KindChannel, Name: "main", CreatedAt: now},
+		{ID: "dm-assistant", Kind: store.KindDM, Name: "assistant", DMAgent: "assistant", CreatedAt: now},
+	} {
+		if err := db.CreateChannel(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	chs, _ := db.ListChannels(ctx)
+	if len(chs) != 2 || chs[0].ID != "main" {
+		t.Errorf("order = %+v", chs)
+	}
+}

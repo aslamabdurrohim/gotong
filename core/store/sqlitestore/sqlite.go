@@ -121,7 +121,7 @@ func scanChannel(row interface{ Scan(...any) error }) (store.Channel, error) {
 }
 
 func (s *DB) ListChannels(ctx context.Context) ([]store.Channel, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+channelCols+` FROM channels ORDER BY created_at, id`)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+channelCols+` FROM channels ORDER BY created_at, rowid`)
 	if err != nil {
 		return nil, err
 	}
