@@ -241,3 +241,46 @@ func TestRoutinesAndDocuments(t *testing.T) {
 		t.Errorf("chunks left after delete: %+v", hits)
 	}
 }
+
+func TestBackupAndCopy(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	src := filepath.Join(dir, "src.db")
+	db, err := Open(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ch := store.Channel{ID: "c1", Kind: store.KindChannel, Name: "main", CreatedAt: time.Now()}
+	if err := db.CreateChannel(ctx, ch); err != nil {
+		t.Fatal(err)
+	}
+	// Copy while src is still open (its WAL may hold the channel).
+	for _, step := range []struct {
+		name string
+		do   func(dst string) error
+	}{
+		{"BackupTo", db.BackupTo},
+		{"CopyFile", func(dst string) error { return CopyFile(src, dst) }},
+	} {
+		dst := filepath.Join(dir, step.name+".db")
+		if err := step.do(dst); err != nil {
+			t.Fatalf("%s: %v", step.name, err)
+		}
+		cp, err := Open(dst)
+		if err != nil {
+			t.Fatal(err)
+		}
+		chs, err := cp.ListChannels(ctx)
+		cp.Close()
+		if err != nil || len(chs) != 1 || chs[0].Name != "main" {
+			t.Fatalf("%s: channels %+v (%v)", step.name, chs, err)
+		}
+		if err := step.do(dst); err == nil {
+			t.Fatalf("%s: overwrote an existing file", step.name)
+		}
+	}
+	db.Close()
+	if err := CopyFile(filepath.Join(dir, "missing.db"), filepath.Join(dir, "x.db")); err == nil {
+		t.Fatal("copied a missing file")
+	}
+}

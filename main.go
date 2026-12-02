@@ -10,6 +10,8 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
+
+	"github.com/aslamabdurrohim/gotong/core/backend"
 )
 
 //go:embed all:frontend/dist
@@ -19,7 +21,7 @@ var assets embed.FS
 var trayIcon []byte
 
 func main() {
-	chat := &ChatService{}
+	chat := &ChatService{Backend: &backend.Backend{}}
 
 	app := application.New(application.Options{
 		Name:        "Gotong",

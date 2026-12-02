@@ -496,6 +496,8 @@ func main() {
 		return nil
 	}())
 
+	serverScenarios()
+
 	if failures > 0 {
 		fmt.Printf("\nSMOKE: %d FAILED\n", failures)
 		os.Exit(1)
