@@ -48,6 +48,8 @@ const usage = `gotong-server: the Gotong core as an always-on server
 
 Usage:
   gotong-server [-addr host:port]       serve (default ` + DefaultAddr + `)
+  gotong-server setup [-print]          open the setup page (keys, pairing, devices) on this computer
+  gotong-server pair [device]           make a one-time pairing code for a new device (10 minutes)
   gotong-server set-key                 save the OpenRouter key (read from stdin)
   gotong-server set-tavily-key          save the Tavily key for web search (read from stdin;
                                         an empty line removes it)
@@ -89,6 +91,10 @@ func main() {
 		setKey()
 	case "set-tavily-key":
 		setTavilyKey()
+	case "setup":
+		setupCmd(dir, args)
+	case "pair":
+		pairCmd(dir, args)
 	case "token":
 		token(tokens, args)
 	case "import":
@@ -134,6 +140,7 @@ func fatal(err error) {
 func serve(dir string, tokens *api.Tokens, args []string) {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	addr := fs.String("addr", DefaultAddr, "address to listen on (use your Tailscale IP to reach it from other devices)")
+	adminAddr := fs.String("admin-addr", DefaultAdminAddr, "setup page address (this computer only)")
 	backupDir := fs.String("backup-dir", "", "folder for the daily database backup (default: <data folder>/backups)")
 	keep := fs.Int("backup-keep", 14, "daily backups to keep; 0 turns daily backups off")
 	fs.Parse(args)
@@ -142,30 +149,53 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 	if err != nil {
 		fatal(err)
 	}
-	if len(devices) == 0 {
-		log.Printf("no devices yet: run 'gotong-server token add <device>' to let a device connect")
+	if err := checkLoopback(*adminAddr); err != nil {
+		fatal(err)
 	}
 	warnAddr(*addr)
+	adminTok, err := adminToken(dir)
+	if err != nil {
+		fatal(err)
+	}
 
 	h := &hub.Hub{}
 	b := &backend.Backend{}
 	b.Start(context.Background(), h)
 	st := b.Status()
-	if !st.Ready {
-		if st.NeedsKey {
-			fatal(errors.New("no OpenRouter key: run 'gotong-server set-key' first"))
-		}
+	if !st.Ready && !st.NeedsKey {
 		fatal(errors.New(st.Error))
 	}
 	for name, e := range st.Info.MCPErrors {
 		log.Printf("warning: MCP %s: %s", name, e)
 	}
 
-	srv := &api.Server{Target: b, Hub: h, Tokens: tokens, Version: Version, Log: log.Printf}
+	pairing := &api.Pairing{Tokens: tokens}
+	srv := &api.Server{Target: b, Hub: h, Tokens: tokens, Pairing: pairing, Version: Version, Log: log.Printf}
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
 		b.Close()
 		fatal(err)
+	}
+	aln, err := net.Listen("tcp", *adminAddr)
+	if err != nil {
+		b.Close()
+		fatal(fmt.Errorf("setup page: %w", err))
+	}
+	adm := &adminServer{dir: dir, addr: aln.Addr().String(), apiAddr: ln.Addr().String(), token: adminTok,
+		b: b, tokens: tokens, pairing: pairing}
+	_ = os.WriteFile(filepath.Join(dir, adminAddrFile), []byte(aln.Addr().String()+"\n"), 0o600)
+	ahs := &http.Server{Handler: adm.handler(), ReadHeaderTimeout: 10 * time.Second}
+	go func() {
+		if err := ahs.Serve(aln); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("setup page: %v", err)
+		}
+	}()
+	log.Printf("setup page: http://%s (open it with: gotong-server setup)", aln.Addr())
+	if st.NeedsKey {
+		log.Printf("waiting for the OpenRouter key: run 'gotong-server setup' (or 'gotong-server set-key')")
+	}
+	if len(devices) == 0 {
+		log.Printf("no devices yet: make a pairing code on the setup page or with 'gotong-server pair'")
 	}
 	mux := http.NewServeMux()
 	apiHandler := srv.Handler()
@@ -196,6 +226,7 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 		log.Printf("stopping")
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
+		ahs.Shutdown(ctx)
 		hs.Shutdown(ctx) // open event streams end when the process exits
 	}()
 	if err := hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {

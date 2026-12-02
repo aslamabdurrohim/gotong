@@ -21,7 +21,36 @@ done
 export GOTONG_HOME="$TMP/home"
 unset OPENROUTER_API_KEY
 "$BIN" info | grep -q "api key:     missing" && ok "info: no key yet" || bad "info: no key yet"
-"$BIN" -addr 127.0.0.1:18787 >"$TMP/nokey.log" 2>&1; grep -q "set-key" "$TMP/nokey.log" && ok "serve without key explains set-key" || bad "serve without key"
+
+# A fresh server starts without keys and waits; keys and devices are set up
+# on the setup page (its own port, this computer only).
+H2="$TMP/home2"; mkdir -p "$H2"
+GOTONG_HOME="$H2" "$BIN" -addr 127.0.0.1:18797 -admin-addr 127.0.0.1:18798 >"$TMP/nokey.log" 2>&1 &
+PID=$!
+for i in $(seq 1 50); do curl -s http://127.0.0.1:18797/healthz >/dev/null && break; sleep 0.2; done
+curl -s http://127.0.0.1:18797/healthz | grep -q '"ready":false' && grep -q "waiting for the OpenRouter key" "$TMP/nokey.log" && ok "serve without key waits for it" || { bad "serve without key"; cat "$TMP/nokey.log"; }
+GOTONG_HOME="$H2" "$BIN" -addr 127.0.0.1:18799 -admin-addr 0.0.0.0:18800 >/dev/null 2>&1 && bad "setup page refuses a non-local address" || ok "setup page refuses a non-local address"
+ADM=$(cat "$H2/admin-token")
+[ "$(stat -f %Lp "$H2/admin-token" 2>/dev/null || stat -c %a "$H2/admin-token")" = "600" ] && ok "admin-token is mode 600" || bad "admin-token mode"
+acode() { curl -s -o "$TMP/abody" -w '%{http_code}' "$@"; }
+[ "$(acode http://127.0.0.1:18798/)" = 403 ] && grep -q "gotong-server setup" "$TMP/abody" && ok "setup page needs the sign-in link" || bad "setup page signed out"
+[ "$(acode -H "X-Admin-Token: $ADM" -H 'Host: evil.example:18798' http://127.0.0.1:18798/api/state)" = 403 ] && ok "setup page: wrong Host refused (DNS rebinding)" || bad "setup page Host check"
+[ "$(acode -X POST -H "X-Admin-Token: $ADM" -H 'Origin: http://evil.example' -d '{}' http://127.0.0.1:18798/api/pair)" = 403 ] && ok "setup page: other website refused (Origin)" || bad "setup page Origin check"
+[ "$(acode -c "$TMP/cj" "http://127.0.0.1:18798/login?t=$ADM")" = 303 ] && [ "$(acode -b "$TMP/cj" http://127.0.0.1:18798/)" = 200 ] && grep -q "Gotong Server" "$TMP/abody" && ok "sign-in link opens the setup page" || bad "setup page sign-in"
+GOTONG_HOME="$H2" "$BIN" setup -print | grep -q "login?t=$ADM" && ok "setup command prints the sign-in link" || bad "setup command"
+[ "$(acode -b "$TMP/cj" -X POST -d '{"key":"sk-or-v1-not-a-real-key"}' http://127.0.0.1:18798/api/openrouter)" = 200 ] && sleep 1 && curl -s http://127.0.0.1:18797/healthz | grep -q '"ready":true' && ok "OpenRouter key from the setup page starts the agents (no restart)" || { bad "key from setup page"; cat "$TMP/abody"; }
+grep -q "sk-or-v1-not-a-real-key" "$TMP/nokey.log" && bad "key not in the log" || ok "key not in the log"
+acode -b "$TMP/cj" http://127.0.0.1:18798/api/state >/dev/null; grep -q '"openRouter":true' "$TMP/abody" && ! grep -q "not-a-real-key" "$TMP/abody" && ok "setup page shows the key is set, never the key" || bad "setup page key status"
+PAIR=$(GOTONG_HOME="$H2" "$BIN" pair laptop | grep -o '[A-Z0-9]\{4\}-[A-Z0-9]\{4\}')
+[ -n "$PAIR" ] && ok "pair command makes a code" || bad "pair command"
+[ "$(acode -X POST -d "{\"code\":\"WRONG-CODE\",\"device\":\"x\"}" http://127.0.0.1:18797/v1/pair)" = 401 ] && ok "wrong pairing code → 401" || bad "wrong pairing code"
+[ "$(acode -X POST -d "{\"code\":\"$PAIR\",\"device\":\"ignored\"}" http://127.0.0.1:18797/v1/pair)" = 200 ] && grep -q '"device":"laptop"' "$TMP/abody" && ok "pairing gives the device a token" || { bad "pairing"; cat "$TMP/abody"; }
+PTOK=$(grep -o 'gts_[0-9a-f]*' "$TMP/abody")
+[ "$(acode -X POST -H "Authorization: Bearer $PTOK" http://127.0.0.1:18797/v1/rpc/Status)" = 200 ] && ok "paired device can use the API" || bad "paired token"
+[ "$(acode -X POST -d "{\"code\":\"$PAIR\",\"device\":\"again\"}" http://127.0.0.1:18797/v1/pair)" = 401 ] && ok "a pairing code works once" || bad "pairing code reuse"
+[ "$(acode -X POST -H "Authorization: Bearer $PTOK" -d '["x"]' http://127.0.0.1:18797/v1/rpc/SetOpenRouterKey)" = 404 ] && ok "SetOpenRouterKey hidden → 404" || bad "SetOpenRouterKey hidden"
+[ "$(acode -b "$TMP/cj" -X POST -d '{"name":"laptop"}' http://127.0.0.1:18798/api/devices/revoke)" = 200 ] && [ "$(acode -X POST -H "Authorization: Bearer $PTOK" http://127.0.0.1:18797/v1/rpc/Status)" = 401 ] && ok "removing a device on the setup page signs it out" || bad "setup page revoke"
+kill -TERM $PID; wait $PID 2>/dev/null; PID=""
 echo "sk-or-v1-not-a-real-key" | "$BIN" set-key >/dev/null && "$BIN" info | grep -q "api key:     set" && ok "set-key from stdin" || bad "set-key"
 [ "$(stat -f %Lp "$GOTONG_HOME/secrets.json" 2>/dev/null || stat -c %a "$GOTONG_HOME/secrets.json")" = "600" ] && ok "secrets.json is mode 600" || bad "secrets.json mode"
 unset TAVILY_API_KEY
@@ -44,7 +73,7 @@ else
   echo "SKIP  import (no desktop chats on this machine)"
 fi
 
-"$BIN" -addr 127.0.0.1:18787 >"$TMP/serve.log" 2>&1 &
+"$BIN" -addr 127.0.0.1:18787 -admin-addr 127.0.0.1:18788 >"$TMP/serve.log" 2>&1 &
 PID=$!
 for i in $(seq 1 50); do curl -s http://127.0.0.1:18787/healthz >/dev/null && break; sleep 0.2; done
 curl -s http://127.0.0.1:18787/healthz | grep -q '"ready":true' && ok "serve + /healthz" || { bad "serve"; cat "$TMP/serve.log"; }

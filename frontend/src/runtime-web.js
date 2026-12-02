@@ -38,6 +38,25 @@ export async function rpc(method, args, tok = token.get()) {
     return body.result;
 }
 
+// pair trades a one-time pairing code (from the server's setup page or
+// "gotong-server pair") for this device's own token.
+export async function pair(code, device) {
+    let res;
+    try {
+        res = await fetch("/v1/pair", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({code, device}),
+        });
+    } catch {
+        throw new Error("Cannot reach the Gotong server. Check your connection (and Tailscale).");
+    }
+    let body = {};
+    try { body = await res.json(); } catch { /* not JSON */ }
+    if (!res.ok) throw new Error(body.error || `Server error ${res.status}`);
+    return body.token;
+}
+
 export const Call = {
     ByName(fqn, ...args) {
         const method = fqn.split(".").pop();

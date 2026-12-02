@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>Gotong Server</title>
+<style>
+:root { --bg:#18181b; --panel:#111113; --line:#2a2a30; --text:#e4e4e7; --muted:#8b8b94; --accent:#7c9cff; --ok:#4ade80; --err:#f87171; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); font:14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 28px 20px 60px; }
+header { display:flex; align-items:center; gap:12px; margin-bottom: 22px; }
+header h1 { font-size: 20px; margin: 0; }
+header small { color: var(--muted); }
+.dot { width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:6px; vertical-align: 1px; background: var(--muted); }
+.dot.on { background: var(--ok); } .dot.warn { background: #fbbf24; } .dot.off { background: var(--err); }
+section { background: var(--panel); border:1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 16px; }
+section h2 { font-size: 15px; margin: 0 0 4px; }
+section > p.hint { margin: 0 0 12px; }
+.hint { color: var(--muted); font-size: 13px; }
+.row { display:flex; gap:8px; align-items:center; flex-wrap: wrap; margin: 8px 0; }
+.key { border-top: 1px solid var(--line); padding-top: 12px; margin-top: 12px; }
+.key:first-of-type { border-top: 0; padding-top: 0; margin-top: 4px; }
+input { flex: 1; min-width: 200px; background: var(--bg); color: var(--text); border:1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; }
+input::placeholder { color: var(--muted); opacity: .6; }
+button { background: var(--accent); color:#111; border:0; border-radius: 8px; padding: 8px 14px; font: inherit; font-weight: 600; cursor: pointer; }
+button.quiet { background: #26262c; color: var(--text); font-weight: 500; }
+button.danger { background: #3b1d1d; color: var(--err); font-weight: 500; }
+button:disabled { opacity: .5; cursor: default; }
+code { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 2px 6px; font-size: 13px; }
+.msg { font-size: 13px; min-height: 18px; }
+.msg.err { color: var(--err); } .msg.ok { color: var(--ok); }
+.code { font: 600 32px ui-monospace, Menlo, monospace; letter-spacing: 3px; color: var(--text); }
+.codebox { background: var(--bg); border:1px dashed var(--line); border-radius: 10px; padding: 12px 14px; margin-top: 10px; }
+ul { list-style: none; margin: 0; padding: 0; }
+li.dev { display:flex; align-items:center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+li.dev:first-child { border-top: 0; }
+li.dev span { flex: 1; }
+footer { color: var(--muted); font-size: 12px; word-break: break-all; }
+.steps { margin: 6px 0 0 18px; padding: 0; color: var(--muted); font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Gotong Server</h1>
+  <small id="status"></small>
+</header>
+
+<section>
+  <h2>Keys</h2>
+  <p class="hint">Keys stay on this computer. Apps on your other devices can never see or change them.</p>
+  <div class="key">
+    <b>OpenRouter</b> <span id="or-state" class="hint"></span>
+    <div class="hint">Needed for the agents. Get a key at <code>openrouter.ai/keys</code>.</div>
+    <div class="row">
+      <input id="or-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-…"/>
+      <button id="or-save">Save</button>
+    </div>
+    <div id="or-msg" class="msg"></div>
+  </div>
+  <div class="key">
+    <b>Tavily</b> <span class="hint">(optional, web search)</span> <span id="tv-state" class="hint"></span>
+    <div class="hint">Free plan: 1,000 searches a month, no card. Get a key at <code>app.tavily.com</code>.</div>
+    <div class="row">
+      <input id="tv-key" type="password" autocomplete="off" spellcheck="false" placeholder="tvly-…"/>
+      <button id="tv-save">Save</button>
+      <button id="tv-test" class="quiet">Test search</button>
+      <button id="tv-remove" class="danger">Remove</button>
+    </div>
+    <div id="tv-msg" class="msg"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Connect a device</h2>
+  <p class="hint">Phones, laptops and browsers connect to this server's address, then enter a pairing code once.</p>
+  <div id="addresses"></div>
+  <div class="row">
+    <input id="pair-name" autocomplete="off" spellcheck="false" placeholder="Device name (optional), e.g. iphone"/>
+    <button id="pair-new">New pairing code</button>
+  </div>
+  <div id="pair-msg" class="msg"></div>
+  <div id="codes"></div>
+</section>
+
+<section>
+  <h2>Devices</h2>
+  <p class="hint">Each device has its own access. Remove one to sign it out at once (for example a lost phone).</p>
+  <ul id="devices"></ul>
+</section>
+
+<footer id="foot"></footer>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let state = null;
+
+async function api(path, body) {
+  const res = await fetch("/api/" + path, body === undefined ? {} : {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+
+function msg(id, text, ok) {
+  const el = $(id);
+  el.textContent = text || "";
+  el.className = "msg " + (text ? (ok ? "ok" : "err") : "");
+}
+
+async function load() {
+  try { state = await api("state"); } catch (e) { $("status").textContent = e.message; return; }
+  const s = state;
+  $("status").innerHTML = s.ready
+    ? `<span class="dot on"></span>Running · ${s.agents} agents · ${s.tools} tools · ${esc(s.version)}`
+    : s.needsKey ? `<span class="dot warn"></span>Waiting for the OpenRouter key · ${esc(s.version)}`
+    : `<span class="dot off"></span>${esc(s.error || "Not running")}`;
+
+  const k = s.keys;
+  $("or-state").innerHTML = k.openRouter ? `<span class="dot on"></span>set` + (k.openRouterFromEnv ? " (from OPENROUTER_API_KEY)" : "") : `<span class="dot off"></span>not set`;
+  $("or-key").placeholder = k.openRouter ? "Paste a new key to replace it" : "sk-or-…";
+  const w = s.web;
+  $("tv-state").innerHTML = k.tavily
+    ? `<span class="dot on"></span>set` + (k.tavilyFromEnv ? " (from TAVILY_API_KEY)" : "") + (w ? ` · ${w.searches} of ${w.freeLimit.toLocaleString()} searches used this month` : "")
+    : `<span class="dot"></span>not set`;
+  $("tv-test").disabled = !k.tavily || !s.ready;
+  $("tv-remove").disabled = !k.tavily || k.tavilyFromEnv;
+
+  const t = s.tailscale;
+  let addr = `<div class="row"><span class="hint">On this computer:</span> <code>${esc(s.local)}</code></div>`;
+  if (t.httpsUrl) {
+    addr += `<div class="row"><span class="hint">Other devices (Tailscale):</span> <code>${esc(t.httpsUrl)}</code> <button class="quiet" data-copy="${esc(t.httpsUrl)}">Copy</button></div>`;
+  } else if (t.running) {
+    addr += `<div class="row"><span class="hint">Other devices: share this server in your tailnet over HTTPS (needed for phone apps).</span>
+      <button id="ts-serve" class="quiet">Share over Tailscale</button></div>
+      <div class="hint">If it fails, turn on HTTPS certificates once in the Tailscale admin console → DNS.</div>`;
+  } else if (t.installed) {
+    addr += `<div class="hint">Other devices: open Tailscale on this computer and log in, then reload this page.</div>`;
+  } else {
+    addr += `<div class="hint">Other devices: install Tailscale on this computer and on your devices (same account), then reload this page.</div>`;
+  }
+  $("addresses").innerHTML = addr;
+  if ($("ts-serve")) $("ts-serve").onclick = shareTailscale;
+
+  $("codes").innerHTML = (s.codes || []).map((c) => `
+    <div class="codebox"><div class="code">${esc(c.code)}</div>
+      <div class="hint">${c.device ? `For <b>${esc(c.device)}</b> · ` : ""}works once, until ${new Date(c.expiresAt).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}
+      <button class="quiet" data-cancel="${esc(c.code)}">Cancel</button></div>
+      <ol class="steps"><li>Open Gotong on the device and choose “Connect to a server”.</li>
+      <li>Server address: <code>${esc(t.httpsUrl || s.local)}</code></li><li>Enter this code.</li></ol></div>`).join("");
+
+  $("devices").innerHTML = s.devices.length ? s.devices.map((d) => `
+    <li class="dev"><span><b>${esc(d.name)}</b> <span class="hint">added ${new Date(d.createdAt).toLocaleDateString()}</span></span>
+      <button class="danger" data-revoke="${esc(d.name)}">Remove</button></li>`).join("")
+    : `<li class="hint">No devices yet. Make a pairing code above.</li>`;
+  $("foot").textContent = "Data folder: " + s.dataDir;
+}
+
+$("or-save").onclick = async () => {
+  msg("or-msg", "Saving…", true);
+  try {
+    const r = await api("openrouter", {key: $("or-key").value});
+    $("or-key").value = "";
+    msg("or-msg", r.ready ? "Saved. Agents are ready." : "Saved.", true);
+    load();
+  } catch (e) { msg("or-msg", e.message); }
+};
+$("tv-save").onclick = async () => {
+  if (!$("tv-key").value.trim()) { msg("tv-msg", "Paste the key first."); return; }
+  try {
+    await api("tavily", {key: $("tv-key").value});
+    $("tv-key").value = "";
+    msg("tv-msg", "Saved. Agents can search the web now.", true);
+    load();
+  } catch (e) { msg("tv-msg", e.message); }
+};
+$("tv-test").onclick = async () => {
+  msg("tv-msg", "Searching… (uses 1 search)", true);
+  try { msg("tv-msg", (await api("test-search", {})).message, true); load(); } catch (e) { msg("tv-msg", e.message); }
+};
+$("tv-remove").onclick = async (e) => {
+  if (!e.target.dataset.sure) { e.target.dataset.sure = "1"; e.target.textContent = "Click again to remove"; return; }
+  try { await api("tavily", {key: ""}); msg("tv-msg", "Removed. Agents can no longer search the web.", true); }
+  catch (err) { msg("tv-msg", err.message); }
+  e.target.dataset.sure = ""; e.target.textContent = "Remove"; load();
+};
+$("pair-new").onclick = async () => {
+  try { await api("pair", {device: $("pair-name").value.trim()}); $("pair-name").value = ""; msg("pair-msg", ""); load(); }
+  catch (e) { msg("pair-msg", e.message); }
+};
+async function shareTailscale() {
+  msg("pair-msg", "Sharing over Tailscale…", true);
+  try { await api("tailscale/serve", {}); msg("pair-msg", "Shared. Other devices can use the address above.", true); load(); }
+  catch (e) { msg("pair-msg", e.message); }
+}
+document.addEventListener("click", async (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  if (b.dataset.copy) { navigator.clipboard.writeText(b.dataset.copy).then(() => (b.textContent = "Copied")); }
+  if (b.dataset.cancel) { await api("pair/cancel", {code: b.dataset.cancel}).catch(() => {}); load(); }
+  if (b.dataset.revoke) {
+    if (!b.dataset.sure) { b.dataset.sure = "1"; b.textContent = "Click again to remove"; return; }
+    try { await api("devices/revoke", {name: b.dataset.revoke}); } catch (err) { msg("pair-msg", err.message); }
+    load();
+  }
+});
+load();
+setInterval(() => { if (document.visibilityState === "visible" && !document.activeElement?.matches("input")) load(); }, 5000);
+</script>
+</body>
+</html>

@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 )
@@ -35,6 +36,25 @@ type Client struct {
 	// (OpenRouter sends keep-alive comments while a model is thinking, so
 	// silence means a stuck connection). Default DefaultIdleTimeout.
 	IdleTimeout time.Duration
+
+	keyMu  sync.RWMutex
+	newKey string // set by SetAPIKey while requests may be running
+}
+
+// SetAPIKey replaces the key for the next requests. Safe while requests run.
+func (c *Client) SetAPIKey(key string) {
+	c.keyMu.Lock()
+	c.newKey = key
+	c.keyMu.Unlock()
+}
+
+func (c *Client) apiKey() string {
+	c.keyMu.RLock()
+	defer c.keyMu.RUnlock()
+	if c.newKey != "" {
+		return c.newKey
+	}
+	return c.APIKey
 }
 
 // DefaultIdleTimeout is used when Client.IdleTimeout is zero.
@@ -62,7 +82,7 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body io.Re
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.APIKey)
+	req.Header.Set("Authorization", "Bearer "+c.apiKey())
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
