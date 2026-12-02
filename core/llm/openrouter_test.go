@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func sse(lines ...string) string {
@@ -160,5 +161,50 @@ func TestListModels_ToolsFilter(t *testing.T) {
 	}
 	if len(ms) != 1 || !ms[0].SupportsTools() {
 		t.Fatalf("models = %+v", ms)
+	}
+}
+
+func TestIdleTimeoutStopsStuckStream(t *testing.T) {
+	release := make(chan struct{})
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}\n\n")
+		w.(http.Flusher).Flush()
+		select { // then goes silent
+		case <-release:
+		case <-r.Context().Done():
+		}
+	}))
+	defer srv.Close()
+	defer close(release)
+	c := &Client{BaseURL: srv.URL, APIKey: "k", IdleTimeout: 150 * time.Millisecond}
+	start := time.Now()
+	res, err := c.StreamChat(context.Background(), Request{Model: "m"}, nil)
+	if !errors.Is(err, ErrIdle) {
+		t.Fatalf("err = %v, want ErrIdle", err)
+	}
+	if res == nil || res.Content != "Hel" {
+		t.Fatalf("partial content lost: %+v", res)
+	}
+	if time.Since(start) > 3*time.Second {
+		t.Fatal("took too long")
+	}
+}
+
+func TestIdleTimeoutKeptAliveByComments(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/event-stream")
+		for i := 0; i < 4; i++ { // keep-alives slower than nothing, faster than the timeout
+			fmt.Fprint(w, ": OPENROUTER PROCESSING\n\n")
+			w.(http.Flusher).Flush()
+			time.Sleep(80 * time.Millisecond)
+		}
+		fmt.Fprint(w, "data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\ndata: [DONE]\n\n")
+	}))
+	defer srv.Close()
+	c := &Client{BaseURL: srv.URL, APIKey: "k", IdleTimeout: 200 * time.Millisecond}
+	res, err := c.StreamChat(context.Background(), Request{Model: "m"}, nil)
+	if err != nil || res.Content != "ok" {
+		t.Fatalf("res %+v err %v", res, err)
 	}
 }

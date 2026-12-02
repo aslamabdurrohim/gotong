@@ -106,6 +106,7 @@ type Service struct {
 
 	now       func() time.Time // for tests; nil means time.Now
 	schedOnce sync.Once
+	routineMu sync.Mutex // serialises routine saves, deletes and run bookkeeping
 
 	seq atomic.Int64
 }

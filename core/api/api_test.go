@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -201,5 +202,20 @@ func TestProbe(t *testing.T) {
 		if _, err := NormalizeURL(in); err == nil {
 			t.Errorf("NormalizeURL(%q) accepted", in)
 		}
+	}
+}
+
+func TestRPCBodyLimit(t *testing.T) {
+	c, _, _ := setup(t)
+	big := strings.Repeat("é", MaxRPCBody/2) // 2 bytes each in UTF-8 → just over the limit with quotes
+	err := c.Call(context.Background(), "History", nil, big)
+	var se *StatusError
+	if !errors.As(err, &se) || se.Code != 413 || !strings.Contains(se.Message, "MB") {
+		t.Fatalf("err = %v", err)
+	}
+	// 2 million non-ASCII characters (the largest knowledge file) fit.
+	ok := strings.Repeat("é", 2_000_000)
+	if err := c.Call(context.Background(), "History", nil, ok); err != nil {
+		t.Fatalf("2M characters refused: %v", err)
 	}
 }

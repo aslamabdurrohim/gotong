@@ -113,6 +113,9 @@ type Store interface {
 	ListChannels(ctx context.Context) ([]Channel, error)
 	GetChannel(ctx context.Context, id string) (Channel, error)
 	CreateChannel(ctx context.Context, c Channel) error
+	// SetDefaultAgent changes which agent answers in a channel when nobody
+	// is @mentioned ("" for none).
+	SetDefaultAgent(ctx context.Context, channelID, handle string) error
 
 	AddMessage(ctx context.Context, m Message) error
 	GetMessage(ctx context.Context, id string) (Message, error)
@@ -154,7 +157,8 @@ type Store interface {
 	// ListDocuments returns an agent's knowledge files (without text).
 	ListDocuments(ctx context.Context, agent string) ([]Document, error)
 	DeleteDocument(ctx context.Context, id string) error
-	// SearchDocuments finds chunks of an agent's files matching all words.
+	// SearchDocuments finds chunks of an agent's files matching any of the
+	// words, best matches first.
 	SearchDocuments(ctx context.Context, agent, query string, limit int) ([]DocumentHit, error)
 
 	Close() error

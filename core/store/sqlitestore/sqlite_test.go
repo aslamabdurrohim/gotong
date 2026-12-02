@@ -232,6 +232,14 @@ func TestRoutinesAndDocuments(t *testing.T) {
 	if err != nil || len(hits) != 1 || hits[0].Name != "prices.md" || !strings.Contains(hits[0].Text, "25000") {
 		t.Fatalf("hits = %+v, %v", hits, err)
 	}
+	// A question in full words finds the right chunk first.
+	hits, err = db.SearchDocuments(ctx, "a", "what is the price of tea?", 5)
+	if err != nil || len(hits) == 0 || !strings.Contains(hits[0].Text, "Tea") {
+		t.Fatalf("sentence query: hits = %+v, %v", hits, err)
+	}
+	if hits, err := db.SearchDocuments(ctx, "a", `"AND OR NEAR( * ^`, 5); err != nil {
+		t.Fatalf("FTS syntax leaked into the query: %v (%v)", err, hits)
+	}
 	docs, _ := db.ListDocuments(ctx, "a")
 	if len(docs) != 1 || docs[0].Chunks != 2 {
 		t.Errorf("docs = %+v", docs)
@@ -239,6 +247,25 @@ func TestRoutinesAndDocuments(t *testing.T) {
 	db.DeleteDocument(ctx, "d1")
 	if hits, _ := db.SearchDocuments(ctx, "a", "coffee", 5); len(hits) != 0 {
 		t.Errorf("chunks left after delete: %+v", hits)
+	}
+}
+
+func TestSetDefaultAgent(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.CreateChannel(ctx, store.Channel{ID: "c1", Kind: store.KindChannel, Name: "x", DefaultAgent: "a", CreatedAt: time.Now()})
+	if err := db.SetDefaultAgent(ctx, "c1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := db.GetChannel(ctx, "c1"); c.DefaultAgent != "" {
+		t.Fatalf("default = %q", c.DefaultAgent)
+	}
+	if err := db.SetDefaultAgent(ctx, "nope", "a"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("missing channel: %v", err)
 	}
 }
 

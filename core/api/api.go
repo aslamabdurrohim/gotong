@@ -33,8 +33,10 @@ var Hidden = map[string]bool{
 	"SetAPIKey": true, "Webhook": true, "SetWebhook": true, "RegenerateWebhookToken": true,
 }
 
-// MaxRPCBody limits an RPC request (knowledge files are sent through RPC).
-const MaxRPCBody = 8 << 20
+// MaxRPCBody limits an RPC request. Knowledge files are sent through RPC:
+// the largest allowed (service.MaxDocumentChars, 2 million characters) can
+// take 8 MB in UTF-8 plus JSON escaping, so this leaves room.
+const MaxRPCBody = 16 << 20
 
 // Target is what the server exposes; normally *backend.Backend.
 type Target interface {
@@ -144,7 +146,8 @@ func (s *Server) rpc(w http.ResponseWriter, r *http.Request, device string) {
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxRPCBody))
 	if err != nil {
-		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": err.Error()})
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{
+			"error": fmt.Sprintf("request too large (the limit is %d MB); for knowledge, split the file", MaxRPCBody>>20)})
 		return
 	}
 	var raw []json.RawMessage

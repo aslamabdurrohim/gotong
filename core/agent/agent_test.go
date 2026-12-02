@@ -136,3 +136,39 @@ func TestRun_FallbacksAndAgentInContext(t *testing.T) {
 		t.Error("no fallbacks should send no models list")
 	}
 }
+
+func TestRun_ToolNotOfferedIsRefused(t *testing.T) {
+	ran := 0
+	host := tools.NewFuncHost(tools.FuncTool{
+		Tool: tools.Tool{Name: "echo"},
+		Fn:   func(context.Context, json.RawMessage) (string, error) { ran++; return "ran", nil },
+	})
+	for name, a := range map[string]Agent{
+		"tools off": {Model: "m", UseTools: false},
+		"never":     {Model: "m", UseTools: true, ToolPolicy: map[string]string{"echo": PolicyDeny}},
+		"made up":   {Model: "m", UseTools: true},
+	} {
+		tool := "echo"
+		if name == "made up" {
+			tool = "secret_tool"
+		}
+		llmFake := &scripted{results: []*llm.Result{
+			{ToolCalls: []llm.ToolCall{call("c1", tool, `{}`)}},
+			{Content: "ok"},
+		}}
+		approveCalled := false
+		var got tools.Result
+		_, err := (&Runner{LLM: llmFake, Tools: host}).Run(context.Background(), a,
+			[]llm.Message{{Role: llm.RoleUser, Content: "go"}},
+			Hooks{
+				Approve:      func(context.Context, llm.ToolCall) (bool, error) { approveCalled = true; return true, nil },
+				OnToolResult: func(_ llm.ToolCall, r tools.Result) { got = r },
+			})
+		if err != nil {
+			t.Fatal(name, err)
+		}
+		if ran != 0 || approveCalled || !got.IsError || !strings.Contains(got.Text, "not available") {
+			t.Fatalf("%s: ran=%d approve=%v result=%+v", name, ran, approveCalled, got)
+		}
+	}
+}

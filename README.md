@@ -1,90 +1,79 @@
 # Gotong
 
-> Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-setup.md) · [Server-mode design](docs/server-mode-plan.md).
-> The sections below describe Phase 0; Phases 1–3 added saved chats, an agent editor,
-> approvals, usage, search, memory, routines, knowledge files and a local webhook;
-> Phase 4 added `gotong-server` and Remote mode; Phase 5 the phone web app.
+A personal workspace where AI agents live in a Slack-like chat. You make
+agents (each with its own instructions, model and tools), talk to them in
+channels, DMs and threads, and they can pass work to each other.
 
-A personal desktop app where AI agents live in a Slack-like chat.
-Go core + Wails v3 shell, models through OpenRouter, tools through MCP.
+Go core + Wails v3 desktop app (macOS, Windows), models through OpenRouter,
+tools through MCP. The same core also runs as `gotong-server` on an always-on
+machine, with a phone web app.
 
-## What Phase 0 does
+Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-setup.md) ·
+[Server-mode design](docs/server-mode-plan.md)
 
-- One channel (`# main`) where you and the agents talk.
-- `@mention` picks which agents answer. Several mentions answer **one after
-  another**, so `@assistant find X, then @writer summarize` works as a pipeline.
-  No mention → the default agent answers.
-- Answers stream in live. Each answer has a **Stop** button.
-- Agents can call tools: one built-in (`current_time`) plus every tool from the
-  MCP servers in `mcp.json` (your mark3labs/mcp-go servers work as they are).
-- Token count and cost (from OpenRouter's `usage.cost`) per answer.
+## What it does
 
-Not yet: saving chats to disk (all in memory), several channels, approval cards,
-keychain. Those are Phase 1.
+- **Chat like Slack:** channels, one DM per agent, threads. `@mention` picks who
+  answers; several mentions answer one after another. Replies stream live, with a
+  Stop button, token count and cost.
+- **Agents:** an editor for instructions, model (picker with prices), temperature,
+  step limit, fallback models, and per-tool rules: *run without asking*, *ask me
+  first* (approval card), or *never*.
+- **Agents working together:** an agent that mentions another hands over the work,
+  with limits (3 hand-offs, $0.25 per chain).
+- **Tools:** built-in `current_time`, `remember` / `forget_note` (agent memory) and
+  `search_knowledge`, plus every tool from the MCP servers in `mcp.json`.
+- **Knowledge files:** give an agent text, Markdown, CSV or JSON files; it searches them.
+- **Routines:** run an agent on a schedule (`weekdays 08:00`, `every 30m`, …).
+- **Webhook:** scripts can post a message and wake an agent.
+- **Usage view** (cost today, last 7 and 30 days, per agent and model), **search** across all chats,
+  **export/import** of agents.
+- **Server mode:** `gotong-server` keeps agents and routines running 24/7; the
+  desktop app connects in Remote mode; phones use the web app. Private access
+  through Tailscale, one token per device, daily backups.
+
+Chats are saved in SQLite. The OpenRouter key is kept in the OS keychain (on a
+server: a file only its owner can read).
 
 ## Layout
 
 ```
-core/llm        OpenRouter client: SSE streaming, tool-call assembly, retries, /models
-core/tools      Host interface, built-in Go tools, Multi (combines hosts, "server__tool" names)
-core/mcphost    MCP client (official go-sdk v1.9.0): stdio + streamable HTTP, mcp.json
-core/agent      Agent loop: model ↔ tools, step limit, approval hook
-core/service    Headless "kitchen": @mention routing, chat history, events
-core/config     Config folder, agents.json, default model
-core/app        Wires everything; used by both the CLI and the desktop app
-cmd/gotong-cli    Terminal client (test the core without UI)
-main.go, chatservice.go, frontend/   Wails v3 desktop shell
+core/llm          OpenRouter client: SSE streaming, tool calls, retries, idle timeout, models
+core/tools        tool hosts, built-in tools, "server__tool" names
+core/mcphost      MCP client (official go-sdk): stdio + streamable HTTP, mcp.json
+core/agent        agent loop: model ↔ tools, step limit, tool rules, approvals
+core/service      the chat "kitchen": routing, threads, chains, routines, knowledge, events
+core/store        storage interface; sqlitestore (SQLite + FTS5) and an in-memory store
+core/app          wires everything (config, keychain, database, MCP, scheduler, webhook)
+core/backend      the UI's API, shared by the desktop app and the server
+core/api, hub     the server's HTTP API (RPC + Server-Sent Events), device tokens
+core/webui        the phone/browser web app, embedded in gotong-server
+cmd/gotong-server the server; cmd/gotong-cli terminal client; cmd/gotong-smoke end-to-end tests
+main.go, chatservice.go, frontend/   the Wails desktop app (frontend also builds for the web)
+deploy/           start-at-boot files (systemd, launchd, Windows); scripts/ build and check scripts
 ```
 
-Events the core emits (the UI listens to these): `chat:message`, `run:start`,
-`run:delta`, `run:tool`, `run:end`.
+## Build and run
 
-## Setup (macOS or Windows)
-
-Needs **Go 1.26+** (Wails v3 requires it), **Node.js 20+**, and the Wails CLI.
-The Wails build files (`build/`, `Taskfile.yml`, `frontend/package.json`,
-`vite.config.js`) and `go.sum` are already in the repo. Build with
-`wails3 package` to get `bin/gotong.app`.
+Needs **Go 1.26+**, **Node.js 20+** and the Wails CLI (`go install
+github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`). On a Mac,
+`~/Downloads/install-gotong.command` does all of this and installs
+`~/Applications/Gotong.app`.
 
 ```bash
-go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0
-wails3 doctor
-
-git clone https://github.com/aslamabdurrohim/gotong.git
-cd gotong
-
-export OPENROUTER_API_KEY=sk-or-...          # Windows PowerShell: $env:OPENROUTER_API_KEY="sk-or-..."
-go run ./cmd/gotong-cli -models gpt          # check model IDs that support tools
-go run ./cmd/gotong-cli                      # test in the terminal first
-wails3 dev                                   # desktop app with hot reload
-wails3 build                                 # release build in bin/
+wails3 package                    # desktop app → bin/gotong.app
+wails3 dev                        # desktop app with hot reload
+scripts/build-server.sh           # gotong-server for Linux, macOS, Windows → dist/
+go run ./cmd/gotong-cli           # chat in the terminal
 ```
 
-During Phase 0 the key comes from the environment, so start the app from a
-terminal (`wails3 dev`, or run the built binary from the terminal).
+On first start the app asks for your OpenRouter key.
 
-## Config files
+## Config folder
 
-Folder: macOS `~/Library/Application Support/gotong/`,
-Windows `%AppData%\gotong\` (override with `GOTONG_HOME`).
-
-`agents.json` (optional — without it you get `@assistant` and `@writer`):
-
-```json
-{
-  "default": "assistant",
-  "agents": [
-    {"handle": "assistant", "name": "Assistant", "useTools": true,
-     "model": "openai/gpt-4o-mini",
-     "systemPrompt": "You are a helpful assistant. Use tools when they help."},
-    {"handle": "writer", "name": "Writer", "useTools": false,
-     "systemPrompt": "Rewrite facts from the chat in clear, simple English."}
-  ]
-}
-```
-
-Agents without `model` use `GOTONG_MODEL`, or `openai/gpt-4o-mini`.
-**Check the model ID still exists** with `gotong-cli -models` — model lists change.
+macOS `~/Library/Application Support/gotong/`, Windows `%AppData%\gotong\`,
+Linux `~/.config/gotong/` (override with `GOTONG_HOME`). It holds `gotong.db`
+(chats, agents, routines, knowledge), `settings.json`, and optionally:
 
 `mcp.json` (same shape as other MCP apps):
 
@@ -98,18 +87,15 @@ Agents without `model` use `GOTONG_MODEL`, or `openai/gpt-4o-mini`.
 ```
 
 Tool names shown to the model are `<server>__<tool>` (e.g. `proton__send_email`).
-A server that fails to start is listed in the sidebar with its error; the rest still work.
+A server that fails to start is shown in the sidebar with its error; the rest still work.
+
+`agents.json` only seeds the first start (afterwards agents live in the database
+and are edited in the app). Agents without a model use `GOTONG_MODEL`, or
+`openai/gpt-4o-mini`.
 
 ## Tests
 
-```bash
-go test ./core/...
-```
-
-## Next: Phase 1
-
-1. SQLite (modernc, pure Go): event log + read views, channels, threads.
-2. OpenRouter key in the OS keychain (zalando/go-keyring) + settings screen.
-3. Agent editor UI (prompt, model picker filtered to tool-capable models, tool selection).
-4. Tool approval cards (auto / ask / deny per tool) — the `Approve` hook already exists.
-5. Agent → agent mentions with a hop limit and a per-thread cost cap.
+See [docs/TESTING.md](docs/TESTING.md): unit tests (`go test -race ./core/... ./cmd/...`),
+the end-to-end smoke test (`go run ./cmd/gotong-smoke`, real OpenRouter calls,
+under $0.01), `scripts/server-check.sh`, and manual checklists. No GitHub
+Actions: everything runs on a real machine.

@@ -19,6 +19,13 @@ func Built() bool {
 	return err == nil
 }
 
+// CSP lets the page load only its own files and talk only to this server.
+// The device token is kept in the browser, so this is a second line of
+// defence should any text ever slip through the UI's escaping.
+const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
+	"connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; " +
+	"form-action 'self'; frame-ancestors 'none'"
+
 const notBuilt = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Gotong</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="font-family:sans-serif;background:#16161a;color:#ddd;padding:24px">
@@ -57,6 +64,9 @@ func Handler() http.Handler {
 		}
 		if p == "manifest.webmanifest" {
 			h.Set("Content-Type", "application/manifest+json")
+		}
+		if p == "index.html" {
+			h.Set("Content-Security-Policy", CSP)
 		}
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("Referrer-Policy", "no-referrer")

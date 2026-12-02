@@ -136,6 +136,7 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 	}
 
 	var toolDefs []llm.Tool
+	offered := map[string]bool{} // only these may run, whatever the model asks for
 	if a.UseTools && r.Tools != nil {
 		ts, err := r.Tools.List(ctx)
 		if err != nil && len(ts) == 0 {
@@ -146,6 +147,7 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 		for _, t := range ts {
 			if a.PolicyFor(t.Name) != PolicyDeny {
 				allowed = append(allowed, t)
+				offered[t.Name] = true
 			}
 		}
 		toolDefs = toLLMTools(allowed)
@@ -185,7 +187,7 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 		}
 
 		for _, call := range res.ToolCalls {
-			result := r.runTool(ctx, call, h)
+			result := r.runTool(ctx, call, offered, h)
 			if err := ctx.Err(); err != nil {
 				return out, err
 			}
@@ -202,11 +204,18 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 
 // runTool never returns a Go error: every problem becomes a tool result the
 // model can read and recover from (e.g. retry with fixed JSON).
-func (r *Runner) runTool(ctx context.Context, call llm.ToolCall, h Hooks) tools.Result {
+func (r *Runner) runTool(ctx context.Context, call llm.ToolCall, offered map[string]bool, h Hooks) tools.Result {
 	if h.OnToolCall != nil {
 		h.OnToolCall(call)
 	}
-	res := r.execTool(ctx, call, h)
+	var res tools.Result
+	if offered[call.Function.Name] {
+		res = r.execTool(ctx, call, h)
+	} else {
+		// A tool this agent was not given (turned off, set to "Never", or
+		// made up). Models can be talked into this by text they read.
+		res = tools.Result{Text: fmt.Sprintf("The tool %q is not available to you. Answer without it.", call.Function.Name), IsError: true}
+	}
 	if h.OnToolResult != nil {
 		h.OnToolResult(call, res)
 	}
