@@ -16,6 +16,13 @@ const go = {
     resolveApproval: (id, allow, always) => call("ResolveApproval", id, allow, always),
     models: () => call("Models"),
     defaultModel: () => call("DefaultModel"),
+    usage: () => call("Usage"),
+    search: (q) => call("Search", q),
+    notes: (handle) => call("Notes", handle),
+    addNote: (handle, text) => call("AddNote", handle, text),
+    deleteNote: (handle, id) => call("DeleteNote", handle, id),
+    exportAgents: () => call("ExportAgents"),
+    importAgents: (json) => call("ImportAgents", json),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -559,6 +566,8 @@ async function editAgent(handle) {
     $("af-steps").value = a.maxSteps || "";
     $("af-temp").value = a.temperature ?? "";
     $("af-tools").checked = !!a.useTools;
+    $("af-fallbacks").value = (a.fallbacks || []).join(", ");
+    renderNotes(handle);
     $("af-delete").classList.toggle("hidden", handle === "");
     $("af-error").textContent = "";
     renderPolicies(a.toolPolicy || {});
@@ -608,12 +617,14 @@ $("agent-form").onsubmit = async (e) => {
         temperature: temp === "" ? null : Number(temp),
         useTools: $("af-tools").checked,
         toolPolicy: policy,
+        fallbacks: $("af-fallbacks").value.split(",").map((x) => x.trim()).filter(Boolean),
     };
     $("af-error").textContent = "";
     try {
         const saved = await go.saveAgent(agent, isNew);
         editing = saved.handle;
         renderAgentList();
+        renderNotes(saved.handle);
         $("af-handle").disabled = true;
         $("af-delete").classList.remove("hidden");
         $("af-error").textContent = "Saved.";
@@ -641,3 +652,154 @@ $("af-delete").onclick = async () => {
         $("af-error").textContent = errText(err);
     }
 };
+
+// ---------- agent notes (memory) ----------
+
+async function renderNotes(handle) {
+    $("af-notes-box").classList.toggle("hidden", !handle);
+    if (!handle) return;
+    let notes = [];
+    try {
+        notes = (await go.notes(handle)) || [];
+    } catch (err) {
+        $("af-error").textContent = errText(err);
+    }
+    $("af-notes").innerHTML = notes.length
+        ? notes.map((n) => `<li><span>${esc(n.text)}</span><button type="button" data-id="${esc(n.id)}" title="Forget">✕</button></li>`).join("")
+        : `<li><span class="hint">No notes yet. The agent can save some with its remember tool.</span></li>`;
+    for (const b of $("af-notes").querySelectorAll("button")) {
+        b.onclick = async () => {
+            await go.deleteNote(handle, b.dataset.id).catch((err) => ($("af-error").textContent = errText(err)));
+            renderNotes(handle);
+        };
+    }
+}
+
+$("af-note-add").onclick = async () => {
+    const text = $("af-note-new").value.trim();
+    if (!text || !editing) return;
+    try {
+        await go.addNote(editing, text);
+        $("af-note-new").value = "";
+        renderNotes(editing);
+    } catch (err) {
+        $("af-error").textContent = errText(err);
+    }
+};
+
+// ---------- export / import agents ----------
+
+$("agents-export").onclick = async () => {
+    openJSON("Export agents", await go.exportAgents(), false);
+};
+$("agents-import").onclick = () => openJSON("Import agents (paste JSON)", "", true);
+$("json-close").onclick = () => $("json-modal").classList.add("hidden");
+
+function openJSON(title, text, importing) {
+    $("json-title").textContent = title;
+    $("json-text").value = text;
+    $("json-msg").textContent = "";
+    $("json-apply").classList.toggle("hidden", !importing);
+    $("json-copy").classList.toggle("hidden", importing);
+    $("json-modal").classList.remove("hidden");
+    $("json-text").focus();
+}
+
+$("json-copy").onclick = async () => {
+    $("json-text").select();
+    try {
+        await navigator.clipboard.writeText($("json-text").value);
+        $("json-msg").textContent = "Copied.";
+    } catch {
+        $("json-msg").textContent = "Selected: press ⌘C to copy.";
+    }
+};
+
+$("json-apply").onclick = async () => {
+    try {
+        const n = await go.importAgents($("json-text").value);
+        $("json-msg").textContent = `Imported ${n} agent(s).`;
+    } catch (err) {
+        $("json-msg").textContent = errText(err);
+    }
+};
+
+// ---------- usage ----------
+
+$("usage-btn").onclick = openUsage;
+$("cost").onclick = openUsage;
+$("usage-close").onclick = () => $("usage-modal").classList.add("hidden");
+
+async function openUsage() {
+    $("usage-modal").classList.remove("hidden");
+    const body = $("usage-body");
+    body.textContent = "Loading…";
+    try {
+        const u = await go.usage();
+        const money = (v) => `$${(v || 0).toFixed(4)}`;
+        const card = (label, t) => `<div><small>${label}</small><b>${money(t.costUsd)}</b><small>${t.runs} runs · ${t.tokens} tokens</small></div>`;
+        const table = (title, rows, key) => rows.length
+            ? `<table><tr><th>${title}</th><th class="num">Runs</th><th class="num">Tokens</th><th class="num">Cost</th></tr>` +
+              rows.map((r) => `<tr><td>${esc(key(r))}</td><td class="num">${r.runs}</td><td class="num">${r.tokens}</td><td class="num">${money(r.costUsd)}</td></tr>`).join("") +
+              `</table>`
+            : "";
+        body.innerHTML = `<div class="usage-cards">${card("Today", u.today)}${card("Last 7 days", u.week)}${card("Last 30 days", u.month)}</div>` +
+            table("Agent (30 days)", u.byAgent || [], (r) => `@${r.agent}`) +
+            table("Model (30 days)", u.byModel || [], (r) => r.model) +
+            `<small class="hint">Costs come from OpenRouter's usage data for each reply.</small>`;
+    } catch (err) {
+        body.textContent = errText(err);
+    }
+}
+
+// ---------- search ----------
+
+$("search-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const q = $("search-input").value.trim();
+    if (!q) return;
+    closeThread();
+    state.current = null; // leaving the channel view
+    renderSidebar();
+    $("chat-title").textContent = `Search: ${q}`;
+    $("chat-hint").textContent = "";
+    const list = $("messages");
+    list.innerHTML = "";
+    let hits = [];
+    try {
+        hits = (await go.search(q)) || [];
+    } catch (err) {
+        return showBanner(errText(err));
+    }
+    if (!hits.length) list.innerHTML = `<div class="hint">No messages found.</div>`;
+    const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+    for (const m of hits) {
+        const c = state.channels.find((x) => x.id === m.channelId);
+        const el = messageEl(m, false);
+        el.classList.add("search-hit");
+        el.querySelector(".meta").insertAdjacentHTML("beforeend",
+            `<span class="where">${esc(c ? channelLabel(c) : m.channelId)}${m.threadRootId ? " · thread" : ""}</span>`);
+        highlight(el.querySelector(".body"), words);
+        el.onclick = async () => {
+            await openChannel(m.channelId);
+            if (m.threadRootId) openThread(m.threadRootId);
+        };
+        list.appendChild(el);
+    }
+};
+
+// Wrap matches of any word in <mark>, touching only text (never tags).
+function highlight(root, words) {
+    if (!words.length) return;
+    const re = new RegExp(`(${words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|")})`, "gi");
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    for (const node of nodes) {
+        if (!re.test(node.nodeValue)) continue;
+        re.lastIndex = 0;
+        const span = document.createElement("span");
+        span.innerHTML = esc(node.nodeValue).replace(re, "<mark>$1</mark>");
+        node.replaceWith(span);
+    }
+}

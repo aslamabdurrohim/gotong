@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/app"
 	"github.com/aslamabdurrohim/gotong/core/config"
 	"github.com/aslamabdurrohim/gotong/core/service"
+	"github.com/aslamabdurrohim/gotong/core/store"
 )
 
 // ChatService is bound to the frontend. Its exported methods can be called
@@ -187,3 +189,66 @@ func (c *ChatService) Models() ([]app.ModelOption, error) {
 
 // DefaultModel is pre-filled for new agents.
 func (c *ChatService) DefaultModel() string { return config.DefaultModel() }
+
+// Usage summarises tokens and cost for the Usage view.
+func (c *ChatService) Usage() (service.UsageReport, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.UsageReport{}, err
+	}
+	return s.Usage(time.Now())
+}
+
+// Search finds messages in all channels and threads.
+func (c *ChatService) Search(query string) ([]service.Message, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.Search(query)
+}
+
+// Notes returns an agent's saved notes.
+func (c *ChatService) Notes(handle string) ([]store.Note, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.Notes(handle)
+}
+
+// AddNote saves a note for an agent.
+func (c *ChatService) AddNote(handle, text string) (store.Note, error) {
+	s, err := c.svc()
+	if err != nil {
+		return store.Note{}, err
+	}
+	return s.AddNote(handle, text)
+}
+
+// DeleteNote removes one of an agent's notes.
+func (c *ChatService) DeleteNote(handle, id string) error {
+	s, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return s.DeleteNote(handle, id)
+}
+
+// ExportAgents returns all agents as JSON.
+func (c *ChatService) ExportAgents() (string, error) {
+	s, err := c.svc()
+	if err != nil {
+		return "", err
+	}
+	return s.ExportAgents()
+}
+
+// ImportAgents creates or updates agents from JSON.
+func (c *ChatService) ImportAgents(data string) (int, error) {
+	s, err := c.svc()
+	if err != nil {
+		return 0, err
+	}
+	return s.ImportAgents(data)
+}

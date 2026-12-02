@@ -160,7 +160,7 @@ func TestSend_ThreadContextAndReplies(t *testing.T) {
 
 func TestBuildContext_Roles(t *testing.T) {
 	a := agent.Agent{Handle: "writer", SystemPrompt: "Write well."}
-	msgs := BuildContext(a, []string{"assistant"}, false, []Message{
+	msgs := BuildContext(a, []string{"assistant"}, false, nil, []Message{
 		{AuthorType: "user", Author: "you", Text: "hi"},
 		{AuthorType: "agent", Author: "assistant", Text: "facts"},
 		{AuthorType: "agent", Author: "writer", Text: "my draft"},

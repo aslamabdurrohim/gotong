@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -57,6 +58,42 @@ var migrations = []string{
 		position INTEGER NOT NULL,
 		data     TEXT NOT NULL
 	);`,
+
+	// 3: full-text search over messages (FTS5, kept in sync by triggers)
+	`CREATE VIRTUAL TABLE messages_fts USING fts5(text, content='messages', content_rowid='rowid');
+	CREATE TRIGGER messages_fts_insert AFTER INSERT ON messages BEGIN
+		INSERT INTO messages_fts(rowid, text) VALUES (new.rowid, new.text);
+	END;
+	CREATE TRIGGER messages_fts_delete AFTER DELETE ON messages BEGIN
+		INSERT INTO messages_fts(messages_fts, rowid, text) VALUES ('delete', old.rowid, old.text);
+	END;
+	CREATE TRIGGER messages_fts_update AFTER UPDATE OF text ON messages BEGIN
+		INSERT INTO messages_fts(messages_fts, rowid, text) VALUES ('delete', old.rowid, old.text);
+		INSERT INTO messages_fts(rowid, text) VALUES (new.rowid, new.text);
+	END;
+	INSERT INTO messages_fts(messages_fts) VALUES ('rebuild');`,
+
+	// 4: usage records and agent notes
+	`CREATE TABLE runs (
+		id                TEXT PRIMARY KEY,
+		agent             TEXT NOT NULL,
+		channel_id        TEXT NOT NULL,
+		model             TEXT NOT NULL,
+		status            TEXT NOT NULL,
+		prompt_tokens     INTEGER NOT NULL,
+		completion_tokens INTEGER NOT NULL,
+		cost_usd          REAL NOT NULL,
+		started_at        INTEGER NOT NULL,
+		finished_at       INTEGER NOT NULL
+	);
+	CREATE INDEX runs_started ON runs(started_at);
+	CREATE TABLE notes (
+		id         TEXT PRIMARY KEY,
+		agent      TEXT NOT NULL,
+		text       TEXT NOT NULL,
+		created_at INTEGER NOT NULL
+	);
+	CREATE INDEX notes_agent ON notes(agent, created_at);`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -281,6 +318,124 @@ func (s *DB) SaveAgent(ctx context.Context, a agent.Agent) error {
 
 func (s *DB) DeleteAgent(ctx context.Context, handle string) error {
 	res, err := s.db.ExecContext(ctx, `DELETE FROM agents WHERE handle = ?`, handle)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return store.ErrNotFound
+	}
+	return nil
+}
+
+func (s *DB) AddRun(ctx context.Context, r store.Run) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO runs
+		(id, agent, channel_id, model, status, prompt_tokens, completion_tokens, cost_usd, started_at, finished_at)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		r.ID, r.Agent, r.ChannelID, r.Model, r.Status, r.PromptTokens, r.CompletionTokens, r.CostUSD,
+		ms(r.StartedAt), ms(r.FinishedAt))
+	return err
+}
+
+func (s *DB) UsageSince(ctx context.Context, since time.Time) ([]store.UsageRow, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT agent, model, COUNT(*), SUM(prompt_tokens + completion_tokens), SUM(cost_usd)
+		FROM runs WHERE started_at >= ?
+		GROUP BY agent, model ORDER BY SUM(cost_usd) DESC`, ms(since))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []store.UsageRow{}
+	for rows.Next() {
+		var u store.UsageRow
+		if err := rows.Scan(&u.Agent, &u.Model, &u.Runs, &u.Tokens, &u.CostUSD); err != nil {
+			return nil, err
+		}
+		out = append(out, u)
+	}
+	return out, rows.Err()
+}
+
+// ftsQuery turns user input into a safe FTS5 query: every word becomes a
+// quoted prefix term ("word"*), so all words must match and FTS5 syntax
+// characters in the input cannot cause errors.
+func ftsQuery(q string) string {
+	var terms []string
+	for _, w := range strings.Fields(q) {
+		w = strings.ReplaceAll(w, `"`, `""`)
+		terms = append(terms, `"`+w+`"*`)
+	}
+	return strings.Join(terms, " ")
+}
+
+func (s *DB) Search(ctx context.Context, query string, limit int) ([]store.Message, error) {
+	q := ftsQuery(query)
+	out := []store.Message{}
+	if q == "" {
+		return out, nil
+	}
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT `+prefixed("m", messageCols)+`
+		FROM messages_fts f JOIN messages m ON m.rowid = f.rowid
+		WHERE messages_fts MATCH ?
+		ORDER BY m.created_at DESC LIMIT ?`, q, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
+func prefixed(alias, cols string) string {
+	parts := strings.Split(cols, ",")
+	for i, p := range parts {
+		parts[i] = alias + "." + strings.TrimSpace(p)
+	}
+	return strings.Join(parts, ", ")
+}
+
+func (s *DB) ListNotes(ctx context.Context, agentHandle string) ([]store.Note, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, agent, text, created_at FROM notes WHERE agent = ? ORDER BY created_at, rowid`, agentHandle)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []store.Note{}
+	for rows.Next() {
+		var n store.Note
+		var created int64
+		if err := rows.Scan(&n.ID, &n.Agent, &n.Text, &created); err != nil {
+			return nil, err
+		}
+		n.CreatedAt = fromMS(created)
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+func (s *DB) AddNote(ctx context.Context, n store.Note) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO notes (id, agent, text, created_at) VALUES (?, ?, ?, ?)`,
+		n.ID, n.Agent, n.Text, ms(n.CreatedAt))
+	return err
+}
+
+func (s *DB) DeleteNote(ctx context.Context, agentHandle, id string) error {
+	q, args := `DELETE FROM notes WHERE id = ?`, []any{id}
+	if agentHandle != "" {
+		q, args = q+` AND agent = ?`, append(args, agentHandle)
+	}
+	res, err := s.db.ExecContext(ctx, q, args...)
 	if err != nil {
 		return err
 	}

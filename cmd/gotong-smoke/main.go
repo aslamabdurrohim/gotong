@@ -290,7 +290,59 @@ func main() {
 		return nil
 	}())
 
-	// 6. Restart: chats and agents are still there.
+	// 6. Memory: an agent saves a note with its remember tool.
+	check("memory (agent saves a note with remember)", func() error {
+		_, err := svc.SaveAgent(agent.Agent{Handle: "keeper", Model: config.DefaultModel(), UseTools: true,
+			SystemPrompt: "When the user asks you to remember something, call the remember tool with it, then confirm briefly."}, true)
+		if err != nil {
+			return err
+		}
+		m := rec.mark()
+		if _, err := svc.Send(mainCh, "", "@keeper please remember that my favourite colour is teal"); err != nil {
+			return err
+		}
+		evs, err := rec.waitRunEnds(m, 1)
+		if err != nil {
+			return err
+		}
+		if err := failedRuns(evs); err != nil {
+			return err
+		}
+		notes, err := svc.Notes("keeper")
+		if err != nil || len(notes) == 0 || !strings.Contains(strings.ToLower(notes[0].Text), "teal") {
+			return fmt.Errorf("notes = %+v (%v)", notes, err)
+		}
+		return nil
+	}())
+
+	// 7. Usage is recorded with real costs.
+	check("usage (runs and cost recorded)", func() error {
+		u, err := svc.Usage(time.Now())
+		if err != nil {
+			return err
+		}
+		if u.Today.Runs < 6 || u.Today.CostUSD <= 0 || len(u.ByAgent) < 3 {
+			return fmt.Errorf("usage today = %+v, agents = %d", u.Today, len(u.ByAgent))
+		}
+		fmt.Printf("      (smoke cost so far: $%.4f over %d runs)\n", u.Today.CostUSD, u.Today.Runs)
+		return nil
+	}())
+
+	// 8. Search finds earlier messages.
+	check("search (finds the Jakarta question)", func() error {
+		hits, err := svc.Search("jakar")
+		if err != nil {
+			return err
+		}
+		for _, h := range hits {
+			if h.AuthorType == "user" && strings.Contains(h.Text, "Jakarta") {
+				return nil
+			}
+		}
+		return fmt.Errorf("%d hits, none is the question", len(hits))
+	}())
+
+	// 9. Restart: chats and agents are still there.
 	a.Close()
 	check("restart keeps chats and agents", func() error {
 		a2, err := app.Start(context.Background(), newRecorder())

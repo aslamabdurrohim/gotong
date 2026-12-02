@@ -3,6 +3,7 @@ package sqlitestore
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"testing"
 	"time"
@@ -157,5 +158,48 @@ func TestAgents(t *testing.T) {
 	as, _ = db.ListAgents(ctx)
 	if len(as) != 1 || as[0].Handle != "a" {
 		t.Errorf("after reopen = %+v", as)
+	}
+}
+
+func TestSearchUsageNotes(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "x.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	now := time.Now()
+	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: now})
+	for i, text := range []string{"Budget for the Jakarta office", "lunch plans", `weird "quotes" AND (stuff)`} {
+		db.AddMessage(ctx, store.Message{ID: fmt.Sprint("m", i), ChannelID: "c", AuthorType: "user", Author: "you",
+			Text: text, Status: "done", CreatedAt: now.Add(time.Duration(i) * time.Second)})
+	}
+	hits, err := db.Search(ctx, "jak budg", 10) // prefix match, all words
+	if err != nil || len(hits) != 1 || hits[0].ID != "m0" {
+		t.Fatalf("search = %+v, %v", hits, err)
+	}
+	if hits, err := db.Search(ctx, `"quotes" AND (`, 10); err != nil || len(hits) != 1 {
+		t.Errorf("special characters: %+v, %v", hits, err)
+	}
+	if hits, _ := db.Search(ctx, "   ", 10); hits == nil || len(hits) != 0 {
+		t.Errorf("empty query = %#v", hits)
+	}
+
+	db.AddRun(ctx, store.Run{ID: "r1", Agent: "a", Model: "m", PromptTokens: 10, CompletionTokens: 5, CostUSD: 0.01, StartedAt: now, FinishedAt: now})
+	db.AddRun(ctx, store.Run{ID: "r2", Agent: "a", Model: "m", PromptTokens: 1, CompletionTokens: 1, CostUSD: 0.02, StartedAt: now, FinishedAt: now})
+	db.AddRun(ctx, store.Run{ID: "r3", Agent: "b", Model: "m", CostUSD: 1, StartedAt: now.Add(-48 * time.Hour), FinishedAt: now})
+	u, err := db.UsageSince(ctx, now.Add(-time.Hour))
+	if err != nil || len(u) != 1 || u[0].Runs != 2 || u[0].Tokens != 17 || u[0].CostUSD < 0.0299 {
+		t.Fatalf("usage = %+v, %v", u, err)
+	}
+
+	db.AddNote(ctx, store.Note{ID: "n1", Agent: "a", Text: "likes tea", CreatedAt: now})
+	db.AddNote(ctx, store.Note{ID: "n2", Agent: "b", Text: "x", CreatedAt: now})
+	if err := db.DeleteNote(ctx, "a", "n2"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("deleting another agent's note: %v", err)
+	}
+	ns, _ := db.ListNotes(ctx, "a")
+	if len(ns) != 1 || ns[0].Text != "likes tea" {
+		t.Errorf("notes = %+v", ns)
 	}
 }

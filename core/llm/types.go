@@ -52,7 +52,10 @@ type ToolFunction struct {
 
 // Request is a chat completion request. Stream is always forced on by StreamChat.
 type Request struct {
-	Model       string    `json:"model"`
+	Model string `json:"model"`
+	// Models lists fallbacks: OpenRouter tries them in order when the
+	// first one is down, rate-limited or refuses the request.
+	Models      []string  `json:"models,omitempty"`
 	Messages    []Message `json:"messages"`
 	Tools       []Tool    `json:"tools,omitempty"`
 	Temperature *float64  `json:"temperature,omitempty"`
