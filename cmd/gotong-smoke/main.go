@@ -479,6 +479,23 @@ func main() {
 		return fmt.Errorf("@asker or its tool policy was not saved")
 	}())
 
+	check("restart keeps routines and knowledge files", func() error {
+		a3, err := app.Start(context.Background(), newRecorder())
+		if err != nil {
+			return err
+		}
+		defer a3.Close()
+		rs, err := a3.Service.Routines()
+		if err != nil || len(rs) != 1 {
+			return fmt.Errorf("%d routines (%v)", len(rs), err)
+		}
+		docs, err := a3.Service.Documents("librarian")
+		if err != nil || len(docs) != 1 {
+			return fmt.Errorf("%d documents (%v)", len(docs), err)
+		}
+		return nil
+	}())
+
 	if failures > 0 {
 		fmt.Printf("\nSMOKE: %d FAILED\n", failures)
 		os.Exit(1)
