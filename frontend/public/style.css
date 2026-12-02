@@ -51,7 +51,7 @@ html, body { margin: 0; height: 100%; }
 
 /* ---- chat ---- */
 .chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.chat-header { padding: 12px 20px; border-bottom: 1px solid var(--line); font-weight: 600; display: flex; justify-content: space-between; --wails-draggable: drag; }
+.chat-header { padding: 12px 20px; background: var(--bg); border-bottom: 1px solid var(--line); font-weight: 600; display: flex; justify-content: space-between; --wails-draggable: drag; }
 .cost { font-weight: 400; color: var(--muted); font-size: 12px; }
 .banner { margin: 12px 20px 0; padding: 10px; border-radius: 6px; background: #3b1d1d; color: var(--err); }
 .messages { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
@@ -227,7 +227,10 @@ body.web .chat-header { --wails-draggable: no-drag; }
     /* Pin the app to the screen edges instead of 100dvh: in iOS home-screen
        apps the viewport height can leave out the status bar, which left an
        empty strip under the composer. */
-    .app, .app.with-thread { grid-template-columns: 1fr; position: fixed; inset: 0; height: auto; }
+    /* The solid background matters on iOS 26+: Safari picks the top bar's look
+       from a fixed element at the top. A transparent one gets a blur over the
+       header; a solid one gets a plain bar in that colour. */
+    .app, .app.with-thread { grid-template-columns: 1fr; position: fixed; inset: 0; height: auto; background: var(--bg); }
     .nav-btn { display: inline-block; font-size: 18px; margin-right: 8px; padding: 2px 8px; }
     .chat-header { padding: 10px 12px; padding-top: calc(10px + env(safe-area-inset-top)); align-items: center; }
     .sidebar {
