@@ -303,3 +303,6 @@ body.logged-out .composer, body.logged-out .nav-btn { display: none; }
 .agent-form .actions label.file-btn { flex-direction: row; flex: 0 0 auto; padding: 8px 18px; border-radius: 8px; font-weight: 600;
     font-size: 13px; background: #26262c; color: var(--text); }
 .agent-form .actions label.file-btn:hover, .agent-form .actions button.secondary-btn:hover { background: #303038; }
+
+/* Example text in empty fields must not look like a real value. */
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
