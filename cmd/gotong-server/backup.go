@@ -15,7 +15,10 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/store/sqlitestore"
 )
 
-const backupPrefix = "gotong-"
+const (
+	backupPrefix = "gotong-"
+	backupStamp  = "20060102-150405.000" // sorts by time; ms avoids clashes
+)
 
 // backupNow writes a dated copy of the database into dir/backups and keeps
 // the newest keep copies (0 = keep all).
@@ -26,7 +29,7 @@ func backupNow(dataDir, backupDir string, keep int) (string, error) {
 	if err := os.MkdirAll(backupDir, 0o700); err != nil {
 		return "", err
 	}
-	dst := filepath.Join(backupDir, backupPrefix+time.Now().Format("20060102-150405")+".db")
+	dst := filepath.Join(backupDir, backupPrefix+time.Now().Format(backupStamp)+".db")
 	if err := sqlitestore.CopyFile(config.DBPath(dataDir), dst); err != nil {
 		return "", err
 	}
@@ -64,7 +67,7 @@ func lastBackup(dir string) time.Time {
 		return time.Time{}
 	}
 	n := strings.TrimSuffix(strings.TrimPrefix(names[len(names)-1], backupPrefix), ".db")
-	t, _ := time.ParseInLocation("20060102-150405", n, time.Local)
+	t, _ := time.ParseInLocation(backupStamp, n, time.Local)
 	return t
 }
 
