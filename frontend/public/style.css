@@ -247,10 +247,14 @@ body.web .chat-header { --wails-draggable: no-drag; }
         position: fixed; inset: 0; z-index: 20; border-left: 0;
         padding-top: env(safe-area-inset-top);
     }
-    .modal { place-items: stretch; }
+    /* minmax(0, 1fr): a full-screen dialog is exactly the screen's height, so
+       its body scrolls instead of growing past the bottom. */
+    .modal { place-items: stretch; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
     .modal-box, .small-box { width: 100%; height: 100%; max-height: none; border-radius: 0; border: 0;
         padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
-    .modal-body { display: flex; flex-direction: column; overflow-y: auto; }
+    .modal-box, .small-box { min-height: 0; }
+    .modal-body { display: flex; flex-direction: column; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+    .modal-box > .json-body, .modal-box > .usage-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
     .agent-side { width: auto !important; flex: none; max-height: 34vh; border-right: 0; border-bottom: 1px solid var(--line); }
     .agent-side .agent-list { flex: 1 1 auto; min-height: 88px; overflow-y: auto; }
     .key-setup { margin: 24px 12px; }
