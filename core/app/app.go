@@ -22,6 +22,7 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/service"
 	"github.com/aslamabdurrohim/gotong/core/store/sqlitestore"
 	"github.com/aslamabdurrohim/gotong/core/tools"
+	"github.com/aslamabdurrohim/gotong/core/webhook"
 )
 
 // Info describes what was started, for display in the UI.
@@ -43,6 +44,11 @@ type App struct {
 	modelsMu sync.Mutex
 	models   []ModelOption
 	modelsAt time.Time
+
+	settings config.Settings
+	hook     webhook.Server
+	hookErr  string
+	stop     context.CancelFunc // stops the routine scheduler
 }
 
 // ModelOption is one entry in the model picker.
@@ -126,6 +132,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	var svc *service.Service // set below; the memory tools run only after that
 	builtin := tools.Builtins()
 	addMemoryTools(builtin, func() *service.Service { return svc })
+	addKnowledgeTool(builtin, func() *service.Service { return svc })
 	host.Add("builtin", builtin)
 	pool := mcphost.Start(ctx, mcpCfg, 20*time.Second)
 	pool.AddTo(host)
@@ -154,7 +161,16 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 		db.Close()
 		return nil, err
 	}
-	return &App{Service: svc, LLM: client, Info: info, pool: pool, db: db}, nil
+	settings, err := config.LoadSettings(dir)
+	if err != nil {
+		info.MCPErrors["(settings)"] = err.Error()
+	}
+	a := &App{Service: svc, LLM: client, Info: info, pool: pool, db: db, settings: settings}
+	schedCtx, stop := context.WithCancel(context.Background())
+	a.stop = stop
+	svc.StartScheduler(schedCtx, 30*time.Second)
+	_ = a.applyWebhook() // an error is shown in Settings, not fatal
+	return a, nil
 }
 
 // Close stops MCP servers and closes the database.
@@ -162,6 +178,10 @@ func (a *App) Close() {
 	if a == nil {
 		return
 	}
+	if a.stop != nil {
+		a.stop()
+	}
+	a.hook.Stop()
 	if a.pool != nil {
 		a.pool.Close()
 	}

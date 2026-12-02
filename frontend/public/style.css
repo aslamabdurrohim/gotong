@@ -185,3 +185,15 @@ button.small:hover { background: #33333b; }
 .usage-body table { width: 100%; border-collapse: collapse; font-size: 12px; margin-bottom: 14px; }
 .usage-body th, .usage-body td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); }
 .usage-body td.num, .usage-body th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* ---- Phase 3: routines, settings, knowledge ---- */
+.brand span { display: flex; gap: 2px; }
+.agent-form .actions button.secondary-btn { background: #26262c; color: var(--text); }
+.modal-head small { flex: 1; margin: 0 12px; }
+.wh-info { font-size: 12px; display: flex; flex-direction: column; gap: 6px; }
+.wh-info code, .wh-info pre { user-select: text; -webkit-user-select: text; }
+.wh-info pre { white-space: pre-wrap; word-break: break-all; }
+.msg.routine .meta b, .msg.webhook .meta b { color: #e5b85c; }
+.json-body label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.json-body label.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 13px; }
+.json-body input[type=number] { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; width: 120px; }
