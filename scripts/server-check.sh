@@ -51,7 +51,13 @@ code() { curl -s -o "$TMP/body" -w '%{http_code}' "$@"; }
 curl -s -N -m 2 -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/events | grep -q "server:hello" && ok "events stream" || bad "events stream"
 [ "$(code -X OPTIONS http://127.0.0.1:18787/v1/rpc/Status)" = 204 ] && ok "CORS preflight" || bad "CORS preflight"
 "$BIN" token revoke mac >/dev/null && [ "$(code -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/rpc/Status)" = 401 ] && ok "revoke → 401 at once" || bad "revoke"
+sleep 1; ls "$GOTONG_HOME/backups"/gotong-*.db >/dev/null 2>&1 && ok "daily backup made at start" || bad "daily backup at start"
 kill -TERM $PID; wait $PID 2>/dev/null; grep -q "stopped" "$TMP/serve.log" && ok "clean stop on SIGTERM" || bad "clean stop"
 PID=""
+
+"$BIN" backup -keep 2 >/dev/null && "$BIN" backup -keep 2 >/dev/null && "$BIN" backup -keep 2 >/dev/null
+[ "$(ls "$GOTONG_HOME/backups"/gotong-*.db | wc -l | tr -d ' ')" = 2 ] && ok "backup command keeps the newest 2" || bad "backup keep"
+unset GOTONG_HOME
+"$BIN" -data "$TMP/home" info | grep -q "devices:     1" && ok "-data flag" || bad "-data flag"
 
 [ $FAIL = 0 ] && echo "SERVER CHECK: ALL PASSED" || { echo "SERVER CHECK: FAILED"; exit 1; }
