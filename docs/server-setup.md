@@ -126,6 +126,9 @@ app, made for small screens.
 4. On the phone, open that `https://…ts.net` address (or `http://<tailscale ip>:8787`
    to just try it), paste the token and press **Connect**.
 5. iPhone: Share → **Add to Home Screen**. Android (Chrome): ⋮ → **Install app**.
+   iPhone apps added before Gotong's December 2026 update keep the old
+   status-bar setting (blurry header, empty strip at the bottom): delete the
+   icon and add it to the Home Screen again, then paste the token.
 
 Settings → **Log out** removes the token from that phone. A lost phone:
 `gotong-server token revoke phone`. Push notifications are not there yet.
