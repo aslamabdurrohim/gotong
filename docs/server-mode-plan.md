@@ -1,6 +1,10 @@
 # Phase 4 plan: server mode
 
-Status: **draft for discussion**. Nothing here is built yet.
+Status: **built in Phase 4** (PRs #7 Phase 4a, #8 Phase 4b, Phase 4c). Setup guide: [server-setup.md](server-setup.md).
+Changes from the draft: live events use Server-Sent Events instead of WebSocket (plain HTTP, no extra
+library), and in the desktop app the requests go through Go instead of the web page (no web-view
+network limits, and the token stays out of the page). Aslam's answers: any host (VPS, mini PC or
+desktop PC), Tailscale only, single user, move the existing chats.
 
 ## Goal
 
@@ -134,7 +138,7 @@ paying for a server.
 - Running agents on the phone itself.
 - The mobile app (the next phase, using this API).
 
-## Open questions for Aslam
+## Open questions for Aslam (answered Dec 2)
 
 1. Where will it run? A VPS (which provider/region), or a home mini PC?
 2. Tailscale OK, or do you need access from devices without Tailscale (for
