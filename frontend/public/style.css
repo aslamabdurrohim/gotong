@@ -243,5 +243,8 @@ body.web .chat-header { --wails-draggable: no-drag; }
     .key-setup { margin: 24px 12px; }
     .key-setup form { flex-direction: column; }
     .key-setup button { padding: 12px; }
-    .cost { display: none; }
+    .cost, #chat-hint { display: none; }
+    .modal { z-index: 40; } /* above the slide-out menu */
+    #conn-error { z-index: 60; }
 }
+body.logged-out .composer, body.logged-out .nav-btn { display: none; }

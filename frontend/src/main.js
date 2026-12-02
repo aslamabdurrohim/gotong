@@ -117,6 +117,7 @@ async function initRemote() {
 // showLogin asks a phone or browser for its device token.
 function showLogin(message = "") {
     $("login").classList.remove("hidden");
+    document.body.classList.add("logged-out");
     $("login-error").textContent = message;
     $("login-token").focus();
     $("login-form").onsubmit = async (e) => {
@@ -129,8 +130,9 @@ function showLogin(message = "") {
             webToken.set(tok);
             location.reload();
         } catch (err) {
-            $("login-error").textContent = /refused|401/.test(errText(err))
-                ? "The server did not accept this token." : errText(err);
+            $("login-error").textContent = /refused|401|wrong device token/.test(errText(err))
+                ? "The server did not accept this token. Check it, or make a new one with: gotong-server token add phone"
+                : errText(err);
         }
     };
 }
@@ -1167,5 +1169,5 @@ const closeNav = () => document.body.classList.remove("nav-open");
 $("nav-btn").onclick = () => document.body.classList.toggle("nav-open");
 $("nav-scrim").onclick = closeNav;
 document.querySelector(".sidebar").addEventListener("click", (e) => {
-    if (e.target.closest("li, .nav a")) closeNav();
+    if (e.target.closest("li, .nav a, .brand button, h2 button")) closeNav();
 });
