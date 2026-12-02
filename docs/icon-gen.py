@@ -1,9 +1,12 @@
 # Generates the Gotong app icon: five robot arms in a loop, each hand
 # gripping the next arm ("gotong royong": many hands working together).
-# Usage: python3 docs/icon-gen.py [sides] [radius] [arm-reach] [scale]
+# Usage: python3 docs/icon-gen.py [sides] [radius] [arm-reach] [scale] [phone-scale]
 #   → appicon.svg (full icon) and hands.svg (transparent layer for
 #     build/appicon.icon). Render the PNG with:
 #   rsvg-convert -w 1024 -h 1024 appicon.svg -o build/appicon.png
+#   → phone-icon.svg: full-bleed square for the phone web app (the phone
+#     rounds the corners itself), with bigger hands. Render it with
+#     scripts/phone-icons.sh into frontend/public.
 import math, sys
 C=512
 N=int(sys.argv[1]) if len(sys.argv)>1 else 5
@@ -42,9 +45,14 @@ def art():
     return ("".join(f'<g transform="rotate({a} {C} {C})">{unit()}</g>' for a in angs)+
             "".join(f'<g transform="rotate({a} {C} {C})">{hand()}</g>' for a in angs))
 
-def svg(with_bg, scale):
+def svg(with_bg, scale, full=False):
     bg=""
-    if with_bg:
+    if full:
+        bg=('<defs><radialGradient id="g" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#2c2c36"/>'
+            '<stop offset="1" stop-color="#111113"/></radialGradient></defs>'
+            '<rect width="1024" height="1024" fill="url(#g)"/>')
+        with_bg=False
+    elif with_bg:
         bg=('<defs><radialGradient id="g" cx="50%" cy="35%" r="75%"><stop offset="0" stop-color="#2c2c36"/>'
             '<stop offset="1" stop-color="#111113"/></radialGradient>'
             '<clipPath id="clip"><rect x="100" y="100" width="824" height="824" rx="185"/></clipPath></defs>'
@@ -56,3 +64,6 @@ def svg(with_bg, scale):
 sc=float(sys.argv[4]) if len(sys.argv)>4 else 0.88
 open("appicon.svg","w").write(svg(True,sc))
 open("hands.svg","w").write(svg(False,sc))
+# The art's centre sits ~18 px right of the canvas centre; shift it back.
+phone=float(sys.argv[5]) if len(sys.argv)>5 else 1.22
+open("phone-icon.svg","w").write(svg(False,phone,True).replace('<g transform="translate(512 512)','<g transform="translate(494 517)',1))
