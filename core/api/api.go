@@ -1,0 +1,239 @@
+// Package api is gotong-server's HTTP interface:
+//
+//	POST /v1/rpc/<Method>   JSON array of arguments → {"result": ...} or {"error": "..."}
+//	GET  /v1/events         Server-Sent Events: the same events the desktop UI gets
+//	POST /v1/message        the webhook (see package webhook)
+//	GET  /healthz           no auth; {"ok": true, ...}
+//
+// Every /v1 request needs "Authorization: Bearer <device token>".
+// The RPC methods are the exported methods of the backend (the same ones the
+// desktop window calls), minus the ones in Hidden.
+package api
+
+import (
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"reflect"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/hub"
+	"github.com/aslamabdurrohim/gotong/core/service"
+	"github.com/aslamabdurrohim/gotong/core/webhook"
+)
+
+// Hidden methods of the backend are not callable over the network:
+// lifecycle and plumbing, plus desktop-only settings (the key is set with
+// "gotong-server set-key", and the server serves the webhook itself).
+var Hidden = map[string]bool{
+	"Start": true, "Close": true, "Svc": true, "App": true,
+	"SetAPIKey": true, "Webhook": true, "SetWebhook": true, "RegenerateWebhookToken": true,
+}
+
+// MaxRPCBody limits an RPC request (knowledge files are sent through RPC).
+const MaxRPCBody = 8 << 20
+
+// Target is what the server exposes; normally *backend.Backend.
+type Target interface {
+	Svc() (*service.Service, error)
+}
+
+// Server serves the API. Set the fields, then use Handler.
+type Server struct {
+	Target  Target
+	Hub     *hub.Hub
+	Tokens  *Tokens
+	Version string
+	Ping    time.Duration // keep-alive for /v1/events; default 25s
+	Log     func(format string, args ...any)
+}
+
+var errorType = reflect.TypeOf((*error)(nil)).Elem()
+
+// Methods lists the RPC method names.
+func (s *Server) Methods() []string {
+	t := reflect.TypeOf(s.Target)
+	var out []string
+	for i := 0; i < t.NumMethod(); i++ {
+		if name := t.Method(i).Name; s.allowed(name) {
+			out = append(out, name)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func (s *Server) allowed(name string) bool {
+	return name != "" && !Hidden[name]
+}
+
+func (s *Server) logf(format string, args ...any) {
+	if s.Log != nil {
+		s.Log(format, args...)
+	}
+}
+
+// Handler returns the HTTP handler.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		_, err := s.Target.Svc()
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ready": err == nil, "version": s.Version})
+	})
+	mux.HandleFunc("/v1/rpc/", s.auth(s.rpc))
+	mux.HandleFunc("/v1/events", s.auth(s.events))
+	mux.HandleFunc("/v1/message", s.auth(func(w http.ResponseWriter, r *http.Request, _ string) {
+		svc, err := s.Target.Svc()
+		if err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
+			return
+		}
+		webhook.MessageHandler(svc)(w, r)
+	}))
+	return cors(mux)
+}
+
+// cors lets the desktop app's web view and a browser call the API. Auth is a
+// header token (no cookies), so allowing any origin does not open CSRF.
+func cors(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("Access-Control-Allow-Origin", "*")
+		h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+		h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+		if r.Method == http.MethodOptions {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func bearer(r *http.Request) string {
+	h := r.Header.Get("Authorization")
+	if !strings.HasPrefix(h, "Bearer ") {
+		return ""
+	}
+	return strings.TrimSpace(strings.TrimPrefix(h, "Bearer "))
+}
+
+func (s *Server) auth(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		device, ok := s.Tokens.Check(bearer(r))
+		if !ok {
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "missing or wrong device token (Authorization: Bearer <token>)"})
+			return
+		}
+		next(w, r, device)
+	}
+}
+
+func (s *Server) rpc(w http.ResponseWriter, r *http.Request, device string) {
+	if r.Method != http.MethodPost {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use POST"})
+		return
+	}
+	name := strings.TrimPrefix(r.URL.Path, "/v1/rpc/")
+	m := reflect.ValueOf(s.Target).MethodByName(name)
+	if !s.allowed(name) || !m.IsValid() {
+		writeJSON(w, http.StatusNotFound, map[string]string{"error": fmt.Sprintf("no method %q", name)})
+		return
+	}
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxRPCBody))
+	if err != nil {
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": err.Error()})
+		return
+	}
+	var raw []json.RawMessage
+	if len(strings.TrimSpace(string(body))) > 0 {
+		if err := json.Unmarshal(body, &raw); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body must be a JSON array of arguments: " + err.Error()})
+			return
+		}
+	}
+	mt := m.Type()
+	if len(raw) != mt.NumIn() {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": fmt.Sprintf("%s takes %d argument(s), got %d", name, mt.NumIn(), len(raw))})
+		return
+	}
+	args := make([]reflect.Value, len(raw))
+	for i, a := range raw {
+		v := reflect.New(mt.In(i))
+		if err := json.Unmarshal(a, v.Interface()); err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": fmt.Sprintf("argument %d: %v", i+1, err)})
+			return
+		}
+		args[i] = v.Elem()
+	}
+	var result any
+	for _, out := range m.Call(args) {
+		if out.Type() == errorType {
+			if !out.IsNil() {
+				writeJSON(w, http.StatusBadRequest, map[string]string{"error": out.Interface().(error).Error()})
+				return
+			}
+			continue
+		}
+		result = out.Interface()
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"result": result})
+}
+
+func (s *Server) events(w http.ResponseWriter, r *http.Request, device string) {
+	fl, ok := w.(http.Flusher)
+	if !ok {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "streaming not supported"})
+		return
+	}
+	ch, cancel := s.Hub.Subscribe()
+	defer cancel()
+	h := w.Header()
+	h.Set("Content-Type", "text/event-stream")
+	h.Set("Cache-Control", "no-cache")
+	h.Set("X-Accel-Buffering", "no")
+	w.WriteHeader(http.StatusOK)
+	hello, _ := json.Marshal(map[string]string{"device": device, "version": s.Version})
+	fmt.Fprintf(w, "event: server:hello\ndata: %s\n\n", hello)
+	fl.Flush()
+	s.logf("events: %s connected (%d listening)", device, s.Hub.Count())
+	defer s.logf("events: %s disconnected", device)
+
+	ping := s.Ping
+	if ping <= 0 {
+		ping = 25 * time.Second
+	}
+	tick := time.NewTicker(ping)
+	defer tick.Stop()
+	token := bearer(r)
+	for {
+		select {
+		case <-r.Context().Done():
+			return
+		case <-tick.C:
+			if _, ok := s.Tokens.Check(token); !ok {
+				return // revoked
+			}
+			fmt.Fprint(w, ": ping\n\n")
+			fl.Flush()
+		case ev, ok := <-ch:
+			if !ok {
+				return // too slow; the client reconnects and reloads
+			}
+			data, err := json.Marshal(ev.Data)
+			if err != nil {
+				continue
+			}
+			fmt.Fprintf(w, "id: %d\nevent: %s\ndata: %s\n\n", ev.ID, ev.Name, data)
+			fl.Flush()
+		}
+	}
+}
+
+func writeJSON(w http.ResponseWriter, code int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(code)
+	json.NewEncoder(w).Encode(v)
+}

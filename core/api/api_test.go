@@ -1,0 +1,175 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http/httptest"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/agent"
+	"github.com/aslamabdurrohim/gotong/core/hub"
+	"github.com/aslamabdurrohim/gotong/core/llm"
+	"github.com/aslamabdurrohim/gotong/core/service"
+	"github.com/aslamabdurrohim/gotong/core/store"
+)
+
+type okLLM struct{}
+
+func (okLLM) StreamChat(context.Context, llm.Request, func(llm.Delta)) (*llm.Result, error) {
+	return &llm.Result{Content: "hello back"}, nil
+}
+
+// target mimics backend.Backend's shape.
+type target struct{ s *service.Service }
+
+func (t *target) Svc() (*service.Service, error) { return t.s, nil }
+func (t *target) Send(ch, thread, text string) (service.SendResult, error) {
+	return t.s.Send(ch, thread, text)
+}
+func (t *target) History(ch string) ([]service.Message, error) { return t.s.History(ch) }
+func (t *target) Boom() error                                  { return errors.New("boom") }
+func (t *target) SetAPIKey(string) error                       { return nil } // hidden
+func (t *target) Close()                                       {}             // hidden
+
+func setup(t *testing.T) (*Client, *Tokens, *httptest.Server) {
+	t.Helper()
+	h := &hub.Hub{}
+	svc, err := service.New(&agent.Runner{LLM: okLLM{}}, store.NewMem(),
+		[]agent.Agent{{Handle: "assistant", Model: "m"}}, "assistant", h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tok := &Tokens{Path: filepath.Join(t.TempDir(), "devices.json")}
+	token, err := tok.Add("laptop")
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := &Server{Target: &target{svc}, Hub: h, Tokens: tok, Version: "test", Ping: 50 * time.Millisecond}
+	ts := httptest.NewServer(srv.Handler())
+	t.Cleanup(ts.Close)
+	return &Client{URL: ts.URL, Token: token}, tok, ts
+}
+
+func code(err error) int {
+	var se *StatusError
+	if errors.As(err, &se) {
+		return se.Code
+	}
+	return 0
+}
+
+func TestRPCAndEvents(t *testing.T) {
+	c, _, ts := setup(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	if ready, v, err := (&Client{URL: ts.URL}).Health(ctx); err != nil || !ready || v != "test" {
+		t.Fatalf("health: %v %q %v", ready, v, err)
+	}
+	bad := &Client{URL: ts.URL, Token: "nope"}
+	if err := bad.Call(ctx, "History", nil, service.MainChannelID); code(err) != 401 {
+		t.Fatalf("bad token: %v", err)
+	}
+	if _, err := bad.Events(ctx); code(err) != 401 {
+		t.Fatalf("bad token events: %v", err)
+	}
+	for _, m := range []string{"SetAPIKey", "Close", "Svc", "nope"} {
+		if err := c.Call(ctx, m, nil, "x"); code(err) != 404 {
+			t.Errorf("%s: %v", m, err)
+		}
+	}
+	if err := c.Call(ctx, "Send", nil, "only one"); code(err) != 400 {
+		t.Errorf("arg count: %v", err)
+	}
+	if err := c.Call(ctx, "Boom", nil); code(err) != 400 || err.(*StatusError).Message != "boom" {
+		t.Errorf("error result: %v", err)
+	}
+
+	evs, err := c.Events(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if hello := <-evs; hello.Name != "server:hello" {
+		t.Fatalf("first event %q", hello.Name)
+	}
+	var res service.SendResult
+	if err := c.Call(ctx, "Send", &res, service.MainChannelID, "", "hi"); err != nil {
+		t.Fatal(err)
+	}
+	if res.Message.Text != "hi" || len(res.Agents) != 1 {
+		t.Fatalf("send result %+v", res)
+	}
+	for ev := range evs {
+		if ev.Name == service.EvRunEnd {
+			var end service.RunEnd
+			if err := json.Unmarshal(ev.Data, &end); err != nil || end.Message == nil || end.Message.Text != "hello back" {
+				t.Fatalf("run end %s (%v)", ev.Data, err)
+			}
+			break
+		}
+	}
+	var hist []service.Message
+	if err := c.Call(ctx, "History", &hist, service.MainChannelID); err != nil || len(hist) != 2 {
+		t.Fatalf("history %d (%v)", len(hist), err)
+	}
+}
+
+func TestRevokeClosesStream(t *testing.T) {
+	c, tok, _ := setup(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	evs, err := c.Events(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-evs // hello
+	if err := tok.Revoke("laptop"); err != nil {
+		t.Fatal(err)
+	}
+	for range evs {
+	}
+	if ctx.Err() != nil {
+		t.Fatal("stream was not closed after revoke")
+	}
+	if err := c.Call(ctx, "History", nil, service.MainChannelID); code(err) != 401 {
+		t.Fatalf("revoked token still works: %v", err)
+	}
+}
+
+func TestTokens(t *testing.T) {
+	tok := &Tokens{Path: filepath.Join(t.TempDir(), "devices.json")}
+	a, err := tok.Add("mac")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tok.Add("mac"); err == nil {
+		t.Fatal("duplicate name")
+	}
+	if _, err := tok.Add("two words"); err == nil {
+		t.Fatal("bad name")
+	}
+	b, _ := tok.Add("phone")
+	if n, ok := tok.Check(a); !ok || n != "mac" {
+		t.Fatal("check mac")
+	}
+	if n, ok := tok.Check(b); !ok || n != "phone" {
+		t.Fatal("check phone")
+	}
+	ds, _ := tok.List()
+	if len(ds) != 2 || ds[0].Name != "mac" || ds[0].Hash == a {
+		t.Fatalf("list %+v", ds)
+	}
+	if err := tok.Revoke("ghost"); !errors.Is(err, ErrNoDevice) {
+		t.Fatal("revoke unknown")
+	}
+	tok.Revoke("mac")
+	if _, ok := tok.Check(a); ok {
+		t.Fatal("revoked")
+	}
+	if _, ok := tok.Check(""); ok {
+		t.Fatal("empty token")
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"strings"
 	"time"
 
@@ -586,4 +587,28 @@ func (s *DB) SearchDocuments(ctx context.Context, agentHandle, query string, lim
 		out = append(out, h)
 	}
 	return out, rows.Err()
+}
+
+// BackupTo writes a consistent copy of the open database to dst, which must
+// not exist yet. Safe while the app is running (VACUUM INTO).
+func (s *DB) BackupTo(dst string) error {
+	_, err := s.db.Exec("VACUUM INTO ?", dst)
+	return err
+}
+
+// CopyFile writes a consistent copy of the database file src to dst, which
+// must not exist yet. It also picks up changes still in src's WAL file.
+func CopyFile(src, dst string) error {
+	if _, err := os.Stat(src); err != nil {
+		return err
+	}
+	q := url.Values{}
+	q.Add("_pragma", "busy_timeout(5000)")
+	db, err := sql.Open("sqlite", "file:"+src+"?"+q.Encode())
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	_, err = db.Exec("VACUUM INTO ?", dst)
+	return err
 }

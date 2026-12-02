@@ -59,6 +59,7 @@ func NewToken() (string, error) {
 
 // Handler serves the webhook API for svc, accepting only the given token.
 func Handler(svc *service.Service, token string) http.Handler {
+	msg := MessageHandler(svc)
 	mux := http.NewServeMux()
 	mux.HandleFunc("/v1/message", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -68,6 +69,19 @@ func Handler(svc *service.Service, token string) http.Handler {
 		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if token == "" || subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
 			jsonError(w, http.StatusUnauthorized, "missing or wrong token (Authorization: Bearer <token>)")
+			return
+		}
+		msg(w, r)
+	})
+	return mux
+}
+
+// MessageHandler handles POST /v1/message without checking auth; the caller
+// must do that (Handler here, or the server's device tokens).
+func MessageHandler(svc *service.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			jsonError(w, http.StatusMethodNotAllowed, "use POST")
 			return
 		}
 		var req Request
@@ -97,8 +111,7 @@ func Handler(svc *service.Service, token string) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusAccepted)
 		json.NewEncoder(w).Encode(Response{MessageID: res.Message.ID, ChannelID: chID, Agents: res.Agents})
-	})
-	return mux
+	}
 }
 
 func resolveChannel(svc *service.Service, name string) (string, error) {
