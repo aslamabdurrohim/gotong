@@ -173,3 +173,33 @@ func TestTokens(t *testing.T) {
 		t.Fatal("empty token")
 	}
 }
+
+func (t *target) DefaultModel() string { return "m" }
+
+func TestProbe(t *testing.T) {
+	c, _, ts := setup(t)
+	ctx := context.Background()
+	if v, err := Probe(ctx, ts.URL+"/", c.Token); err != nil || v != "test" {
+		t.Fatalf("probe ok: %q %v", v, err)
+	}
+	if _, err := Probe(ctx, ts.URL, "gts_bad"); err == nil {
+		t.Fatal("bad token accepted")
+	}
+	if _, err := Probe(ctx, "http://127.0.0.1:1", c.Token); err == nil {
+		t.Fatal("closed port accepted")
+	}
+	for in, want := range map[string]string{
+		"100.1.2.3:8787":      "http://100.1.2.3:8787",
+		" http://host:8787/ ": "http://host:8787",
+		"https://box.ts.net/": "https://box.ts.net",
+	} {
+		if got, err := NormalizeURL(in); err != nil || got != want {
+			t.Errorf("NormalizeURL(%q) = %q, %v", in, got, err)
+		}
+	}
+	for _, in := range []string{"", "ftp://x", "http://"} {
+		if _, err := NormalizeURL(in); err == nil {
+			t.Errorf("NormalizeURL(%q) accepted", in)
+		}
+	}
+}

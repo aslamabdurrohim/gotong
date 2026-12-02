@@ -2,7 +2,20 @@ import {Call, Events} from "@wailsio/runtime";
 
 // Bound Go methods (see chatservice.go). Calling by name avoids depending
 // on the generated bindings folder.
-const call = (method, ...args) => Call.ByName(`main.ChatService.${method}`, ...args);
+const local = (method, ...args) => Call.ByName(`main.ChatService.${method}`, ...args);
+
+// In Remote mode the same calls go to gotong-server through Go
+// (ChatService.RemoteCall), and Go relays the server's live events as the
+// same window events. These calls always stay on this device:
+const LOCAL_ONLY = new Set(["Connection", "SetConnection", "TestConnection", "RemoteCall", "RemoteState",
+    "SetAPIKey", "Webhook", "SetWebhook", "RegenerateWebhookToken"]);
+let conn = {mode: "local"}; // from Connection()
+
+const call = (method, ...args) =>
+    conn.mode === "remote" && !LOCAL_ONLY.has(method) ? local("RemoteCall", method, args) : local(method, ...args);
+
+const on = (name, fn) => Events.On(name, fn);
+
 const go = {
     status: () => call("Status"),
     setKey: (key) => call("SetAPIKey", key),
@@ -30,6 +43,9 @@ const go = {
     documents: (handle) => call("Documents", handle),
     addDocument: (handle, name, text) => call("AddDocument", handle, name, text),
     deleteDocument: (id) => call("DeleteDocument", id),
+    connection: () => call("Connection"),
+    setConnection: (mode, url, token) => call("SetConnection", mode, url, token),
+    testConnection: (url, token) => call("TestConnection", url, token),
     webhook: () => call("Webhook"),
     setWebhook: (enabled, port) => call("SetWebhook", enabled, port),
     regenWebhook: () => call("RegenerateWebhookToken"),
@@ -51,10 +67,60 @@ const state = {
 // ---------- startup ----------
 
 async function init() {
+    conn = await go.connection();
+    $("conn-state").classList.toggle("hidden", conn.mode !== "remote");
+    if (conn.mode === "remote") return initRemote();
     const st = await go.status();
     if (st.needsKey) return showKeyForm();
     if (!st.ready) return showBanner(`Not ready: ${st.error}`);
     showReady(st);
+}
+
+// initRemote loads everything from the server. "conn:state" events tell
+// when the event stream drops and comes back; after a drop the UI reloads,
+// since events may have been missed.
+async function initRemote() {
+    let wasDown = false;
+    on("conn:state", async (ev) => {
+        const st = ev.data || {};
+        $("conn-state").classList.toggle("down", !st.up);
+        if (st.fatal) return showConnError(`Server: ${st.error}. Make a new token with: gotong-server token add <device>`);
+        if (!st.up) {
+            wasDown = true;
+            return showBanner(`Reconnecting to the server at ${conn.url}… (${st.error || "lost"})`);
+        }
+        $("banner").classList.add("hidden");
+        if (wasDown && state.channels.length) {
+            wasDown = false;
+            try { refreshAfterReconnect(await go.status()); } catch (err) { showBanner(errText(err)); }
+        }
+    });
+    if (conn.error) return showConnError(`Server: ${conn.error}. Open Settings to enter the device token.`);
+    try {
+        const st = await go.status();
+        if (!st.ready) return showConnError(`The server's core is not ready: ${st.error || "check its OpenRouter key"}`);
+        showReady(st);
+        const rs = await local("RemoteState");
+        $("conn-state").classList.toggle("down", !rs.up);
+    } catch (err) {
+        showConnError(`${errText(err)}. Is gotong-server running, and is Tailscale on?`);
+    }
+}
+
+function refreshAfterReconnect(st) {
+    state.agents = st.agents || [];
+    state.tools = st.info.tools || [];
+    state.channels = st.channels || [];
+    renderTools(st);
+    renderAgentSelect();
+    renderSidebar();
+    const thread = state.thread;
+    if (state.current) openChannel(state.current).then(() => thread && openThread(thread));
+}
+
+function showConnError(text) {
+    $("conn-error-text").textContent = text;
+    $("conn-error").classList.remove("hidden");
 }
 
 function showReady(st) {
@@ -120,7 +186,9 @@ function renderTools(st) {
     $("tools").innerHTML = (st.info.tools || []).map((t) => `<li>${esc(t)}</li>`).join("");
     $("mcp-errors").innerHTML = Object.entries(st.info.mcpErrors || {})
         .map(([k, v]) => `<li title="${esc(v)}">⚠ ${esc(k)}: ${esc(v)}</li>`).join("");
-    $("config-dir").textContent = `Config: ${st.info.configDir}`;
+    $("config-dir").textContent = conn.mode === "remote"
+        ? `Server: ${conn.url} · data: ${st.info.configDir}`
+        : `Config: ${st.info.configDir}`;
 }
 
 function renderAgentSelect() {
@@ -254,16 +322,16 @@ function markUnread(channelId) {
 
 // ---------- events from Go ----------
 
-Events.On("chat:channel", (ev) => addChannel(ev.data));
+on("chat:channel", (ev) => addChannel(ev.data));
 
-Events.On("chat:agents", (ev) => {
+on("chat:agents", (ev) => {
     state.agents = ev.data || [];
     renderAgentSelect();
     renderSidebar();
     if (!$("agent-modal").classList.contains("hidden")) renderAgentList();
 });
 
-Events.On("chat:notice", (ev) => {
+on("chat:notice", (ev) => {
     const m = ev.data;
     const list = targetList(m.channelId, m.threadRootId);
     if (list) {
@@ -277,7 +345,7 @@ Events.On("chat:notice", (ev) => {
 });
 
 // A tool call waits for you: show a card inside the agent's reply.
-Events.On("run:approval", (ev) => {
+on("run:approval", (ev) => {
     const a = ev.data;
     const run = state.runs.get(a.runId);
     const card = document.createElement("div");
@@ -310,7 +378,7 @@ Events.On("run:approval", (ev) => {
     if (!targetList(a.channelId, a.threadRootId || "")) markUnread(a.channelId);
 });
 
-Events.On("run:approval-done", (ev) => {
+on("run:approval-done", (ev) => {
     const d = ev.data;
     const card = $(`approval-${d.id}`);
     if (!card) return;
@@ -320,7 +388,7 @@ Events.On("run:approval-done", (ev) => {
     card.querySelector(".buttons").outerHTML = `<div>${label}</div>`;
 });
 
-Events.On("chat:message", (ev) => {
+on("chat:message", (ev) => {
     const m = ev.data;
     if (m.authorType === "agent" || m.authorType === "system") return; // those arrive with run:end / chat:notice
     const list = targetList(m.channelId, m.threadRootId);
@@ -332,7 +400,7 @@ Events.On("chat:message", (ev) => {
     else if (!list) markUnread(m.channelId);
 });
 
-Events.On("run:start", (ev) => {
+on("run:start", (ev) => {
     const r = ev.data;
     const el = messageEl({authorType: "agent", author: r.agent, text: "", status: "running"}, false);
     const stop = document.createElement("button");
@@ -349,7 +417,7 @@ Events.On("run:start", (ev) => {
     }
 });
 
-Events.On("run:delta", (ev) => {
+on("run:delta", (ev) => {
     const run = state.runs.get(ev.data.runId);
     if (!run || !ev.data.text) return;
     run.text += ev.data.text;
@@ -357,7 +425,7 @@ Events.On("run:delta", (ev) => {
     scrollIfShown(run);
 });
 
-Events.On("run:tool", (ev) => {
+on("run:tool", (ev) => {
     const t = ev.data;
     const run = state.runs.get(t.runId);
     if (!run) return;
@@ -374,7 +442,7 @@ Events.On("run:tool", (ev) => {
     scrollIfShown(run);
 });
 
-Events.On("run:end", (ev) => {
+on("run:end", (ev) => {
     const e = ev.data;
     const run = state.runs.get(e.runId);
     if (!run) return;
@@ -860,7 +928,7 @@ let editingRoutine = null; // id, or "" for new
 
 $("routines-btn").onclick = openRoutines;
 $("routine-close").onclick = () => $("routine-modal").classList.add("hidden");
-Events.On("chat:routines", (ev) => {
+on("chat:routines", (ev) => {
     routines = ev.data || [];
     if (!$("routine-modal").classList.contains("hidden")) renderRoutineList();
 });
@@ -957,12 +1025,68 @@ $("settings-close").onclick = () => $("settings-modal").classList.add("hidden");
 async function openSettings() {
     $("settings-modal").classList.remove("hidden");
     $("wh-msg").textContent = "";
+    $("cn-msg").textContent = conn.error || "";
+    const saved = await go.connection().catch(() => conn);
+    for (const r of document.querySelectorAll("input[name=cn-mode]")) r.checked = r.value === saved.mode;
+    $("cn-url").value = saved.url || "";
+    $("cn-token").value = "";
+    showConnFields();
+    const remoteMode = conn.mode === "remote";
+    $("wh-local").classList.toggle("hidden", remoteMode);
+    $("wh-remote").classList.toggle("hidden", !remoteMode);
+    if (remoteMode) {
+        $("wh-remote").innerHTML = `The server handles webhooks: <code>POST ${esc(conn.url)}/v1/message</code>
+            with a device token (<code>Authorization: Bearer gts_…</code>). Same JSON fields as before.`;
+        return;
+    }
     try {
         showWebhook(await go.webhook());
     } catch (err) {
         $("wh-msg").textContent = errText(err);
     }
 }
+
+function chosenMode() {
+    return document.querySelector("input[name=cn-mode]:checked")?.value || "local";
+}
+
+function showConnFields() {
+    $("cn-remote").classList.toggle("hidden", chosenMode() !== "remote");
+}
+for (const r of document.querySelectorAll("input[name=cn-mode]")) r.onchange = showConnFields;
+
+$("cn-test").onclick = async () => {
+    const msg = $("cn-msg");
+    msg.classList.remove("ok");
+    msg.textContent = "Testing…";
+    try {
+        msg.textContent = await go.testConnection($("cn-url").value, $("cn-token").value.trim());
+        msg.classList.add("ok");
+    } catch (err) {
+        msg.textContent = errText(err);
+    }
+};
+
+$("cn-save").onclick = async () => {
+    $("cn-msg").textContent = chosenMode() === "remote" ? "Connecting…" : "Switching…";
+    try {
+        await go.setConnection(chosenMode(), $("cn-url").value, $("cn-token").value.trim());
+        location.reload();
+    } catch (err) {
+        $("cn-msg").textContent = errText(err);
+    }
+};
+
+$("ce-retry").onclick = () => location.reload();
+$("ce-settings").onclick = () => { $("conn-error").classList.add("hidden"); openSettings(); };
+$("ce-local").onclick = async () => {
+    try {
+        await go.setConnection("local", "", "");
+        location.reload();
+    } catch (err) {
+        $("conn-error-text").textContent = errText(err);
+    }
+};
 
 function showWebhook(w) {
     $("wh-enabled").checked = w.enabled;
