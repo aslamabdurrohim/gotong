@@ -79,8 +79,8 @@ func (c *ChatService) Connection() Connection {
 		return Connection{Mode: config.ModeLocal, URL: st.RemoteURL}
 	}
 	conn := Connection{Mode: config.ModeRemote, URL: st.RemoteURL}
-	if _, err := app.Keychain.Get(config.ServerTokenSecret); err != nil {
-		if errors.Is(err, secrets.ErrNotFound) {
+	if tok, err := app.Keychain.Get(config.ServerTokenSecret); err != nil || tok == "" {
+		if err == nil || errors.Is(err, secrets.ErrNotFound) {
 			conn.Error = "no device token saved"
 		} else {
 			conn.Error = "keychain: " + err.Error()
@@ -125,6 +125,9 @@ func (c *ChatService) SetConnection(mode, url, token string) (Connection, error)
 		}
 		if token == "" {
 			token, _ = app.Keychain.Get(config.ServerTokenSecret)
+		}
+		if token == "" {
+			return c.Connection(), errors.New("enter this device's token (gotong-server token add <device>)")
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 		defer cancel()
@@ -207,7 +210,7 @@ type ConnState struct {
 func (c *ChatService) connectRemote(url string) {
 	c.disconnectRemote()
 	tok, err := app.Keychain.Get(config.ServerTokenSecret)
-	if err != nil {
+	if err != nil || tok == "" {
 		c.emitConn(ConnState{Error: "no device token saved", Fatal: true})
 		return
 	}

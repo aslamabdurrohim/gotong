@@ -1056,11 +1056,14 @@ function showConnFields() {
 for (const r of document.querySelectorAll("input[name=cn-mode]")) r.onchange = showConnFields;
 
 $("cn-test").onclick = async () => {
-    $("cn-msg").textContent = "Testing…";
+    const msg = $("cn-msg");
+    msg.classList.remove("ok");
+    msg.textContent = "Testing…";
     try {
-        $("cn-msg").textContent = await go.testConnection($("cn-url").value, $("cn-token").value.trim());
+        msg.textContent = await go.testConnection($("cn-url").value, $("cn-token").value.trim());
+        msg.classList.add("ok");
     } catch (err) {
-        $("cn-msg").textContent = errText(err);
+        msg.textContent = errText(err);
     }
 };
 
