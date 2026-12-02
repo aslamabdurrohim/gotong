@@ -105,5 +105,42 @@ func (s *Service) DeleteAgent(handle string) error {
 	}
 	s.mu.Unlock()
 	s.emit.Emit(EvAgents, s.Agents())
+	s.cleanUpAfterAgent(handle)
 	return nil
+}
+
+// cleanUpAfterAgent removes a deleted agent from channels (as the default
+// agent) and pauses its routines, so nothing silently answers in its place.
+// It tells the user what changed with a notice in #main.
+func (s *Service) cleanUpAfterAgent(handle string) {
+	ctx := context.Background()
+	var changed []string
+	if chs, err := s.st.ListChannels(ctx); err == nil {
+		for _, c := range chs {
+			if c.Kind == store.KindChannel && c.DefaultAgent == handle {
+				if s.st.SetDefaultAgent(ctx, c.ID, "") == nil {
+					changed = append(changed, "#"+c.Name+" has no default agent now (@mention someone there)")
+				}
+			}
+		}
+	}
+	s.routineMu.Lock()
+	if rs, err := s.st.ListRoutines(ctx); err == nil {
+		for _, r := range rs {
+			if r.Agent == handle && r.Enabled {
+				r.Enabled = false
+				if s.st.SaveRoutine(ctx, r) == nil {
+					changed = append(changed, fmt.Sprintf("routine %q is paused (pick another agent to turn it back on)", r.Name))
+				}
+			}
+		}
+	}
+	s.routineMu.Unlock()
+	if len(changed) == 0 {
+		return
+	}
+	s.emitRoutines()
+	if main, err := s.st.GetChannel(ctx, MainChannelID); err == nil {
+		s.notice(main, "", fmt.Sprintf("@%s was deleted: %s.", handle, strings.Join(changed, "; ")))
+	}
 }

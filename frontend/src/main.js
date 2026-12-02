@@ -356,11 +356,21 @@ function markUnread(channelId) {
 
 on("chat:channel", (ev) => addChannel(ev.data));
 
-on("chat:agents", (ev) => {
+on("chat:agents", async (ev) => {
     state.agents = ev.data || [];
     renderAgentSelect();
     renderSidebar();
     if (!$("agent-modal").classList.contains("hidden")) renderAgentList();
+    // Deleting an agent can change channels' default agent: reload them.
+    try {
+        const st = await go.status();
+        state.channels = st.channels || state.channels;
+        renderSidebar();
+        const c = state.channels.find((x) => x.id === state.current);
+        if (c && c.kind === "channel") {
+            $("chat-hint").textContent = c.defaultAgent ? `@${c.defaultAgent} answers when nobody is mentioned` : "@mention an agent to get an answer";
+        }
+    } catch { /* the next reload will show it */ }
 });
 
 on("chat:notice", (ev) => {

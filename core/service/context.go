@@ -48,28 +48,48 @@ func BuildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store
 
 	msgs := []llm.Message{{Role: llm.RoleSystem, Content: sys.String()}}
 	if len(history) > MaxContextMessages {
-		history = history[len(history)-MaxContextMessages:]
+		if isThread(history) {
+			// Keep the message that started the thread: it says what the
+			// thread is about. Drop the oldest replies after it.
+			skipped := len(history) - MaxContextMessages
+			root := history[0]
+			history = history[len(history)-(MaxContextMessages-1):]
+			msgs = append(msgs, contextMessage(a, root),
+				llm.Message{Role: llm.RoleUser, Content: fmt.Sprintf("[@gotong]: (%d earlier replies in this thread are not shown)", skipped)})
+		} else {
+			history = history[len(history)-MaxContextMessages:]
+		}
 	}
 	for _, m := range history {
 		if m.AuthorType == "system" { // Gotong's own notes are for the user, not the model
 			continue
 		}
-		if m.AuthorType == "agent" && m.Author == a.Handle {
-			msgs = append(msgs, llm.Message{Role: llm.RoleAssistant, Content: m.Text})
-			continue
-		}
-		who := "user"
-		switch m.AuthorType {
-		case "agent":
-			who = m.Author
-		case "routine":
-			who = "routine " + m.Author
-		case "webhook":
-			who = "webhook " + m.Author
-		}
-		msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: "[@" + who + "]: " + m.Text})
+		msgs = append(msgs, contextMessage(a, m))
 	}
 	return msgs
+}
+
+// isThread reports whether history is a thread: a root message followed by
+// its replies (as ListThread returns it).
+func isThread(history []Message) bool {
+	return len(history) > 1 && history[0].ThreadRootID == "" && history[1].ThreadRootID == history[0].ID
+}
+
+// contextMessage is how agent a sees message m.
+func contextMessage(a agent.Agent, m Message) llm.Message {
+	if m.AuthorType == "agent" && m.Author == a.Handle {
+		return llm.Message{Role: llm.RoleAssistant, Content: m.Text}
+	}
+	who := "user"
+	switch m.AuthorType {
+	case "agent":
+		who = m.Author
+	case "routine":
+		who = "routine " + m.Author
+	case "webhook":
+		who = "webhook " + m.Author
+	}
+	return llm.Message{Role: llm.RoleUser, Content: "[@" + who + "]: " + m.Text}
 }
 
 func truncate(s string, n int) string {

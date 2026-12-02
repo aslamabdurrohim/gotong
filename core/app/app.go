@@ -68,6 +68,8 @@ func (a *App) Models(ctx context.Context) ([]ModelOption, error) {
 	if a.models != nil && time.Since(a.modelsAt) < time.Hour {
 		return a.models, nil
 	}
+	ctx, cancel := context.WithTimeout(ctx, 30*time.Second) // keep the model picker from hanging
+	defer cancel()
 	ms, err := a.LLM.ListModels(ctx, true)
 	if err != nil {
 		return nil, err

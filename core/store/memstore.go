@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
 )
@@ -50,6 +51,18 @@ func (s *Mem) GetChannel(_ context.Context, id string) (Channel, error) {
 		return Channel{}, ErrNotFound
 	}
 	return c, nil
+}
+
+func (s *Mem) SetDefaultAgent(_ context.Context, id, handle string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.channels[id]
+	if !ok {
+		return ErrNotFound
+	}
+	c.DefaultAgent = handle
+	s.channels[id] = c
+	return nil
 }
 
 func (s *Mem) CreateChannel(_ context.Context, c Channel) error {
@@ -314,22 +327,40 @@ func (s *Mem) DeleteDocument(_ context.Context, id string) error {
 func (s *Mem) SearchDocuments(_ context.Context, agent, query string, limit int) ([]DocumentHit, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	words := strings.Fields(strings.ToLower(query))
-	out := []DocumentHit{}
+	var words []string
+	for _, w := range strings.Fields(strings.ToLower(query)) {
+		if w = strings.TrimFunc(w, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }); w != "" {
+			words = append(words, w)
+		}
+	}
+	type scored struct {
+		hit   DocumentHit
+		score int
+	}
+	var found []scored
 	for _, d := range s.docs {
 		if d.Agent != agent {
 			continue
 		}
 		for _, c := range s.chunks[d.ID] {
-			lc := strings.ToLower(c)
-			ok := len(words) > 0
-			for _, w := range words {
-				ok = ok && strings.Contains(lc, w)
+			lc, n := strings.ToLower(c), 0
+			for _, w := range words { // any word matches, like the SQLite store
+				if strings.Contains(lc, w) {
+					n++
+				}
 			}
-			if ok && (limit <= 0 || len(out) < limit) {
-				out = append(out, DocumentHit{DocumentID: d.ID, Name: d.Name, Text: c})
+			if n > 0 {
+				found = append(found, scored{DocumentHit{DocumentID: d.ID, Name: d.Name, Text: c}, n})
 			}
 		}
+	}
+	sort.SliceStable(found, func(i, j int) bool { return found[i].score > found[j].score })
+	out := []DocumentHit{}
+	for _, f := range found {
+		if limit > 0 && len(out) >= limit {
+			break
+		}
+		out = append(out, f.hit)
 	}
 	return out, nil
 }

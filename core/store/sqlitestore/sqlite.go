@@ -12,6 +12,7 @@ import (
 	"os"
 	"strings"
 	"time"
+	"unicode"
 
 	_ "modernc.org/sqlite"
 
@@ -215,6 +216,17 @@ func (s *DB) CreateChannel(ctx context.Context, c store.Channel) error {
 	return err
 }
 
+func (s *DB) SetDefaultAgent(ctx context.Context, id, handle string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE channels SET default_agent = ? WHERE id = ?`, handle, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return store.ErrNotFound
+	}
+	return nil
+}
+
 const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at`
 
 func scanMessage(row interface{ Scan(...any) error }, extra ...any) (store.Message, error) {
@@ -376,13 +388,26 @@ func (s *DB) UsageSince(ctx context.Context, since time.Time) ([]store.UsageRow,
 // ftsQuery turns user input into a safe FTS5 query: every word becomes a
 // quoted prefix term ("word"*), so all words must match and FTS5 syntax
 // characters in the input cannot cause errors.
-func ftsQuery(q string) string {
+// ftsQuery turns user text into an FTS5 query where every word must match
+// (prefix match, quotes escaped so no FTS syntax gets through).
+func ftsQuery(q string) string { return ftsTerms(q, " ") }
+
+// ftsAnyQuery matches chunks with any of the words; ranking (bm25) puts the
+// chunks with the most and rarest words first. Used for knowledge search,
+// where a model often asks in full sentences ("what is the wifi password").
+func ftsAnyQuery(q string) string { return ftsTerms(q, " OR ") }
+
+func ftsTerms(q, sep string) string {
 	var terms []string
 	for _, w := range strings.Fields(q) {
+		w = strings.TrimFunc(w, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+		if w == "" {
+			continue // only punctuation: FTS5 would reject an empty phrase
+		}
 		w = strings.ReplaceAll(w, `"`, `""`)
 		terms = append(terms, `"`+w+`"*`)
 	}
-	return strings.Join(terms, " ")
+	return strings.Join(terms, sep)
 }
 
 func (s *DB) Search(ctx context.Context, query string, limit int) ([]store.Message, error) {
@@ -562,7 +587,7 @@ func (s *DB) DeleteDocument(ctx context.Context, id string) error {
 }
 
 func (s *DB) SearchDocuments(ctx context.Context, agentHandle, query string, limit int) ([]store.DocumentHit, error) {
-	q := ftsQuery(query)
+	q := ftsAnyQuery(query)
 	out := []store.DocumentHit{}
 	if q == "" {
 		return out, nil

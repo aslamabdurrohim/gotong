@@ -22,6 +22,9 @@ func TestHandler(t *testing.T) {
 	if w := get("/"); w.Code != 200 || !strings.Contains(w.Body.String(), "<title>Gotong") || w.Header().Get("Cache-Control") != "no-cache" {
 		t.Fatalf("index: %d %q", w.Code, w.Header().Get("Cache-Control"))
 	}
+	if csp := get("/").Header().Get("Content-Security-Policy"); !strings.Contains(csp, "script-src 'self'") {
+		t.Fatalf("CSP = %q", csp)
+	}
 	if w := get("/some/deep/link"); w.Code != 200 || !strings.Contains(w.Body.String(), "<title>Gotong") {
 		t.Fatalf("one-page fallback: %d", w.Code)
 	}

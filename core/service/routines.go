@@ -38,6 +38,8 @@ func (s *Service) SaveRoutine(r Routine) (Routine, error) {
 		return r, fmt.Errorf("schedule: %w", err)
 	}
 	r.Schedule = sch.String()
+	s.routineMu.Lock()
+	defer s.routineMu.Unlock()
 	s.mu.Lock()
 	_, ok := s.agents[r.Agent]
 	s.mu.Unlock()
@@ -64,6 +66,8 @@ func (s *Service) SaveRoutine(r Routine) (Routine, error) {
 
 // DeleteRoutine removes a routine.
 func (s *Service) DeleteRoutine(id string) error {
+	s.routineMu.Lock()
+	defer s.routineMu.Unlock()
 	if err := s.st.DeleteRoutine(context.Background(), id); err != nil {
 		return err
 	}
@@ -73,31 +77,59 @@ func (s *Service) DeleteRoutine(id string) error {
 
 // RunRoutine runs a routine now, whatever its schedule.
 func (s *Service) RunRoutine(id string) error {
-	rs, err := s.Routines()
+	r, found, err := s.routineByID(id)
 	if err != nil {
 		return err
 	}
-	for _, r := range rs {
-		if r.ID == id {
-			return s.fire(r, s.clock())
-		}
+	if !found {
+		return store.ErrNotFound
 	}
-	return store.ErrNotFound
+	return s.fire(r, s.clock())
 }
 
-// fire posts the routine's prompt as a message from the routine, which
-// makes its agent answer, then records the run.
-func (s *Service) fire(r Routine, now time.Time) error {
-	_, err := s.SendAs(r.ChannelID, "", r.Prompt, "routine", r.Name, r.Agent)
+// fire runs a routine: it plans the next run, then posts the prompt as a
+// message from the routine, which makes its agent answer. It works on the
+// stored routine, not the caller's copy, so an edit made meanwhile is kept
+// and a routine deleted meanwhile is skipped (never saved back).
+func (s *Service) fire(stale Routine, now time.Time) error {
+	s.routineMu.Lock()
+	r, found, err := s.routineByID(stale.ID)
+	if err != nil || !found {
+		s.routineMu.Unlock()
+		return err // deleted meanwhile: nothing to do
+	}
 	r.LastRun = now
 	if sch, perr := schedule.Parse(r.Schedule); perr == nil {
-		r.NextRun = sch.Next(now)
+		r.NextRun = sch.Next(now) // planned even if the run fails, so it can't loop
 	}
-	if serr := s.st.SaveRoutine(context.Background(), r); err == nil {
-		err = serr
-	}
+	err = s.st.SaveRoutine(context.Background(), r)
+	s.routineMu.Unlock()
 	s.emitRoutines()
+	if err != nil {
+		return err
+	}
+
+	s.mu.Lock()
+	_, ok := s.agents[r.Agent]
+	s.mu.Unlock()
+	if !ok {
+		return fmt.Errorf("its agent @%s no longer exists; edit the routine to pick another", r.Agent)
+	}
+	_, err = s.SendAs(r.ChannelID, "", r.Prompt, "routine", r.Name, r.Agent)
 	return err
+}
+
+func (s *Service) routineByID(id string) (Routine, bool, error) {
+	rs, err := s.st.ListRoutines(context.Background())
+	if err != nil {
+		return Routine{}, false, err
+	}
+	for _, r := range rs {
+		if r.ID == id {
+			return r, true, nil
+		}
+	}
+	return Routine{}, false, nil
 }
 
 func (s *Service) emitRoutines() {

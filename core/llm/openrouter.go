@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 )
 
@@ -29,7 +30,18 @@ type Client struct {
 
 	MaxRetries    int           // retries before the stream starts; default 2
 	MaxRetryAfter time.Duration // cap on waiting for Retry-After; default 30s
+
+	// IdleTimeout stops a request when no data arrived for this long
+	// (OpenRouter sends keep-alive comments while a model is thinking, so
+	// silence means a stuck connection). Default DefaultIdleTimeout.
+	IdleTimeout time.Duration
 }
+
+// DefaultIdleTimeout is used when Client.IdleTimeout is zero.
+const DefaultIdleTimeout = 2 * time.Minute
+
+// ErrIdle means the connection went silent and the request was stopped.
+var ErrIdle = errors.New("no data from OpenRouter")
 
 func (c *Client) baseURL() string {
 	if c.BaseURL != "" {
@@ -81,11 +93,14 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 	if maxRetries == 0 {
 		maxRetries = 2
 	}
+	idle := c.IdleTimeout
+	if idle <= 0 {
+		idle = DefaultIdleTimeout
+	}
 	for attempt := 0; ; attempt++ {
-		resp, err := c.post(ctx, body)
-		if err == nil {
-			defer resp.Body.Close()
-			return parseStream(resp.Body, onDelta)
+		res, retry, err := c.streamOnce(ctx, body, idle, onDelta)
+		if !retry {
+			return res, err
 		}
 		var apiErr *APIError
 		if attempt >= maxRetries || !errors.As(err, &apiErr) || !apiErr.Retryable() {
@@ -95,6 +110,53 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 			return nil, err
 		}
 	}
+}
+
+// streamOnce makes one request, watched by an idle timer that cancels it
+// when the server sends nothing for idle. retry reports a failure before
+// any output, so StreamChat may try again.
+func (c *Client) streamOnce(ctx context.Context, body []byte, idle time.Duration, onDelta func(Delta)) (res *Result, retry bool, err error) {
+	rctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	var stalled atomic.Bool
+	timer := time.AfterFunc(idle, func() {
+		stalled.Store(true)
+		cancel()
+	})
+	defer timer.Stop()
+	idleErr := func(err error) error {
+		if stalled.Load() && ctx.Err() == nil {
+			return fmt.Errorf("%w for %s; the request was stopped", ErrIdle, idle)
+		}
+		return err
+	}
+
+	resp, err := c.post(rctx, body)
+	if err != nil {
+		return nil, !stalled.Load(), idleErr(err)
+	}
+	defer resp.Body.Close()
+	timer.Reset(idle)
+	res, err = parseStream(&idleReader{r: resp.Body, t: timer, d: idle}, onDelta)
+	if err != nil {
+		err = idleErr(err)
+	}
+	return res, false, err
+}
+
+// idleReader restarts the idle timer whenever data arrives.
+type idleReader struct {
+	r io.Reader
+	t *time.Timer
+	d time.Duration
+}
+
+func (ir *idleReader) Read(p []byte) (int, error) {
+	n, err := ir.r.Read(p)
+	if n > 0 {
+		ir.t.Reset(ir.d)
+	}
+	return n, err
 }
 
 func (c *Client) post(ctx context.Context, body []byte) (*http.Response, error) {

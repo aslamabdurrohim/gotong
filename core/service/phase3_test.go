@@ -1,6 +1,8 @@
 package service
 
 import (
+	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -112,6 +114,9 @@ func TestKnowledge(t *testing.T) {
 	if len(hits) != 1 || hits[0].Name != "menu.md" {
 		t.Errorf("hits = %+v", hits)
 	}
+	if hits, _ := svc.SearchDocuments("writer", "what is the price of tea?"); len(hits) != 1 {
+		t.Errorf("sentence query: hits = %+v", hits)
+	}
 	if hits, _ := svc.SearchDocuments("assistant", "tea"); len(hits) != 0 {
 		t.Errorf("another agent's files were searched: %+v", hits)
 	}
@@ -140,5 +145,112 @@ func TestChunkText(t *testing.T) {
 	}
 	if got := ChunkText("a\n\nb", 1200); len(got) != 1 || got[0] != "a\n\nb" {
 		t.Errorf("small text = %q", got)
+	}
+}
+
+func TestRoutines_RunKeepsEditsAndDeletes(t *testing.T) {
+	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.Local)
+	svc, ev, _ := newClockSvc(t, &now)
+	r, err := svc.SaveRoutine(Routine{Name: "R", Agent: "writer", Prompt: "old prompt", Schedule: "daily 08:00", Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stale := r
+
+	// Edited while a run was starting: the run uses and keeps the edit.
+	r.Prompt = "new prompt"
+	if _, err := svc.SaveRoutine(r); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.fire(stale, now); err != nil {
+		t.Fatal(err)
+	}
+	ev.waitIdle(t)
+	rs, _ := svc.Routines()
+	if rs[0].Prompt != "new prompt" || !rs[0].LastRun.Equal(now) {
+		t.Fatalf("edit lost: %+v", rs[0])
+	}
+	h, _ := svc.History(MainChannelID)
+	if h[0].Text != "new prompt" {
+		t.Fatalf("ran the old prompt: %q", h[0].Text)
+	}
+
+	// Deleted while a run was starting: it stays deleted and nothing is posted.
+	if err := svc.DeleteRoutine(r.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.fire(stale, now); err != nil {
+		t.Fatal(err)
+	}
+	if rs, _ := svc.Routines(); len(rs) != 0 {
+		t.Fatalf("deleted routine came back: %+v", rs)
+	}
+	if h2, _ := svc.History(MainChannelID); len(h2) != len(h) {
+		t.Fatal("a deleted routine posted a message")
+	}
+}
+
+func TestDeleteAgentCleansUp(t *testing.T) {
+	now := time.Date(2026, 12, 2, 9, 0, 0, 0, time.Local)
+	svc, ev, _ := newClockSvc(t, &now)
+	ch, _ := svc.CreateChannel("drafts", "writer")
+	r, _ := svc.SaveRoutine(Routine{Name: "R", Agent: "writer", Prompt: "p", Schedule: "daily 08:00", Enabled: true})
+	if err := svc.DeleteAgent("writer"); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := svc.st.GetChannel(context.Background(), ch.ID); c.DefaultAgent != "" {
+		t.Errorf("#drafts still answered by @%s", c.DefaultAgent)
+	}
+	rs, _ := svc.Routines()
+	if rs[0].Enabled {
+		t.Error("routine of a deleted agent is still on")
+	}
+	if !ev.has(EvNotice, "@writer was deleted") {
+		t.Error("no notice about the clean-up")
+	}
+	if n := svc.Tick(now.Add(48 * time.Hour)); n != 0 {
+		t.Errorf("paused routine ran (%d)", n)
+	}
+	if err := svc.RunRoutine(r.ID); err == nil || !strings.Contains(err.Error(), "no longer exists") {
+		t.Fatalf("run now: err = %v", err)
+	}
+	err := svc.RunRoutine(r.ID)
+	if err == nil || !strings.Contains(err.Error(), "no longer exists") {
+		t.Fatalf("err = %v", err)
+	}
+	h, _ := svc.History(MainChannelID)
+	for _, m := range h {
+		if m.AuthorType != "system" {
+			t.Fatalf("something was posted for the paused routine: %+v", m)
+		}
+	}
+}
+
+func TestBuildContextKeepsThreadRoot(t *testing.T) {
+	root := Message{ID: "root", AuthorType: "user", Text: "Plan the Bali trip"}
+	hist := []Message{root}
+	for i := 0; i < MaxContextMessages+10; i++ {
+		hist = append(hist, Message{ID: fmt.Sprint("r", i), ThreadRootID: "root", AuthorType: "user", Text: fmt.Sprint("reply ", i)})
+	}
+	msgs := BuildContext(agent.Agent{Handle: "a"}, nil, false, nil, hist)
+	if !strings.Contains(msgs[1].Content, "Plan the Bali trip") {
+		t.Fatalf("thread root dropped: %q", msgs[1].Content)
+	}
+	if !strings.Contains(msgs[2].Content, "11 earlier replies") {
+		t.Fatalf("no note about skipped replies: %q", msgs[2].Content)
+	}
+	if last := msgs[len(msgs)-1].Content; !strings.Contains(last, fmt.Sprint("reply ", MaxContextMessages+9)) {
+		t.Fatalf("newest reply missing: %q", last)
+	}
+	if got := len(msgs) - 1; got != MaxContextMessages+1 { // root + note + 39 replies
+		t.Fatalf("%d context messages", got)
+	}
+	// A long channel (not a thread) still keeps just the newest messages.
+	var ch []Message
+	for i := 0; i < MaxContextMessages+5; i++ {
+		ch = append(ch, Message{ID: fmt.Sprint("m", i), AuthorType: "user", Text: fmt.Sprint("m", i)})
+	}
+	if msgs := BuildContext(agent.Agent{Handle: "a"}, nil, false, nil, ch); len(msgs)-1 != MaxContextMessages {
+		t.Fatalf("channel context = %d", len(msgs)-1)
 	}
 }
