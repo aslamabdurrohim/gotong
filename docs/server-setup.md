@@ -50,6 +50,7 @@ Pick the file for the server: `linux-amd64` (most VPS and mini PCs),
 chmod +x gotong-server
 export GOTONG_HOME=/var/lib/gotong      # or pass -data <folder> to every command
 ./gotong-server set-key                 # paste your OpenRouter key (type it yourself)
+./gotong-server set-tavily-key          # optional: free Tavily key for web search (tavily.com)
 ./gotong-server token add macbook       # prints this device's token once: copy it
 ./gotong-server info                    # data folder, time zone, key, devices
 ```

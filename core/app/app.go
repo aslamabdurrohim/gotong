@@ -45,15 +45,18 @@ type App struct {
 	infoMu  sync.Mutex
 	mcpMu   sync.Mutex
 	db      *sqlitestore.DB
+	builtin *tools.FuncHost
+	web     *webState
 
 	modelsMu sync.Mutex
 	models   []ModelOption
 	modelsAt time.Time
 
-	settings config.Settings
-	hook     webhook.Server
-	hookErr  string
-	stop     context.CancelFunc // stops the routine scheduler
+	settingsMu sync.Mutex // guards settings
+	settings   config.Settings
+	hook       webhook.Server
+	hookErr    string
+	stop       context.CancelFunc // stops the routine scheduler
 }
 
 // ModelOption is one entry in the model picker.
@@ -138,9 +141,11 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	host := tools.NewMulti()
 	var svc *service.Service // set below; the memory tools run only after that
 	builtin := tools.Builtins()
+	a := &App{LLM: client, dir: dir, host: host, emit: emit, builtin: builtin, web: newWebState(dir)}
 	addMemoryTools(builtin, func() *service.Service { return svc })
 	addKnowledgeTool(builtin, func() *service.Service { return svc })
 	addSkillTool(builtin, func() *service.Service { return svc })
+	a.addWebTools()
 	host.Add("builtin", builtin)
 	pool := mcphost.Start(ctx, mcpCfg, 20*time.Second)
 	pool.AddTo(host)
@@ -173,8 +178,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	if err != nil {
 		info.MCPErrors["(settings)"] = err.Error()
 	}
-	a := &App{Service: svc, LLM: client, Info: info, pool: pool, db: db, settings: settings,
-		dir: dir, host: host, emit: emit}
+	a.Service, a.Info, a.pool, a.db, a.settings = svc, info, pool, db, settings
 	schedCtx, stop := context.WithCancel(context.Background())
 	a.stop = stop
 	svc.StartScheduler(schedCtx, 30*time.Second)

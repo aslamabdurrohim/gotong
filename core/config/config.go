@@ -171,7 +171,18 @@ type Settings struct {
 	// its own core; empty or "local" otherwise.
 	Mode      string `json:"mode,omitempty"`
 	RemoteURL string `json:"remoteUrl,omitempty"`
+
+	// WebReadModel is the model read_page uses to read long pages
+	// (default DefaultWebReadModel).
+	WebReadModel string `json:"webReadModel,omitempty"`
 }
+
+// DefaultWebReadModel reads long web pages for agents: cheap and fast.
+const DefaultWebReadModel = "openai/gpt-4o-mini"
+
+// TavilyKeySecret is the name of the Tavily (web search) key in the
+// keychain. TAVILY_API_KEY overrides it.
+const TavilyKeySecret = "tavily-api-key"
 
 // Remote reports whether the app should use a gotong-server.
 func (s Settings) Remote() bool { return s.Mode == ModeRemote && s.RemoteURL != "" }

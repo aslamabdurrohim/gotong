@@ -25,6 +25,10 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
   `search_knowledge` and `use_skill`, plus tools from MCP servers. Add, edit, turn off,
   restart and remove MCP servers in the **Tools** screen (saved to `mcp.json`, applied
   without restarting).
+- **Web:** `read_page` opens public web pages (long pages are read by a cheap model that
+  answers the agent's question); with a free [Tavily](https://tavily.com) key agents also get
+  `web_search` (Settings → Web search; on a server `gotong-server set-tavily-key`). Local,
+  private and Tailscale addresses are refused; at most 5 searches and 5 pages per reply.
 - **Skills:** reusable instructions with a "when to use it" description, given to chosen
   agents. Agents see only the descriptions and load a skill when a task matches.
   Import or copy them as `SKILL.md`.
@@ -45,6 +49,7 @@ server: a file only its owner can read).
 ```
 core/llm          OpenRouter client: SSE streaming, tool calls, retries, idle timeout, models
 core/tools        tool hosts, built-in tools, "server__tool" names
+core/web          web_search (Tavily) and read_page: safe fetcher, HTML → markdown
 core/mcphost      MCP client (official go-sdk): stdio + streamable HTTP, mcp.json
 core/agent        agent loop: model ↔ tools, step limit, tool rules, approvals
 core/service      the chat "kitchen": routing, threads, chains, routines, knowledge, events

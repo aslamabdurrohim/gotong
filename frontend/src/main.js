@@ -9,7 +9,7 @@ const local = (method, ...args) => Call.ByName(`main.ChatService.${method}`, ...
 // (ChatService.RemoteCall), and Go relays the server's live events as the
 // same window events. These calls always stay on this device:
 const LOCAL_ONLY = new Set(["Connection", "SetConnection", "TestConnection", "RemoteCall", "RemoteState",
-    "SetAPIKey", "Webhook", "SetWebhook", "RegenerateWebhookToken"]);
+    "SetAPIKey", "SetTavilyKey", "Webhook", "SetWebhook", "RegenerateWebhookToken"]);
 let conn = {mode: "local"}; // from Connection()
 
 const call = (method, ...args) =>
@@ -56,6 +56,10 @@ const go = {
     connection: () => call("Connection"),
     setConnection: (mode, url, token) => call("SetConnection", mode, url, token),
     testConnection: (url, token) => call("TestConnection", url, token),
+    webStatus: () => call("WebStatus"),
+    setTavilyKey: (key) => call("SetTavilyKey", key),
+    testWebSearch: () => call("TestWebSearch"),
+    setWebReadModel: (model) => call("SetWebReadModel", model),
     webhook: () => call("Webhook"),
     setWebhook: (enabled, port) => call("SetWebhook", enabled, port),
     regenWebhook: () => call("RegenerateWebhookToken"),
@@ -892,7 +896,11 @@ async function openUsage() {
               rows.map((r) => `<tr><td>${esc(key(r))}</td><td class="num">${r.runs}</td><td class="num">${r.tokens}</td><td class="num">${money(r.costUsd)}</td></tr>`).join("") +
               `</table>`
             : "";
+        const ws = await go.webStatus().catch(() => null);
+        const searches = ws && ws.hasKey
+            ? `<p class="hint">Web searches this month: <b>${ws.searches}</b> of ${ws.freeLimit.toLocaleString()} free (Tavily).</p>` : "";
         body.innerHTML = `<div class="usage-cards">${card("Today", u.today)}${card("Last 7 days", u.week)}${card("Last 30 days", u.month)}</div>` +
+            searches +
             table("Agent (30 days)", u.byAgent || [], (r) => `@${r.agent}`) +
             table("Model (30 days)", u.byModel || [], (r) => r.model) +
             `<small class="hint">Costs come from OpenRouter's usage data for each reply.</small>`;
@@ -1104,6 +1112,7 @@ async function openSettings() {
     $("cn-url").value = saved.url || "";
     $("cn-token").value = "";
     showConnFields();
+    loadWebSearch();
     const remoteMode = conn.mode !== "local";
     $("wh-local").classList.toggle("hidden", remoteMode);
     $("wh-remote").classList.toggle("hidden", !remoteMode);
@@ -1194,6 +1203,94 @@ $("wh-regen").onclick = async () => {
     } catch (err) {
         $("wh-msg").textContent = errText(err);
     }
+};
+
+// ---------- settings: web search ----------
+
+// The key can only be changed where the agents run on this device; a server
+// keeps its own key (gotong-server set-tavily-key).
+const canSetSearchKey = () => conn.mode === "local";
+
+async function loadWebSearch() {
+    const local = canSetSearchKey();
+    $("ws-keyrow").classList.toggle("hidden", !local);
+    $("ws-remove").classList.toggle("hidden", !local);
+    $("ws-server").classList.toggle("hidden", local);
+    $("ws-msg").textContent = "";
+    $("ws-msg").classList.remove("ok");
+    $("ws-key").value = "";
+    $("ws-remove").dataset.confirm = "";
+    $("ws-remove").textContent = "Remove key";
+    try {
+        showWebStatus(await go.webStatus());
+    } catch (err) {
+        $("ws-status").innerHTML = "";
+        $("ws-msg").textContent = errText(err);
+    }
+}
+
+function showWebStatus(s) {
+    const month = new Date(`${s.month}-01T00:00:00`).toLocaleDateString(undefined, {month: "long"});
+    const line = s.hasKey
+        ? `<span><span class="dot on"></span>Web search is on · ${s.searches} of ${s.freeLimit.toLocaleString()} free searches used in ${esc(month)}</span>`
+        : `<span><span class="dot off"></span>Web search is off. Agents can still read pages you link to.</span>`;
+    $("ws-status").innerHTML = line +
+        (s.keyFromEnv ? `<span class="hint">The key comes from the TAVILY_API_KEY environment variable.</span>` : "") +
+        (s.lastError ? `<span class="key-error">Last search failed: ${esc(s.lastError)}</span>` : "") +
+        (s.keyError ? `<span class="key-error">${esc(s.keyError)}</span>` : "");
+    $("ws-model").value = s.readModel || "";
+    $("ws-test").disabled = !s.hasKey;
+    $("ws-remove").disabled = !s.hasKey || s.keyFromEnv;
+}
+
+function wsMessage(text, ok = false) {
+    $("ws-msg").textContent = text;
+    $("ws-msg").classList.toggle("ok", ok);
+}
+
+$("ws-save").onclick = async () => {
+    try {
+        const key = $("ws-key").value.trim();
+        let st;
+        if (key && canSetSearchKey()) st = await go.setTavilyKey(key);
+        const model = $("ws-model").value.trim();
+        const current = st || await go.webStatus();
+        if (model !== current.readModel) st = await go.setWebReadModel(model);
+        showWebStatus(st || current);
+        $("ws-key").value = "";
+        wsMessage(key ? "Saved. Agents can search the web now." : "Saved.", true);
+    } catch (err) {
+        wsMessage(errText(err));
+    }
+};
+
+$("ws-test").onclick = async () => {
+    wsMessage("Searching…");
+    try {
+        const msg = await go.testWebSearch();
+        showWebStatus(await go.webStatus());
+        wsMessage(msg, true);
+    } catch (err) {
+        go.webStatus().then(showWebStatus).catch(() => {});
+        wsMessage(errText(err));
+    }
+};
+
+$("ws-remove").onclick = async () => {
+    const b = $("ws-remove");
+    if (!b.dataset.confirm) {
+        b.dataset.confirm = "1";
+        b.textContent = "Click again to remove";
+        return;
+    }
+    try {
+        showWebStatus(await go.setTavilyKey(""));
+        wsMessage("Key removed. Agents can no longer search the web.", true);
+    } catch (err) {
+        wsMessage(errText(err));
+    }
+    b.dataset.confirm = "";
+    b.textContent = "Remove key";
 };
 
 // ---------- web app: log out, phone menu ----------

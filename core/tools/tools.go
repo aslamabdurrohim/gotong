@@ -74,6 +74,21 @@ func (h *FuncHost) Add(t FuncTool) {
 	h.mu.Unlock()
 }
 
+// Remove unregisters a tool; it disappears from the next List.
+func (h *FuncHost) Remove(name string) {
+	h.mu.Lock()
+	delete(h.tools, name)
+	h.mu.Unlock()
+}
+
+// Has reports whether a tool is registered.
+func (h *FuncHost) Has(name string) bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	_, ok := h.tools[name]
+	return ok
+}
+
 func (h *FuncHost) List(context.Context) ([]Tool, error) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
