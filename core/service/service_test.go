@@ -186,3 +186,11 @@ func wait(t *testing.T, r *recorder) RunEnd {
 		return RunEnd{}
 	}
 }
+
+func TestHistory_EmptyIsNotNil(t *testing.T) {
+	svc, _ := newSvc(t)
+	h, err := svc.History(MainChannelID)
+	if err != nil || h == nil {
+		t.Fatalf("history = %#v, %v (want empty, non-nil)", h, err)
+	}
+}

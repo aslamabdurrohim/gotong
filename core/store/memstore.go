@@ -79,7 +79,7 @@ func (s *Mem) ListMessages(_ context.Context, channelID string, limit int) ([]Me
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	replies := map[string]int{}
-	var top []Message
+	top := []Message{}
 	for _, m := range s.messages {
 		if m.ChannelID != channelID {
 			continue

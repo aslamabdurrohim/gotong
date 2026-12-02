@@ -126,7 +126,7 @@ func (s *DB) ListChannels(ctx context.Context) ([]store.Channel, error) {
 		return nil, err
 	}
 	defer rows.Close()
-	var out []store.Channel
+	out := []store.Channel{} // never nil: the UI gets [] not null
 	for rows.Next() {
 		c, err := scanChannel(rows)
 		if err != nil {
@@ -197,7 +197,7 @@ func (s *DB) ListMessages(ctx context.Context, channelID string, limit int) ([]s
 		return nil, err
 	}
 	defer rows.Close()
-	var out []store.Message
+	out := []store.Message{} // never nil: the UI gets [] not null
 	for rows.Next() {
 		var replies, rid int64
 		m, err := scanMessage(rows, &replies, &rid)

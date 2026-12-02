@@ -111,3 +111,18 @@ func TestChannelsKeepInsertOrder(t *testing.T) {
 		t.Errorf("order = %+v", chs)
 	}
 }
+
+func TestEmptyListsAreNotNil(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "x.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	chs, _ := db.ListChannels(ctx)
+	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: time.Now()})
+	msgs, _ := db.ListMessages(ctx, "c", 10)
+	if chs == nil || msgs == nil {
+		t.Errorf("channels nil=%v messages nil=%v", chs == nil, msgs == nil)
+	}
+}

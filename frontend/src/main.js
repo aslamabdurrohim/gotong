@@ -147,7 +147,7 @@ async function openChannel(id) {
     const list = $("messages");
     list.innerHTML = "";
     try {
-        for (const m of await go.history(id)) list.appendChild(messageEl(m, true));
+        for (const m of (await go.history(id)) || []) list.appendChild(messageEl(m, true));
     } catch (err) {
         showBanner(errText(err));
     }
@@ -170,7 +170,7 @@ async function openThread(rootId) {
     const list = $("thread-messages");
     list.innerHTML = "";
     try {
-        const msgs = await go.thread(rootId);
+        const msgs = (await go.thread(rootId)) || [];
         msgs.forEach((m, i) => {
             list.appendChild(messageEl(m, false));
             if (i === 0) list.insertAdjacentHTML("beforeend", `<div class="divider">${msgs.length - 1} replies</div>`);
