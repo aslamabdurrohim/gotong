@@ -31,7 +31,8 @@ import (
 // webhook itself).
 var Hidden = map[string]bool{
 	"Start": true, "Close": true, "Svc": true, "App": true,
-	"SetAPIKey": true, "SetTavilyKey": true, "Webhook": true, "SetWebhook": true, "RegenerateWebhookToken": true,
+	"SetAPIKey": true, "SetOpenRouterKey": true, "SetTavilyKey": true, "KeyStatus": true,
+	"Webhook": true, "SetWebhook": true, "RegenerateWebhookToken": true,
 }
 
 // MaxRPCBody limits an RPC request. Knowledge files are sent through RPC:
@@ -49,6 +50,7 @@ type Server struct {
 	Target  Target
 	Hub     *hub.Hub
 	Tokens  *Tokens
+	Pairing *Pairing // optional: enables POST /v1/pair
 	Version string
 	Ping    time.Duration // keep-alive for /v1/events; default 25s
 	Log     func(format string, args ...any)
@@ -86,6 +88,7 @@ func (s *Server) Handler() http.Handler {
 		_, err := s.Target.Svc()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ready": err == nil, "version": s.Version})
 	})
+	mux.HandleFunc("/v1/pair", s.handlePair) // no token yet: the pairing code is the proof
 	mux.HandleFunc("/v1/rpc/", s.auth(s.rpc))
 	mux.HandleFunc("/v1/events", s.auth(s.events))
 	mux.HandleFunc("/v1/message", s.auth(func(w http.ResponseWriter, r *http.Request, _ string) {

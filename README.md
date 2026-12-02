@@ -27,7 +27,7 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
   without restarting).
 - **Web:** `read_page` opens public web pages (long pages are read by a cheap model that
   answers the agent's question); with a free [Tavily](https://tavily.com) key agents also get
-  `web_search` (Settings → Web search; on a server `gotong-server set-tavily-key`). Local,
+  `web_search` (Settings → Web search; on a server, its setup page). Local,
   private and Tailscale addresses are refused; at most 5 searches and 5 pages per reply.
 - **Skills:** reusable instructions with a "when to use it" description, given to chosen
   agents. Agents see only the descriptions and load a skill when a task matches.
@@ -37,9 +37,11 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
 - **Webhook:** scripts can post a message and wake an agent.
 - **Usage view** (cost today, last 7 and 30 days, per agent and model), **search** across all chats,
   **export/import** of agents.
-- **Server mode:** `gotong-server` keeps agents and routines running 24/7; the
+- **Gotong Server:** keeps agents and routines running 24/7 on a Mac or Linux
+  machine, installed with `bash install.sh` as a background service. Keys are set
+  on its local setup page; devices join with a one-time pairing code. The
   desktop app connects in Remote mode; phones use the web app. Private access
-  through Tailscale, one token per device, daily backups.
+  through Tailscale, daily backups. See [docs/server-setup.md](docs/server-setup.md).
 
 Chats are saved in SQLite. The OpenRouter key is kept in the OS keychain (on a
 server: a file only its owner can read).
@@ -60,7 +62,7 @@ core/api, hub     the server's HTTP API (RPC + Server-Sent Events), device token
 core/webui        the phone/browser web app, embedded in gotong-server
 cmd/gotong-server the server; cmd/gotong-cli terminal client; cmd/gotong-smoke end-to-end tests
 main.go, chatservice.go, frontend/   the Wails desktop app (frontend also builds for the web)
-deploy/           start-at-boot files (systemd, launchd, Windows); scripts/ build and check scripts
+install.sh        installs Gotong Server (macOS launchd / Linux systemd); scripts/ build, release and check scripts
 ```
 
 ## Build and run
@@ -73,7 +75,8 @@ github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`). On a Mac,
 ```bash
 wails3 package                    # desktop app → bin/gotong.app
 wails3 dev                        # desktop app with hot reload
-scripts/build-server.sh           # gotong-server for Linux, macOS, Windows → dist/
+scripts/build-server.sh           # gotong-server for Linux, macOS → dist/
+scripts/release.sh v0.7.0         # release files (binaries, SHA256SUMS, install.sh)
 go run ./cmd/gotong-cli           # chat in the terminal
 ```
 

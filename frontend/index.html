@@ -70,9 +70,10 @@
         <div id="banner" class="banner hidden"></div>
         <div id="login" class="key-setup hidden">
             <h3>Connect this device</h3>
-            <p>Enter this device's token. Make one on your Gotong server:<br/><code>gotong-server token add phone</code></p>
+            <p>Enter a pairing code from your Gotong server. Make one on the server's setup page
+                (on the server computer: <code>gotong-server setup</code>), or with <code>gotong-server pair</code>.</p>
             <form id="login-form">
-                <input id="login-token" type="password" placeholder="gts_…" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+                <input id="login-token" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false"/>
                 <button type="submit">Connect</button>
             </form>
             <div id="login-error" class="key-error"></div>

@@ -9,7 +9,7 @@ There are three levels:
 |---|---|---|---|
 | 1. Checks | gofmt, build, `go vet`, unit tests (`go test -race`) | free | ~2 min |
 | 2. Smoke test | `go run ./cmd/gotong-smoke`: 13 local + 6 server-mode end-to-end scenarios with real OpenRouter calls | < $0.01 | ~1.5 min |
-| 2b. Server check | `scripts/server-check.sh`: the real `gotong-server` binary (commands, HTTP, cross-builds, import, backups) | free | ~1 min |
+| 2b. Server check | `scripts/server-check.sh`: the real `gotong-server` binary (commands, HTTP, cross-builds, import, backups, setup page, pairing) | free | ~1 min |
 | 3. Manual UI check | Click through the installed app (checklist below) | ~$0.001 | ~10 min |
 
 GitHub Actions is **not** used (it costs money). All tests run on a real
@@ -207,9 +207,18 @@ at phone size (375×812), or on a real phone over Tailscale:
 - [ ] In Chrome, the service worker is registered (`navigator.serviceWorker.getRegistrations()`); Claude's built-in browser pane cannot register service workers, so check this in Chrome or on the phone
 - [ ] On the phone over HTTPS (`tailscale serve`): Add to Home Screen opens it full screen
 
-**Start at boot (Phase 4)**
-- [ ] macOS: `launchd-test.command` installs a test LaunchAgent, checks it starts, restarts after a kill and makes a backup, then removes it
-- [ ] Linux (systemd) and Windows (scheduled task): not tested yet
+**Server install and setup page (Phase 7a)**
+`install-test.command` (on the Mac) runs `install.sh --binary <fresh build> --name test --port 18787
+--no-tailscale --no-open`, so it never touches a real server, and checks: command and launchd plist
+installed, service loaded, waiting for the key, data folder mode 700, the command uses the server's
+data folder, `setup -print` link, `pair` code, restart after `kill -9`, running `install.sh` again
+updates. It leaves the test server running; `uninstall-test.command` removes it (and its test data).
+- [ ] With the test server: open the `setup -print` link → setup page; save a dummy OpenRouter key →
+      "Running · … agents"; New pairing code (with a device name) → code box with steps
+- [ ] Open `http://127.0.0.1:18787` → login asks for a pairing code; the code typed in lower case
+      with a space logs in; the setup page lists the device; Remove (click twice) removes it
+- [ ] Do not press "Share over Tailscale" on a test server: it would point your tailnet address at it
+- [ ] Linux (systemd): not tested yet (no Linux machine)
 
 ## 5. Platform notes
 
@@ -238,5 +247,6 @@ Manager saving, the file picker for knowledge files, and fonts and emoji in the 
 | 2026-12-02 | macOS, browser at 375×812 | Phase 5 | OK | 19/19, server check 31/31 | phone checklist except the real-phone item |
 | 2026-12-02 | macOS (MacBook Air) | MCP + skills | OK | 23/23 (public MCP servers), server check 31/31 | Tools and Skills screens (forms via the web app) |
 | 2026-12-02 | macOS (MacBook Air) | Web tools | OK | 25/25 (fake Tavily, real example.com + Wikipedia), server check 36/36 | Settings → Web search in the web app (server hint, reading model saved) |
+| 2026-12-02 | macOS (MacBook Air) | Server app (7a) | OK | 25/25, server check 53/53, install test 12/12 + uninstall | setup page (key, pairing code, devices) and pairing from the web app |
 
 Add a row for each new platform or phase.

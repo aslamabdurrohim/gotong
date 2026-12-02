@@ -108,6 +108,28 @@ func (c *Backend) SetAPIKey(key string) (Status, error) {
 	return c.Status(), nil
 }
 
+// KeyStatus says which keys are set (never the keys). For the server's local
+// setup page; not callable over the network.
+func (c *Backend) KeyStatus() app.KeyStatus {
+	dir, _ := config.Dir()
+	return app.Keys(dir)
+}
+
+// SetOpenRouterKey saves the OpenRouter key: it starts the core when it was
+// waiting for a key, or switches the running core to the new key. Not
+// callable over the network.
+func (c *Backend) SetOpenRouterKey(key string) (Status, error) {
+	key, err := app.CheckKey(key)
+	if err != nil {
+		return c.Status(), err
+	}
+	a, err := c.appCore()
+	if err != nil { // not started yet
+		return c.SetAPIKey(key)
+	}
+	return c.Status(), a.SetOpenRouterKey(key)
+}
+
 // CreateChannel adds a channel. defaultAgent may be empty.
 func (c *Backend) CreateChannel(name, defaultAgent string) (service.Channel, error) {
 	s, err := c.svc()

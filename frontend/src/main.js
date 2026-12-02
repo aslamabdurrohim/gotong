@@ -1,4 +1,4 @@
-import {Call, Events, platform, token as webToken, rpc as webRpc} from "gotong-runtime";
+import {Call, Events, platform, token as webToken, rpc as webRpc, pair as webPair} from "gotong-runtime";
 import {icon, fillIcons, toolName, toolSource, groupTools} from "./icons.js";
 
 // Bound Go methods (see chatservice.go). Calling by name avoids depending
@@ -118,7 +118,9 @@ async function initRemote() {
     if (conn.error && conn.mode === "remote") return showConnError(`Server: ${conn.error}. Open Settings to enter the device token.`);
     try {
         const st = await go.status();
-        if (!st.ready) return showConnError(`The server's core is not ready: ${st.error || "check its OpenRouter key"}`);
+        if (!st.ready) return showConnError(st.needsKey
+            ? "The server is waiting for its OpenRouter key. On the server computer, run: gotong-server setup"
+            : `The server's core is not ready: ${st.error || "check the server"}`);
         showReady(st);
         const rs = await local("RemoteState");
         $("conn-state").classList.toggle("down", !rs.up);
@@ -136,19 +138,29 @@ function showLogin(message = "") {
     $("login-token").focus();
     $("login-form").onsubmit = async (e) => {
         e.preventDefault();
-        const tok = $("login-token").value.trim();
-        if (!tok) return;
+        const input = $("login-token").value.trim();
+        if (!input) return;
         $("login-error").textContent = "Checking…";
         try {
+            // A device token (gts_…) still works; normally it's a pairing code.
+            const tok = input.startsWith("gts_") ? input : await webPair(input, deviceName());
             await webRpc("DefaultModel", [], tok);
             webToken.set(tok);
             location.reload();
         } catch (err) {
-            $("login-error").textContent = /refused|401|wrong device token/.test(errText(err))
-                ? "The server did not accept this token. Check it, or make a new one with: gotong-server token add phone"
+            $("login-error").textContent = /refused|wrong device token/.test(errText(err))
+                ? "The server did not accept this token. Make a pairing code instead: on the server computer, run gotong-server setup"
                 : errText(err);
         }
     };
+}
+
+// deviceName names this device on the server's device list.
+function deviceName() {
+    const ua = navigator.userAgent;
+    const kind = /iPhone/.test(ua) ? "iphone" : /iPad/.test(ua) ? "ipad" : /Android/.test(ua) ? "android"
+        : /Macintosh/.test(ua) ? "mac-browser" : /Windows/.test(ua) ? "windows-browser" : "browser";
+    return kind;
 }
 
 function refreshAfterReconnect(st) {

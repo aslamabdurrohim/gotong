@@ -208,3 +208,25 @@ func TestIdleTimeoutKeptAliveByComments(t *testing.T) {
 		t.Fatalf("res %+v err %v", res, err)
 	}
 }
+
+func TestSetAPIKey(t *testing.T) {
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get("Authorization"))
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, sse(`{"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}`, "[DONE]"))
+	}))
+	defer srv.Close()
+	c := &Client{BaseURL: srv.URL, APIKey: "old"}
+	req := Request{Model: "m", Messages: []Message{{Role: RoleUser, Content: "hi"}}}
+	if _, err := c.StreamChat(context.Background(), req, nil); err != nil {
+		t.Fatal(err)
+	}
+	c.SetAPIKey("new")
+	if _, err := c.StreamChat(context.Background(), req, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0] != "Bearer old" || got[1] != "Bearer new" {
+		t.Fatalf("auth headers = %v", got)
+	}
+}
