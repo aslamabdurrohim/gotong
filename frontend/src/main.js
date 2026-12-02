@@ -284,6 +284,11 @@ async function openChannel(id) {
 
     const list = $("messages");
     list.innerHTML = "";
+    list.dataset.empty = c.kind === "dm"
+        ? `No messages yet.\nSay hi to @${c.dmAgent}.`
+        : c.defaultAgent
+            ? `No messages yet.\n@${c.defaultAgent} answers anything you write here. Type @ to ask another agent.`
+            : "No messages yet.\nType @ to pick an agent, then write your message.";
     try {
         for (const m of (await go.history(id)) || []) list.appendChild(messageEl(m, true));
     } catch (err) {
