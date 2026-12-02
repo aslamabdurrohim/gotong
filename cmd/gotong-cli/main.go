@@ -77,7 +77,7 @@ func main() {
 		case "/quit", "/exit":
 			return
 		}
-		res, err := a.Service.Send("main", line)
+		res, err := a.Service.Send(service.MainChannelID, "", line)
 		if err != nil {
 			fmt.Println("error:", err)
 			continue

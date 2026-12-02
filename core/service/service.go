@@ -2,8 +2,8 @@
 // The desktop shell (Wails), the CLI, and later an HTTP server are only
 // "dining rooms" that call this API and listen to its events.
 //
-// Phase 0 keeps conversations in memory. Phase 1 replaces that with
-// SQLite (an event log plus read views) behind the same methods.
+// Chats are kept in a store.Store (SQLite in the app). Like Slack, there
+// are channels, one DM per agent, and threads under any top-level message.
 package service
 
 import (
@@ -18,16 +18,27 @@ import (
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/llm"
+	"github.com/aslamabdurrohim/gotong/core/store"
 	"github.com/aslamabdurrohim/gotong/core/tools"
 )
 
 // Event names emitted by the service.
 const (
 	EvMessage  = "chat:message" // a message was added (user or final agent reply)
+	EvChannel  = "chat:channel" // a channel was created
 	EvRunStart = "run:start"    // an agent started working
 	EvRunDelta = "run:delta"    // streamed text from an agent
 	EvRunTool  = "run:tool"     // a tool call started or finished
 	EvRunEnd   = "run:end"      // an agent finished (ok, error or cancelled)
+)
+
+// MainChannelID is the channel created on first start.
+const MainChannelID = "main"
+
+// Message and Channel are the store types, re-exported for callers.
+type (
+	Message = store.Message
+	Channel = store.Channel
 )
 
 // Emitter delivers events to whoever is listening (UI, CLI, ...).
@@ -40,23 +51,13 @@ type EmitterFunc func(event string, data any)
 
 func (f EmitterFunc) Emit(event string, data any) { f(event, data) }
 
-// Message is one chat message as shown in the UI.
-type Message struct {
-	ID             string    `json:"id"`
-	ConversationID string    `json:"conversationId"`
-	AuthorType     string    `json:"authorType"` // "user" or "agent"
-	Author         string    `json:"author"`     // "you" or the agent handle
-	Text           string    `json:"text"`
-	Status         string    `json:"status"` // "done", "failed", "cancelled"
-	CreatedAt      time.Time `json:"createdAt"`
-}
-
 // RunStart is the payload of EvRunStart.
 type RunStart struct {
-	RunID          string `json:"runId"`
-	ConversationID string `json:"conversationId"`
-	Agent          string `json:"agent"`
-	AgentName      string `json:"agentName"`
+	RunID        string `json:"runId"`
+	ChannelID    string `json:"channelId"`
+	ThreadRootID string `json:"threadRootId,omitempty"`
+	Agent        string `json:"agent"`
+	AgentName    string `json:"agentName"`
 }
 
 // RunDelta is the payload of EvRunDelta.
@@ -90,21 +91,22 @@ type RunEnd struct {
 // Service is safe for concurrent use.
 type Service struct {
 	runner *agent.Runner
+	st     store.Store
 	emit   Emitter
 
 	mu       sync.Mutex
 	agents   map[string]agent.Agent // by handle
 	order    []string               // handles in display order
 	defAgent string
-	convs    map[string][]Message
-	convLock map[string]*sync.Mutex // one active turn per conversation
+	locks    map[string]*sync.Mutex // one active turn per channel/thread
 	runs     map[string]context.CancelFunc
 
 	seq atomic.Int64
 }
 
-// New creates a service. defaultHandle answers messages without @mentions.
-func New(runner *agent.Runner, agents []agent.Agent, defaultHandle string, emit Emitter) (*Service, error) {
+// New creates a service. defaultHandle answers in #main when nobody is
+// @mentioned. On first start it creates #main and one DM per agent.
+func New(runner *agent.Runner, st store.Store, agents []agent.Agent, defaultHandle string, emit Emitter) (*Service, error) {
 	if len(agents) == 0 {
 		return nil, errors.New("at least one agent is required")
 	}
@@ -112,15 +114,15 @@ func New(runner *agent.Runner, agents []agent.Agent, defaultHandle string, emit 
 		emit = EmitterFunc(func(string, any) {})
 	}
 	s := &Service{
-		runner:   runner,
-		emit:     emit,
-		agents:   map[string]agent.Agent{},
-		convs:    map[string][]Message{},
-		convLock: map[string]*sync.Mutex{},
-		runs:     map[string]context.CancelFunc{},
+		runner: runner,
+		st:     st,
+		emit:   emit,
+		agents: map[string]agent.Agent{},
+		locks:  map[string]*sync.Mutex{},
+		runs:   map[string]context.CancelFunc{},
 	}
 	for _, a := range agents {
-		h := strings.ToLower(strings.TrimPrefix(a.Handle, "@"))
+		h := normalizeHandle(a.Handle)
 		if h == "" {
 			return nil, fmt.Errorf("agent %q has no handle", a.Name)
 		}
@@ -131,12 +133,47 @@ func New(runner *agent.Runner, agents []agent.Agent, defaultHandle string, emit 
 		s.agents[h] = a
 		s.order = append(s.order, h)
 	}
-	s.defAgent = strings.ToLower(strings.TrimPrefix(defaultHandle, "@"))
+	s.defAgent = normalizeHandle(defaultHandle)
 	if _, ok := s.agents[s.defAgent]; !ok {
 		s.defAgent = s.order[0]
 	}
+	if err := s.ensureDefaults(context.Background()); err != nil {
+		return nil, err
+	}
 	return s, nil
 }
+
+func normalizeHandle(h string) string {
+	return strings.ToLower(strings.TrimPrefix(strings.TrimSpace(h), "@"))
+}
+
+// ensureDefaults creates #main and a DM for every agent if missing.
+func (s *Service) ensureDefaults(ctx context.Context) error {
+	now := time.Now()
+	if _, err := s.st.GetChannel(ctx, MainChannelID); errors.Is(err, store.ErrNotFound) {
+		err := s.st.CreateChannel(ctx, Channel{ID: MainChannelID, Kind: store.KindChannel, Name: "main",
+			DefaultAgent: s.defAgent, CreatedAt: now})
+		if err != nil {
+			return fmt.Errorf("create #main: %w", err)
+		}
+	} else if err != nil {
+		return err
+	}
+	for _, h := range s.order {
+		id := dmID(h)
+		if _, err := s.st.GetChannel(ctx, id); errors.Is(err, store.ErrNotFound) {
+			err := s.st.CreateChannel(ctx, Channel{ID: id, Kind: store.KindDM, Name: h, DMAgent: h, CreatedAt: now})
+			if err != nil {
+				return fmt.Errorf("create DM with @%s: %w", h, err)
+			}
+		} else if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func dmID(handle string) string { return "dm-" + handle }
 
 // Agents returns the agents in display order.
 func (s *Service) Agents() []agent.Agent {
@@ -149,55 +186,143 @@ func (s *Service) Agents() []agent.Agent {
 	return out
 }
 
-// History returns a copy of a conversation's messages.
-func (s *Service) History(convID string) []Message {
+// Channels lists channels and DMs. DMs of agents that no longer exist are
+// left out.
+func (s *Service) Channels() ([]Channel, error) {
+	all, err := s.st.ListChannels(context.Background())
+	if err != nil {
+		return nil, err
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return append([]Message(nil), s.convs[convID]...)
+	out := all[:0]
+	for _, c := range all {
+		if c.Kind == store.KindDM {
+			if _, ok := s.agents[c.DMAgent]; !ok {
+				continue
+			}
+		}
+		out = append(out, c)
+	}
+	return out, nil
+}
+
+var channelNameRE = regexp.MustCompile(`[^a-z0-9_-]+`)
+
+// CreateChannel adds a channel. The name is cleaned up Slack-style
+// ("Daily Report" → "daily-report"). defaultAgent may be empty: then
+// only @mentioned agents answer.
+func (s *Service) CreateChannel(name, defaultAgent string) (Channel, error) {
+	name = strings.Trim(channelNameRE.ReplaceAllString(strings.ToLower(strings.TrimSpace(name)), "-"), "-")
+	if name == "" {
+		return Channel{}, errors.New("channel name is empty")
+	}
+	if len(name) > 60 {
+		name = name[:60]
+	}
+	defaultAgent = normalizeHandle(defaultAgent)
+	if defaultAgent != "" {
+		s.mu.Lock()
+		_, ok := s.agents[defaultAgent]
+		s.mu.Unlock()
+		if !ok {
+			return Channel{}, fmt.Errorf("unknown agent @%s", defaultAgent)
+		}
+	}
+	existing, err := s.st.ListChannels(context.Background())
+	if err != nil {
+		return Channel{}, err
+	}
+	for _, c := range existing {
+		if c.Kind == store.KindChannel && c.Name == name {
+			return Channel{}, fmt.Errorf("#%s already exists", name)
+		}
+	}
+	c := Channel{ID: s.newID("ch"), Kind: store.KindChannel, Name: name, DefaultAgent: defaultAgent, CreatedAt: time.Now()}
+	if err := s.st.CreateChannel(context.Background(), c); err != nil {
+		return Channel{}, err
+	}
+	s.emit.Emit(EvChannel, c)
+	return c, nil
+}
+
+// History returns the recent top-level messages of a channel.
+func (s *Service) History(channelID string) ([]Message, error) {
+	return s.st.ListMessages(context.Background(), channelID, 200)
+}
+
+// Thread returns a thread's root message and its replies.
+func (s *Service) Thread(rootID string) ([]Message, error) {
+	return s.st.ListThread(context.Background(), rootID)
 }
 
 // SendResult tells the caller what was started.
 type SendResult struct {
 	Message Message  `json:"message"`
-	Agents  []string `json:"agents"` // handles that will answer, in order
+	Agents  []string `json:"agents"` // handles that will answer, in order (may be empty)
 }
 
-// Send stores a user message and starts the mentioned agents (or the
-// default agent) in the background. Several mentioned agents answer one
-// after another, so each one sees the replies before it — e.g.
-// "@researcher find X, then @writer summarize".
-func (s *Service) Send(convID, text string) (SendResult, error) {
+// Send stores a user message and starts the agents that should answer:
+//   - @mentioned agents, in mention order, one after another (each sees the
+//     replies before it — e.g. "@researcher find X, then @writer summarize");
+//   - otherwise, in a DM, the DM's agent;
+//   - otherwise the channel's default agent, if it has one.
+//
+// With threadRootID set, the message is a thread reply: agents see only
+// that thread and answer inside it.
+func (s *Service) Send(channelID, threadRootID, text string) (SendResult, error) {
+	ctx := context.Background()
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return SendResult{}, errors.New("empty message")
 	}
-	if convID == "" {
-		convID = "main"
+	ch, err := s.st.GetChannel(ctx, channelID)
+	if err != nil {
+		return SendResult{}, fmt.Errorf("channel %q: %w", channelID, err)
 	}
+	if threadRootID != "" {
+		root, err := s.st.GetMessage(ctx, threadRootID)
+		if err != nil {
+			return SendResult{}, fmt.Errorf("thread %q: %w", threadRootID, err)
+		}
+		if root.ChannelID != ch.ID {
+			return SendResult{}, errors.New("thread belongs to another channel")
+		}
+		if root.ThreadRootID != "" { // replying to a reply → same thread
+			threadRootID = root.ThreadRootID
+		}
+	}
+
 	msg := Message{
-		ID: s.newID("msg"), ConversationID: convID, AuthorType: "user", Author: "you",
-		Text: text, Status: "done", CreatedAt: time.Now(),
+		ID: s.newID("msg"), ChannelID: ch.ID, ThreadRootID: threadRootID,
+		AuthorType: "user", Author: "you", Text: text, Status: "done", CreatedAt: time.Now(),
 	}
+	if err := s.st.AddMessage(ctx, msg); err != nil {
+		return SendResult{}, err
+	}
+
 	s.mu.Lock()
-	s.convs[convID] = append(s.convs[convID], msg)
-	handles := s.route(text)
-	lock := s.convLock[convID]
+	handles := s.route(ch, text)
+	key := ch.ID + "/" + threadRootID
+	lock := s.locks[key]
 	if lock == nil {
 		lock = &sync.Mutex{}
-		s.convLock[convID] = lock
+		s.locks[key] = lock
 	}
 	s.mu.Unlock()
 	s.emit.Emit(EvMessage, msg)
 
-	go func() {
-		lock.Lock() // wait for an earlier turn in this conversation to finish
-		defer lock.Unlock()
-		for _, h := range handles {
-			if !s.runAgent(convID, h) {
-				return // stop the chain if a run was cancelled
+	if len(handles) > 0 {
+		go func() {
+			lock.Lock() // wait for an earlier turn in this channel/thread
+			defer lock.Unlock()
+			for _, h := range handles {
+				if !s.runAgent(ch, threadRootID, h) {
+					return // stop the chain if a run was cancelled
+				}
 			}
-		}
-	}()
+		}()
+	}
 	return SendResult{Message: msg, Agents: handles}, nil
 }
 
@@ -214,7 +339,7 @@ func (s *Service) Cancel(runID string) {
 var mentionRE = regexp.MustCompile(`(?:^|[^\w@])@([a-zA-Z0-9_-]+)`)
 
 // route returns the agents to run, in mention order. Caller holds s.mu.
-func (s *Service) route(text string) []string {
+func (s *Service) route(ch Channel, text string) []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, m := range mentionRE.FindAllStringSubmatch(text, -1) {
@@ -224,17 +349,31 @@ func (s *Service) route(text string) []string {
 			out = append(out, h)
 		}
 	}
-	if len(out) == 0 {
-		out = []string{s.defAgent}
+	if len(out) > 0 {
+		return out
 	}
-	return out
+	fallback := ch.DefaultAgent
+	if ch.Kind == store.KindDM {
+		fallback = ch.DMAgent
+	}
+	if _, ok := s.agents[fallback]; ok {
+		return []string{fallback}
+	}
+	return nil
 }
 
 // runAgent runs one agent turn. It returns false if the run was cancelled.
-func (s *Service) runAgent(convID, handle string) bool {
+func (s *Service) runAgent(ch Channel, threadRootID, handle string) bool {
+	var history []Message
+	var err error
+	if threadRootID != "" {
+		history, err = s.st.ListThread(context.Background(), threadRootID)
+	} else {
+		history, err = s.st.ListMessages(context.Background(), ch.ID, MaxContextMessages)
+	}
+
 	s.mu.Lock()
 	a := s.agents[handle]
-	history := append([]Message(nil), s.convs[convID]...)
 	others := make([]string, 0, len(s.order))
 	for _, h := range s.order {
 		if h != handle {
@@ -252,12 +391,16 @@ func (s *Service) runAgent(convID, handle string) bool {
 		s.mu.Unlock()
 	}()
 
-	s.emit.Emit(EvRunStart, RunStart{RunID: runID, ConversationID: convID, Agent: a.Handle, AgentName: a.Name})
+	s.emit.Emit(EvRunStart, RunStart{RunID: runID, ChannelID: ch.ID, ThreadRootID: threadRootID, Agent: a.Handle, AgentName: a.Name})
+	if err != nil {
+		s.emit.Emit(EvRunEnd, RunEnd{RunID: runID, Status: "failed", Error: "load history: " + err.Error()})
+		return true
+	}
 
 	batch := newBatcher(40*time.Millisecond, func(text, reasoning string) {
 		s.emit.Emit(EvRunDelta, RunDelta{RunID: runID, Text: text, Reasoning: reasoning})
 	})
-	out, err := s.runner.Run(ctx, a, BuildContext(a, others, history), agent.Hooks{
+	out, err := s.runner.Run(ctx, a, BuildContext(a, others, ch.Kind == store.KindDM, history), agent.Hooks{
 		OnDelta: func(d llm.Delta) { batch.add(d.Content, d.Reasoning) },
 		OnToolCall: func(c llm.ToolCall) {
 			batch.flush() // keep text and tool cards in order
@@ -284,12 +427,12 @@ func (s *Service) runAgent(convID, handle string) bool {
 	}
 	if text != "" {
 		reply := Message{
-			ID: s.newID("msg"), ConversationID: convID, AuthorType: "agent", Author: a.Handle,
-			Text: text, Status: end.Status, CreatedAt: time.Now(),
+			ID: s.newID("msg"), ChannelID: ch.ID, ThreadRootID: threadRootID,
+			AuthorType: "agent", Author: a.Handle, Text: text, Status: end.Status, CreatedAt: time.Now(),
 		}
-		s.mu.Lock()
-		s.convs[convID] = append(s.convs[convID], reply)
-		s.mu.Unlock()
+		if err := s.st.AddMessage(context.Background(), reply); err != nil {
+			end.Error = strings.TrimSpace(end.Error + " (reply not saved: " + err.Error() + ")")
+		}
 		end.Message = &reply
 	}
 	s.emit.Emit(EvRunEnd, end)
@@ -298,104 +441,4 @@ func (s *Service) runAgent(convID, handle string) bool {
 
 func (s *Service) newID(prefix string) string {
 	return fmt.Sprintf("%s_%d_%d", prefix, time.Now().UnixMilli(), s.seq.Add(1))
-}
-
-// MaxContextMessages bounds how much chat history is sent to the model.
-// Phase 1 replaces this with a token budget.
-const MaxContextMessages = 40
-
-// BuildContext turns the shared chat into the message list one agent sees.
-// The model API only knows user/assistant roles, so the agent's own past
-// replies become "assistant" and everything else (you and other agents)
-// becomes "user", prefixed with who said it.
-func BuildContext(a agent.Agent, otherHandles []string, history []Message) []llm.Message {
-	var sys strings.Builder
-	sys.WriteString(a.SystemPrompt)
-	fmt.Fprintf(&sys, "\n\nYou are @%s", a.Handle)
-	if a.Name != "" {
-		fmt.Fprintf(&sys, " (%s)", a.Name)
-	}
-	sys.WriteString(" in a group chat with the user")
-	if len(otherHandles) > 0 {
-		sys.WriteString(" and other AI agents: @" + strings.Join(otherHandles, ", @"))
-	}
-	sys.WriteString(". Messages from others start with [@name]. Reply only as yourself, without a [@name] prefix.")
-
-	msgs := []llm.Message{{Role: llm.RoleSystem, Content: sys.String()}}
-	if len(history) > MaxContextMessages {
-		history = history[len(history)-MaxContextMessages:]
-	}
-	for _, m := range history {
-		if m.AuthorType == "agent" && m.Author == a.Handle {
-			msgs = append(msgs, llm.Message{Role: llm.RoleAssistant, Content: m.Text})
-			continue
-		}
-		who := "user"
-		if m.AuthorType == "agent" {
-			who = m.Author
-		}
-		msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: "[@" + who + "]: " + m.Text})
-	}
-	return msgs
-}
-
-func truncate(s string, n int) string {
-	if len(s) <= n {
-		return s
-	}
-	return s[:n] + fmt.Sprintf("\n… (%d more bytes)", len(s)-n)
-}
-
-// batcher groups streamed pieces so the UI gets ~25 updates per second
-// instead of one event per token.
-type batcher struct {
-	mu        sync.Mutex
-	text, rsn strings.Builder
-	send      func(text, reasoning string)
-	done      chan struct{}
-	wg        sync.WaitGroup
-}
-
-func newBatcher(every time.Duration, send func(text, reasoning string)) *batcher {
-	b := &batcher{send: send, done: make(chan struct{})}
-	b.wg.Add(1)
-	go func() {
-		defer b.wg.Done()
-		t := time.NewTicker(every)
-		defer t.Stop()
-		for {
-			select {
-			case <-t.C:
-				b.flush()
-			case <-b.done:
-				return
-			}
-		}
-	}()
-	return b
-}
-
-func (b *batcher) add(text, reasoning string) {
-	b.mu.Lock()
-	b.text.WriteString(text)
-	b.rsn.WriteString(reasoning)
-	b.mu.Unlock()
-}
-
-func (b *batcher) flush() {
-	b.mu.Lock()
-	defer b.mu.Unlock() // held while sending, so pieces stay in order
-	if b.text.Len() == 0 && b.rsn.Len() == 0 {
-		return
-	}
-	text, rsn := b.text.String(), b.rsn.String()
-	b.text.Reset()
-	b.rsn.Reset()
-	b.send(text, rsn)
-}
-
-func (b *batcher) stop() {
-	close(b.done)
-	b.wg.Wait()
-	b.flush()
 }

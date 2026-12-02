@@ -6,8 +6,11 @@
 //   - Linux:   ~/.config/gotong/
 //
 // agents.json    – list of agents (optional; defaults are used if missing)
-// openrouter.key – the OpenRouter key, if entered in the app
-// mcp.json     – {"mcpServers": {...}} (optional)
+// gotong.db      – channels and messages (SQLite)
+// openrouter.key – only on machines without a working keychain
+// mcp.json       – {"mcpServers": {...}} (optional)
+//
+// The OpenRouter key lives in the OS keychain (service "gotong").
 package config
 
 import (
@@ -19,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
+	"github.com/aslamabdurrohim/gotong/core/secrets"
 )
 
 // FallbackModel is used when neither the agent nor GOTONG_MODEL sets one.
@@ -97,33 +101,63 @@ func LoadAgents(dir string) (AgentsFile, error) {
 // ErrNoAPIKey means no OpenRouter key was found.
 var ErrNoAPIKey = errors.New("no OpenRouter API key: set OPENROUTER_API_KEY or enter it in the app")
 
+// APIKeySecret is the name of the OpenRouter key in the secrets store.
+const APIKeySecret = "openrouter-api-key"
+
+// keyFileName is the Phase 0 key file. It is moved into the secrets store
+// (the OS keychain) on first load, and only used again as a fallback on
+// machines without a working keychain.
 const keyFileName = "openrouter.key"
 
-// LoadAPIKey returns OPENROUTER_API_KEY if set, otherwise the key saved in
-// the config folder. Phase 1 moves the saved key to the OS keychain.
-func LoadAPIKey(dir string) (string, error) {
+// LoadAPIKey finds the OpenRouter key, in this order:
+//  1. the OPENROUTER_API_KEY environment variable;
+//  2. the secrets store (the OS keychain in the app);
+//  3. the old key file in the config folder — moved into the secrets store
+//     and deleted, when the store works.
+func LoadAPIKey(dir string, sec secrets.Store) (string, error) {
 	if k := strings.TrimSpace(os.Getenv("OPENROUTER_API_KEY")); k != "" {
 		return k, nil
 	}
-	b, err := os.ReadFile(filepath.Join(dir, keyFileName))
-	if os.IsNotExist(err) {
+	k, err := sec.Get(APIKeySecret)
+	if err == nil && strings.TrimSpace(k) != "" {
+		return strings.TrimSpace(k), nil
+	}
+	keychainOK := err == nil || errors.Is(err, secrets.ErrNotFound)
+
+	path := filepath.Join(dir, keyFileName)
+	b, ferr := os.ReadFile(path)
+	if os.IsNotExist(ferr) {
+		if !keychainOK {
+			return "", fmt.Errorf("%w (keychain error: %v)", ErrNoAPIKey, err)
+		}
 		return "", ErrNoAPIKey
 	}
-	if err != nil {
-		return "", err
+	if ferr != nil {
+		return "", ferr
 	}
-	k := strings.TrimSpace(string(b))
+	k = strings.TrimSpace(string(b))
 	if k == "" {
 		return "", ErrNoAPIKey
+	}
+	if keychainOK && sec.Set(APIKeySecret, k) == nil {
+		_ = os.Remove(path) // migrated
 	}
 	return k, nil
 }
 
-// SaveAPIKey stores the key in the config folder, readable only by the user.
-func SaveAPIKey(dir, key string) error {
+// SaveAPIKey stores the key in the secrets store. If that fails (no
+// working keychain), it falls back to a file readable only by the user.
+func SaveAPIKey(dir string, sec secrets.Store, key string) error {
 	key = strings.TrimSpace(key)
 	if key == "" {
 		return errors.New("the key is empty")
 	}
+	if err := sec.Set(APIKeySecret, key); err == nil {
+		_ = os.Remove(filepath.Join(dir, keyFileName)) // no stale copy
+		return nil
+	}
 	return os.WriteFile(filepath.Join(dir, keyFileName), []byte(key+"\n"), 0o600)
 }
+
+// DBPath is where the chat database lives.
+func DBPath(dir string) string { return filepath.Join(dir, "gotong.db") }

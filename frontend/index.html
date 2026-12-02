@@ -7,18 +7,27 @@
     <title>Gotong</title>
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
     <aside class="sidebar">
         <div class="brand">Gotong</div>
 
         <section>
-            <h2>Channel</h2>
-            <div class="channel active"># main</div>
+            <h2>Channels <button id="new-channel-btn" class="icon-btn" title="New channel">+</button></h2>
+            <form id="new-channel-form" class="new-channel hidden">
+                <input id="new-channel-name" placeholder="channel name" autocomplete="off"/>
+                <select id="new-channel-agent" title="Agent that answers without an @mention"></select>
+                <div class="row">
+                    <button type="submit">Create</button>
+                    <button type="button" id="new-channel-cancel" class="secondary">Cancel</button>
+                </div>
+                <div id="new-channel-error" class="key-error"></div>
+            </form>
+            <ul id="channels" class="nav"></ul>
         </section>
 
         <section>
-            <h2>Agents</h2>
-            <ul id="agents" class="agents"></ul>
+            <h2>Direct messages</h2>
+            <ul id="dms" class="nav"></ul>
         </section>
 
         <section>
@@ -31,12 +40,14 @@
     </aside>
 
     <main class="chat">
-        <header class="chat-header"># main <span id="cost" class="cost"></span></header>
+        <header class="chat-header">
+            <span><span id="chat-title"></span> <small id="chat-hint" class="hint"></small></span>
+            <span id="cost" class="cost"></span>
+        </header>
         <div id="banner" class="banner hidden"></div>
         <div id="key-setup" class="key-setup hidden">
             <h3>Welcome to Gotong</h3>
-            <p>Paste your OpenRouter API key to start. It is saved only on this computer,
-                in Gotong's config folder.</p>
+            <p>Paste your OpenRouter API key to start. It is saved in your Mac's Keychain.</p>
             <form id="key-form">
                 <input id="key-input" type="password" placeholder="sk-or-..." autocomplete="off"/>
                 <button type="submit">Save and start</button>
@@ -46,11 +57,24 @@
         <div id="messages" class="messages"></div>
 
         <form id="composer" class="composer">
-            <div id="mention-menu" class="mention-menu hidden"></div>
-            <textarea id="input" rows="1" placeholder="Message #main — use @handle to ask a specific agent" autocomplete="off"></textarea>
-            <button type="submit" id="send">Send</button>
+            <div class="mention-menu hidden"></div>
+            <textarea rows="1" placeholder="Message" autocomplete="off"></textarea>
+            <button type="submit">Send</button>
         </form>
     </main>
+
+    <aside id="thread" class="thread hidden">
+        <header class="chat-header">
+            <span>Thread <small id="thread-where" class="hint"></small></span>
+            <button id="thread-close" class="icon-btn" title="Close thread">✕</button>
+        </header>
+        <div id="thread-messages" class="messages"></div>
+        <form id="thread-composer" class="composer">
+            <div class="mention-menu hidden"></div>
+            <textarea rows="1" placeholder="Reply in thread" autocomplete="off"></textarea>
+            <button type="submit">Reply</button>
+        </form>
+    </aside>
 </div>
 
 <script type="module" src="/src/main.js"></script>

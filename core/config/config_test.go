@@ -5,20 +5,63 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/aslamabdurrohim/gotong/core/secrets"
 )
 
-func TestAPIKey_EnvThenFile(t *testing.T) {
+func TestAPIKey_EnvWins(t *testing.T) {
+	sec := &secrets.Mem{}
+	sec.Set(APIKeySecret, "sk-or-keychain")
+	t.Setenv("OPENROUTER_API_KEY", "sk-or-env")
+	if k, _ := LoadAPIKey(t.TempDir(), sec); k != "sk-or-env" {
+		t.Errorf("got %q", k)
+	}
+}
+
+func TestAPIKey_SaveAndLoadKeychain(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("OPENROUTER_API_KEY", "")
+	sec := &secrets.Mem{}
 
-	if _, err := LoadAPIKey(dir); !errors.Is(err, ErrNoAPIKey) {
+	if _, err := LoadAPIKey(dir, sec); !errors.Is(err, ErrNoAPIKey) {
 		t.Fatalf("no key: err = %v", err)
 	}
-	if err := SaveAPIKey(dir, "  sk-or-file \n"); err != nil {
+	if err := SaveAPIKey(dir, sec, "  sk-or-kc \n"); err != nil {
 		t.Fatal(err)
 	}
-	if k, _ := LoadAPIKey(dir); k != "sk-or-file" {
-		t.Errorf("file key = %q", k)
+	if k, _ := LoadAPIKey(dir, sec); k != "sk-or-kc" {
+		t.Errorf("got %q", k)
+	}
+	if _, err := os.Stat(filepath.Join(dir, keyFileName)); !os.IsNotExist(err) {
+		t.Error("no key file should be written when the keychain works")
+	}
+}
+
+func TestAPIKey_MigratesOldFile(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("OPENROUTER_API_KEY", "")
+	path := filepath.Join(dir, keyFileName)
+	os.WriteFile(path, []byte("sk-or-old\n"), 0o600)
+	sec := &secrets.Mem{}
+
+	if k, _ := LoadAPIKey(dir, sec); k != "sk-or-old" {
+		t.Fatalf("got %q", k)
+	}
+	if v, _ := sec.Get(APIKeySecret); v != "sk-or-old" {
+		t.Errorf("keychain = %q", v)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Error("old key file should be deleted after migration")
+	}
+}
+
+func TestAPIKey_FallbackWithoutKeychain(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("OPENROUTER_API_KEY", "")
+	sec := &secrets.Mem{FailWith: errors.New("no keychain")}
+
+	if err := SaveAPIKey(dir, sec, "sk-or-file"); err != nil {
+		t.Fatal(err)
 	}
 	info, err := os.Stat(filepath.Join(dir, keyFileName))
 	if err != nil {
@@ -27,15 +70,13 @@ func TestAPIKey_EnvThenFile(t *testing.T) {
 	if perm := info.Mode().Perm(); perm != 0o600 {
 		t.Errorf("key file mode = %o, want 600", perm)
 	}
-
-	t.Setenv("OPENROUTER_API_KEY", "sk-or-env")
-	if k, _ := LoadAPIKey(dir); k != "sk-or-env" {
-		t.Errorf("env should win, got %q", k)
+	if k, _ := LoadAPIKey(dir, sec); k != "sk-or-file" {
+		t.Errorf("got %q", k)
 	}
 }
 
 func TestSaveAPIKey_Empty(t *testing.T) {
-	if err := SaveAPIKey(t.TempDir(), "   "); err == nil {
+	if err := SaveAPIKey(t.TempDir(), &secrets.Mem{}, "   "); err == nil {
 		t.Error("empty key should fail")
 	}
 }
