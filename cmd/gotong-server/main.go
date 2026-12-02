@@ -35,6 +35,7 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/hub"
 	"github.com/aslamabdurrohim/gotong/core/secrets"
 	"github.com/aslamabdurrohim/gotong/core/store/sqlitestore"
+	"github.com/aslamabdurrohim/gotong/core/webui"
 )
 
 // Version is set at build time with -ldflags "-X main.Version=...".
@@ -161,9 +162,19 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 		b.Close()
 		fatal(err)
 	}
-	hs := &http.Server{Handler: srv.Handler(), ReadHeaderTimeout: 10 * time.Second}
+	mux := http.NewServeMux()
+	apiHandler := srv.Handler()
+	mux.Handle("/v1/", apiHandler)
+	mux.Handle("/healthz", apiHandler)
+	mux.Handle("/", webui.Handler()) // the phone / browser app
+	hs := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
 	zone, _ := time.Now().Zone()
 	log.Printf("Gotong server %s listening on http://%s", Version, ln.Addr())
+	if webui.Built() {
+		log.Printf("web app: open http://%s on a phone or browser (for 'Add to Home Screen' use HTTPS: tailscale serve)", ln.Addr())
+	} else {
+		log.Printf("web app: not built into this binary (scripts/build-web.sh)")
+	}
 	log.Printf("data: %s · time zone: %s (%s) · %d device(s) · %d agents · %d tools",
 		dir, time.Local, zone, len(devices), len(st.Agents), len(st.Info.Tools))
 

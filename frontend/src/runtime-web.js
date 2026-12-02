@@ -1,0 +1,141 @@
+// Web runtime (phone / browser): the same API as the Wails bridge, backed by
+// gotong-server's HTTP API (POST /v1/rpc/<Method>, GET /v1/events).
+export const platform = "web";
+
+const TOKEN_KEY = "gotong.token";
+export const token = {
+    get: () => { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } },
+    set: (t) => { try { localStorage.setItem(TOKEN_KEY, t); } catch { /* private mode */ } },
+    clear: () => { try { localStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ } },
+};
+
+// Desktop-only methods; on the web they are answered here or refused.
+const LOCAL = {
+    Connection: () => ({mode: "web", url: location.origin, error: token.get() ? "" : "no device token saved"}),
+    RemoteState: () => ({up: streamUp}),
+    DefaultModel: undefined, // goes to the server
+};
+const NOT_HERE = new Set(["SetAPIKey", "Webhook", "SetWebhook", "RegenerateWebhookToken",
+    "SetConnection", "TestConnection", "RemoteCall"]);
+
+export async function rpc(method, args, tok = token.get()) {
+    let res;
+    try {
+        res = await fetch(`/v1/rpc/${method}`, {
+            method: "POST",
+            headers: {"Authorization": `Bearer ${tok}`, "Content-Type": "application/json"},
+            body: JSON.stringify(args),
+        });
+    } catch {
+        throw new Error("Cannot reach the Gotong server. Check your connection (and Tailscale).");
+    }
+    let body = {};
+    try { body = await res.json(); } catch { /* not JSON */ }
+    if (res.status === 401) {
+        emit("conn:state", {up: false, fatal: true, error: "the server refused this device's token"});
+    }
+    if (!res.ok) throw new Error(body.error || `Server error ${res.status}`);
+    return body.result;
+}
+
+export const Call = {
+    ByName(fqn, ...args) {
+        const method = fqn.split(".").pop();
+        if (LOCAL[method]) return Promise.resolve(LOCAL[method]());
+        if (NOT_HERE.has(method)) return Promise.reject(new Error("Not available in the web app."));
+        return rpc(method, args);
+    },
+};
+
+// ---- events ----
+const handlers = new Map();
+let streamUp = false;
+let streaming = false;
+
+function emit(name, data) {
+    for (const fn of handlers.get(name) || []) {
+        try { fn({name, data}); } catch (err) { console.error(name, err); }
+    }
+}
+
+export const Events = {
+    On(name, fn) {
+        if (!handlers.has(name)) handlers.set(name, []);
+        handlers.get(name).push(fn);
+        if (!streaming && token.get()) startStream();
+        return () => handlers.set(name, handlers.get(name).filter((f) => f !== fn));
+    },
+};
+
+// startStream keeps GET /v1/events open (fetch, so the token can go in a
+// header), reconnecting with back-off, and reports "conn:state" like the
+// desktop app's Go relay does.
+let wake = null;      // ends the back-off wait early
+let abort = null;     // aborts the current stream
+let lastSeen = 0;     // time of the last data or ping from the server
+
+async function startStream() {
+    streaming = true;
+    let wait = 1000;
+    for (;;) {
+        try {
+            abort = new AbortController();
+            const res = await fetch("/v1/events", {headers: {"Authorization": `Bearer ${token.get()}`}, signal: abort.signal});
+            if (res.status === 401) {
+                streamUp = false;
+                emit("conn:state", {up: false, fatal: true, error: "the server refused this device's token"});
+                streaming = false;
+                return;
+            }
+            if (!res.ok || !res.body) throw new Error(`status ${res.status}`);
+            const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
+            let buf = "";
+            for (;;) {
+                const {value, done} = await reader.read();
+                if (done) break;
+                lastSeen = Date.now();
+                buf += value;
+                let i;
+                while ((i = buf.indexOf("\n\n")) >= 0) {
+                    const block = buf.slice(0, i);
+                    buf = buf.slice(i + 2);
+                    let name = "", data = "";
+                    for (const line of block.split("\n")) {
+                        if (line.startsWith("event: ")) name = line.slice(7);
+                        else if (line.startsWith("data: ")) data += line.slice(6);
+                    }
+                    if (!name) continue;
+                    if (name === "server:hello") {
+                        wait = 1000;
+                        streamUp = true;
+                        emit("conn:state", {up: true});
+                        continue;
+                    }
+                    try { emit(name, JSON.parse(data)); } catch (err) { console.error(err); }
+                }
+            }
+            throw new Error("connection lost");
+        } catch (err) {
+            streamUp = false;
+            emit("conn:state", {up: false, error: String(err.message || err)});
+        }
+        await new Promise((r) => { wake = r; setTimeout(r, wait); });
+        wake = null;
+        wait = Math.min(wait * 2, 15000);
+    }
+}
+
+// Phones pause pages in the background, which can leave a dead stream.
+// When the page is shown again or the network comes back: reconnect at once
+// if the stream is down or has been silent longer than two pings.
+function revive() {
+    if (!streaming || document.visibilityState !== "visible") return;
+    if (!streamUp && wake) return wake();
+    if (streamUp && Date.now() - lastSeen > 55000 && abort) abort.abort();
+}
+window.addEventListener("online", revive);
+document.addEventListener("visibilitychange", revive);
+
+if ("serviceWorker" in navigator && window.isSecureContext) {
+    navigator.serviceWorker.register("/sw.js").catch((err) => console.warn("service worker:", err));
+}

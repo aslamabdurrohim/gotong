@@ -5,3 +5,5 @@ frontend/bindings/
 .task/
 *.exe
 dist/
+core/webui/ui/dist/
+frontend/package-lock.json

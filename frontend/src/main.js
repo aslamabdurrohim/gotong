@@ -1,4 +1,4 @@
-import {Call, Events} from "@wailsio/runtime";
+import {Call, Events, platform, token as webToken, rpc as webRpc} from "gotong-runtime";
 
 // Bound Go methods (see chatservice.go). Calling by name avoids depending
 // on the generated bindings folder.
@@ -68,8 +68,10 @@ const state = {
 
 async function init() {
     conn = await go.connection();
-    $("conn-state").classList.toggle("hidden", conn.mode !== "remote");
-    if (conn.mode === "remote") return initRemote();
+    document.body.classList.toggle("web", platform === "web");
+    $("conn-state").classList.toggle("hidden", conn.mode === "local");
+    if (conn.mode === "web" && !webToken.get()) return showLogin();
+    if (conn.mode !== "local") return initRemote();
     const st = await go.status();
     if (st.needsKey) return showKeyForm();
     if (!st.ready) return showBanner(`Not ready: ${st.error}`);
@@ -84,6 +86,10 @@ async function initRemote() {
     on("conn:state", async (ev) => {
         const st = ev.data || {};
         $("conn-state").classList.toggle("down", !st.up);
+        if (st.fatal && conn.mode === "web") {
+            webToken.clear();
+            return showLogin(`The server refused this device's token. Enter a new one.`);
+        }
         if (st.fatal) return showConnError(`Server: ${st.error}. Make a new token with: gotong-server token add <device>`);
         if (!st.up) {
             wasDown = true;
@@ -95,7 +101,7 @@ async function initRemote() {
             try { refreshAfterReconnect(await go.status()); } catch (err) { showBanner(errText(err)); }
         }
     });
-    if (conn.error) return showConnError(`Server: ${conn.error}. Open Settings to enter the device token.`);
+    if (conn.error && conn.mode === "remote") return showConnError(`Server: ${conn.error}. Open Settings to enter the device token.`);
     try {
         const st = await go.status();
         if (!st.ready) return showConnError(`The server's core is not ready: ${st.error || "check its OpenRouter key"}`);
@@ -103,8 +109,32 @@ async function initRemote() {
         const rs = await local("RemoteState");
         $("conn-state").classList.toggle("down", !rs.up);
     } catch (err) {
+        if (conn.mode === "web" && !webToken.get()) return showLogin();
         showConnError(`${errText(err)}. Is gotong-server running, and is Tailscale on?`);
     }
+}
+
+// showLogin asks a phone or browser for its device token.
+function showLogin(message = "") {
+    $("login").classList.remove("hidden");
+    document.body.classList.add("logged-out");
+    $("login-error").textContent = message;
+    $("login-token").focus();
+    $("login-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const tok = $("login-token").value.trim();
+        if (!tok) return;
+        $("login-error").textContent = "Checking…";
+        try {
+            await webRpc("DefaultModel", [], tok);
+            webToken.set(tok);
+            location.reload();
+        } catch (err) {
+            $("login-error").textContent = /refused|401|wrong device token/.test(errText(err))
+                ? "The server did not accept this token. Check it, or make a new one with: gotong-server token add phone"
+                : errText(err);
+        }
+    };
 }
 
 function refreshAfterReconnect(st) {
@@ -186,7 +216,7 @@ function renderTools(st) {
     $("tools").innerHTML = (st.info.tools || []).map((t) => `<li>${esc(t)}</li>`).join("");
     $("mcp-errors").innerHTML = Object.entries(st.info.mcpErrors || {})
         .map(([k, v]) => `<li title="${esc(v)}">⚠ ${esc(k)}: ${esc(v)}</li>`).join("");
-    $("config-dir").textContent = conn.mode === "remote"
+    $("config-dir").textContent = conn.mode !== "local"
         ? `Server: ${conn.url} · data: ${st.info.configDir}`
         : `Config: ${st.info.configDir}`;
 }
@@ -235,7 +265,9 @@ async function openChannel(id) {
         ? "direct chat"
         : c.defaultAgent ? `@${c.defaultAgent} answers when nobody is mentioned` : "@mention an agent to get an answer";
     $("composer").querySelector("textarea").placeholder =
-        c.kind === "dm" ? `Message @${c.dmAgent}` : `Message #${c.name} — use @handle to ask a specific agent`;
+        c.kind === "dm" ? `Message @${c.dmAgent}`
+            : matchMedia("(max-width: 760px)").matches ? `Message #${c.name}`
+            : `Message #${c.name} — use @handle to ask a specific agent`;
 
     const list = $("messages");
     list.innerHTML = "";
@@ -1026,12 +1058,16 @@ async function openSettings() {
     $("settings-modal").classList.remove("hidden");
     $("wh-msg").textContent = "";
     $("cn-msg").textContent = conn.error || "";
+    const web = conn.mode === "web";
+    $("web-section").classList.toggle("hidden", !web);
+    $("cn-section").classList.toggle("hidden", web);
+    $("web-url").textContent = conn.url || "";
     const saved = await go.connection().catch(() => conn);
     for (const r of document.querySelectorAll("input[name=cn-mode]")) r.checked = r.value === saved.mode;
     $("cn-url").value = saved.url || "";
     $("cn-token").value = "";
     showConnFields();
-    const remoteMode = conn.mode === "remote";
+    const remoteMode = conn.mode !== "local";
     $("wh-local").classList.toggle("hidden", remoteMode);
     $("wh-remote").classList.toggle("hidden", !remoteMode);
     if (remoteMode) {
@@ -1122,3 +1158,18 @@ $("wh-regen").onclick = async () => {
         $("wh-msg").textContent = errText(err);
     }
 };
+
+// ---------- web app: log out, phone menu ----------
+
+$("web-logout").onclick = () => {
+    webToken?.clear();
+    location.reload();
+};
+
+// On narrow screens the sidebar is a slide-out menu.
+const closeNav = () => document.body.classList.remove("nav-open");
+$("nav-btn").onclick = () => document.body.classList.toggle("nav-open");
+$("nav-scrim").onclick = closeNav;
+document.querySelector(".sidebar").addEventListener("click", (e) => {
+    if (e.target.closest("li, .nav a, .brand button, h2 button")) closeNav();
+});

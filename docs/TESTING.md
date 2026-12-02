@@ -166,6 +166,19 @@ with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed
 - [ ] Settings → This Mac (local) → Save and switch: local chats are back; switching to Server again works
 - [ ] With no server running: the "Server not reachable" screen; "Use this Mac instead" works
 
+**Phone web app (Phase 5)**
+Run `web-test.command` (a test server with the web app at `http://127.0.0.1:8789` for 25 minutes,
+dummy key, copy of your chats; the test token is in `web-test-token2.txt`). Open it in a browser
+at phone size (375×812), or on a real phone over Tailscale:
+- [ ] Login screen; a wrong token gives "The server did not accept this token"; the right one shows the chats
+- [ ] ☰ opens the slide-out menu; tapping a channel/DM opens it and closes the menu
+- [ ] Sending a message: the agent run appears live
+- [ ] A thread opens full screen; ✕ closes it
+- [ ] Settings / Agents / Routines open full screen above the menu; Settings shows "This device" and Log out
+- [ ] Reload keeps you logged in; Log out returns to the login screen
+- [ ] In Chrome, the service worker is registered (`navigator.serviceWorker.getRegistrations()`); Claude's built-in browser pane cannot register service workers, so check this in Chrome or on the phone
+- [ ] On the phone over HTTPS (`tailscale serve`): Add to Home Screen opens it full screen
+
 **Start at boot (Phase 4)**
 - [ ] macOS: `launchd-test.command` installs a test LaunchAgent, checks it starts, restarts after a kill and makes a backup, then removes it
 - [ ] Linux (systemd) and Windows (scheduled task): not tested yet
@@ -193,5 +206,7 @@ Manager saving, the file picker for knowledge files, and fonts and emoji in the 
 | 2026-12-02 | macOS (MacBook Air) | `320f333`, PR #5 | OK | 13/13 | routines, settings, close-to-tray, reopen |
 | 2026-12-02 | macOS (MacBook Air) | Phase 4a, PR #7 | OK | 19/19, server check 23/23 | app still loads chats |
 | 2026-12-02 | macOS (MacBook Air) | Phase 4b, PR #8 | OK | 19/19, server check 23/23 | Remote mode checklist (all items) |
+| 2026-12-02 | macOS (MacBook Air) | Phase 4c, PR #9 | OK | 19/19, server check 26/26 | launchd test passed |
+| 2026-12-02 | macOS, browser at 375×812 | Phase 5 | OK | 19/19, server check 31/31 | phone checklist except the real-phone item |
 
 Add a row for each new platform or phase.
