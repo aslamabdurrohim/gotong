@@ -144,3 +144,11 @@ func (s *Service) cleanUpAfterAgent(handle string) {
 		s.notice(main, "", fmt.Sprintf("@%s was deleted: %s.", handle, strings.Join(changed, "; ")))
 	}
 }
+
+// Agent returns one agent by handle.
+func (s *Service) Agent(handle string) (agent.Agent, bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	a, ok := s.agents[handle]
+	return a, ok
+}

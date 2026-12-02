@@ -79,11 +79,11 @@ func (a *App) SetWebhook(enabled bool, port int) (WebhookStatus, error) {
 	if port < 0 || port > 65535 {
 		return a.Webhook(), errors.New("port must be between 1 and 65535")
 	}
-	if fresh, err := config.LoadSettings(a.Info.ConfigDir); err == nil {
+	if fresh, err := config.LoadSettings(a.dir); err == nil {
 		a.settings = fresh // keep fields saved by others (e.g. the connection mode)
 	}
 	a.settings.WebhookEnabled, a.settings.WebhookPort = enabled, port
-	if err := config.SaveSettings(a.Info.ConfigDir, a.settings); err != nil {
+	if err := config.SaveSettings(a.dir, a.settings); err != nil {
 		return a.Webhook(), err
 	}
 	return a.Webhook(), a.applyWebhook()
@@ -120,4 +120,29 @@ func (a *App) applyWebhook() error {
 		a.hookErr = err.Error()
 	}
 	return err
+}
+
+// addSkillTool adds builtin__use_skill: an agent loads a skill's full
+// instructions by name (it only sees names and descriptions until then).
+func addSkillTool(h *tools.FuncHost, svc func() *service.Service) {
+	h.Add(tools.FuncTool{
+		Tool: tools.Tool{
+			Name:        "use_skill",
+			Description: "Load one of your skills by name and get its instructions. Do this before a task that matches a skill's description.",
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"name":{"type":"string","description":"The skill's name"}},"required":["name"]}`),
+		},
+		Fn: func(ctx context.Context, args json.RawMessage) (string, error) {
+			var in struct {
+				Name string `json:"name"`
+			}
+			if err := json.Unmarshal(args, &in); err != nil {
+				return "", err
+			}
+			s, handle := svc(), agent.AgentFrom(ctx)
+			if s == nil || handle == "" {
+				return "", errors.New("skills are only available to agents")
+			}
+			return s.LoadSkill(handle, in.Name)
+		},
+	})
 }

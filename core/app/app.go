@@ -37,8 +37,13 @@ type Info struct {
 type App struct {
 	Service *service.Service
 	LLM     *llm.Client
-	Info    Info
+	Info    Info // as started; CurrentInfo has the latest (MCP servers can change)
 	pool    *mcphost.Pool
+	dir     string
+	host    *tools.Multi
+	emit    service.Emitter
+	infoMu  sync.Mutex
+	mcpMu   sync.Mutex
 	db      *sqlitestore.DB
 
 	modelsMu sync.Mutex
@@ -135,6 +140,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	builtin := tools.Builtins()
 	addMemoryTools(builtin, func() *service.Service { return svc })
 	addKnowledgeTool(builtin, func() *service.Service { return svc })
+	addSkillTool(builtin, func() *service.Service { return svc })
 	host.Add("builtin", builtin)
 	pool := mcphost.Start(ctx, mcpCfg, 20*time.Second)
 	pool.AddTo(host)
@@ -167,7 +173,8 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	if err != nil {
 		info.MCPErrors["(settings)"] = err.Error()
 	}
-	a := &App{Service: svc, LLM: client, Info: info, pool: pool, db: db, settings: settings}
+	a := &App{Service: svc, LLM: client, Info: info, pool: pool, db: db, settings: settings,
+		dir: dir, host: host, emit: emit}
 	schedCtx, stop := context.WithCancel(context.Background())
 	a.stop = stop
 	svc.StartScheduler(schedCtx, 30*time.Second)

@@ -97,6 +97,17 @@ type Document struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+// Skill is a reusable set of instructions an agent can load when a task
+// matches its description (like a SKILL.md file).
+type Skill struct {
+	ID           string    `json:"id"`
+	Name         string    `json:"name"`        // short slug, e.g. "meeting-notes"
+	Description  string    `json:"description"` // when to use it; agents see only this until they load it
+	Instructions string    `json:"instructions"`
+	CreatedAt    time.Time `json:"createdAt"`
+	UpdatedAt    time.Time `json:"updatedAt"`
+}
+
 // DocumentHit is a matching piece of a knowledge file.
 type DocumentHit struct {
 	DocumentID string `json:"documentId"`
@@ -157,6 +168,11 @@ type Store interface {
 	// ListDocuments returns an agent's knowledge files (without text).
 	ListDocuments(ctx context.Context, agent string) ([]Document, error)
 	DeleteDocument(ctx context.Context, id string) error
+	// ListSkills returns all skills, oldest first; SaveSkill adds or replaces one.
+	ListSkills(ctx context.Context) ([]Skill, error)
+	SaveSkill(ctx context.Context, sk Skill) error
+	DeleteSkill(ctx context.Context, id string) error
+
 	// SearchDocuments finds chunks of an agent's files matching any of the
 	// words, best matches first.
 	SearchDocuments(ctx context.Context, agent, query string, limit int) ([]DocumentHit, error)

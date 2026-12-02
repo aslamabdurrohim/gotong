@@ -466,7 +466,7 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	})
 	notes, _ := s.st.ListNotes(context.Background(), a.Handle) // no notes is fine
 	docs, _ := s.st.ListDocuments(context.Background(), a.Handle)
-	a.SystemPrompt += knowledgeHint(docs)
+	a.SystemPrompt += knowledgeHint(docs) + skillHint(a, s.skillsOf(a))
 	started := time.Now()
 	out, err := s.runner.Run(ctx, a, BuildContext(a, others, ch.Kind == store.KindDM, notes, history), agent.Hooks{
 		OnDelta: func(d llm.Delta) { batch.add(d.Content, d.Reasoning) },

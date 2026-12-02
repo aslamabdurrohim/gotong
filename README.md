@@ -21,8 +21,13 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
   first* (approval card), or *never*.
 - **Agents working together:** an agent that mentions another hands over the work,
   with limits (3 hand-offs, $0.25 per chain).
-- **Tools:** built-in `current_time`, `remember` / `forget_note` (agent memory) and
-  `search_knowledge`, plus every tool from the MCP servers in `mcp.json`.
+- **Tools:** built-in `current_time`, `remember` / `forget_note` (agent memory),
+  `search_knowledge` and `use_skill`, plus tools from MCP servers. Add, edit, turn off,
+  restart and remove MCP servers in the **Tools** screen (saved to `mcp.json`, applied
+  without restarting).
+- **Skills:** reusable instructions with a "when to use it" description, given to chosen
+  agents. Agents see only the descriptions and load a skill when a task matches.
+  Import or copy them as `SKILL.md`.
 - **Knowledge files:** give an agent text, Markdown, CSV or JSON files; it searches them.
 - **Routines:** run an agent on a schedule (`weekdays 08:00`, `every 30m`, …).
 - **Webhook:** scripts can post a message and wake an agent.
@@ -86,8 +91,9 @@ Linux `~/.config/gotong/` (override with `GOTONG_HOME`). It holds `gotong.db`
 }
 ```
 
-Tool names shown to the model are `<server>__<tool>` (e.g. `proton__send_email`).
-A server that fails to start is shown in the sidebar with its error; the rest still work.
+You can also manage it in the app (sidebar → Tools). Tool names shown to the model are
+`<server>__<tool>` (e.g. `proton__send_email`); the app shows them as "Send email" under
+"Proton". A server that fails to start is shown with its error; the rest still work.
 
 `agents.json` only seeds the first start (afterwards agents live in the database
 and are edited in the app). Agents without a model use `GOTONG_MODEL`, or

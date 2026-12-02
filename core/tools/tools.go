@@ -155,6 +155,18 @@ func (m *Multi) Add(name string, h Host) {
 	m.mu.Unlock()
 }
 
+// Remove unregisters a host; its tools disappear from the next List.
+func (m *Multi) Remove(name string) {
+	m.mu.Lock()
+	delete(m.hosts, name)
+	for n, r := range m.routes {
+		if r.host == name {
+			delete(m.routes, n)
+		}
+	}
+	m.mu.Unlock()
+}
+
 // List lists tools of all hosts. A failing host is skipped and reported in
 // the returned error, while the tools of healthy hosts are still returned.
 func (m *Multi) List(ctx context.Context) ([]Tool, error) {

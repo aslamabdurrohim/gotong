@@ -22,6 +22,7 @@ type Mem struct {
 	runs     []Run
 	notes    []Note
 	routines []Routine
+	skills   []Skill
 	docs     []Document
 	chunks   map[string][]string // document ID -> chunks
 }
@@ -250,6 +251,37 @@ func (s *Mem) DeleteNote(_ context.Context, agent, id string) error {
 	for i, n := range s.notes {
 		if n.ID == id && (agent == "" || n.Agent == agent) {
 			s.notes = append(s.notes[:i], s.notes[i+1:]...)
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (s *Mem) ListSkills(context.Context) ([]Skill, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Skill{}, s.skills...), nil
+}
+
+func (s *Mem) SaveSkill(_ context.Context, sk Skill) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.skills {
+		if s.skills[i].ID == sk.ID {
+			s.skills[i] = sk
+			return nil
+		}
+	}
+	s.skills = append(s.skills, sk)
+	return nil
+}
+
+func (s *Mem) DeleteSkill(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.skills {
+		if s.skills[i].ID == id {
+			s.skills = append(s.skills[:i], s.skills[i+1:]...)
 			return nil
 		}
 	}

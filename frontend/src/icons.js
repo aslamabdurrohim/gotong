@@ -16,6 +16,8 @@ const PATHS = {
     webhook: "M10 13.5a3.5 3.5 0 0 0 5 0l3-3a3.5 3.5 0 0 0-5-5l-1 1 M14 10.5a3.5 3.5 0 0 0-5 0l-3 3a3.5 3.5 0 0 0 5 5l1-1",
     warning: "M12 4l8.5 15h-17z M12 10v4 M12 16.5h.01",
     search: "M11 5a6 6 0 1 0 0 12a6 6 0 1 0 0-12z M15.5 15.5L20 20",
+    plug: "M9 3.5v4.5 M15 3.5v4.5 M7 8h10v3a5 5 0 0 1-10 0z M12 16v4.5",
+    skill: "M5 5.5A2.5 2.5 0 0 1 7.5 3H19v14H7.5A2.5 2.5 0 0 0 5 19.5z M5 19.5A2.5 2.5 0 0 0 7.5 22H19v-5 M9 7.5h6 M9 11h4",
 };
 
 // icon returns an inline SVG; label makes it readable by screen readers,

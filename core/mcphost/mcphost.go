@@ -45,7 +45,7 @@ type Config struct {
 
 // LoadConfig reads a config file. A missing file returns an empty config.
 func LoadConfig(path string) (Config, error) {
-	var c Config
+	c := Config{MCPServers: map[string]ServerConfig{}}
 	b, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return c, nil
@@ -55,6 +55,9 @@ func LoadConfig(path string) (Config, error) {
 	}
 	if err := json.Unmarshal(b, &c); err != nil {
 		return c, fmt.Errorf("parse %s: %w", path, err)
+	}
+	if c.MCPServers == nil {
+		c.MCPServers = map[string]ServerConfig{}
 	}
 	return c, nil
 }
@@ -210,6 +213,75 @@ func Start(ctx context.Context, cfg Config, timeout time.Duration) *Pool {
 	}
 	wg.Wait()
 	return p
+}
+
+// Restart (re)connects one server and swaps it in m. A failure is recorded
+// in Errors and returned; the old connection is closed either way.
+func (p *Pool) Restart(ctx context.Context, name string, sc ServerConfig, m *tools.Multi, timeout time.Duration) error {
+	p.Remove(name, m)
+	if sc.Disabled {
+		return nil
+	}
+	cctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	s, err := Connect(cctx, name, sc)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err != nil {
+		p.Errors[name] = err
+		return err
+	}
+	p.servers[name] = s
+	m.Add(name, s)
+	return nil
+}
+
+// Remove disconnects one server and removes it from m.
+func (p *Pool) Remove(name string, m *tools.Multi) {
+	m.Remove(name)
+	p.mu.Lock()
+	s := p.servers[name]
+	delete(p.servers, name)
+	delete(p.Errors, name)
+	p.mu.Unlock()
+	if s != nil {
+		_ = s.Close()
+	}
+}
+
+// ErrorsCopy returns the servers that failed to start, with their errors.
+func (p *Pool) ErrorsCopy() map[string]error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	out := make(map[string]error, len(p.Errors))
+	for k, v := range p.Errors {
+		out[k] = v
+	}
+	return out
+}
+
+// Status reports whether a server is connected, or its last error.
+func (p *Pool) Status(name string) (running bool, err error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	_, running = p.servers[name]
+	return running, p.Errors[name]
+}
+
+// SaveConfig writes the MCP config file (mode 0600: it can hold tokens).
+func SaveConfig(path string, c Config) error {
+	if c.MCPServers == nil {
+		c.MCPServers = map[string]ServerConfig{}
+	}
+	b, err := json.MarshalIndent(c, "", "  ")
+	if err != nil {
+		return err
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, append(b, '\n'), 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
 }
 
 // AddTo registers every connected server in m, under its config name.

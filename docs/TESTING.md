@@ -106,6 +106,10 @@ own chats are not touched. Default model: `openai/gpt-4o-mini`
 | 11 | Webhook | POST to `127.0.0.1:47899` with the right token wakes `@writer` (202); a wrong token gets 401 |
 | 12 | Restart | After closing and reopening the core, history, agents and tool policies are still there |
 | 13 | Restart (Phase 3) | Routines and knowledge files are still there |
+| 14 | MCP: program | Adds the official MCP "Everything" reference server (`npx -y @modelcontextprotocol/server-everything@2.4.0 stdio`) from the app; an agent allowed only its echo tool uses it |
+| 15 | MCP: remote URL | Adds DeepWiki (`https://mcp.deepwiki.com/mcp`, public, read-only, no account); an agent reads a public repo's wiki structure |
+| 16 | MCP: remove | Removing servers removes their tools and updates `mcp.json` |
+| 17 | Skills | A skill given to `@assistant` is loaded with `use_skill` and followed |
 
 Server mode (same core behind the HTTP API, two devices "laptop" and "phone"):
 
@@ -123,6 +127,9 @@ Notes:
   `gpt-4o-mini` they pass reliably. If one fails with "the tool was not
   called", re-run once before treating it as a bug.
 - Scenario 11 needs port 47899 free.
+- Scenarios 14–16 need Node.js (`npx`) and internet access. Test agents may only use the
+  one tool under test; every other MCP tool is set to *Never* (the Everything server also
+  has a tool that prints environment variables).
 - Total cost so far: about $0.0006 for the first 8 runs and under $0.01
   for everything.
 
@@ -166,6 +173,15 @@ with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed
 - [ ] Settings → This Mac (local) → Save and switch: local chats are back; switching to Server again works
 - [ ] With no server running: the "Server not reachable" screen; "Use this Mac instead" works
 
+**Tools and skills**
+- [ ] Sidebar → Tools: Built-in lists the built-in tools; "+ Add MCP server" → Remote server (URL),
+      name `deepwiki`, URL `https://mcp.deepwiki.com/mcp` → "Connected · 3 tools", tools appear
+      in the sidebar under "Deepwiki"; Remove (click twice) takes them away
+- [ ] A program server (Command `npx`, Arguments `-y` / `@modelcontextprotocol/server-everything@2.4.0` / `stdio`) connects
+- [ ] Empty fields show grey example text, not text that looks filled in
+- [ ] Sidebar → Skills: create a skill, tick one agent, Save; it shows in the sidebar; the agent editor
+      lists it; Copy as SKILL.md; Import SKILL.md fills the form; Delete removes it from the agent
+
 **Phone web app (Phase 5)**
 Run `web-test.command` (a test server with the web app at `http://127.0.0.1:8789` for 25 minutes,
 dummy key, copy of your chats; the test token is in `web-test-token2.txt`). Open it in a browser
@@ -208,5 +224,6 @@ Manager saving, the file picker for knowledge files, and fonts and emoji in the 
 | 2026-12-02 | macOS (MacBook Air) | Phase 4b, PR #8 | OK | 19/19, server check 23/23 | Remote mode checklist (all items) |
 | 2026-12-02 | macOS (MacBook Air) | Phase 4c, PR #9 | OK | 19/19, server check 26/26 | launchd test passed |
 | 2026-12-02 | macOS, browser at 375×812 | Phase 5 | OK | 19/19, server check 31/31 | phone checklist except the real-phone item |
+| 2026-12-02 | macOS (MacBook Air) | MCP + skills | OK | 23/23 (public MCP servers), server check 31/31 | Tools and Skills screens (forms via the web app) |
 
 Add a row for each new platform or phase.
