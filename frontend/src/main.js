@@ -44,6 +44,15 @@ const go = {
     documents: (handle) => call("Documents", handle),
     addDocument: (handle, name, text) => call("AddDocument", handle, name, text),
     deleteDocument: (id) => call("DeleteDocument", id),
+    mcpServers: () => call("MCPServers"),
+    saveMCPServer: (name, cfg, isNew) => call("SaveMCPServer", name, cfg, isNew),
+    restartMCPServer: (name) => call("RestartMCPServer", name),
+    deleteMCPServer: (name) => call("DeleteMCPServer", name),
+    skills: () => call("Skills"),
+    saveSkill: (sk, isNew, agents) => call("SaveSkill", sk, isNew, agents),
+    deleteSkill: (id) => call("DeleteSkill", id),
+    parseSkill: (md) => call("ParseSkill", md),
+    skillMarkdown: (sk) => call("SkillMarkdown", sk),
     connection: () => call("Connection"),
     setConnection: (mode, url, token) => call("SetConnection", mode, url, token),
     testConnection: (url, token) => call("TestConnection", url, token),
@@ -155,6 +164,7 @@ function showConnError(text) {
 }
 
 function showReady(st) {
+    loadSkills();
     $("key-setup").classList.add("hidden");
     $("banner").classList.add("hidden");
     state.agents = st.agents || [];
@@ -700,6 +710,9 @@ async function editAgent(handle) {
     $("af-delete").classList.toggle("hidden", handle === "");
     $("af-error").textContent = "";
     renderPolicies(a.toolPolicy || {});
+    $("af-skills").innerHTML = a.handle && (a.skills || []).length
+        ? `Skills: ${a.skills.map(esc).join(", ")}. Change them in Skills.`
+        : a.handle ? "No skills yet. Give it some in Skills." : "";
     showModelInfo();
 }
 
@@ -1192,5 +1205,295 @@ $("nav-scrim").onclick = closeNav;
 document.querySelector(".sidebar").addEventListener("click", (e) => {
     if (e.target.closest("li, .nav a, .brand button, h2 button")) closeNav();
 });
+
+fillIcons();
+
+// ---------- tools: MCP servers ----------
+
+let mcpServers = [];
+let editingMCP = null; // server name, "" for new, "builtin" for the built-in list
+
+$("mcp-btn").onclick = () => openMCP();
+$("mcp-close").onclick = () => $("mcp-modal").classList.add("hidden");
+
+on("chat:tools", (ev) => {
+    const info = ev.data || {};
+    state.tools = info.tools || [];
+    renderTools({info: {...info, configDir: info.configDir}});
+    if (!$("mcp-modal").classList.contains("hidden")) refreshMCP();
+});
+
+async function openMCP(select) {
+    $("mcp-modal").classList.remove("hidden");
+    await refreshMCP(select ?? (editingMCP === null ? (mcpServers[0]?.name ?? "builtin") : editingMCP));
+}
+
+async function refreshMCP(select = editingMCP) {
+    try {
+        mcpServers = (await go.mcpServers()) || [];
+    } catch (err) {
+        $("mf-error").textContent = errText(err);
+    }
+    editMCP(select ?? "builtin");
+}
+
+function renderMCPList() {
+    const dot = (s) => `<span class="dot ${s.running ? "on" : s.config.disabled ? "idle" : "off"}"></span>`;
+    $("mcp-list").innerHTML =
+        `<li data-name="builtin" class="${editingMCP === "builtin" ? "active" : ""}"><span class="dot on"></span>Built-in</li>` +
+        mcpServers.map((s) => `<li data-name="${esc(s.name)}" class="${s.name === editingMCP ? "active" : ""}">${dot(s)}${esc(s.name)}</li>`).join("") +
+        `<li data-name="" class="new ${editingMCP === "" ? "active" : ""}">+ Add MCP server</li>`;
+    for (const li of $("mcp-list").querySelectorAll("li")) li.onclick = () => editMCP(li.dataset.name);
+}
+
+const lines = (text) => text.split("\n").map((l) => l.trim()).filter(Boolean);
+function pairs(text, sep) {
+    const out = {};
+    for (const l of lines(text)) {
+        const i = l.indexOf(sep);
+        if (i > 0) out[l.slice(0, i).trim()] = l.slice(i + 1).trim();
+    }
+    return out;
+}
+const unpairs = (obj, sep) => Object.entries(obj || {}).map(([k, v]) => `${k}${sep}${v}`).join("\n");
+
+function mcpType() {
+    return document.querySelector("input[name=mf-type]:checked")?.value || "command";
+}
+function showMCPType() {
+    $("mf-cmd-box").classList.toggle("hidden", mcpType() !== "command");
+    $("mf-url-box").classList.toggle("hidden", mcpType() !== "url");
+}
+for (const r of document.querySelectorAll("input[name=mf-type]")) r.onchange = showMCPType;
+
+function editMCP(name) {
+    editingMCP = name;
+    renderMCPList();
+    const builtin = name === "builtin";
+    $("mcp-builtin").classList.toggle("hidden", !builtin);
+    $("mcp-form").classList.toggle("hidden", builtin);
+    if (builtin) {
+        $("mcp-builtin-tools").innerHTML = state.tools.filter((t) => t.startsWith("builtin__"))
+            .map((t) => `<li title="${esc(t)}">${esc(toolName(t))}</li>`).join("");
+        return;
+    }
+    const s = mcpServers.find((x) => x.name === name) || {name: "", config: {}, tools: [], running: false};
+    const c = s.config || {};
+    $("mf-name").value = s.name;
+    $("mf-name").readOnly = name !== "";
+    for (const r of document.querySelectorAll("input[name=mf-type]")) r.checked = r.value === (c.url ? "url" : "command");
+    showMCPType();
+    $("mf-command").value = c.command || "";
+    $("mf-args").value = (c.args || []).join("\n");
+    $("mf-env").value = unpairs(c.env, "=");
+    $("mf-url").value = c.url || "";
+    $("mf-headers").value = unpairs(c.headers, ": ");
+    $("mf-enabled").checked = !c.disabled;
+    $("mf-error").textContent = "";
+    $("mf-restart").classList.toggle("hidden", name === "");
+    $("mf-delete").classList.toggle("hidden", name === "");
+    $("mf-save").textContent = name === "" ? "Add and connect" : "Save and reconnect";
+    showMCPStatus(s);
+}
+
+function showMCPStatus(s) {
+    if (!s.name) {
+        $("mf-status").innerHTML = "";
+        $("mf-tools").innerHTML = "";
+        return;
+    }
+    $("mf-status").innerHTML = s.running
+        ? `<span class="dot on"></span>Connected · ${s.tools.length} tool${s.tools.length === 1 ? "" : "s"}`
+        : s.config.disabled ? `<span class="dot idle"></span>Turned off`
+            : `<span class="dot off"></span>Not connected${s.error ? `: ${esc(s.error)}` : ""}`;
+    $("mf-tools").innerHTML = s.tools.map((t) => `<li title="${esc(t)}">${esc(toolName(t))}</li>`).join("");
+}
+
+function mcpConfig() {
+    const c = {disabled: !$("mf-enabled").checked};
+    if (mcpType() === "url") {
+        c.url = $("mf-url").value.trim();
+        const h = pairs($("mf-headers").value, ":");
+        if (Object.keys(h).length) c.headers = h;
+    } else {
+        c.command = $("mf-command").value.trim();
+        const a = lines($("mf-args").value);
+        if (a.length) c.args = a;
+        const e = pairs($("mf-env").value, "=");
+        if (Object.keys(e).length) c.env = e;
+    }
+    return c;
+}
+
+$("mcp-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const isNew = editingMCP === "";
+    const btn = $("mf-save");
+    btn.disabled = true;
+    $("mf-error").textContent = "";
+    $("mf-status").innerHTML = `<span class="dot idle"></span>Connecting… (a new npx server may take a minute to download)`;
+    try {
+        const s = await go.saveMCPServer($("mf-name").value.trim(), mcpConfig(), isNew);
+        mcpServers = (await go.mcpServers()) || [];
+        editMCP(s.name);
+    } catch (err) {
+        $("mf-status").innerHTML = "";
+        $("mf-error").textContent = errText(err);
+    } finally {
+        btn.disabled = false;
+    }
+};
+
+$("mf-restart").onclick = async () => {
+    $("mf-status").innerHTML = `<span class="dot idle"></span>Restarting…`;
+    try {
+        await go.restartMCPServer(editingMCP);
+        await refreshMCP(editingMCP);
+    } catch (err) {
+        $("mf-error").textContent = errText(err);
+    }
+};
+
+$("mf-delete").onclick = async () => {
+    const btn = $("mf-delete");
+    if (btn.dataset.armed !== editingMCP) {
+        btn.dataset.armed = editingMCP;
+        btn.textContent = "Click again to remove";
+        setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Remove"; }, 4000);
+        return;
+    }
+    btn.dataset.armed = "";
+    btn.textContent = "Remove";
+    try {
+        await go.deleteMCPServer(editingMCP);
+        editingMCP = null;
+        await refreshMCP("builtin");
+    } catch (err) {
+        $("mf-error").textContent = errText(err);
+    }
+};
+
+// ---------- skills ----------
+
+let skills = [];
+let editingSkill = null; // id, "" for new
+
+$("skills-btn").onclick = () => openSkills();
+$("skill-close").onclick = () => $("skill-modal").classList.add("hidden");
+
+on("chat:skills", (ev) => {
+    skills = ev.data || [];
+    renderSkillsSide();
+    if (!$("skill-modal").classList.contains("hidden")) renderSkillList();
+});
+
+async function loadSkills() {
+    try {
+        skills = (await go.skills()) || [];
+    } catch { skills = []; }
+    renderSkillsSide();
+}
+
+function renderSkillsSide() {
+    $("skills-side").innerHTML = skills.length
+        ? skills.map((k) => `<li data-id="${esc(k.id)}" title="${esc(k.description)}">${esc(k.name)}</li>`).join("")
+        : `<li class="hint empty">None yet</li>`;
+    for (const li of $("skills-side").querySelectorAll("li[data-id]")) li.onclick = () => openSkills(li.dataset.id);
+}
+
+async function openSkills(id) {
+    $("skill-modal").classList.remove("hidden");
+    await loadSkills();
+    editSkill(id ?? skills[0]?.id ?? "");
+}
+
+function renderSkillList() {
+    $("skill-list").innerHTML = skills.map((k) =>
+        `<li data-id="${esc(k.id)}" class="${k.id === editingSkill ? "active" : ""}">${icon("skill")}${esc(k.name)}</li>`).join("") +
+        `<li data-id="" class="new ${editingSkill === "" ? "active" : ""}">+ New skill</li>`;
+    for (const li of $("skill-list").querySelectorAll("li")) li.onclick = () => editSkill(li.dataset.id);
+}
+
+function fillSkillForm(k, agents) {
+    $("sf-name").value = k.name || "";
+    $("sf-desc").value = k.description || "";
+    $("sf-instr").value = k.instructions || "";
+    $("sf-agents").innerHTML = state.agents.map((a) =>
+        `<label class="check"><input type="checkbox" value="${esc(a.handle)}" ${agents.includes(a.handle) ? "checked" : ""}/> @${esc(a.handle)}</label>`).join("");
+}
+
+function editSkill(id) {
+    editingSkill = id;
+    renderSkillList();
+    const k = skills.find((x) => x.id === id) || {agents: state.agents.map((a) => a.handle)};
+    fillSkillForm(k, k.agents || []);
+    $("sf-error").textContent = "";
+    $("sf-delete").classList.toggle("hidden", id === "");
+    $("sf-copy").classList.toggle("hidden", id === "");
+}
+
+const skillAgents = () => [...$("sf-agents").querySelectorAll("input:checked")].map((i) => i.value);
+const skillFromForm = () => ({
+    ...(skills.find((x) => x.id === editingSkill) || {}),
+    id: editingSkill || "",
+    name: $("sf-name").value, description: $("sf-desc").value, instructions: $("sf-instr").value,
+});
+
+$("skill-form").onsubmit = async (e) => {
+    e.preventDefault();
+    try {
+        const v = await go.saveSkill(skillFromForm(), editingSkill === "", skillAgents());
+        await loadSkills();
+        editSkill(v.id);
+        $("sf-error").textContent = "Saved.";
+    } catch (err) {
+        $("sf-error").textContent = errText(err);
+    }
+};
+
+$("sf-import").onchange = async (e) => {
+    const file = e.target.files[0];
+    e.target.value = "";
+    if (!file) return;
+    try {
+        const k = await go.parseSkill(await file.text());
+        if (!k.name) k.name = file.name.replace(/\.(md|markdown)$/i, "").replace(/^skill$/i, "").toLowerCase();
+        editingSkill = skills.find((x) => x.name === k.name)?.id ?? "";
+        renderSkillList();
+        fillSkillForm(k, skillAgents().length ? skillAgents() : state.agents.map((a) => a.handle));
+        $("sf-delete").classList.toggle("hidden", editingSkill === "");
+        $("sf-error").textContent = `Loaded ${file.name}. Check it, then Save.`;
+    } catch (err) {
+        $("sf-error").textContent = `${file.name}: ${errText(err)}`;
+    }
+};
+
+$("sf-copy").onclick = async () => {
+    try {
+        await navigator.clipboard.writeText(await go.skillMarkdown(skillFromForm()));
+        $("sf-error").textContent = "Copied as SKILL.md.";
+    } catch (err) {
+        $("sf-error").textContent = errText(err);
+    }
+};
+
+$("sf-delete").onclick = async () => {
+    const btn = $("sf-delete");
+    if (btn.dataset.armed !== editingSkill) {
+        btn.dataset.armed = editingSkill;
+        btn.textContent = "Click again to delete";
+        setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Delete"; }, 4000);
+        return;
+    }
+    btn.dataset.armed = "";
+    btn.textContent = "Delete";
+    try {
+        await go.deleteSkill(editingSkill);
+        await loadSkills();
+        editSkill(skills[0]?.id ?? "");
+    } catch (err) {
+        $("sf-error").textContent = errText(err);
+    }
+};
 
 fillIcons();

@@ -1,0 +1,91 @@
+package app
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/mcphost"
+	"github.com/aslamabdurrohim/gotong/core/tools"
+)
+
+type emits struct{ names []string }
+
+func (e *emits) Emit(name string, _ any) { e.names = append(e.names, name) }
+
+func testApp(t *testing.T) (*App, *emits) {
+	dir := t.TempDir()
+	host := tools.NewMulti()
+	host.Add("builtin", tools.Builtins())
+	ev := &emits{}
+	a := &App{dir: dir, host: host, emit: ev, pool: mcphost.Start(context.Background(), mcphost.Config{}, time.Second)}
+	a.refreshTools()
+	return a, ev
+}
+
+func TestValidateMCP(t *testing.T) {
+	ok := mcphost.ServerConfig{Command: "npx"}
+	for _, bad := range []string{"", "Bad", "has space", "builtin", "a__b", strings.Repeat("x", 40)} {
+		if validateMCP(bad, ok) == nil {
+			t.Errorf("name %q accepted", bad)
+		}
+	}
+	if validateMCP("everything", ok) != nil || validateMCP("deep-wiki_2", mcphost.ServerConfig{URL: "https://x.dev/mcp"}) != nil {
+		t.Error("good config refused")
+	}
+	if validateMCP("x", mcphost.ServerConfig{}) == nil || validateMCP("x", mcphost.ServerConfig{Command: "a", URL: "https://b"}) == nil {
+		t.Error("needs exactly one of command or URL")
+	}
+	if validateMCP("x", mcphost.ServerConfig{URL: "ftp://x"}) == nil {
+		t.Error("ftp URL accepted")
+	}
+}
+
+func TestMCPServerLifecycle(t *testing.T) {
+	a, ev := testApp(t)
+	missing := filepath.Join(t.TempDir(), "no-such-mcp-server")
+	srv, err := a.SaveMCPServer("broken", mcphost.ServerConfig{Command: missing}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if srv.Running || srv.Error == "" {
+		t.Fatalf("a server that can't start should be saved with its error: %+v", srv)
+	}
+	if _, err := a.SaveMCPServer("broken", mcphost.ServerConfig{Command: missing}, true); err == nil {
+		t.Fatal("duplicate name accepted")
+	}
+	if info := a.CurrentInfo(); info.MCPErrors["broken"] == "" {
+		t.Fatalf("error not in Info: %+v", info.MCPErrors)
+	}
+	if len(ev.names) == 0 || ev.names[len(ev.names)-1] != EvTools {
+		t.Fatalf("no %s event: %v", EvTools, ev.names)
+	}
+	st, err := os.Stat(filepath.Join(a.dir, "mcp.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if runtime.GOOS != "windows" && st.Mode().Perm() != 0o600 {
+		t.Fatalf("mcp.json mode %v (it can hold tokens)", st.Mode().Perm())
+	}
+	// Turning it off keeps it in the file without trying to start it.
+	srv, err = a.SaveMCPServer("broken", mcphost.ServerConfig{Command: missing, Disabled: true}, false)
+	if err != nil || srv.Running || srv.Error != "" {
+		t.Fatalf("disabled: %+v %v", srv, err)
+	}
+	if err := a.DeleteMCPServer("broken"); err != nil {
+		t.Fatal(err)
+	}
+	if list, _ := a.MCPServers(); len(list) != 0 {
+		t.Fatalf("still listed: %+v", list)
+	}
+	if err := a.DeleteMCPServer("broken"); err == nil {
+		t.Fatal("deleting a missing server should fail")
+	}
+	if tl := a.CurrentInfo().Tools; len(tl) == 0 || !strings.HasPrefix(tl[0], "builtin__") {
+		t.Fatalf("built-in tools lost: %v", tl)
+	}
+}

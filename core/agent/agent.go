@@ -34,6 +34,9 @@ type Agent struct {
 	// ToolPolicy maps a tool name to PolicyAuto, PolicyAsk or PolicyDeny.
 	// Tools not listed use DefaultPolicy.
 	ToolPolicy map[string]string `json:"toolPolicy,omitempty"`
+
+	// Skills are the names of skills this agent may load (see use_skill).
+	Skills []string `json:"skills,omitempty"`
 }
 
 // Tool policies: what happens when the agent wants to call a tool.

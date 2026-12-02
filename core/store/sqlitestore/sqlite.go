@@ -112,6 +112,13 @@ var migrations = []string{
 		created_at INTEGER NOT NULL
 	);
 	CREATE VIRTUAL TABLE document_chunks USING fts5(text, document_id UNINDEXED, agent UNINDEXED);`,
+
+	// 6: skills
+	`CREATE TABLE skills (
+		id         TEXT PRIMARY KEY,
+		data       TEXT NOT NULL,
+		created_at INTEGER NOT NULL
+	);`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -520,6 +527,48 @@ func (s *DB) SaveRoutine(ctx context.Context, r store.Routine) error {
 
 func (s *DB) DeleteRoutine(ctx context.Context, id string) error {
 	res, err := s.db.ExecContext(ctx, `DELETE FROM routines WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return store.ErrNotFound
+	}
+	return nil
+}
+
+func (s *DB) ListSkills(ctx context.Context) ([]store.Skill, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT data FROM skills ORDER BY created_at, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []store.Skill{}
+	for rows.Next() {
+		var data string
+		if err := rows.Scan(&data); err != nil {
+			return nil, err
+		}
+		var sk store.Skill
+		if err := json.Unmarshal([]byte(data), &sk); err != nil {
+			return nil, fmt.Errorf("decode skill: %w", err)
+		}
+		out = append(out, sk)
+	}
+	return out, rows.Err()
+}
+
+func (s *DB) SaveSkill(ctx context.Context, sk store.Skill) error {
+	data, err := json.Marshal(sk)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT INTO skills (id, data, created_at) VALUES (?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET data = excluded.data`, sk.ID, string(data), ms(sk.CreatedAt))
+	return err
+}
+
+func (s *DB) DeleteSkill(ctx context.Context, id string) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM skills WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}

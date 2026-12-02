@@ -311,3 +311,31 @@ func TestBackupAndCopy(t *testing.T) {
 		t.Fatal("copied a missing file")
 	}
 }
+
+func TestSkills(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	db, err := Open(filepath.Join(dir, "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sk := store.Skill{ID: "s1", Name: "notes", Description: "d", Instructions: "i", CreatedAt: time.Now()}
+	if err := db.SaveSkill(ctx, sk); err != nil {
+		t.Fatal(err)
+	}
+	sk.Instructions = "changed"
+	db.SaveSkill(ctx, sk)
+	db.Close()
+	db, _ = Open(filepath.Join(dir, "gotong.db")) // survives a restart
+	defer db.Close()
+	all, err := db.ListSkills(ctx)
+	if err != nil || len(all) != 1 || all[0].Instructions != "changed" {
+		t.Fatalf("skills %+v (%v)", all, err)
+	}
+	if err := db.DeleteSkill(ctx, "s1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.DeleteSkill(ctx, "s1"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("second delete: %v", err)
+	}
+}

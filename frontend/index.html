@@ -49,7 +49,12 @@
         </section>
 
         <section>
-            <h2>Tools</h2>
+            <h2>Skills <button id="skills-btn" class="icon-btn" title="Skills" data-icon="skill"></button></h2>
+            <ul id="skills-side" class="skills-side"></ul>
+        </section>
+
+        <section>
+            <h2>Tools <button id="mcp-btn" class="icon-btn" title="Tools and MCP servers" data-icon="plug"></button></h2>
             <ul id="tools" class="tools"></ul>
             <ul id="mcp-errors" class="errors"></ul>
         </section>
@@ -133,6 +138,7 @@
                     <input id="af-fallbacks" list="model-options" autocomplete="off" placeholder="anthropic/claude-haiku, google/gemini-flash"/></label>
                 <label class="check"><input id="af-tools" type="checkbox"/> Can use tools</label>
                 <div id="af-policies" class="policies"></div>
+                <div id="af-skills" class="hint"></div>
                 <div id="af-notes-box" class="notes">
                     <div class="notes-head">Notes this agent remembers <small>(added to its instructions)</small></div>
                     <ul id="af-notes"></ul>
@@ -189,6 +195,76 @@
                     <button type="submit">Save</button>
                     <button type="button" id="rf-run" class="secondary-btn">Run now</button>
                     <button type="button" id="rf-delete" class="danger">Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="mcp-modal" class="modal hidden">
+    <div class="modal-box">
+        <header class="modal-head"><b>Tools</b> <small class="hint">MCP servers give your agents more tools. Their tools ask you first until you change that per agent.</small>
+            <button id="mcp-close" class="icon-btn" title="Close" data-icon="close"></button></header>
+        <div class="modal-body">
+            <ul id="mcp-list" class="agent-list"></ul>
+            <div id="mcp-builtin" class="agent-form hidden">
+                <p><b>Built-in tools</b> come with Gotong and can't be removed. Turn them on or off per agent in the agent editor.</p>
+                <ul id="mcp-builtin-tools" class="mf-tools"></ul>
+            </div>
+            <form id="mcp-form" class="agent-form">
+                <label>Name <small>(lowercase; shown as the tools' source)</small>
+                    <input id="mf-name" required autocomplete="off" placeholder="everything"/></label>
+                <div class="row seg">
+                    <label class="check"><input type="radio" name="mf-type" value="command" checked/> Program on this computer</label>
+                    <label class="check"><input type="radio" name="mf-type" value="url"/> Remote server (URL)</label>
+                </div>
+                <div id="mf-cmd-box" class="mf-box">
+                    <label>Command <input id="mf-command" autocomplete="off" spellcheck="false" placeholder="npx"/></label>
+                    <label>Arguments <small>one per line</small>
+                        <textarea id="mf-args" rows="3" spellcheck="false" placeholder="-y&#10;@modelcontextprotocol/server-everything"></textarea></label>
+                    <label>Environment variables <small>KEY=value, one per line</small>
+                        <textarea id="mf-env" rows="2" spellcheck="false"></textarea></label>
+                </div>
+                <div id="mf-url-box" class="mf-box hidden">
+                    <label>URL <input id="mf-url" autocomplete="off" spellcheck="false" placeholder="https://mcp.example.com/mcp"/></label>
+                    <label>Headers <small>Name: value, one per line (for example Authorization: Bearer …)</small>
+                        <textarea id="mf-headers" rows="2" spellcheck="false"></textarea></label>
+                </div>
+                <label class="check"><input id="mf-enabled" type="checkbox" checked/> Turned on</label>
+                <p class="hint">Only add servers you trust. A program runs with your account's permissions; a remote server sees what your agents send it.</p>
+                <div id="mf-status" class="mf-status"></div>
+                <ul id="mf-tools" class="mf-tools"></ul>
+                <div id="mf-error" class="key-error"></div>
+                <div class="row actions">
+                    <button type="submit" id="mf-save">Save and connect</button>
+                    <button type="button" id="mf-restart" class="secondary-btn">Restart</button>
+                    <button type="button" id="mf-delete" class="danger">Remove</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<div id="skill-modal" class="modal hidden">
+    <div class="modal-box">
+        <header class="modal-head"><b>Skills</b> <small class="hint">Reusable instructions. Agents see a skill's description and load the rest when a task matches.</small>
+            <button id="skill-close" class="icon-btn" title="Close" data-icon="close"></button></header>
+        <div class="modal-body">
+            <ul id="skill-list" class="agent-list"></ul>
+            <form id="skill-form" class="agent-form">
+                <label>Name <small>(lowercase-with-dashes)</small>
+                    <input id="sf-name" required autocomplete="off" spellcheck="false" placeholder="meeting-notes"/></label>
+                <label>When to use it <small>agents decide from this, so be specific</small>
+                    <textarea id="sf-desc" rows="2" required placeholder="Use when the user shares a meeting transcript and wants notes."></textarea></label>
+                <label>Instructions <small>Markdown; what the agent should do, step by step</small>
+                    <textarea id="sf-instr" rows="12" required spellcheck="false"></textarea></label>
+                <div class="sf-agents-box"><span class="label">Agents that can use it</span><div id="sf-agents" class="checks"></div></div>
+                <div id="sf-error" class="key-error"></div>
+                <div class="row actions">
+                    <button type="submit">Save</button>
+                    <label class="secondary-btn file-btn">Import SKILL.md<input id="sf-import" type="file" accept=".md,.markdown,text/markdown,text/plain" hidden/></label>
+                    <button type="button" id="sf-copy" class="secondary-btn">Copy as SKILL.md</button>
+                    <button type="button" id="sf-delete" class="danger">Delete</button>
                 </div>
             </form>
         </div>

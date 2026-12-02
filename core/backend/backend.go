@@ -12,6 +12,7 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/app"
 	"github.com/aslamabdurrohim/gotong/core/config"
+	"github.com/aslamabdurrohim/gotong/core/mcphost"
 	"github.com/aslamabdurrohim/gotong/core/service"
 	"github.com/aslamabdurrohim/gotong/core/store"
 )
@@ -82,7 +83,7 @@ func (c *Backend) Status() Status {
 		}
 		return st
 	}
-	st := Status{Ready: true, Info: core.Info, Agents: core.Service.Agents()}
+	st := Status{Ready: true, Info: core.CurrentInfo(), Agents: core.Service.Agents()}
 	chs, err := core.Service.Channels()
 	if err != nil {
 		st.Error = err.Error()
@@ -352,4 +353,81 @@ func (c *Backend) RegenerateWebhookToken() (app.WebhookStatus, error) {
 		return app.WebhookStatus{}, err
 	}
 	return a.RegenerateWebhookToken()
+}
+
+// ---- MCP servers ----
+
+// MCPServers lists the MCP servers in mcp.json with their status and tools.
+func (c *Backend) MCPServers() ([]app.MCPServer, error) {
+	core, err := c.appCore()
+	if err != nil {
+		return nil, err
+	}
+	return core.MCPServers()
+}
+
+// SaveMCPServer adds (isNew) or changes an MCP server and connects it.
+func (c *Backend) SaveMCPServer(name string, cfg mcphost.ServerConfig, isNew bool) (app.MCPServer, error) {
+	core, err := c.appCore()
+	if err != nil {
+		return app.MCPServer{}, err
+	}
+	return core.SaveMCPServer(name, cfg, isNew)
+}
+
+// RestartMCPServer reconnects an MCP server.
+func (c *Backend) RestartMCPServer(name string) (app.MCPServer, error) {
+	core, err := c.appCore()
+	if err != nil {
+		return app.MCPServer{}, err
+	}
+	return core.RestartMCPServer(name)
+}
+
+// DeleteMCPServer stops an MCP server and removes it from mcp.json.
+func (c *Backend) DeleteMCPServer(name string) error {
+	core, err := c.appCore()
+	if err != nil {
+		return err
+	}
+	return core.DeleteMCPServer(name)
+}
+
+// ---- skills ----
+
+// Skills lists skills with the agents that may use them.
+func (c *Backend) Skills() ([]service.SkillView, error) {
+	svc, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return svc.Skills()
+}
+
+// SaveSkill adds (isNew) or changes a skill and sets the agents that may use it.
+func (c *Backend) SaveSkill(sk service.Skill, isNew bool, agents []string) (service.SkillView, error) {
+	svc, err := c.svc()
+	if err != nil {
+		return service.SkillView{}, err
+	}
+	return svc.SaveSkill(sk, isNew, agents)
+}
+
+// DeleteSkill removes a skill from Gotong and from every agent.
+func (c *Backend) DeleteSkill(id string) error {
+	svc, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return svc.DeleteSkill(id)
+}
+
+// ParseSkill reads a SKILL.md file's text (for importing).
+func (c *Backend) ParseSkill(markdown string) (service.Skill, error) {
+	return service.ParseSkill(markdown)
+}
+
+// SkillMarkdown writes a skill as SKILL.md text (for exporting).
+func (c *Backend) SkillMarkdown(sk service.Skill) string {
+	return service.SkillMarkdown(sk)
 }
