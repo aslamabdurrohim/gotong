@@ -32,7 +32,7 @@ html, body { margin: 0; height: 100%; }
     padding-top: 36px;
 }
 .brand { font-weight: 700; font-size: 16px; }
-.sidebar h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; }
+.sidebar h2 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 6px; }
 .sidebar ul { list-style: none; margin: 0; padding: 0; }
 .channel { padding: 4px 8px; border-radius: 6px; }
 .channel.active { background: #26262c; }
@@ -40,8 +40,11 @@ html, body { margin: 0; height: 100%; }
 .agents li:hover { background: #26262c; }
 .agents small { display: block; color: var(--muted); font-size: 11px; }
 .avatar { width: 26px; height: 26px; border-radius: 6px; background: var(--accent); color: #111; display: grid; place-items: center; font-weight: 700; flex: none; }
-.tools li { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; color: var(--muted); padding: 2px 0; word-break: break-all; }
-.errors li { color: var(--err); font-size: 11px; padding: 2px 0; }
+.tools { display: flex; flex-direction: column; gap: 8px; }
+.tools .tool-source { display: block; font-size: 11px; color: var(--muted); opacity: .75; margin-bottom: 2px; }
+.tools ul li { font-size: 12.5px; color: #b9b9c2; padding: 2px 0 2px 8px; border-left: 1px solid var(--line); }
+.errors li { color: var(--err); font-size: 11px; padding: 2px 0; display: flex; gap: 6px; align-items: flex-start; }
+.errors li .icon { width: 14px; height: 14px; flex: none; margin-top: 1px; }
 .config-dir { margin-top: auto; font-size: 10px; color: var(--muted); word-break: break-all; }
 
 /* ---- chat ---- */
@@ -99,8 +102,11 @@ pre code { background: none; padding: 0; }
 /* ---- Phase 1a: channels, DMs, threads ---- */
 .app.with-thread { grid-template-columns: 240px 1fr 380px; }
 .sidebar h2 { display: flex; justify-content: space-between; align-items: center; }
-.icon-btn { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; padding: 0 4px; border-radius: 4px; }
+.icon-btn { background: none; border: 0; color: var(--muted); cursor: pointer; font-size: 14px; padding: 4px; border-radius: 6px;
+    display: inline-grid; place-items: center; line-height: 0; }
 .icon-btn:hover { color: var(--text); background: #26262c; }
+.icon-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.icon-btn .icon { width: 16px; height: 16px; }
 .nav li { padding: 5px 8px; border-radius: 6px; cursor: pointer; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .nav li:hover { background: #26262c; color: var(--text); }
 .nav li.active { background: #26262c; color: var(--text); }
@@ -249,3 +255,30 @@ body.web .chat-header { --wails-draggable: no-drag; }
     #conn-error { z-index: 60; }
 }
 body.logged-out .composer, body.logged-out .nav-btn { display: none; }
+
+/* ---- icon set and readable tool names ---- */
+.icon { width: 1em; height: 1em; flex: none; vertical-align: -0.15em; }
+.brand-name { display: flex; align-items: center; gap: 8px; }
+.brand-mark { width: 20px; height: 20px; border-radius: 5px; }
+.msg .meta .who { display: inline-flex; align-items: center; gap: 5px; }
+.msg.routine .meta .who .icon, .msg.webhook .meta .who .icon { width: 14px; height: 14px; }
+.tool summary { display: flex; align-items: center; gap: 6px; list-style: none; }
+.tool summary::-webkit-details-marker { display: none; }
+.tool summary .icon { width: 13px; height: 13px; }
+.tool .tool-state { color: var(--muted); opacity: .8; }
+.tool.ok .tool-state { color: var(--ok); }
+.tool.err .tool-state { color: var(--err); }
+.approval-head { display: flex; gap: 8px; align-items: flex-start; }
+.approval-head .icon { width: 18px; height: 18px; color: #e5b85c; margin-top: 1px; }
+.policies .pol { font-family: inherit; font-size: 12.5px; color: var(--text); }
+.policies .pol-source { font-size: 11px; color: var(--muted); margin: 8px 0 2px; }
+.policies .pol-source:first-child { margin-top: 0; }
+.notes li button { display: inline-grid; place-items: center; padding: 2px; border-radius: 4px; }
+.notes li button:hover { color: var(--text); background: #26262c; }
+.notes li button .icon { width: 13px; height: 13px; }
+.notes .doc { display: inline-flex; align-items: center; gap: 6px; }
+.notes .doc .icon { width: 14px; height: 14px; color: var(--muted); }
+.agent-list li .icon { width: 14px; height: 14px; margin-right: 6px; color: var(--muted); }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+.dot.on { background: var(--ok); }
+.dot.off { background: var(--err); }
