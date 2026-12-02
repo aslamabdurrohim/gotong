@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd agent for gotong-server on a Mac (starts at login, restarts on crash).
+  Install:
+    mkdir -p ~/bin && cp gotong-server ~/bin/
+    sed "s#HOME_DIR#$HOME#g; s#ADDR#$(tailscale ip -4 2>/dev/null || echo 127.0.0.1):8787#" \
+      com.gotong.server.plist > ~/Library/LaunchAgents/com.gotong.server.plist
+    launchctl load -w ~/Library/LaunchAgents/com.gotong.server.plist
+  Logs: ~/gotong-server-data/server.log
+  Stop: launchctl unload -w ~/Library/LaunchAgents/com.gotong.server.plist
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>com.gotong.server</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>HOME_DIR/bin/gotong-server</string>
+        <string>-addr</string><string>ADDR</string>
+    </array>
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>GOTONG_HOME</key><string>HOME_DIR/gotong-server-data</string>
+        <key>TZ</key><string>Asia/Jakarta</string>
+    </dict>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>ThrottleInterval</key><integer>10</integer>
+    <key>StandardOutPath</key><string>HOME_DIR/gotong-server-data/server.log</string>
+    <key>StandardErrorPath</key><string>HOME_DIR/gotong-server-data/server.log</string>
+</dict>
+</plist>

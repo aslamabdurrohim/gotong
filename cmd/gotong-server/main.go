@@ -53,15 +53,18 @@ Usage:
   gotong-server token revoke <device>   remove a device; its token stops working
   gotong-server import <folder> [-force]  copy chats, agents and mcp.json from a desktop
                                         Gotong data folder (quit the app first)
+  gotong-server backup [-dir d] [-keep n]  copy the database now (also done daily while serving)
   gotong-server info                    show the data folder, time zone and devices
   gotong-server version
 
+Every command also takes -data <folder> (same as GOTONG_HOME).
 Environment: GOTONG_HOME (data folder), TZ (time zone for routines),
 GOTONG_MODEL (default model), OPENROUTER_API_KEY (overrides set-key).
 `
 
 func main() {
 	log.SetFlags(log.LstdFlags)
+	os.Args = takeDataFlag(os.Args)
 	dir, err := config.Dir()
 	if err != nil {
 		fatal(err)
@@ -84,6 +87,8 @@ func main() {
 		token(tokens, args)
 	case "import":
 		importData(dir, args)
+	case "backup":
+		backupCmd(dir, args)
 	case "info":
 		info(dir, tokens)
 	case "version":
@@ -96,6 +101,25 @@ func main() {
 	}
 }
 
+// takeDataFlag handles "-data <folder>" anywhere on the command line by
+// setting GOTONG_HOME, and removes it from the arguments.
+func takeDataFlag(argv []string) []string {
+	out := argv[:1]
+	for i := 1; i < len(argv); i++ {
+		a := argv[i]
+		switch {
+		case (a == "-data" || a == "--data") && i+1 < len(argv):
+			os.Setenv("GOTONG_HOME", argv[i+1])
+			i++
+		case strings.HasPrefix(a, "-data=") || strings.HasPrefix(a, "--data="):
+			os.Setenv("GOTONG_HOME", a[strings.Index(a, "=")+1:])
+		default:
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 func fatal(err error) {
 	fmt.Fprintln(os.Stderr, "error:", err)
 	os.Exit(1)
@@ -104,6 +128,8 @@ func fatal(err error) {
 func serve(dir string, tokens *api.Tokens, args []string) {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	addr := fs.String("addr", DefaultAddr, "address to listen on (use your Tailscale IP to reach it from other devices)")
+	backupDir := fs.String("backup-dir", "", "folder for the daily database backup (default: <data folder>/backups)")
+	keep := fs.Int("backup-keep", 14, "daily backups to keep; 0 turns daily backups off")
 	fs.Parse(args)
 
 	devices, err := tokens.List()
@@ -140,6 +166,12 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 	log.Printf("Gotong server %s listening on http://%s", Version, ln.Addr())
 	log.Printf("data: %s · time zone: %s (%s) · %d device(s) · %d agents · %d tools",
 		dir, time.Local, zone, len(devices), len(st.Agents), len(st.Info.Tools))
+
+	bctx, stopBackups := context.WithCancel(context.Background())
+	defer stopBackups()
+	if *keep > 0 {
+		go autoBackup(bctx, dir, *backupDir, *keep)
+	}
 
 	done := make(chan os.Signal, 1)
 	signal.Notify(done, os.Interrupt, syscall.SIGTERM)

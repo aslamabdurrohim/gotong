@@ -8,7 +8,8 @@ There are three levels:
 | Level | What | Cost | Time |
 |---|---|---|---|
 | 1. Checks | gofmt, build, `go vet`, unit tests (`go test -race`) | free | ~2 min |
-| 2. Smoke test | `go run ./cmd/gotong-smoke`: 13 end-to-end scenarios with real OpenRouter calls | < $0.01 | ~1 min |
+| 2. Smoke test | `go run ./cmd/gotong-smoke`: 13 local + 6 server-mode end-to-end scenarios with real OpenRouter calls | < $0.01 | ~1.5 min |
+| 2b. Server check | `scripts/server-check.sh`: the real `gotong-server` binary (commands, HTTP, cross-builds, import, backups) | free | ~1 min |
 | 3. Manual UI check | Click through the installed app (checklist below) | ~$0.001 | ~10 min |
 
 GitHub Actions is **not** used (it costs money). All tests run on a real
@@ -48,7 +49,8 @@ An **OpenRouter key** for the smoke test, either:
    opens it.
 
 Steps it runs, in order: fetch branch → `go mod tidy` → gofmt → `wails3 package`
-→ `go vet ./...` → `go test -race ./core/...` → smoke test (`SMOKE=1`).
+→ `go vet ./...` → `go test -race ./core/... ./cmd/...` → smoke test (`SMOKE=1`)
+→ `scripts/server-check.sh`.
 
 ### Any platform: by hand
 
@@ -59,8 +61,9 @@ go mod tidy
 gofmt -l core cmd *.go            # must print nothing
 wails3 package                    # macOS: bin/gotong.app
 go vet ./...
-go test -race ./core/...          # -race needs cgo; on Windows without a C compiler use: go test ./core/...
+go test -race ./core/... ./cmd/... # -race needs cgo; on Windows without a C compiler drop -race
 go run ./cmd/gotong-smoke         # exit code 0 = all scenarios passed
+bash scripts/server-check.sh      # macOS/Linux; exit code 0 = passed
 ```
 
 PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservice.go`.
@@ -76,6 +79,10 @@ PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservi
 | `core/service` | Mentions, threads, agent chains, hop limit, cost cap, approvals, routines, knowledge files |
 | `core/store/sqlitestore` | SQLite migrations 1–5, FTS5 search, routines, documents |
 | `core/webhook` | Token check, channel lookup, 127.0.0.1 listener |
+| `core/api` | RPC dispatch and hidden methods, SSE events, device tokens, revoke closes streams, Probe |
+| `core/hub` | Event fan-out, dropping slow listeners |
+| `core/secrets` | File secret store (mode 600) |
+| `cmd/gotong-server` | Backup naming and pruning, `-data` flag |
 
 ## 3. Smoke test scenarios
 
@@ -99,6 +106,17 @@ own chats are not touched. Default model: `openai/gpt-4o-mini`
 | 11 | Webhook | POST to `127.0.0.1:47899` with the right token wakes `@writer` (202); a wrong token gets 401 |
 | 12 | Restart | After closing and reopening the core, history, agents and tool policies are still there |
 | 13 | Restart (Phase 3) | Routines and knowledge files are still there |
+
+Server mode (same core behind the HTTP API, two devices "laptop" and "phone"):
+
+| # | Scenario | What it proves |
+|---|---|---|
+| S1 | Health, auth | `/healthz` ready; a wrong token gets 401; `SetAPIKey` is not callable (404); `Status` over RPC |
+| S2 | Two devices | A message sent from the laptop: both devices get the same reply live; the phone's history has it |
+| S3 | Approval across devices | An ask-first tool: the approval appears on the phone, is denied there, and the laptop's run finishes |
+| S4 | Routine over RPC | Save + Run now from the phone; `@writer` answers |
+| S5 | Webhook | `POST /v1/message` with a device token wakes `@writer` |
+| S6 | Revoke | A revoked device gets 401 at once; the other still works |
 
 Notes:
 - Scenarios 1, 5, 6 and 10 depend on the model choosing to call a tool. With
@@ -138,6 +156,20 @@ Use the **installed** app, not `wails3 dev`. Tick each item.
 - [ ] 🔧 Settings → webhook: turn on, copy the curl example, run it in a terminal: a 🔗 message appears and the agent answers; "New token" makes the old token fail; turn it off again
 - [ ] Close the window: the app keeps running (menu-bar / tray icon); the icon menu's "Open Gotong" brings it back; "Quit Gotong" quits
 
+**Remote mode (Phase 4)**
+Run `server-test.command` from `~/Downloads/gotong-dev` (a test server on this Mac for 15 minutes,
+with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed*):
+- [ ] The app opens in Remote mode: green "server" badge, the server's chats, footer "Server: …"
+- [ ] The script's webhook message and the agent run appear live
+- [ ] Settings → Connection → Test says "Connected. Server version …" in green
+- [ ] When the script stops the server for 20 s: yellow badge and "Reconnecting…"; afterwards the banner goes away and the next message arrives live
+- [ ] Settings → This Mac (local) → Save and switch: local chats are back; switching to Server again works
+- [ ] With no server running: the "Server not reachable" screen; "Use this Mac instead" works
+
+**Start at boot (Phase 4)**
+- [ ] macOS: `launchd-test.command` installs a test LaunchAgent, checks it starts, restarts after a kill and makes a backup, then removes it
+- [ ] Linux (systemd) and Windows (scheduled task): not tested yet
+
 ## 5. Platform notes
 
 | | macOS (tested) | Windows (not tested yet) |
@@ -159,5 +191,7 @@ Manager saving, the file picker for knowledge files, and fonts and emoji in the 
 | 2026-12-02 | macOS (MacBook Air) | Phase 1b, PR #3 | OK | 6/6 (earlier version) | agent editor, approvals |
 | 2026-12-02 | macOS (MacBook Air) | Phase 2, PR #4 | OK | 9/9 | usage, search → thread |
 | 2026-12-02 | macOS (MacBook Air) | `320f333`, PR #5 | OK | 13/13 | routines, settings, close-to-tray, reopen |
+| 2026-12-02 | macOS (MacBook Air) | Phase 4a, PR #7 | OK | 19/19, server check 23/23 | app still loads chats |
+| 2026-12-02 | macOS (MacBook Air) | Phase 4b, PR #8 | OK | 19/19, server check 23/23 | Remote mode checklist (all items) |
 
 Add a row for each new platform or phase.
