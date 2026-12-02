@@ -237,5 +237,6 @@ Manager saving, the file picker for knowledge files, and fonts and emoji in the 
 | 2026-12-02 | macOS (MacBook Air) | Phase 4c, PR #9 | OK | 19/19, server check 26/26 | launchd test passed |
 | 2026-12-02 | macOS, browser at 375×812 | Phase 5 | OK | 19/19, server check 31/31 | phone checklist except the real-phone item |
 | 2026-12-02 | macOS (MacBook Air) | MCP + skills | OK | 23/23 (public MCP servers), server check 31/31 | Tools and Skills screens (forms via the web app) |
+| 2026-12-02 | macOS (MacBook Air) | Web tools | OK | 25/25 (fake Tavily, real example.com + Wikipedia), server check 36/36 | Settings → Web search in the web app (server hint, reading model saved) |
 
 Add a row for each new platform or phase.
