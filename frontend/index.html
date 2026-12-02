@@ -2,12 +2,21 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8"/>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover"/>
+    <meta name="theme-color" content="#16161a"/>
+    <meta name="apple-mobile-web-app-capable" content="yes"/>
+    <meta name="mobile-web-app-capable" content="yes"/>
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+    <meta name="apple-mobile-web-app-title" content="Gotong"/>
+    <link rel="manifest" href="/manifest.webmanifest"/>
+    <link rel="icon" href="/icon-192.png"/>
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png"/>
     <link rel="stylesheet" href="/style.css"/>
     <title>Gotong</title>
 </head>
 <body>
 <div class="app" id="app">
+    <div id="nav-scrim" class="nav-scrim"></div>
     <aside class="sidebar">
         <div class="brand">Gotong <span id="conn-state" class="conn-state hidden" title="Connected to your Gotong server">server</span><span><button id="usage-btn" class="icon-btn" title="Usage and cost">📊</button><button id="settings-btn" class="icon-btn" title="Settings">🔧</button></span></div>
         <form id="search-form" class="search"><input id="search-input" placeholder="Search messages" autocomplete="off"/></form>
@@ -50,10 +59,19 @@
 
     <main class="chat">
         <header class="chat-header">
-            <span><span id="chat-title"></span> <small id="chat-hint" class="hint"></small></span>
+            <span><button id="nav-btn" class="icon-btn nav-btn" title="Channels" aria-label="Open menu">☰</button><span id="chat-title"></span> <small id="chat-hint" class="hint"></small></span>
             <span id="cost" class="cost"></span>
         </header>
         <div id="banner" class="banner hidden"></div>
+        <div id="login" class="key-setup hidden">
+            <h3>Connect this device</h3>
+            <p>Enter this device's token. Make one on your Gotong server:<br/><code>gotong-server token add phone</code></p>
+            <form id="login-form">
+                <input id="login-token" type="password" placeholder="gts_…" autocomplete="off" autocapitalize="off" spellcheck="false"/>
+                <button type="submit">Connect</button>
+            </form>
+            <div id="login-error" class="key-error"></div>
+        </div>
         <div id="key-setup" class="key-setup hidden">
             <h3>Welcome to Gotong</h3>
             <p>Paste your OpenRouter API key to start. It is saved in your Mac's Keychain.</p>
@@ -182,6 +200,14 @@
         <header class="modal-head"><b>Settings</b>
             <button id="settings-close" class="icon-btn" title="Close">✕</button></header>
         <div class="json-body">
+            <div id="web-section" class="hidden">
+                <b>This device</b>
+                <p class="hint">Connected to the Gotong server at <code id="web-url"></code>.</p>
+                <div class="row"><span class="hint">Log out removes this device's token from this browser.</span>
+                    <button type="button" id="web-logout" class="small">Log out</button></div>
+                <hr/>
+            </div>
+            <div id="cn-section">
             <b>Connection</b>
             <p class="hint">Local: this Mac runs the agents. Server: use your gotong-server
                 (for example over Tailscale), so agents and routines keep running when this Mac is off.</p>
@@ -198,6 +224,7 @@
                 <button type="button" id="cn-test" class="small">Test</button>
                 <button type="button" id="cn-save" class="small">Save and switch</button></div>
             <hr/>
+            </div>
             <b>Webhook</b>
             <p id="wh-remote" class="hint hidden"></p>
             <div id="wh-local">

@@ -3,6 +3,7 @@
 # Usage: scripts/build-server.sh   (from the repo root)
 set -e
 VERSION=$(git describe --tags --always --dirty 2>/dev/null || echo dev)
+scripts/build-web.sh
 mkdir -p dist
 for target in linux/amd64 linux/arm64 darwin/arm64 darwin/amd64 windows/amd64; do
   os=${target%/*}; arch=${target#*/}

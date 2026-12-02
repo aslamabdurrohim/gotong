@@ -12,6 +12,7 @@ trap 'kill $PID 2>/dev/null; rm -rf "$TMP"' EXIT
 PID=""
 BIN="$TMP/gotong-server"
 
+bash scripts/build-web.sh >/dev/null 2>&1 && ok "build web app" || bad "build web app"
 go build -ldflags "-X main.Version=check" -o "$BIN" ./cmd/gotong-server && ok "build (this machine)" || { bad "build"; exit 1; }
 for target in linux/amd64 linux/arm64 windows/amd64; do
   GOOS=${target%/*} GOARCH=${target#*/} CGO_ENABLED=0 go build -o "$TMP/x" ./cmd/gotong-server && ok "cross-build $target" || bad "cross-build $target"
@@ -50,6 +51,11 @@ code() { curl -s -o "$TMP/body" -w '%{http_code}' "$@"; }
 [ "$(code -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/rpc/Status)" = 200 ] && grep -q '"ready":true' "$TMP/body" && ok "RPC Status" || bad "RPC Status"
 curl -s -N -m 2 -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/events | grep -q "server:hello" && ok "events stream" || bad "events stream"
 [ "$(code -X OPTIONS http://127.0.0.1:18787/v1/rpc/Status)" = 204 ] && ok "CORS preflight" || bad "CORS preflight"
+[ "$(code http://127.0.0.1:18787/)" = 200 ] && grep -q "<title>Gotong" "$TMP/body" && ok "web app at /" || bad "web app at /"
+[ "$(code http://127.0.0.1:18787/manifest.webmanifest)" = 200 ] && grep -q standalone "$TMP/body" && ok "web app manifest" || bad "manifest"
+[ "$(code http://127.0.0.1:18787/sw.js)" = 200 ] && ok "service worker file" || bad "sw.js"
+curl -s http://127.0.0.1:18787/ | grep -o 'assets/index-[^"]*\.js' | head -1 > "$TMP/js"
+[ -n "$(cat "$TMP/js")" ] && [ "$(code "http://127.0.0.1:18787/$(cat "$TMP/js")")" = 200 ] && ! grep -q "wailsio" "$TMP/body" && ok "web bundle has no desktop runtime" || bad "web bundle"
 "$BIN" token revoke mac >/dev/null && [ "$(code -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/rpc/Status)" = 401 ] && ok "revoke → 401 at once" || bad "revoke"
 sleep 1; ls "$GOTONG_HOME/backups"/gotong-*.db >/dev/null 2>&1 && ok "daily backup made at start" || bad "daily backup at start"
 kill -TERM $PID; wait $PID 2>/dev/null; grep -q "stopped" "$TMP/serve.log" && ok "clean stop on SIGTERM" || bad "clean stop"
