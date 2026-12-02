@@ -150,8 +150,8 @@ async function load() {
     <div class="codebox"><div class="code">${esc(c.code)}</div>
       <div class="hint">${c.device ? `For <b>${esc(c.device)}</b> · ` : ""}works once, until ${new Date(c.expiresAt).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}
       <button class="quiet" data-cancel="${esc(c.code)}">Cancel</button></div>
-      <ol class="steps"><li>Open Gotong on the device and choose “Connect to a server”.</li>
-      <li>Server address: <code>${esc(t.httpsUrl || s.local)}</code></li><li>Enter this code.</li></ol></div>`).join("");
+      <ol class="steps"><li>On the device, open <code>${esc(t.httpsUrl || s.local)}</code> in the browser (or the Gotong app).</li>
+      <li>Enter this code.</li></ol></div>`).join("");
 
   $("devices").innerHTML = s.devices.length ? s.devices.map((d) => `
     <li class="dev"><span><b>${esc(d.name)}</b> <span class="hint">added ${new Date(d.createdAt).toLocaleDateString()}</span></span>

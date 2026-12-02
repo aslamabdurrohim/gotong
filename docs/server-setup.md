@@ -1,158 +1,130 @@
-# Running Gotong on a server
+# Installing Gotong Server
 
-Server mode runs the Gotong core on an always-on machine. Agents, routines
-and the webhook keep working when your laptop is closed, and every device
-sees the same chats. The desktop app connects to it in **Remote mode**.
+Gotong is split in two:
 
-Everything goes through **Tailscale**, a private network between your own
-devices. The server is never open to the internet.
+- **Gotong Server** runs the agents, routines, tools and your chats. It runs in
+  the background on one always-on machine: a Mac or a Linux computer (a VPS, a
+  mini PC, a desktop). Windows is not supported as a server.
+- **Clients** (the desktop app, the phone app, a browser) only talk to the
+  server. Every client sees the same chats.
+
+Other devices reach the server through **Tailscale**, a private network between
+your own devices. The server is never open to the internet.
 
 ```
- MacBook (Gotong.app, Remote)  ──┐
- Phone (later)                 ──┼── Tailscale ──► gotong-server (VPS / mini PC / desktop PC)
- Scripts (webhook)             ──┘                 agents · routines · chats (SQLite) · backups
+ Phone (web app) ─┐
+ Laptop (client) ─┼── Tailscale (HTTPS) ──► Gotong Server (Mac or Linux, background service)
+ Browser         ─┘                          agents · routines · chats · keys · backups
 ```
 
-## 1. Pick the machine
+## 1. Install
 
-Any machine works if it stays on and has Tailscale:
+On the server machine, in Terminal:
 
-| | Good for | Notes |
+```bash
+bash install.sh
+```
+
+(`install.sh` is in the repository and attached to each release.) It:
+
+1. downloads the right `gotong-server` for this machine and checks its SHA-256
+   checksum (the repository is private for now, so it uses your GitHub login
+   through the `gh` command; `--from-source` builds it instead, which needs git,
+   Go and Node.js);
+2. installs it as a background service: **launchd** on macOS (starts at login,
+   restarts if it stops, keeps the Mac awake while on power), **systemd** on
+   Linux (starts at boot; asks for `sudo`);
+3. shares it in your tailnet over HTTPS (`tailscale serve`) when Tailscale is
+   running;
+4. opens the setup page.
+
+Where things go:
+
+| | macOS | Linux |
 |---|---|---|
-| VPS (Linux) | always on, no power/internet worries at home | smallest plan is enough (the AI runs at OpenRouter) |
-| Mini PC at home (Linux) | no monthly fee | keep it on a UPS if power cuts are common |
-| Desktop PC you control remotely (Windows or Mac) | reuse hardware | must not sleep; Windows setup is not tested yet |
+| Command | `~/.gotong/bin/gotong-server` | `/usr/local/bin/gotong-server` |
+| Data (chats, keys, devices, backups) | `~/Library/Application Support/Gotong Server` | `/var/lib/gotong` |
+| Log | `<data>/server.log` | `journalctl -u gotong` |
+| Addresses | API `127.0.0.1:8787`, setup page `127.0.0.1:8788` | same |
 
-## 2. Install Tailscale
+Run `bash install.sh` again to **update**, `bash install.sh status` to check it,
+and `bash install.sh uninstall` to remove it (your data folder is kept).
 
-Install Tailscale on the server and on your Mac, and log in to the same
-account on both. On the server, get its Tailscale address:
-
-```bash
-tailscale ip -4        # e.g. 100.101.102.103
-```
-
-## 3. Build gotong-server (on your Mac)
+## 2. Setup page: keys
 
 ```bash
-cd ~/gotong-src && git pull
-scripts/build-server.sh       # makes dist/gotong-server-<os>-<arch>
+gotong-server setup
 ```
 
-Pick the file for the server: `linux-amd64` (most VPS and mini PCs),
-`linux-arm64` (ARM VPS, Raspberry Pi 4/5), `windows-amd64.exe`, or
-`darwin-arm64` (Apple Silicon Mac). Copy it to the server, e.g.
-`scp dist/gotong-server-linux-amd64 server:gotong-server`.
+opens the setup page on this computer (on a Linux server without a screen, use
+an SSH tunnel: `ssh -L 8788:127.0.0.1:8788 <server>`, then run
+`gotong-server setup -print` there and open the link on your computer).
 
-## 4. First setup on the server
+- **OpenRouter key** (needed): paste it and press Save. The agents start at once.
+- **Tavily key** (optional, web search): free plan, 1,000 searches a month.
 
-```bash
-chmod +x gotong-server
-export GOTONG_HOME=/var/lib/gotong      # or pass -data <folder> to every command
-./gotong-server set-key                 # paste your OpenRouter key (type it yourself)
-./gotong-server set-tavily-key          # optional: free Tavily key for web search (tavily.com)
-./gotong-server token add macbook       # prints this device's token once: copy it
-./gotong-server info                    # data folder, time zone, key, devices
-```
+Keys can only be set here. Clients (the phone, the desktop app) can never see or
+change them. The setup page listens on this computer only, on its own port that
+is never shared over Tailscale, and needs the sign-in link from
+`gotong-server setup`.
 
-The key is stored in `secrets.json` (mode 600) in the data folder. Only a
-hash of each device token is stored, in `devices.json`.
+## 3. Connect your devices
 
-## 5. Move your chats from the Mac (optional)
+1. Install Tailscale on the device and log in with the same account.
+2. On the setup page press **New pairing code** (or run `gotong-server pair`).
+   The code works once, for 10 minutes.
+3. On the device, open the server's address (shown on the setup page, e.g.
+   `https://mac.tail1234.ts.net`) and enter the code.
+4. Phone: Share → **Add to Home Screen** (iPhone) or ⋮ → **Install app**
+   (Android) to use it like an app.
 
-1. On the Mac, **quit Gotong** (menu-bar icon → Quit Gotong).
-2. Copy the data folder to the server:
-   `scp -r ~/Library/Application\ Support/gotong server:gotong-desktop-data`
-3. On the server: `./gotong-server import ~/gotong-desktop-data`
+The setup page lists your devices. **Remove** signs a device out at once (for
+example a lost phone).
+
+The "Share over Tailscale" button (or `tailscale serve --bg 8787`) needs HTTPS
+certificates turned on once in the Tailscale admin console → DNS.
+
+## 4. Move your chats from the old desktop app (optional)
+
+1. Quit the Gotong desktop app (menu-bar icon → Quit Gotong).
+2. `gotong-server import "$HOME/Library/Application Support/gotong"`
+   (add `-force` to replace chats already on the server), then restart:
+   `bash install.sh` again.
 
 This copies chats, agents, notes, routines, knowledge files and `mcp.json`.
-Check `mcp.json`: its commands and paths must exist on the server. The
-OpenRouter key is not copied (step 4). Your Mac keeps its own copy as a
-backup.
+Keys are not copied (set them on the setup page).
 
-## 6. Start it at boot
+## Time zone
 
-**Linux (systemd).** Uses `deploy/linux/gotong.service` and `deploy/linux/gotong.env`:
+Routine times such as `daily 08:00` use the server's time zone, which the
+installer takes from the machine (check with `gotong-server info`).
 
-```bash
-sudo useradd --system --home /var/lib/gotong --create-home gotong
-sudo install -m 755 gotong-server /usr/local/bin/
-sudo install -m 644 gotong.service /etc/systemd/system/
-sudo install -m 600 gotong.env /etc/gotong.env     # set GOTONG_ADDR to <tailscale ip>:8787
-sudo -u gotong GOTONG_HOME=/var/lib/gotong gotong-server set-key   # if not done in /var/lib/gotong yet
-sudo -u gotong GOTONG_HOME=/var/lib/gotong gotong-server token add macbook
-sudo systemctl daemon-reload && sudo systemctl enable --now gotong
-journalctl -u gotong -f                            # logs
-```
+## Daily use
 
-**macOS (launchd).** See the comment at the top of
-`deploy/macos/com.gotong.server.plist`. Set the Mac never to sleep
-(System Settings → Energy).
-
-**Windows (scheduled task, not tested yet).** Run
-`deploy/windows/install-gotong-server.ps1 -Addr <tailscale ip>:8787` as
-Administrator, then follow what it prints. Set the PC's time zone to
-Jakarta and turn off sleep.
-
-### Time zone
-
-Routine times such as `daily 08:00` use the server's clock. A VPS is
-usually on UTC, so `gotong.env` sets `TZ=Asia/Jakarta`. Check with
-`gotong-server info`.
-
-## 7. Connect the desktop app
-
-In Gotong → 🔧 Settings → **Connection**: choose **Server**, enter
-`http://<tailscale ip>:8787` and the device token, press **Test**, then
-**Save and switch**. The badge "server" next to the name shows it's
-connected (yellow while reconnecting). Choose **This Mac (local)** to go back.
-The token is kept in the Mac's Keychain.
-
-## 8. Use it on your phone
-
-gotong-server also serves the Gotong web app, the same chat as the desktop
-app, made for small screens.
-
-1. Install Tailscale on the phone and log in to the same account.
-2. Make a token for the phone on the server: `gotong-server token add phone`.
-3. **For an app icon, use HTTPS.** Phones only install web apps
-   ("Add to Home Screen" as a real app) from HTTPS addresses. Tailscale can
-   give the server a free HTTPS address inside your tailnet:
-   ```bash
-   sudo tailscale serve --bg 8787       # if gotong-server listens on 127.0.0.1:8787
-   tailscale serve status               # shows https://<machine>.<tailnet>.ts.net
-   ```
-   (Enable HTTPS certificates once in the Tailscale admin console → DNS.)
-   With `tailscale serve`, gotong-server can keep listening on `127.0.0.1`.
-4. On the phone, open that `https://…ts.net` address (or `http://<tailscale ip>:8787`
-   to just try it), paste the token and press **Connect**.
-5. iPhone: Share → **Add to Home Screen**. Android (Chrome): ⋮ → **Install app**.
-   iPhone apps added before Gotong's December 2026 update keep the old
-   status-bar setting (blurry header, empty strip at the bottom): delete the
-   icon and add it to the Home Screen again, then paste the token.
-
-Settings → **Log out** removes the token from that phone. A lost phone:
-`gotong-server token revoke phone`. Push notifications are not there yet.
-
-## 9. Daily use
-
-| Task | Command |
+| Task | How |
 |---|---|
-| Add a device | `gotong-server token add phone` |
-| Lost a device | `gotong-server token revoke phone` (its open connections close at once) |
-| Backups | automatic once a day while running, newest 14 kept in `<data>/backups`; `gotong-server backup` makes one now |
-| Restore a backup | stop the server, copy `backups/gotong-<date>.db` over `gotong.db` (delete `gotong.db-wal` and `gotong.db-shm`), start |
-| Update | build again (step 3; it also rebuilds the web app), copy the new binary over the old one, restart (`systemctl restart gotong`) |
-| Webhook from a script | `curl -X POST http://<tailscale ip>:8787/v1/message -H "Authorization: Bearer <device token>" -d '{"channel":"main","agent":"assistant","text":"hi"}'` |
-| Health check | `curl http://<tailscale ip>:8787/healthz` |
+| Set or replace a key | setup page (`gotong-server setup`) |
+| Add a device | setup page → New pairing code, or `gotong-server pair [name]` |
+| Lost a device | setup page → Remove, or `gotong-server token revoke <name>` |
+| Backups | automatic once a day, newest 14 kept in `<data>/backups`; `gotong-server backup` makes one now |
+| Restore a backup | `bash install.sh uninstall`, copy `backups/gotong-<date>.db` over `gotong.db` (delete `gotong.db-wal` and `gotong.db-shm`), `bash install.sh` |
+| Update | `bash install.sh` |
+| Webhook from a script | `curl -X POST http://127.0.0.1:8787/v1/message -H "Authorization: Bearer <device token>" -d '{"channel":"main","agent":"assistant","text":"hi"}'` |
+| Health check | `curl http://127.0.0.1:8787/healthz` |
 
 ## Troubleshooting
 
-- **"Server not reachable" in the app:** is Tailscale on for both machines?
-  Does `curl http://<ip>:8787/healthz` work from the Mac? Is the service running?
-- **"Refused this device's token":** make a new one with `token add`
-  (revoke the old name first) and enter it in Settings.
-- **Service restarts at boot:** usually Tailscale is not up yet. It retries
-  every few seconds.
-- **The server says "warning: … public address":** listen on the Tailscale
-  IP, not `0.0.0.0` or a public IP.
+- **"Server not reachable" on a device:** is Tailscale on for both? Does
+  `bash install.sh status` on the server say it is running?
+- **"The server is waiting for its OpenRouter key":** open the setup page and
+  save the key.
+- **"That pairing code is wrong or has expired":** make a new one. After 10
+  wrong tries all open codes are dropped.
+- **"Something else is already using port 8787":** another Gotong server (for
+  example an old test one) is running. Stop it, or install with `--port`.
+
+## For developers: making a release
+
+On the Mac: `scripts/release.sh v0.7.0` builds `gotong-server` for macOS and
+Linux (Intel and ARM), `SHA256SUMS` and `install.sh` into `dist/release-v0.7.0`;
+then `gh release create v0.7.0 dist/release-v0.7.0/*`.
