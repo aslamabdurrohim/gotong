@@ -1,0 +1,133 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/agent"
+	"github.com/aslamabdurrohim/gotong/core/llm"
+)
+
+// Approval events.
+const (
+	EvApproval     = "run:approval"      // a tool call waits for the user
+	EvApprovalDone = "run:approval-done" // it was answered (or timed out)
+)
+
+// ApprovalRequest is the payload of EvApproval: show it as a card with
+// Allow / Always allow / Deny buttons, then call ResolveApproval.
+type ApprovalRequest struct {
+	ID           string `json:"id"`
+	RunID        string `json:"runId"`
+	ChannelID    string `json:"channelId"`
+	ThreadRootID string `json:"threadRootId,omitempty"`
+	Agent        string `json:"agent"`
+	Tool         string `json:"tool"`
+	Args         string `json:"args"`
+}
+
+// ApprovalDone is the payload of EvApprovalDone.
+type ApprovalDone struct {
+	ID      string `json:"id"`
+	RunID   string `json:"runId"`
+	Allowed bool   `json:"allowed"`
+	Reason  string `json:"reason"` // "user", "always", "timeout", "cancelled"
+}
+
+type approvalAnswer struct {
+	allow  bool
+	always bool
+}
+
+// approve decides whether a tool call may run, asking the user when the
+// agent's policy for that tool is "ask".
+func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch Channel, threadRootID string, call llm.ToolCall) (bool, error) {
+	switch a.PolicyFor(call.Function.Name) {
+	case agent.PolicyAuto:
+		return true, nil
+	case agent.PolicyDeny:
+		return false, nil
+	}
+
+	id := s.newID("appr")
+	answer := make(chan approvalAnswer, 1)
+	s.mu.Lock()
+	s.pending[id] = answer
+	timeout := s.limits.ApprovalTimeout
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		delete(s.pending, id)
+		s.mu.Unlock()
+	}()
+
+	s.emit.Emit(EvApproval, ApprovalRequest{
+		ID: id, RunID: runID, ChannelID: ch.ID, ThreadRootID: threadRootID,
+		Agent: a.Handle, Tool: call.Function.Name, Args: call.Function.Arguments,
+	})
+	if timeout <= 0 {
+		timeout = DefaultLimits.ApprovalTimeout
+	}
+	timer := time.NewTimer(timeout)
+	defer timer.Stop()
+
+	select {
+	case ans := <-answer:
+		reason := "user"
+		if ans.always {
+			reason = "always"
+			s.rememberPolicy(a.Handle, call.Function.Name, ans.allow)
+		}
+		s.emit.Emit(EvApprovalDone, ApprovalDone{ID: id, RunID: runID, Allowed: ans.allow, Reason: reason})
+		return ans.allow, nil
+	case <-timer.C:
+		s.emit.Emit(EvApprovalDone, ApprovalDone{ID: id, RunID: runID, Reason: "timeout"})
+		return false, nil
+	case <-ctx.Done():
+		s.emit.Emit(EvApprovalDone, ApprovalDone{ID: id, RunID: runID, Reason: "cancelled"})
+		return false, ctx.Err()
+	}
+}
+
+// ResolveApproval answers a waiting tool call. With always=true the
+// answer is saved in the agent's tool policy for next time.
+func (s *Service) ResolveApproval(id string, allow, always bool) error {
+	s.mu.Lock()
+	ch, ok := s.pending[id]
+	s.mu.Unlock()
+	if !ok {
+		return errors.New("this approval is no longer waiting")
+	}
+	select {
+	case ch <- approvalAnswer{allow: allow, always: always}:
+		return nil
+	default:
+		return errors.New("this approval was already answered")
+	}
+}
+
+// rememberPolicy saves "always allow" / "always deny" for one tool.
+func (s *Service) rememberPolicy(handle, tool string, allow bool) {
+	s.mu.Lock()
+	a, ok := s.agents[handle]
+	s.mu.Unlock()
+	if !ok {
+		return
+	}
+	policy := map[string]string{}
+	for k, v := range a.ToolPolicy {
+		policy[k] = v
+	}
+	if allow {
+		policy[tool] = agent.PolicyAuto
+	} else {
+		policy[tool] = agent.PolicyDeny
+	}
+	a.ToolPolicy = policy
+	if _, err := s.SaveAgent(a, false); err != nil {
+		s.emit.Emit(EvNotice, Message{AuthorType: "system", Author: "gotong",
+			Text: fmt.Sprintf("Could not save the tool setting for @%s: %v", handle, err)})
+	}
+}

@@ -11,12 +11,18 @@ const go = {
     thread: (rootId) => call("Thread", rootId),
     send: (channelId, threadRootId, text) => call("Send", channelId, threadRootId, text),
     cancel: (runId) => call("Cancel", runId),
+    saveAgent: (agent, isNew) => call("SaveAgent", agent, isNew),
+    deleteAgent: (handle) => call("DeleteAgent", handle),
+    resolveApproval: (id, allow, always) => call("ResolveApproval", id, allow, always),
+    models: () => call("Models"),
+    defaultModel: () => call("DefaultModel"),
 };
 
 const $ = (id) => document.getElementById(id);
 
 const state = {
     agents: [],
+    tools: [],         // tool names, for per-tool policies
     channels: [],      // [{id, kind, name, dmAgent, defaultAgent}]
     current: null,     // channel id shown in the middle
     thread: null,      // root message id shown in the thread panel
@@ -38,6 +44,7 @@ function showReady(st) {
     $("key-setup").classList.add("hidden");
     $("banner").classList.add("hidden");
     state.agents = st.agents || [];
+    state.tools = st.info.tools || [];
     state.channels = st.channels || [];
     renderTools(st);
     renderAgentSelect();
@@ -85,7 +92,8 @@ function renderSidebar() {
         return `<li class="${cls}" data-id="${esc(c.id)}">${esc(channelLabel(c))}</li>`;
     };
     $("channels").innerHTML = state.channels.filter((c) => c.kind === "channel").map(item).join("");
-    $("dms").innerHTML = state.channels.filter((c) => c.kind === "dm").map(item).join("");
+    const live = new Set(state.agents.map((a) => a.handle));
+    $("dms").innerHTML = state.channels.filter((c) => c.kind === "dm" && live.has(c.dmAgent)).map(item).join("");
     for (const li of document.querySelectorAll(".nav li")) {
         li.onclick = () => openChannel(li.dataset.id);
     }
@@ -173,7 +181,8 @@ async function openThread(rootId) {
         const msgs = (await go.thread(rootId)) || [];
         msgs.forEach((m, i) => {
             list.appendChild(messageEl(m, false));
-            if (i === 0) list.insertAdjacentHTML("beforeend", `<div class="divider">${msgs.length - 1} replies</div>`);
+            if (i === 0) list.insertAdjacentHTML("beforeend",
+                `<div class="divider" id="thread-count" data-n="${msgs.length - 1}">${repliesText(msgs.length - 1)}</div>`);
         });
     } catch (err) {
         showBanner(errText(err));
@@ -202,8 +211,16 @@ function targetList(channelId, threadRootId) {
     return channelId === state.current ? $("messages") : null;
 }
 
-// Thread replies update the "N replies" link on their root message.
+const repliesText = (n) => (n === 1 ? "1 reply" : `${n} replies`);
+
+// Thread replies update the "N replies" link on their root message, and
+// the count at the top of the thread panel when that thread is open.
 function bumpReplies(rootId, by = 1) {
+    const counter = $("thread-count");
+    if (counter && state.thread === rootId) {
+        counter.dataset.n = Number(counter.dataset.n || 0) + by;
+        counter.textContent = repliesText(Number(counter.dataset.n));
+    }
     const root = $("messages").querySelector(`.msg[data-id="${CSS.escape(rootId)}"]`);
     if (!root) return;
     const n = Number(root.dataset.replies || 0) + by;
@@ -221,6 +238,70 @@ function markUnread(channelId) {
 // ---------- events from Go ----------
 
 Events.On("chat:channel", (ev) => addChannel(ev.data));
+
+Events.On("chat:agents", (ev) => {
+    state.agents = ev.data || [];
+    renderAgentSelect();
+    renderSidebar();
+    if (!$("agent-modal").classList.contains("hidden")) renderAgentList();
+});
+
+Events.On("chat:notice", (ev) => {
+    const m = ev.data;
+    const list = targetList(m.channelId, m.threadRootId);
+    if (list) {
+        list.appendChild(messageEl(m, false));
+        scrollDown(list);
+    } else if (m.channelId) {
+        markUnread(m.channelId);
+    } else {
+        showBanner(m.text);
+    }
+});
+
+// A tool call waits for you: show a card inside the agent's reply.
+Events.On("run:approval", (ev) => {
+    const a = ev.data;
+    const run = state.runs.get(a.runId);
+    const card = document.createElement("div");
+    card.className = "approval";
+    card.id = `approval-${a.id}`;
+    card.innerHTML = `<div>🔐 <b>@${esc(a.agent)}</b> wants to run <code>${esc(a.tool)}</code></div>
+        <pre>${esc(a.args || "{}")}</pre>
+        <div class="buttons">
+            <button class="allow" data-allow="1">Allow once</button>
+            <button data-allow="1" data-always="1">Always allow</button>
+            <button class="deny" data-allow="0">Deny</button>
+            <button data-allow="0" data-always="1">Always deny</button>
+        </div>`;
+    for (const b of card.querySelectorAll("button")) {
+        b.onclick = async () => {
+            card.querySelectorAll("button").forEach((x) => (x.disabled = true));
+            try {
+                await go.resolveApproval(a.id, b.dataset.allow === "1", !!b.dataset.always);
+            } catch (err) {
+                showBanner(errText(err));
+            }
+        };
+    }
+    if (run) {
+        run.el.insertBefore(card, run.body);
+        scrollIfShown(run);
+    } else {
+        showBanner(`@${a.agent} wants to run ${a.tool} in another channel.`);
+    }
+    if (!targetList(a.channelId, a.threadRootId || "")) markUnread(a.channelId);
+});
+
+Events.On("run:approval-done", (ev) => {
+    const d = ev.data;
+    const card = $(`approval-${d.id}`);
+    if (!card) return;
+    card.classList.add("done");
+    const label = {user: d.allowed ? "Allowed" : "Denied", always: d.allowed ? "Always allowed" : "Always denied",
+        timeout: "No answer in time: denied", cancelled: "Cancelled"}[d.reason] || "Answered";
+    card.querySelector(".buttons").outerHTML = `<div>${label}</div>`;
+});
 
 Events.On("chat:message", (ev) => {
     const m = ev.data;
@@ -317,9 +398,9 @@ function messageEl(m, topLevel) {
     const status = m.status && m.status !== "done" ? m.status : "";
     el.className = `msg ${m.authorType} ${status}`;
     if (m.id) el.dataset.id = m.id;
-    const who = m.authorType === "user" ? "you" : `@${m.author}`;
+    const who = m.authorType === "user" ? "you" : m.authorType === "system" ? "Gotong" : `@${m.author}`;
     el.innerHTML = `<div class="meta"><b>${esc(who)}</b></div><div class="body">${render(m.text || "")}</div>`;
-    if (topLevel && m.id) addThreadLinks(el, m);
+    if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
     return el;
 }
 
@@ -431,3 +512,132 @@ function setupComposer(form, send) {
 }
 
 init().catch((err) => showBanner(errText(err)));
+
+// ---------- agent editor ----------
+
+let editing = null; // handle being edited, or "" for a new agent
+let modelsLoaded = false;
+
+$("agents-btn").onclick = openAgentEditor;
+$("agent-close").onclick = () => $("agent-modal").classList.add("hidden");
+
+async function openAgentEditor() {
+    $("agent-modal").classList.remove("hidden");
+    renderAgentList();
+    editAgent(state.agents[0]?.handle ?? "");
+    if (!modelsLoaded) {
+        try {
+            const models = (await go.models()) || [];
+            state.models = models;
+            $("model-options").innerHTML = models.map((m) =>
+                `<option value="${esc(m.id)}">${esc(m.name)} · $${m.promptPerM.toFixed(2)}/$${m.completionPerM.toFixed(2)} per M tokens</option>`).join("");
+            modelsLoaded = true;
+            showModelInfo();
+        } catch (err) {
+            $("af-model-info").textContent = `(could not load models: ${errText(err)})`;
+        }
+    }
+}
+
+function renderAgentList() {
+    $("agent-list").innerHTML = state.agents.map((a) =>
+        `<li data-h="${esc(a.handle)}" class="${a.handle === editing ? "active" : ""}">@${esc(a.handle)}</li>`).join("") +
+        `<li data-h="" class="new ${editing === "" ? "active" : ""}">+ New agent</li>`;
+    for (const li of $("agent-list").querySelectorAll("li")) li.onclick = () => editAgent(li.dataset.h);
+}
+
+async function editAgent(handle) {
+    editing = handle;
+    renderAgentList();
+    const a = state.agents.find((x) => x.handle === handle) ||
+        {handle: "", name: "", model: await go.defaultModel(), systemPrompt: "", useTools: true, toolPolicy: {}};
+    $("af-handle").value = a.handle;
+    $("af-handle").disabled = handle !== "";
+    $("af-name").value = a.name || "";
+    $("af-model").value = a.model || "";
+    $("af-prompt").value = a.systemPrompt || "";
+    $("af-steps").value = a.maxSteps || "";
+    $("af-temp").value = a.temperature ?? "";
+    $("af-tools").checked = !!a.useTools;
+    $("af-delete").classList.toggle("hidden", handle === "");
+    $("af-error").textContent = "";
+    renderPolicies(a.toolPolicy || {});
+    showModelInfo();
+}
+
+// Tools with Auto / Ask / Deny. Built-in tools default to Auto, others to Ask.
+function renderPolicies(policy) {
+    const box = $("af-policies");
+    box.classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
+    box.innerHTML = state.tools.map((t) => {
+        const def = t.startsWith("builtin__") ? "auto" : "ask";
+        const cur = policy[t] || def;
+        const opt = (v, label) => `<option value="${v}" ${cur === v ? "selected" : ""}>${label}</option>`;
+        return `<div class="pol"><span>${esc(t)}</span><select data-tool="${esc(t)}">
+            ${opt("auto", "Run without asking")}${opt("ask", "Ask me first")}${opt("deny", "Never")}</select></div>`;
+    }).join("");
+}
+
+$("af-tools").onchange = () => $("af-policies").classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
+$("af-model").oninput = showModelInfo;
+
+function showModelInfo() {
+    const m = (state.models || []).find((x) => x.id === $("af-model").value.trim());
+    $("af-model-info").textContent = m
+        ? `${m.name} · $${m.promptPerM.toFixed(2)} in / $${m.completionPerM.toFixed(2)} out per million tokens · supports tools`
+        : (modelsLoaded && $("af-model").value ? "(not in OpenRouter's list of tool-capable models)" : "");
+}
+
+$("agent-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const isNew = editing === "";
+    const old = state.agents.find((x) => x.handle === editing) || {};
+    const policy = {};
+    for (const sel of $("af-policies").querySelectorAll("select")) {
+        const def = sel.dataset.tool.startsWith("builtin__") ? "auto" : "ask";
+        if (sel.value !== def) policy[sel.dataset.tool] = sel.value;
+    }
+    const temp = $("af-temp").value;
+    const agent = {
+        ...old,
+        handle: $("af-handle").value.trim().toLowerCase(),
+        name: $("af-name").value.trim(),
+        model: $("af-model").value.trim(),
+        systemPrompt: $("af-prompt").value,
+        maxSteps: Number($("af-steps").value || 0),
+        temperature: temp === "" ? null : Number(temp),
+        useTools: $("af-tools").checked,
+        toolPolicy: policy,
+    };
+    $("af-error").textContent = "";
+    try {
+        const saved = await go.saveAgent(agent, isNew);
+        editing = saved.handle;
+        renderAgentList();
+        $("af-handle").disabled = true;
+        $("af-delete").classList.remove("hidden");
+        $("af-error").textContent = "Saved.";
+    } catch (err) {
+        $("af-error").textContent = errText(err);
+    }
+};
+
+// Click twice to delete (native confirm dialogs are unreliable in the web view).
+$("af-delete").onclick = async () => {
+    if (!editing) return;
+    const btn = $("af-delete");
+    if (btn.dataset.armed !== editing) {
+        btn.dataset.armed = editing;
+        btn.textContent = `Click again to delete @${editing}`;
+        setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Delete"; }, 4000);
+        return;
+    }
+    btn.dataset.armed = "";
+    btn.textContent = "Delete";
+    try {
+        await go.deleteAgent(editing);
+        editAgent(state.agents[0]?.handle ?? "");
+    } catch (err) {
+        $("af-error").textContent = errText(err);
+    }
+};

@@ -53,6 +53,7 @@ func (f EmitterFunc) Emit(event string, data any) { f(event, data) }
 
 // RunStart is the payload of EvRunStart.
 type RunStart struct {
+	Hop          int    `json:"hop,omitempty"` // >0 when another agent asked for this run
 	RunID        string `json:"runId"`
 	ChannelID    string `json:"channelId"`
 	ThreadRootID string `json:"threadRootId,omitempty"`
@@ -100,13 +101,52 @@ type Service struct {
 	defAgent string
 	locks    map[string]*sync.Mutex // one active turn per channel/thread
 	runs     map[string]context.CancelFunc
+	pending  map[string]chan approvalAnswer // approval ID -> waiting run
+	limits   Limits
 
 	seq atomic.Int64
 }
 
-// New creates a service. defaultHandle answers in #main when nobody is
-// @mentioned. On first start it creates #main and one DM per agent.
-func New(runner *agent.Runner, st store.Store, agents []agent.Agent, defaultHandle string, emit Emitter) (*Service, error) {
+// Limits keep agent-to-agent conversations from running away.
+type Limits struct {
+	// MaxHops is how many times agents may pass work to each other
+	// (by @mentioning another agent) after one message from you.
+	MaxHops int
+	// CostCapUSD stops a chain of agent replies started by one message
+	// once it has cost this much.
+	CostCapUSD float64
+	// ApprovalTimeout denies a tool call nobody answered in time.
+	ApprovalTimeout time.Duration
+}
+
+// DefaultLimits are used unless SetLimits is called.
+var DefaultLimits = Limits{MaxHops: 3, CostCapUSD: 0.25, ApprovalTimeout: 10 * time.Minute}
+
+// SetLimits changes the limits for future runs.
+func (s *Service) SetLimits(l Limits) {
+	s.mu.Lock()
+	s.limits = l
+	s.mu.Unlock()
+}
+
+// New creates a service. Agents come from the store; seed is saved there
+// the first time (when the store has no agents yet). defaultHandle answers
+// in #main when nobody is @mentioned. On first start it creates #main and
+// one DM per agent.
+func New(runner *agent.Runner, st store.Store, seed []agent.Agent, defaultHandle string, emit Emitter) (*Service, error) {
+	agents, err := st.ListAgents(context.Background())
+	if err != nil {
+		return nil, fmt.Errorf("load agents: %w", err)
+	}
+	if len(agents) == 0 {
+		for _, a := range seed {
+			a.Handle = normalizeHandle(a.Handle)
+			if err := st.SaveAgent(context.Background(), a); err != nil {
+				return nil, fmt.Errorf("save agent @%s: %w", a.Handle, err)
+			}
+		}
+		agents = seed
+	}
 	if len(agents) == 0 {
 		return nil, errors.New("at least one agent is required")
 	}
@@ -114,12 +154,14 @@ func New(runner *agent.Runner, st store.Store, agents []agent.Agent, defaultHand
 		emit = EmitterFunc(func(string, any) {})
 	}
 	s := &Service{
-		runner: runner,
-		st:     st,
-		emit:   emit,
-		agents: map[string]agent.Agent{},
-		locks:  map[string]*sync.Mutex{},
-		runs:   map[string]context.CancelFunc{},
+		runner:  runner,
+		st:      st,
+		emit:    emit,
+		agents:  map[string]agent.Agent{},
+		locks:   map[string]*sync.Mutex{},
+		runs:    map[string]context.CancelFunc{},
+		pending: map[string]chan approvalAnswer{},
+		limits:  DefaultLimits,
 	}
 	for _, a := range agents {
 		h := normalizeHandle(a.Handle)
@@ -316,11 +358,7 @@ func (s *Service) Send(channelID, threadRootID, text string) (SendResult, error)
 		go func() {
 			lock.Lock() // wait for an earlier turn in this channel/thread
 			defer lock.Unlock()
-			for _, h := range handles {
-				if !s.runAgent(ch, threadRootID, h) {
-					return // stop the chain if a run was cancelled
-				}
-			}
+			s.runChain(ch, threadRootID, handles)
 		}()
 	}
 	return SendResult{Message: msg, Agents: handles}, nil
@@ -362,8 +400,9 @@ func (s *Service) route(ch Channel, text string) []string {
 	return nil
 }
 
-// runAgent runs one agent turn. It returns false if the run was cancelled.
-func (s *Service) runAgent(ch Channel, threadRootID, handle string) bool {
+// runAgent runs one agent turn. hop is 0 for agents you mentioned, and
+// counts up when agents pass work to each other.
+func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) RunEnd {
 	var history []Message
 	var err error
 	if threadRootID != "" {
@@ -391,10 +430,11 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string) bool {
 		s.mu.Unlock()
 	}()
 
-	s.emit.Emit(EvRunStart, RunStart{RunID: runID, ChannelID: ch.ID, ThreadRootID: threadRootID, Agent: a.Handle, AgentName: a.Name})
+	s.emit.Emit(EvRunStart, RunStart{RunID: runID, ChannelID: ch.ID, ThreadRootID: threadRootID, Agent: a.Handle, AgentName: a.Name, Hop: hop})
 	if err != nil {
-		s.emit.Emit(EvRunEnd, RunEnd{RunID: runID, Status: "failed", Error: "load history: " + err.Error()})
-		return true
+		end := RunEnd{RunID: runID, Status: "failed", Error: "load history: " + err.Error()}
+		s.emit.Emit(EvRunEnd, end)
+		return end
 	}
 
 	batch := newBatcher(40*time.Millisecond, func(text, reasoning string) {
@@ -409,6 +449,10 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string) bool {
 		OnToolResult: func(c llm.ToolCall, r tools.Result) {
 			s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: c.ID, Tool: c.Function.Name, Args: c.Function.Arguments,
 				Phase: "end", Result: truncate(r.Text, 4000), IsError: r.IsError})
+		},
+		Approve: func(ctx context.Context, c llm.ToolCall) (bool, error) {
+			batch.flush()
+			return s.approve(ctx, a, runID, ch, threadRootID, c)
 		},
 	})
 	batch.stop()
@@ -436,7 +480,7 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string) bool {
 		end.Message = &reply
 	}
 	s.emit.Emit(EvRunEnd, end)
-	return end.Status != "cancelled"
+	return end
 }
 
 func (s *Service) newID(prefix string) string {

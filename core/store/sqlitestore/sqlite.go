@@ -5,6 +5,7 @@ package sqlitestore
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -12,6 +13,7 @@ import (
 
 	_ "modernc.org/sqlite"
 
+	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/store"
 )
 
@@ -48,6 +50,13 @@ var migrations = []string{
 	);
 	CREATE INDEX messages_channel ON messages(channel_id, thread_root_id, created_at);
 	CREATE INDEX messages_thread  ON messages(thread_root_id, created_at);`,
+
+	// 2: agents, stored as JSON so new agent fields need no migration
+	`CREATE TABLE agents (
+		handle   TEXT PRIMARY KEY,
+		position INTEGER NOT NULL,
+		data     TEXT NOT NULL
+	);`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -234,4 +243,49 @@ func (s *DB) ListThread(ctx context.Context, rootID string) ([]store.Message, er
 		return nil, store.ErrNotFound
 	}
 	return out, nil
+}
+
+func (s *DB) ListAgents(ctx context.Context) ([]agent.Agent, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT data FROM agents ORDER BY position, handle`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []agent.Agent{}
+	for rows.Next() {
+		var data string
+		if err := rows.Scan(&data); err != nil {
+			return nil, err
+		}
+		var a agent.Agent
+		if err := json.Unmarshal([]byte(data), &a); err != nil {
+			return nil, fmt.Errorf("decode agent: %w", err)
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+func (s *DB) SaveAgent(ctx context.Context, a agent.Agent) error {
+	data, err := json.Marshal(a)
+	if err != nil {
+		return err
+	}
+	// Keep the position of an existing agent; append new ones.
+	_, err = s.db.ExecContext(ctx, `
+		INSERT INTO agents (handle, position, data)
+		VALUES (?, (SELECT COALESCE(MAX(position), 0) + 1 FROM agents), ?)
+		ON CONFLICT(handle) DO UPDATE SET data = excluded.data`, a.Handle, string(data))
+	return err
+}
+
+func (s *DB) DeleteAgent(ctx context.Context, handle string) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM agents WHERE handle = ?`, handle)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return store.ErrNotFound
+	}
+	return nil
 }

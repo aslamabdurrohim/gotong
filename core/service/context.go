@@ -38,6 +38,9 @@ func BuildContext(a agent.Agent, otherHandles []string, isDM bool, history []Mes
 		history = history[len(history)-MaxContextMessages:]
 	}
 	for _, m := range history {
+		if m.AuthorType == "system" { // Gotong's own notes are for the user, not the model
+			continue
+		}
 		if m.AuthorType == "agent" && m.Author == a.Handle {
 			msgs = append(msgs, llm.Message{Role: llm.RoleAssistant, Content: m.Text})
 			continue

@@ -26,6 +26,10 @@
         </section>
 
         <section>
+            <h2>Agents <button id="agents-btn" class="icon-btn" title="Create and edit agents">⚙</button></h2>
+        </section>
+
+        <section>
             <h2>Direct messages</h2>
             <ul id="dms" class="nav"></ul>
         </section>
@@ -75,6 +79,39 @@
             <button type="submit">Reply</button>
         </form>
     </aside>
+</div>
+
+<div id="agent-modal" class="modal hidden">
+    <div class="modal-box">
+        <header class="modal-head">
+            <b>Agents</b>
+            <button id="agent-close" class="icon-btn" title="Close">✕</button>
+        </header>
+        <div class="modal-body">
+            <ul id="agent-list" class="agent-list"></ul>
+            <form id="agent-form" class="agent-form">
+                <label>Handle <small>(used in @mentions, can't change later)</small>
+                    <input id="af-handle" required pattern="[a-z0-9][a-z0-9_-]{0,31}" autocomplete="off"/></label>
+                <label>Name <input id="af-name" autocomplete="off"/></label>
+                <label>Model <small id="af-model-info"></small>
+                    <input id="af-model" list="model-options" required autocomplete="off" placeholder="openai/gpt-4o-mini"/></label>
+                <datalist id="model-options"></datalist>
+                <label>Instructions (system prompt)
+                    <textarea id="af-prompt" rows="6" placeholder="What is this agent's job? Give it one clear job."></textarea></label>
+                <div class="row">
+                    <label>Max steps <input id="af-steps" type="number" min="0" max="30" placeholder="8"/></label>
+                    <label>Temperature <input id="af-temp" type="number" min="0" max="2" step="0.1" placeholder="model default"/></label>
+                </div>
+                <label class="check"><input id="af-tools" type="checkbox"/> Can use tools</label>
+                <div id="af-policies" class="policies"></div>
+                <div id="af-error" class="key-error"></div>
+                <div class="row actions">
+                    <button type="submit">Save</button>
+                    <button type="button" id="af-delete" class="danger">Delete</button>
+                </div>
+            </form>
+        </div>
+    </div>
 </div>
 
 <script type="module" src="/src/main.js"></script>

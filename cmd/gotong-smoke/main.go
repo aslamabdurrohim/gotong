@@ -1,0 +1,318 @@
+// gotong-smoke runs end-to-end scenarios against the real core: OpenRouter,
+// tools, SQLite and the keychain key. It uses a throwaway config folder, so
+// your own chats are not touched. It costs a few cents of OpenRouter credit.
+//
+//	go run ./cmd/gotong-smoke
+//
+// Exit code 0 means every scenario passed.
+package main
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/agent"
+	"github.com/aslamabdurrohim/gotong/core/app"
+	"github.com/aslamabdurrohim/gotong/core/config"
+	"github.com/aslamabdurrohim/gotong/core/service"
+)
+
+const stepTimeout = 120 * time.Second
+
+// recorder keeps every event and lets scenarios wait for one.
+type recorder struct {
+	mu        sync.Mutex
+	events    []evt
+	onApprove func(service.ApprovalRequest)
+	changed   chan struct{}
+}
+
+type evt struct {
+	name string
+	data any
+}
+
+func newRecorder() *recorder { return &recorder{changed: make(chan struct{}, 1000)} }
+
+func (r *recorder) Emit(name string, data any) {
+	r.mu.Lock()
+	r.events = append(r.events, evt{name, data})
+	cb := r.onApprove
+	r.mu.Unlock()
+	if req, ok := data.(service.ApprovalRequest); ok && cb != nil {
+		go cb(req)
+	}
+	select {
+	case r.changed <- struct{}{}:
+	default:
+	}
+}
+
+func (r *recorder) mark() int {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return len(r.events)
+}
+
+func (r *recorder) since(i int) []evt {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return append([]evt(nil), r.events[i:]...)
+}
+
+// waitRunEnds waits until n runs have ended after mark, then a quiet second.
+func (r *recorder) waitRunEnds(from, n int) ([]evt, error) {
+	deadline := time.After(stepTimeout)
+	for {
+		evs := r.since(from)
+		ends := 0
+		for _, e := range evs {
+			if e.name == service.EvRunEnd {
+				ends++
+			}
+		}
+		if ends >= n {
+			time.Sleep(1500 * time.Millisecond) // let follow-up runs/notices start
+			if len(r.since(from)) == len(evs) || ends > n {
+				return r.since(from), nil
+			}
+			continue
+		}
+		select {
+		case <-r.changed:
+		case <-time.After(500 * time.Millisecond):
+		case <-deadline:
+			return evs, fmt.Errorf("timed out: %d of %d runs ended", ends, n)
+		}
+	}
+}
+
+func runEnds(evs []evt) []service.RunEnd {
+	var out []service.RunEnd
+	for _, e := range evs {
+		if v, ok := e.data.(service.RunEnd); ok {
+			out = append(out, v)
+		}
+	}
+	return out
+}
+
+func failedRuns(evs []evt) error {
+	for _, e := range runEnds(evs) {
+		if e.Status != "done" {
+			return fmt.Errorf("run %s %s: %s", e.RunID, e.Status, e.Error)
+		}
+	}
+	return nil
+}
+
+var failures int
+
+func check(name string, err error) {
+	if err != nil {
+		failures++
+		fmt.Printf("FAIL  %s: %v\n", name, err)
+		return
+	}
+	fmt.Printf("PASS  %s\n", name)
+}
+
+func main() {
+	home, err := os.MkdirTemp("", "gotong-smoke-*")
+	if err != nil {
+		panic(err)
+	}
+	defer os.RemoveAll(home)
+	os.Setenv("GOTONG_HOME", home)
+	os.Setenv("GOTONG_MODEL", config.DefaultModel())
+	fmt.Println("smoke home:", home)
+
+	rec := newRecorder()
+	a, err := app.Start(context.Background(), rec)
+	if err != nil {
+		fmt.Println("FAIL  start:", err)
+		os.Exit(1)
+	}
+	svc := a.Service
+	mainCh := service.MainChannelID
+	var toolReply *service.Message
+
+	// 1. Tool call through @assistant.
+	check("tool call (@assistant uses builtin__current_time)", func() error {
+		m := rec.mark()
+		if _, err := svc.Send(mainCh, "", "@assistant What time is it in Jakarta right now? Use your current_time tool."); err != nil {
+			return err
+		}
+		evs, err := rec.waitRunEnds(m, 1)
+		if err != nil {
+			return err
+		}
+		if err := failedRuns(evs); err != nil {
+			return err
+		}
+		used := false
+		for _, e := range evs {
+			if t, ok := e.data.(service.RunTool); ok && t.Phase == "end" && t.Tool == "builtin__current_time" && !t.IsError {
+				used = true
+			}
+		}
+		if !used {
+			return fmt.Errorf("the tool was not called")
+		}
+		toolReply = runEnds(evs)[0].Message
+		return nil
+	}())
+
+	// 2. Thread reply stays in the thread.
+	check("thread reply (@writer answers inside the thread)", func() error {
+		if toolReply == nil {
+			return fmt.Errorf("needs step 1")
+		}
+		m := rec.mark()
+		if _, err := svc.Send(mainCh, toolReply.ID, "@writer say that in five words"); err != nil {
+			return err
+		}
+		evs, err := rec.waitRunEnds(m, 1)
+		if err != nil {
+			return err
+		}
+		if err := failedRuns(evs); err != nil {
+			return err
+		}
+		if got := runEnds(evs)[0].Message.ThreadRootID; got != toolReply.ID {
+			return fmt.Errorf("reply thread = %q, want %q", got, toolReply.ID)
+		}
+		th, err := svc.Thread(toolReply.ID)
+		if err != nil || len(th) != 3 {
+			return fmt.Errorf("thread has %d messages (%v), want 3", len(th), err)
+		}
+		return nil
+	}())
+
+	// 3. One agent hands work to another.
+	check("agent to agent (@planner mentions @writer, who answers)", func() error {
+		_, err := svc.SaveAgent(agent.Agent{Handle: "planner", Model: config.DefaultModel(),
+			SystemPrompt: "You make short plans. Answer in one sentence. Always end your reply with exactly: @writer please polish this."}, true)
+		if err != nil {
+			return err
+		}
+		m := rec.mark()
+		if _, err := svc.Send(mainCh, "", "@planner plan a 30 minute team lunch"); err != nil {
+			return err
+		}
+		evs, err := rec.waitRunEnds(m, 2)
+		if err != nil {
+			return err
+		}
+		if err := failedRuns(evs); err != nil {
+			return err
+		}
+		for _, e := range evs {
+			if s, ok := e.data.(service.RunStart); ok && s.Agent == "writer" && s.Hop == 1 {
+				return nil
+			}
+		}
+		return fmt.Errorf("@writer did not run as hop 1")
+	}())
+
+	// 4. Hop limit stops a ping-pong.
+	check("hop limit (ping-pong stops with a note)", func() error {
+		for _, h := range []string{"ping", "pong"} {
+			other := map[string]string{"ping": "pong", "pong": "ping"}[h]
+			_, err := svc.SaveAgent(agent.Agent{Handle: h, Model: config.DefaultModel(),
+				SystemPrompt: "Reply with one short word, then always end with exactly: @" + other}, true)
+			if err != nil {
+				return err
+			}
+		}
+		svc.SetLimits(service.Limits{MaxHops: 1, CostCapUSD: 0.05, ApprovalTimeout: time.Minute})
+		defer svc.SetLimits(service.DefaultLimits)
+		m := rec.mark()
+		if _, err := svc.Send(mainCh, "", "@ping go"); err != nil {
+			return err
+		}
+		evs, err := rec.waitRunEnds(m, 2)
+		if err != nil {
+			return err
+		}
+		if n := len(runEnds(evs)); n != 2 {
+			return fmt.Errorf("%d runs, want 2", n)
+		}
+		for _, e := range evs {
+			if msg, ok := e.data.(service.Message); ok && e.name == service.EvNotice && strings.Contains(msg.Text, "1 time(s)") {
+				return nil
+			}
+		}
+		return fmt.Errorf("no hop-limit note")
+	}())
+
+	// 5. Approval card: answer "deny", the tool must not run.
+	check("approval (ask-first tool is denied, agent still answers)", func() error {
+		_, err := svc.SaveAgent(agent.Agent{Handle: "asker", Model: config.DefaultModel(), UseTools: true,
+			SystemPrompt: "Always use the current_time tool to answer time questions.",
+			ToolPolicy:   map[string]string{"builtin__current_time": agent.PolicyAsk}}, true)
+		if err != nil {
+			return err
+		}
+		rec.mu.Lock()
+		rec.onApprove = func(req service.ApprovalRequest) { svc.ResolveApproval(req.ID, false, false) }
+		rec.mu.Unlock()
+		m := rec.mark()
+		if _, err := svc.Send(mainCh, "", "@asker what time is it?"); err != nil {
+			return err
+		}
+		evs, err := rec.waitRunEnds(m, 1)
+		if err != nil {
+			return err
+		}
+		if err := failedRuns(evs); err != nil {
+			return err
+		}
+		asked, denied := false, false
+		for _, e := range evs {
+			if _, ok := e.data.(service.ApprovalRequest); ok {
+				asked = true
+			}
+			if d, ok := e.data.(service.ApprovalDone); ok && !d.Allowed {
+				denied = true
+			}
+			if t, ok := e.data.(service.RunTool); ok && t.Phase == "end" && !strings.Contains(t.Result, "denied") {
+				return fmt.Errorf("tool ran: %q", t.Result)
+			}
+		}
+		if !asked || !denied {
+			return fmt.Errorf("asked=%v denied=%v (the model may not have tried the tool)", asked, denied)
+		}
+		return nil
+	}())
+
+	// 6. Restart: chats and agents are still there.
+	a.Close()
+	check("restart keeps chats and agents", func() error {
+		a2, err := app.Start(context.Background(), newRecorder())
+		if err != nil {
+			return err
+		}
+		defer a2.Close()
+		h, err := a2.Service.History(mainCh)
+		if err != nil || len(h) < 6 {
+			return fmt.Errorf("history has %d messages (%v)", len(h), err)
+		}
+		for _, ag := range a2.Service.Agents() {
+			if ag.Handle == "asker" && ag.ToolPolicy["builtin__current_time"] == agent.PolicyAsk {
+				return nil
+			}
+		}
+		return fmt.Errorf("@asker or its tool policy was not saved")
+	}())
+
+	if failures > 0 {
+		fmt.Printf("\nSMOKE: %d FAILED\n", failures)
+		os.Exit(1)
+	}
+	fmt.Println("\nSMOKE: ALL PASSED")
+}

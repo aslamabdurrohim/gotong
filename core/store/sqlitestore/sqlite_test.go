@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/store"
 )
 
@@ -124,5 +125,37 @@ func TestEmptyListsAreNotNil(t *testing.T) {
 	msgs, _ := db.ListMessages(ctx, "c", 10)
 	if chs == nil || msgs == nil {
 		t.Errorf("channels nil=%v messages nil=%v", chs == nil, msgs == nil)
+	}
+}
+
+func TestAgents(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "x.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	db.SaveAgent(ctx, agent.Agent{Handle: "b", Model: "m1"})
+	db.SaveAgent(ctx, agent.Agent{Handle: "a", Model: "m2", ToolPolicy: map[string]string{"x__y": "deny"}})
+	db.SaveAgent(ctx, agent.Agent{Handle: "b", Model: "m3"}) // update keeps position
+	as, err := db.ListAgents(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(as) != 2 || as[0].Handle != "b" || as[0].Model != "m3" || as[1].ToolPolicy["x__y"] != "deny" {
+		t.Fatalf("agents = %+v", as)
+	}
+	if err := db.DeleteAgent(ctx, "b"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.DeleteAgent(ctx, "b"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("second delete err = %v", err)
+	}
+	db.Close()
+	db, _ = Open(path)
+	defer db.Close()
+	as, _ = db.ListAgents(ctx)
+	if len(as) != 1 || as[0].Handle != "a" {
+		t.Errorf("after reopen = %+v", as)
 	}
 }

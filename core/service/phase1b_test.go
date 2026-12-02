@@ -1,0 +1,251 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/agent"
+	"github.com/aslamabdurrohim/gotong/core/llm"
+	"github.com/aslamabdurrohim/gotong/core/store"
+	"github.com/aslamabdurrohim/gotong/core/tools"
+)
+
+// funcLLM answers with a function of the request (thread-safe).
+type funcLLM struct {
+	mu   sync.Mutex
+	fn   func(req llm.Request) *llm.Result
+	reqs []llm.Request
+}
+
+func (f *funcLLM) StreamChat(_ context.Context, req llm.Request, _ func(llm.Delta)) (*llm.Result, error) {
+	f.mu.Lock()
+	f.reqs = append(f.reqs, req)
+	f.mu.Unlock()
+	return f.fn(req), nil
+}
+
+// events collects everything the service emits.
+type events struct {
+	mu   sync.Mutex
+	all  []string
+	ends chan RunEnd
+	on   func(ev string, data any)
+}
+
+func newEvents() *events { return &events{ends: make(chan RunEnd, 32)} }
+
+func (e *events) Emit(ev string, data any) {
+	e.mu.Lock()
+	e.all = append(e.all, ev)
+	on := e.on
+	e.mu.Unlock()
+	if on != nil {
+		on(ev, data)
+	}
+	if r, ok := data.(RunEnd); ok {
+		e.ends <- r
+	}
+}
+
+func (e *events) count(ev string) int {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	n := 0
+	for _, x := range e.all {
+		if x == ev {
+			n++
+		}
+	}
+	return n
+}
+
+// waitIdle waits until no run:end arrived for a short while.
+func (e *events) waitIdle(t *testing.T) []RunEnd {
+	t.Helper()
+	var out []RunEnd
+	for {
+		select {
+		case r := <-e.ends:
+			out = append(out, r)
+		case <-time.After(300 * time.Millisecond):
+			return out
+		}
+	}
+}
+
+func pingPong(cost float64) *funcLLM {
+	return &funcLLM{fn: func(req llm.Request) *llm.Result {
+		if req.Model == "P" {
+			return &llm.Result{Content: "@pong your turn", Usage: llm.Usage{Cost: cost}}
+		}
+		return &llm.Result{Content: "@ping back to you", Usage: llm.Usage{Cost: cost}}
+	}}
+}
+
+func newPingPong(t *testing.T, l *funcLLM, lim Limits) (*Service, *events) {
+	t.Helper()
+	ev := newEvents()
+	svc, err := New(&agent.Runner{LLM: l}, store.NewMem(),
+		[]agent.Agent{{Handle: "ping", Model: "P"}, {Handle: "pong", Model: "Q"}}, "ping", ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetLimits(lim)
+	return svc, ev
+}
+
+func TestChain_HopLimit(t *testing.T) {
+	svc, ev := newPingPong(t, pingPong(0), Limits{MaxHops: 2, CostCapUSD: 10})
+	svc.Send(MainChannelID, "", "@ping start")
+	ends := ev.waitIdle(t)
+	// ping(hop0) → pong(hop1) → ping(hop2) → pong would be hop 3: stopped.
+	if len(ends) != 3 {
+		t.Fatalf("runs = %d, want 3", len(ends))
+	}
+	if ev.count(EvNotice) != 1 {
+		t.Errorf("notices = %d, want 1", ev.count(EvNotice))
+	}
+	h, _ := svc.History(MainChannelID)
+	last := h[len(h)-1]
+	if last.AuthorType != "system" || !strings.Contains(last.Text, "2 time(s)") {
+		t.Errorf("last message = %+v", last)
+	}
+}
+
+func TestChain_CostCap(t *testing.T) {
+	svc, ev := newPingPong(t, pingPong(0.2), Limits{MaxHops: 10, CostCapUSD: 0.25})
+	svc.Send(MainChannelID, "", "@ping start")
+	ends := ev.waitIdle(t)
+	// ping costs 0.2 (< cap, so pong may run), pong brings it to 0.4: stop.
+	if len(ends) != 2 {
+		t.Fatalf("runs = %d, want 2", len(ends))
+	}
+	h, _ := svc.History(MainChannelID)
+	if last := h[len(h)-1]; last.AuthorType != "system" || !strings.Contains(last.Text, "limit $0.25") {
+		t.Errorf("last message = %+v", last)
+	}
+}
+
+func TestChain_SystemNotesNotSentToModel(t *testing.T) {
+	l := pingPong(0)
+	svc, ev := newPingPong(t, l, Limits{MaxHops: 0, CostCapUSD: 10})
+	svc.Send(MainChannelID, "", "@ping one")
+	ev.waitIdle(t)
+	svc.Send(MainChannelID, "", "@ping two")
+	ev.waitIdle(t)
+	last := l.reqs[len(l.reqs)-1]
+	for _, m := range last.Messages {
+		if strings.Contains(m.Content, "pass work") {
+			t.Fatalf("system note reached the model: %q", m.Content)
+		}
+	}
+}
+
+func TestApproval_AlwaysDenyIsRemembered(t *testing.T) {
+	host := tools.NewFuncHost(tools.FuncTool{
+		Tool: tools.Tool{Name: "x__act"},
+		Fn:   func(context.Context, json.RawMessage) (string, error) { return "did it", nil },
+	})
+	step := 0
+	l := &funcLLM{fn: func(req llm.Request) *llm.Result {
+		step++
+		if step == 1 {
+			return &llm.Result{ToolCalls: []llm.ToolCall{{ID: "c1", Type: "function",
+				Function: llm.FunctionCall{Name: "x__act", Arguments: "{}"}}}}
+		}
+		return &llm.Result{Content: "ok"}
+	}}
+	ev := newEvents()
+	svc, err := New(&agent.Runner{LLM: l, Tools: host}, store.NewMem(),
+		[]agent.Agent{{Handle: "doer", Model: "M", UseTools: true}}, "doer", ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev.on = func(name string, data any) {
+		if req, ok := data.(ApprovalRequest); ok {
+			if req.Tool != "x__act" || req.Agent != "doer" {
+				t.Errorf("request = %+v", req)
+			}
+			go svc.ResolveApproval(req.ID, false, true) // "always deny"
+		}
+	}
+	svc.Send(MainChannelID, "", "do the thing")
+	ev.waitIdle(t)
+
+	if ev.count(EvApproval) != 1 || ev.count(EvApprovalDone) != 1 {
+		t.Fatalf("approval events = %d/%d", ev.count(EvApproval), ev.count(EvApprovalDone))
+	}
+	toolMsg := l.reqs[1].Messages[len(l.reqs[1].Messages)-1]
+	if !strings.Contains(toolMsg.Content, "denied") {
+		t.Errorf("tool result = %q", toolMsg.Content)
+	}
+	if p := svc.Agents()[0].PolicyFor("x__act"); p != agent.PolicyDeny {
+		t.Errorf("policy = %q, want deny", p)
+	}
+	// Denied tools are no longer offered to the model at all.
+	step = 10
+	svc.Send(MainChannelID, "", "again")
+	ev.waitIdle(t)
+	if n := len(l.reqs[len(l.reqs)-1].Tools); n != 0 {
+		t.Errorf("tools offered after deny = %d", n)
+	}
+}
+
+func TestApproval_BuiltinsRunWithoutAsking(t *testing.T) {
+	a := agent.Agent{}
+	if a.PolicyFor("builtin__current_time") != agent.PolicyAuto || a.PolicyFor("gmail__send") != agent.PolicyAsk {
+		t.Error("default policies wrong")
+	}
+}
+
+func TestAgents_CRUD(t *testing.T) {
+	svc, _ := newSvc(t)
+	if _, err := svc.SaveAgent(agent.Agent{Handle: "Bad Handle", Model: "m"}, true); err == nil {
+		t.Error("bad handle should fail")
+	}
+	if _, err := svc.SaveAgent(agent.Agent{Handle: "writer", Model: "m"}, true); err == nil {
+		t.Error("duplicate should fail")
+	}
+	a, err := svc.SaveAgent(agent.Agent{Handle: "@Researcher", Model: "m", SystemPrompt: " find facts "}, true)
+	if err != nil || a.Handle != "researcher" || a.Name != "researcher" || a.SystemPrompt != "find facts" {
+		t.Fatalf("saved = %+v, %v", a, err)
+	}
+	chs, _ := svc.Channels()
+	if chs[len(chs)-1].ID != dmID("researcher") {
+		t.Errorf("no DM for new agent: %+v", chs)
+	}
+	a.Model = "m2"
+	if _, err := svc.SaveAgent(a, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.DeleteAgent("writer"); err != nil {
+		t.Fatal(err)
+	}
+	var handles []string
+	for _, x := range svc.Agents() {
+		handles = append(handles, x.Handle+"="+x.Model)
+	}
+	if strings.Join(handles, ",") != "assistant=A,researcher=m2" {
+		t.Errorf("agents = %v", handles)
+	}
+	svc.DeleteAgent("researcher")
+	if err := svc.DeleteAgent("assistant"); err == nil {
+		t.Error("deleting the last agent should fail")
+	}
+}
+
+func TestNew_StoredAgentsWinOverSeed(t *testing.T) {
+	st := store.NewMem()
+	st.SaveAgent(context.Background(), agent.Agent{Handle: "mine", Model: "X"})
+	svc, err := New(&agent.Runner{LLM: echoLLM{}}, st, []agent.Agent{{Handle: "seed", Model: "S"}}, "seed", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if as := svc.Agents(); len(as) != 1 || as[0].Handle != "mine" {
+		t.Errorf("agents = %+v", as)
+	}
+}
