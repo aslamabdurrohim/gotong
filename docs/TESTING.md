@@ -1,0 +1,163 @@
+# Testing Gotong
+
+This is how every phase so far was tested before merging. Follow it to test
+a new platform (Windows, Linux, a server) or a new change.
+
+There are three levels:
+
+| Level | What | Cost | Time |
+|---|---|---|---|
+| 1. Checks | gofmt, build, `go vet`, unit tests (`go test -race`) | free | ~2 min |
+| 2. Smoke test | `go run ./cmd/gotong-smoke`: 13 end-to-end scenarios with real OpenRouter calls | < $0.01 | ~1 min |
+| 3. Manual UI check | Click through the installed app (checklist below) | ~$0.001 | ~10 min |
+
+GitHub Actions is **not** used (it costs money). All tests run on a real
+machine.
+
+---
+
+## 1. Prerequisites
+
+| Tool | Version | Check |
+|---|---|---|
+| Go | 1.26+ | `go version` |
+| Node.js | 20+ | `node --version` |
+| Wails CLI | v3.1.0 | `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`, then `wails3 doctor` |
+| git | any | `git --version` |
+| macOS only | Xcode Command Line Tools | `xcode-select -p` |
+| Windows only | WebView2 runtime (built into Windows 11) | `wails3 doctor` reports it |
+
+An **OpenRouter key** for the smoke test, either:
+- saved once through the app (stored in the macOS Keychain or Windows
+  Credential Manager, service `gotong`), or
+- set for the terminal session: `export OPENROUTER_API_KEY=sk-or-...`
+  (PowerShell: `$env:OPENROUTER_API_KEY="sk-or-..."`).
+
+## 2. Running the checks
+
+### macOS: one double-click
+
+`~/Downloads/gotong-dev/check.command` does everything:
+
+1. Set `BRANCH="<branch>"` at the top (and `DEPS="module@version"` when a change
+   adds a library). After editing, run `chmod +x check.command` (editing drops
+   the executable bit).
+2. Double-click it (or Finder → select it → File → Open).
+3. It writes `check.log`, plus `RESULT-OK` or `RESULT-FAILED`, next to itself.
+   With `INSTALL=1` it installs the built app to `~/Applications/Gotong.app` and
+   opens it.
+
+Steps it runs, in order: fetch branch → `go mod tidy` → gofmt → `wails3 package`
+→ `go vet ./...` → `go test -race ./core/...` → smoke test (`SMOKE=1`).
+
+### Any platform: by hand
+
+From the repo root:
+
+```bash
+go mod tidy
+gofmt -l core cmd *.go            # must print nothing
+wails3 package                    # macOS: bin/gotong.app
+go vet ./...
+go test -race ./core/...          # -race needs cgo; on Windows without a C compiler use: go test ./core/...
+go run ./cmd/gotong-smoke         # exit code 0 = all scenarios passed
+```
+
+PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservice.go`.
+
+### Unit test packages
+
+| Package | Covers |
+|---|---|
+| `core/llm` | OpenRouter SSE parsing, tool-call assembly, retries, fallbacks |
+| `core/agent` | Agent loop, step limit, tool policies (auto/ask/deny) |
+| `core/config` | Config folder, API key loading (Keychain → file fallback), settings |
+| `core/schedule` | Routine schedule parsing and next-run times |
+| `core/service` | Mentions, threads, agent chains, hop limit, cost cap, approvals, routines, knowledge files |
+| `core/store/sqlitestore` | SQLite migrations 1–5, FTS5 search, routines, documents |
+| `core/webhook` | Token check, channel lookup, 127.0.0.1 listener |
+
+## 3. Smoke test scenarios
+
+`cmd/gotong-smoke` starts the real core (OpenRouter + tools + SQLite + Keychain
+key) in a **throwaway config folder** (`GOTONG_HOME` = a temp dir), so your
+own chats are not touched. Default model: `openai/gpt-4o-mini`
+(change with `GOTONG_MODEL`). Each step waits up to 120 s.
+
+| # | Scenario | What it proves |
+|---|---|---|
+| 1 | Tool call | `@assistant` calls `builtin__current_time` for "time in Jakarta" and answers |
+| 2 | Thread reply | `@writer` replying inside a thread stays in that thread (thread has 3 messages) |
+| 3 | Agent to agent | `@planner` ends with "@writer …" and `@writer` runs next as hop 1 |
+| 4 | Hop limit | `@ping` ↔ `@pong` stop after 1 hop with a Gotong notice ("1 time(s)") |
+| 5 | Approval | Tool set to *ask*; the approval card is answered *deny*; the tool does not run and the agent still answers |
+| 6 | Memory | `@keeper` saves "favourite colour is teal" with the `remember` tool |
+| 7 | Usage | Runs and real cost are recorded (≥ 6 runs, cost > 0, ≥ 3 agents) |
+| 8 | Search | FTS search for `jakar` finds the user's Jakarta question |
+| 9 | Routine | "Run now" posts the routine message in #main and only `@writer` answers |
+| 10 | Knowledge | `@librarian` answers "mango-42" from an uploaded file using `builtin__search_knowledge` |
+| 11 | Webhook | POST to `127.0.0.1:47899` with the right token wakes `@writer` (202); a wrong token gets 401 |
+| 12 | Restart | After closing and reopening the core, history, agents and tool policies are still there |
+| 13 | Restart (Phase 3) | Routines and knowledge files are still there |
+
+Notes:
+- Scenarios 1, 5, 6 and 10 depend on the model choosing to call a tool. With
+  `gpt-4o-mini` they pass reliably. If one fails with "the tool was not
+  called", re-run once before treating it as a bug.
+- Scenario 11 needs port 47899 free.
+- Total cost so far: about $0.0006 for the first 8 runs and under $0.01
+  for everything.
+
+## 4. Manual UI checklist
+
+Use the **installed** app, not `wails3 dev`. Tick each item.
+
+**Basics (Phase 1a)**
+- [ ] First start asks for the OpenRouter key; after saving, the key screen does not come back on restart
+- [ ] DM with `@assistant` gets a streamed answer; the Stop button works
+- [ ] Ask "what time is it in Jakarta?": the tool chip shows `builtin__current_time` and the answer has the right time
+- [ ] Reply in a thread: the answer stays in the thread panel and the "N replies" count updates
+- [ ] Create a new channel with no default agent: a message without @mention gets no answer
+- [ ] Quit and reopen: channels, messages and threads are still there
+
+**Agents (Phase 1b)**
+- [ ] Agent editor: create an agent, choose a model from the picker, save; it shows in the sidebar and a DM opens
+- [ ] Set a tool to *Ask*: an approval card appears; Allow, Deny and "Always" all work
+- [ ] An agent that mentions another agent makes it answer next; a ping-pong stops with a Gotong notice
+
+**Phase 2**
+- [ ] 📊 Usage shows today / this month cost and a per-agent table
+- [ ] Search finds an old message; clicking a thread result opens the thread
+- [ ] Agent notes: add and delete a note in the editor; ask the agent to "remember …" and the note appears
+- [ ] Export agents to JSON and import them back
+
+**Phase 3**
+- [ ] ⏰ Routines: create one (e.g. `every 30m`), "Run now" posts a ⏰ message and the agent answers in the chosen channel; "Next run" is shown
+- [ ] A bad schedule (e.g. `every 1m`) shows an error
+- [ ] Knowledge files: add a .md file in the agent editor, then ask a question only that file answers
+- [ ] 🔧 Settings → webhook: turn on, copy the curl example, run it in a terminal: a 🔗 message appears and the agent answers; "New token" makes the old token fail; turn it off again
+- [ ] Close the window: the app keeps running (menu-bar / tray icon); the icon menu's "Open Gotong" brings it back; "Quit Gotong" quits
+
+## 5. Platform notes
+
+| | macOS (tested) | Windows (not tested yet) |
+|---|---|---|
+| Config folder | `~/Library/Application Support/gotong` | `%AppData%\gotong` |
+| API key store | Keychain, service `gotong` | Credential Manager (entry for service `gotong`) |
+| App build | `wails3 package` → `bin/gotong.app` | `wails3 build` → `bin\gotong.exe` (`wails3 package` may need NSIS for an installer) |
+| Tray | template icon in the menu bar | colour icon in the system tray (check that it is visible) |
+| Reopen | click the Dock icon or tray "Open Gotong" | tray "Open Gotong" (no Dock) |
+| Unsigned app | no warning when built locally | no SmartScreen warning when built locally |
+
+What to watch on Windows first: the tray icon and close-to-tray, Credential
+Manager saving, the file picker for knowledge files, and fonts and emoji in the UI.
+
+## 6. Results log
+
+| Date | Platform | Commit | Checks | Smoke | Manual UI |
+|---|---|---|---|---|---|
+| 2026-12-02 | macOS (MacBook Air) | Phase 1b, PR #3 | OK | 6/6 (earlier version) | agent editor, approvals |
+| 2026-12-02 | macOS (MacBook Air) | Phase 2, PR #4 | OK | 9/9 | usage, search → thread |
+| 2026-12-02 | macOS (MacBook Air) | `320f333`, PR #5 | OK | 13/13 | routines, settings, close-to-tray, reopen |
+
+Add a row for each new platform or phase.
