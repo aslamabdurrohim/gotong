@@ -1,4 +1,5 @@
 import {Call, Events, platform, token as webToken, rpc as webRpc} from "gotong-runtime";
+import {icon, fillIcons, toolName, toolSource, groupTools} from "./icons.js";
 
 // Bound Go methods (see chatservice.go). Calling by name avoids depending
 // on the generated bindings folder.
@@ -213,9 +214,11 @@ function renderSidebar() {
 }
 
 function renderTools(st) {
-    $("tools").innerHTML = (st.info.tools || []).map((t) => `<li>${esc(t)}</li>`).join("");
+    $("tools").innerHTML = groupTools(st.info.tools || []).map(([source, ids]) =>
+        `<li class="tool-group"><span class="tool-source">${esc(source)}</span><ul>` +
+        ids.map((t) => `<li title="${esc(t)}">${esc(toolName(t))}</li>`).join("") + `</ul></li>`).join("");
     $("mcp-errors").innerHTML = Object.entries(st.info.mcpErrors || {})
-        .map(([k, v]) => `<li title="${esc(v)}">⚠ ${esc(k)}: ${esc(v)}</li>`).join("");
+        .map(([k, v]) => `<li title="${esc(v)}">${icon("warning")}<span>${esc(k)} could not start: ${esc(v)}</span></li>`).join("");
     $("config-dir").textContent = conn.mode !== "local"
         ? `Server: ${conn.url} · data: ${st.info.configDir}`
         : `Config: ${st.info.configDir}`;
@@ -393,7 +396,9 @@ on("run:approval", (ev) => {
     const card = document.createElement("div");
     card.className = "approval";
     card.id = `approval-${a.id}`;
-    card.innerHTML = `<div>🔐 <b>@${esc(a.agent)}</b> wants to run <code>${esc(a.tool)}</code></div>
+    const src = toolSource(a.tool);
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to use
+        <b title="${esc(a.tool)}">${esc(toolName(a.tool))}</b>${src ? ` <span class="hint">(${esc(src)})</span>` : ""}</span></div>
         <pre>${esc(a.args || "{}")}</pre>
         <div class="buttons">
             <button class="allow" data-allow="1">Allow once</button>
@@ -477,10 +482,10 @@ on("run:tool", (ev) => {
         run.el.insertBefore(card, run.body);
         run.tools.set(t.callId, card);
     }
-    const label = t.phase === "start" ? "running…" : (t.isError ? "error" : "done");
+    const label = t.phase === "start" ? "Running…" : (t.isError ? "Failed" : "Done");
     card.className = `tool ${t.phase === "end" ? (t.isError ? "err" : "ok") : ""}`;
-    card.innerHTML = `<summary>🔧 ${esc(t.tool)} — ${label}</summary>
-        <pre>args: ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}`;
+    card.innerHTML = `<summary title="${esc(t.tool)}">${icon("tool")}<span>${esc(toolName(t.tool))}</span><span class="tool-state">${label}</span></summary>
+        <pre>Input: ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}`;
     scrollIfShown(run);
 });
 
@@ -525,8 +530,11 @@ function messageEl(m, topLevel) {
     const status = m.status && m.status !== "done" ? m.status : "";
     el.className = `msg ${m.authorType} ${status}`;
     if (m.id) el.dataset.id = m.id;
-    const who = {user: "you", system: "Gotong", routine: `⏰ ${m.author}`, webhook: `🔗 ${m.author}`}[m.authorType] ?? `@${m.author}`;
-    el.innerHTML = `<div class="meta"><b>${esc(who)}</b></div><div class="body">${render(m.text || "")}</div>`;
+    const who = {
+        user: esc("you"), system: esc("Gotong"),
+        routine: `${icon("routine")}${esc(m.author)}`, webhook: `${icon("webhook")}${esc(m.author)}`,
+    }[m.authorType] ?? esc(`@${m.author}`);
+    el.innerHTML = `<div class="meta"><b class="who">${who}</b></div><div class="body">${render(m.text || "")}</div>`;
     if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
     return el;
 }
@@ -699,13 +707,14 @@ async function editAgent(handle) {
 function renderPolicies(policy) {
     const box = $("af-policies");
     box.classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
-    box.innerHTML = state.tools.map((t) => {
-        const def = t.startsWith("builtin__") ? "auto" : "ask";
-        const cur = policy[t] || def;
-        const opt = (v, label) => `<option value="${v}" ${cur === v ? "selected" : ""}>${label}</option>`;
-        return `<div class="pol"><span>${esc(t)}</span><select data-tool="${esc(t)}">
-            ${opt("auto", "Run without asking")}${opt("ask", "Ask me first")}${opt("deny", "Never")}</select></div>`;
-    }).join("");
+    box.innerHTML = groupTools(state.tools).map(([source, ids]) => `<div class="pol-source">${esc(source)}</div>` +
+        ids.map((t) => {
+            const def = t.startsWith("builtin__") ? "auto" : "ask";
+            const cur = policy[t] || def;
+            const opt = (v, label) => `<option value="${v}" ${cur === v ? "selected" : ""}>${label}</option>`;
+            return `<div class="pol"><span title="${esc(t)}">${esc(toolName(t))}</span><select data-tool="${esc(t)}" aria-label="${esc(toolName(t))}">
+                ${opt("auto", "Run without asking")}${opt("ask", "Ask me first")}${opt("deny", "Never")}</select></div>`;
+        }).join("")).join("");
 }
 
 $("af-tools").onchange = () => $("af-policies").classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
@@ -787,7 +796,7 @@ async function renderNotes(handle) {
         $("af-error").textContent = errText(err);
     }
     $("af-notes").innerHTML = notes.length
-        ? notes.map((n) => `<li><span>${esc(n.text)}</span><button type="button" data-id="${esc(n.id)}" title="Forget">✕</button></li>`).join("")
+        ? notes.map((n) => `<li><span>${esc(n.text)}</span><button type="button" data-id="${esc(n.id)}" title="Forget" aria-label="Forget">${icon("close")}</button></li>`).join("")
         : `<li><span class="hint">No notes yet. The agent can save some with its remember tool.</span></li>`;
     for (const b of $("af-notes").querySelectorAll("button")) {
         b.onclick = async () => {
@@ -938,8 +947,8 @@ async function renderDocs(handle) {
         $("af-error").textContent = errText(err);
     }
     $("af-docs").innerHTML = docs.length
-        ? docs.map((d) => `<li><span>📄 ${esc(d.name)} <small class="hint">${d.size} chars · ${d.chunks} parts</small></span>
-            <button type="button" data-id="${esc(d.id)}" title="Remove">✕</button></li>`).join("")
+        ? docs.map((d) => `<li><span class="doc">${icon("file")}${esc(d.name)} <small class="hint">${d.size.toLocaleString()} characters</small></span>
+            <button type="button" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${icon("close")}</button></li>`).join("")
         : `<li><span class="hint">No files yet.</span></li>`;
     for (const b of $("af-docs").querySelectorAll("button")) {
         b.onclick = async () => {
@@ -986,7 +995,7 @@ async function openRoutines() {
 
 function renderRoutineList() {
     $("routine-list").innerHTML = routines.map((r) =>
-        `<li data-id="${esc(r.id)}" class="${r.id === editingRoutine ? "active" : ""}">${r.enabled ? "⏰" : "⏸"} ${esc(r.name)}</li>`).join("") +
+        `<li data-id="${esc(r.id)}" class="${r.id === editingRoutine ? "active" : ""}">${icon(r.enabled ? "routine" : "pause")}${esc(r.name)}${r.enabled ? "" : ` <small class="hint">paused</small>`}</li>`).join("") +
         `<li data-id="" class="new ${editingRoutine === "" ? "active" : ""}">+ New routine</li>`;
     for (const li of $("routine-list").querySelectorAll("li")) li.onclick = () => editRoutine(li.dataset.id);
     const r = routines.find((x) => x.id === editingRoutine);
@@ -1139,7 +1148,7 @@ function showWebhook(w) {
     $("wh-port").value = w.port || "";
     const example = `curl -X POST ${w.url} \\\n  -H "Authorization: Bearer ${w.token}" \\\n  -d '{"channel":"main","agent":"assistant","text":"Hello from a script"}'`;
     $("wh-info").innerHTML = !w.enabled ? `<span class="hint">Off.</span>` : `
-        <span>${w.running ? "🟢 Running" : "🔴 Not running"} at <code>${esc(w.url)}</code></span>
+        <span><span class="dot ${w.running ? "on" : "off"}"></span>${w.running ? "Running" : "Not running"} at <code>${esc(w.url)}</code></span>
         ${w.error ? `<span class="key-error">${esc(w.error)}</span>` : ""}
         <span>Token: <code id="wh-token">${esc(w.token)}</code> <button type="button" id="wh-copy" class="small">Copy</button></span>
         <span class="hint">Example:</span><pre>${esc(example)}</pre>
@@ -1183,3 +1192,5 @@ $("nav-scrim").onclick = closeNav;
 document.querySelector(".sidebar").addEventListener("click", (e) => {
     if (e.target.closest("li, .nav a, .brand button, h2 button")) closeNav();
 });
+
+fillIcons();
