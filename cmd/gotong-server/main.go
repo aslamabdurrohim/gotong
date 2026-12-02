@@ -49,6 +49,8 @@ const usage = `gotong-server: the Gotong core as an always-on server
 Usage:
   gotong-server [-addr host:port]       serve (default ` + DefaultAddr + `)
   gotong-server set-key                 save the OpenRouter key (read from stdin)
+  gotong-server set-tavily-key          save the Tavily key for web search (read from stdin;
+                                        an empty line removes it)
   gotong-server token add <device>      add a device and print its token (shown once)
   gotong-server token list              list devices
   gotong-server token revoke <device>   remove a device; its token stops working
@@ -60,7 +62,8 @@ Usage:
 
 Every command also takes -data <folder> (same as GOTONG_HOME).
 Environment: GOTONG_HOME (data folder), TZ (time zone for routines),
-GOTONG_MODEL (default model), OPENROUTER_API_KEY (overrides set-key).
+GOTONG_MODEL (default model), OPENROUTER_API_KEY (overrides set-key),
+TAVILY_API_KEY (overrides set-tavily-key).
 `
 
 func main() {
@@ -84,6 +87,8 @@ func main() {
 		serve(dir, tokens, args)
 	case "set-key":
 		setKey()
+	case "set-tavily-key":
+		setTavilyKey()
 	case "token":
 		token(tokens, args)
 	case "import":
@@ -235,6 +240,32 @@ func setKey() {
 	fmt.Println("Saved. Restart gotong-server if it is running.")
 }
 
+// setTavilyKey saves the web search key. The server reads it at start.
+func setTavilyKey() {
+	if fi, _ := os.Stdin.Stat(); fi != nil && fi.Mode()&os.ModeCharDevice != 0 {
+		fmt.Print("Paste your Tavily key (tvly-…) and press Enter, or just Enter to remove it: ")
+	}
+	line, err := bufio.NewReader(os.Stdin).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		fatal(err)
+	}
+	key := strings.TrimSpace(line)
+	if key == "" {
+		if err := app.Keychain.Delete(config.TavilyKeySecret); err != nil {
+			fatal(err)
+		}
+		fmt.Println("Removed. Restart gotong-server if it is running.")
+		return
+	}
+	if strings.ContainsAny(key, " \t") {
+		fatal(errors.New("the key should be one word, like tvly-…"))
+	}
+	if err := app.Keychain.Set(config.TavilyKeySecret, key); err != nil {
+		fatal(err)
+	}
+	fmt.Println("Saved. Restart gotong-server if it is running; agents then get web_search.")
+}
+
 func token(tokens *api.Tokens, args []string) {
 	if len(args) == 0 {
 		fmt.Fprint(os.Stderr, usage)
@@ -353,6 +384,11 @@ func info(dir string, tokens *api.Tokens) {
 		fmt.Println("api key:     set")
 	} else {
 		fmt.Println("api key:     missing (run set-key)")
+	}
+	if k, err := app.Keychain.Get(config.TavilyKeySecret); (err == nil && strings.TrimSpace(k) != "") || os.Getenv("TAVILY_API_KEY") != "" {
+		fmt.Println("web search:  on (Tavily key set)")
+	} else {
+		fmt.Println("web search:  off (run set-tavily-key to turn it on)")
 	}
 	ds, _ := tokens.List()
 	fmt.Printf("devices:     %d\n", len(ds))

@@ -355,6 +355,45 @@ func (c *Backend) RegenerateWebhookToken() (app.WebhookStatus, error) {
 	return a.RegenerateWebhookToken()
 }
 
+// ---- Web search ----
+
+// WebStatus reports the web search setup and this month's searches.
+func (c *Backend) WebStatus() (app.WebStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.WebStatus{}, err
+	}
+	return a.WebStatus(), nil
+}
+
+// SetTavilyKey saves the Tavily key; an empty key removes it. Not callable
+// over the network: on a server use "gotong-server set-tavily-key".
+func (c *Backend) SetTavilyKey(key string) (app.WebStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.WebStatus{}, err
+	}
+	return a.SetTavilyKey(key)
+}
+
+// TestWebSearch runs one real search to check the key.
+func (c *Backend) TestWebSearch() (string, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return "", err
+	}
+	return a.TestWebSearch(context.Background())
+}
+
+// SetWebReadModel sets the model read_page uses for long pages.
+func (c *Backend) SetWebReadModel(model string) (app.WebStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.WebStatus{}, err
+	}
+	return a.SetWebReadModel(model)
+}
+
 // ---- MCP servers ----
 
 // MCPServers lists the MCP servers in mcp.json with their status and tools.

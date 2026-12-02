@@ -416,6 +416,7 @@ func main() {
 
 	// MCP servers (public, read-only) and skills.
 	mcpAndSkillScenarios(a, rec, mainCh)
+	webScenarios(a, rec, mainCh)
 
 	// 11. Webhook: a local POST wakes an agent; a wrong token is refused.
 	check("webhook (local POST wakes @writer, bad token refused)", func() error {

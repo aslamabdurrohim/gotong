@@ -172,3 +172,46 @@ func TestRun_ToolNotOfferedIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// A tool that makes its own model call (like read_page) reports the cost
+// through the turn, and counts its uses per turn.
+func TestRun_ToolUsageAndCounts(t *testing.T) {
+	var uses []int
+	host := tools.NewFuncHost(tools.FuncTool{
+		Tool: tools.Tool{Name: "reader"},
+		Fn: func(ctx context.Context, _ json.RawMessage) (string, error) {
+			turn := TurnFrom(ctx)
+			if turn == nil {
+				return "", nil
+			}
+			uses = append(uses, turn.Use("reader"))
+			turn.AddUsage(llm.Usage{TotalTokens: 100, Cost: 0.5})
+			return "read", nil
+		},
+	})
+	llmFake := &scripted{results: []*llm.Result{
+		{ToolCalls: []llm.ToolCall{call("c1", "reader", `{}`), call("c2", "reader", `{}`)}, Usage: llm.Usage{TotalTokens: 10, Cost: 0.01}},
+		{Content: "done", Usage: llm.Usage{TotalTokens: 5, Cost: 0.02}},
+	}}
+	r := &Runner{LLM: llmFake, Tools: host}
+	out, err := r.Run(context.Background(), Agent{Model: "m", UseTools: true}, []llm.Message{{Role: llm.RoleUser, Content: "go"}}, Hooks{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(uses) != 2 || uses[0] != 1 || uses[1] != 2 {
+		t.Errorf("uses = %v", uses)
+	}
+	if out.Usage.TotalTokens != 215 || out.Usage.Cost < 1.029 || out.Usage.Cost > 1.031 {
+		t.Errorf("usage = %+v", out.Usage)
+	}
+	// A new turn starts counting again.
+	llmFake2 := &scripted{results: []*llm.Result{{ToolCalls: []llm.ToolCall{call("c3", "reader", `{}`)}}, {Content: "ok"}}}
+	r.LLM = llmFake2
+	uses = nil
+	if _, err := r.Run(context.Background(), Agent{Model: "m", UseTools: true}, nil, Hooks{}); err != nil {
+		t.Fatal(err)
+	}
+	if len(uses) != 1 || uses[0] != 1 {
+		t.Errorf("second turn uses = %v", uses)
+	}
+}

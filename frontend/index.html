@@ -301,6 +301,24 @@
                 <button type="button" id="cn-save" class="small">Save and switch</button></div>
             <hr/>
             </div>
+            <div id="ws-section">
+            <b>Web search</b>
+            <p class="hint">Agents can read public web pages with <code>read_page</code>. With a Tavily key they can
+                also search the web with <code>web_search</code> (Tavily's free plan: 1,000 searches a month, no card).</p>
+            <div id="ws-status" class="wh-info"></div>
+            <div id="ws-keyrow">
+                <label>Tavily key <input id="ws-key" type="password" autocomplete="off" spellcheck="false" placeholder="tvly-… (leave empty to keep the saved one)"/></label>
+                <small class="hint">Get a free key at <code>app.tavily.com</code>.</small>
+            </div>
+            <p id="ws-server" class="hint hidden">The search key lives on the server. Set it there with
+                <code>gotong-server set-tavily-key</code>, then restart the server.</p>
+            <label>Model for reading long pages <input id="ws-model" list="model-options" autocomplete="off" spellcheck="false" placeholder="openai/gpt-4o-mini"/></label>
+            <div class="row"><span id="ws-msg" class="key-error"></span>
+                <button type="button" id="ws-remove" class="small">Remove key</button>
+                <button type="button" id="ws-test" class="small">Test search</button>
+                <button type="button" id="ws-save" class="small">Save</button></div>
+            <hr/>
+            </div>
             <b>Webhook</b>
             <p id="wh-remote" class="hint hidden"></p>
             <div id="wh-local">

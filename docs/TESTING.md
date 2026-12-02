@@ -110,12 +110,14 @@ own chats are not touched. Default model: `openai/gpt-4o-mini`
 | 15 | MCP: remote URL | Adds DeepWiki (`https://mcp.deepwiki.com/mcp`, public, read-only, no account); an agent reads a public repo's wiki structure |
 | 16 | MCP: remove | Removing servers removes their tools and updates `mcp.json` |
 | 17 | Skills | A skill given to `@assistant` is loaded with `use_skill` and followed |
+| 18 | Web: search and read | `@researcher` calls `web_search` (a fake Tavily on this machine, so no key or credits are used and the keychain is not touched) and then `read_page` on the real `https://example.com/`, and names its title |
+| 19 | Web: long page | `read_page` on a real Wikipedia article; the reading model answers "which company designed Go" (Google) |
 
 Server mode (same core behind the HTTP API, two devices "laptop" and "phone"):
 
 | # | Scenario | What it proves |
 |---|---|---|
-| S1 | Health, auth | `/healthz` ready; a wrong token gets 401; `SetAPIKey` is not callable (404); `Status` over RPC |
+| S1 | Health, auth | `/healthz` ready; a wrong token gets 401; `SetAPIKey` and `SetTavilyKey` are not callable (404); `Status` and `WebStatus` over RPC |
 | S2 | Two devices | A message sent from the laptop: both devices get the same reply live; the phone's history has it |
 | S3 | Approval across devices | An ask-first tool: the approval appears on the phone, is denied there, and the laptop's run finishes |
 | S4 | Routine over RPC | Save + Run now from the phone; `@writer` answers |
@@ -127,6 +129,7 @@ Notes:
   `gpt-4o-mini` they pass reliably. If one fails with "the tool was not
   called", re-run once before treating it as a bug.
 - Scenario 11 needs port 47899 free.
+- Scenarios 18–19 need internet access (example.com and Wikipedia).
 - Scenarios 14–16 need Node.js (`npx`) and internet access. Test agents may only use the
   one tool under test; every other MCP tool is set to *Never* (the Everything server also
   has a tool that prints environment variables).
@@ -181,6 +184,15 @@ with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed
 - [ ] Empty fields show grey example text, not text that looks filled in
 - [ ] Sidebar → Skills: create a skill, tick one agent, Save; it shows in the sidebar; the agent editor
       lists it; Copy as SKILL.md; Import SKILL.md fills the form; Delete removes it from the agent
+
+**Web search**
+- [ ] Settings → Web search: without a key it says "Web search is off"; paste a Tavily key, Save →
+      "Web search is on · 0 of 1,000"; the sidebar's Built-in tools show Web search and Read page
+- [ ] Test search → "Web search works. First result: …" and the count goes up by 1
+- [ ] In a chat: "@assistant search the web for … and read the top result" uses both tools and cites links
+- [ ] Usage shows "Web searches this month"
+- [ ] Remove key (click twice) → off again, Web search disappears from the tools
+- [ ] Phone/web app and Remote mode: no key field, only the `gotong-server set-tavily-key` hint
 
 **Phone web app (Phase 5)**
 Run `web-test.command` (a test server with the web app at `http://127.0.0.1:8789` for 25 minutes,

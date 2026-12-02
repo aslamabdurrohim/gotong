@@ -24,6 +24,10 @@ unset OPENROUTER_API_KEY
 "$BIN" -addr 127.0.0.1:18787 >"$TMP/nokey.log" 2>&1; grep -q "set-key" "$TMP/nokey.log" && ok "serve without key explains set-key" || bad "serve without key"
 echo "sk-or-v1-not-a-real-key" | "$BIN" set-key >/dev/null && "$BIN" info | grep -q "api key:     set" && ok "set-key from stdin" || bad "set-key"
 [ "$(stat -f %Lp "$GOTONG_HOME/secrets.json" 2>/dev/null || stat -c %a "$GOTONG_HOME/secrets.json")" = "600" ] && ok "secrets.json is mode 600" || bad "secrets.json mode"
+unset TAVILY_API_KEY
+"$BIN" info | grep -q "web search:  off" && ok "info: web search off" || bad "info: web search off"
+echo "tvly-not-a-real-key" | "$BIN" set-tavily-key >/dev/null && "$BIN" info | grep -q "web search:  on" && ok "set-tavily-key from stdin" || bad "set-tavily-key"
+echo "" | "$BIN" set-tavily-key >/dev/null && "$BIN" info | grep -q "web search:  off" && ok "set-tavily-key with empty line removes it" || bad "set-tavily-key remove"
 
 TOKEN=$("$BIN" token add mac | grep -o 'gts_[0-9a-f]*')
 [ -n "$TOKEN" ] && ok "token add" || bad "token add"
@@ -48,6 +52,8 @@ code() { curl -s -o "$TMP/body" -w '%{http_code}' "$@"; }
 [ "$(code -X POST -H 'Authorization: Bearer gts_wrong' -d '["main"]' http://127.0.0.1:18787/v1/rpc/History)" = 401 ] && ok "wrong token → 401" || bad "wrong token"
 [ "$(code -X POST -H "Authorization: Bearer $TOKEN" -d '["main"]' http://127.0.0.1:18787/v1/rpc/History)" = 200 ] && ok "RPC History → 200" || { bad "RPC History"; cat "$TMP/body"; }
 [ "$(code -X POST -H "Authorization: Bearer $TOKEN" -d '["x"]' http://127.0.0.1:18787/v1/rpc/SetAPIKey)" = 404 ] && ok "SetAPIKey hidden → 404" || bad "SetAPIKey hidden"
+[ "$(code -X POST -H "Authorization: Bearer $TOKEN" -d '["x"]' http://127.0.0.1:18787/v1/rpc/SetTavilyKey)" = 404 ] && ok "SetTavilyKey hidden → 404" || bad "SetTavilyKey hidden"
+[ "$(code -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/rpc/WebStatus)" = 200 ] && grep -q '"hasKey":false' "$TMP/body" && ok "RPC WebStatus" || bad "RPC WebStatus"
 [ "$(code -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/rpc/Status)" = 200 ] && grep -q '"ready":true' "$TMP/body" && ok "RPC Status" || bad "RPC Status"
 curl -s -N -m 2 -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/events | grep -q "server:hello" && ok "events stream" || bad "events stream"
 [ "$(code -X OPTIONS http://127.0.0.1:18787/v1/rpc/Status)" = 204 ] && ok "CORS preflight" || bad "CORS preflight"

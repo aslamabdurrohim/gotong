@@ -26,11 +26,12 @@ import (
 )
 
 // Hidden methods of the backend are not callable over the network:
-// lifecycle and plumbing, plus desktop-only settings (the key is set with
-// "gotong-server set-key", and the server serves the webhook itself).
+// lifecycle and plumbing, plus desktop-only settings (keys are set with
+// "gotong-server set-key" and "set-tavily-key", and the server serves the
+// webhook itself).
 var Hidden = map[string]bool{
 	"Start": true, "Close": true, "Svc": true, "App": true,
-	"SetAPIKey": true, "Webhook": true, "SetWebhook": true, "RegenerateWebhookToken": true,
+	"SetAPIKey": true, "SetTavilyKey": true, "Webhook": true, "SetWebhook": true, "RegenerateWebhookToken": true,
 }
 
 // MaxRPCBody limits an RPC request. Knowledge files are sent through RPC:
