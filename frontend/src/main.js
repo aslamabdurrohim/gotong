@@ -23,6 +23,16 @@ const go = {
     deleteNote: (handle, id) => call("DeleteNote", handle, id),
     exportAgents: () => call("ExportAgents"),
     importAgents: (json) => call("ImportAgents", json),
+    routines: () => call("Routines"),
+    saveRoutine: (r) => call("SaveRoutine", r),
+    deleteRoutine: (id) => call("DeleteRoutine", id),
+    runRoutine: (id) => call("RunRoutine", id),
+    documents: (handle) => call("Documents", handle),
+    addDocument: (handle, name, text) => call("AddDocument", handle, name, text),
+    deleteDocument: (id) => call("DeleteDocument", id),
+    webhook: () => call("Webhook"),
+    setWebhook: (enabled, port) => call("SetWebhook", enabled, port),
+    regenWebhook: () => call("RegenerateWebhookToken"),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -312,7 +322,7 @@ Events.On("run:approval-done", (ev) => {
 
 Events.On("chat:message", (ev) => {
     const m = ev.data;
-    if (m.authorType !== "user") return; // agent replies arrive with run:end
+    if (m.authorType === "agent" || m.authorType === "system") return; // those arrive with run:end / chat:notice
     const list = targetList(m.channelId, m.threadRootId);
     if (list) {
         list.appendChild(messageEl(m, !m.threadRootId));
@@ -405,7 +415,7 @@ function messageEl(m, topLevel) {
     const status = m.status && m.status !== "done" ? m.status : "";
     el.className = `msg ${m.authorType} ${status}`;
     if (m.id) el.dataset.id = m.id;
-    const who = m.authorType === "user" ? "you" : m.authorType === "system" ? "Gotong" : `@${m.author}`;
+    const who = {user: "you", system: "Gotong", routine: `⏰ ${m.author}`, webhook: `🔗 ${m.author}`}[m.authorType] ?? `@${m.author}`;
     el.innerHTML = `<div class="meta"><b>${esc(who)}</b></div><div class="body">${render(m.text || "")}</div>`;
     if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
     return el;
@@ -568,6 +578,7 @@ async function editAgent(handle) {
     $("af-tools").checked = !!a.useTools;
     $("af-fallbacks").value = (a.fallbacks || []).join(", ");
     renderNotes(handle);
+    renderDocs(handle);
     $("af-delete").classList.toggle("hidden", handle === "");
     $("af-error").textContent = "";
     renderPolicies(a.toolPolicy || {});
@@ -625,6 +636,7 @@ $("agent-form").onsubmit = async (e) => {
         editing = saved.handle;
         renderAgentList();
         renderNotes(saved.handle);
+        renderDocs(saved.handle);
         $("af-handle").disabled = true;
         $("af-delete").classList.remove("hidden");
         $("af-error").textContent = "Saved.";
@@ -803,3 +815,186 @@ function highlight(root, words) {
         node.replaceWith(span);
     }
 }
+
+// ---------- knowledge files ----------
+
+async function renderDocs(handle) {
+    $("af-docs-box").classList.toggle("hidden", !handle);
+    if (!handle) return;
+    let docs = [];
+    try {
+        docs = (await go.documents(handle)) || [];
+    } catch (err) {
+        $("af-error").textContent = errText(err);
+    }
+    $("af-docs").innerHTML = docs.length
+        ? docs.map((d) => `<li><span>📄 ${esc(d.name)} <small class="hint">${d.size} chars · ${d.chunks} parts</small></span>
+            <button type="button" data-id="${esc(d.id)}" title="Remove">✕</button></li>`).join("")
+        : `<li><span class="hint">No files yet.</span></li>`;
+    for (const b of $("af-docs").querySelectorAll("button")) {
+        b.onclick = async () => {
+            await go.deleteDocument(b.dataset.id).catch((err) => ($("af-error").textContent = errText(err)));
+            renderDocs(handle);
+        };
+    }
+}
+
+$("af-doc-file").onchange = async (e) => {
+    const handle = editing;
+    if (!handle) return;
+    for (const file of e.target.files) {
+        try {
+            await go.addDocument(handle, file.name, await file.text());
+        } catch (err) {
+            $("af-error").textContent = `${file.name}: ${errText(err)}`;
+        }
+    }
+    e.target.value = "";
+    renderDocs(handle);
+};
+
+// ---------- routines ----------
+
+let routines = [];
+let editingRoutine = null; // id, or "" for new
+
+$("routines-btn").onclick = openRoutines;
+$("routine-close").onclick = () => $("routine-modal").classList.add("hidden");
+Events.On("chat:routines", (ev) => {
+    routines = ev.data || [];
+    if (!$("routine-modal").classList.contains("hidden")) renderRoutineList();
+});
+
+async function openRoutines() {
+    $("routine-modal").classList.remove("hidden");
+    routines = (await go.routines().catch(() => [])) || [];
+    $("rf-agent").innerHTML = state.agents.map((a) => `<option value="${esc(a.handle)}">@${esc(a.handle)}</option>`).join("");
+    $("rf-channel").innerHTML = state.channels.filter((c) => c.kind === "channel" || state.agents.some((a) => a.handle === c.dmAgent))
+        .map((c) => `<option value="${esc(c.id)}">${esc(channelLabel(c))}</option>`).join("");
+    editRoutine(routines[0]?.id ?? "");
+}
+
+function renderRoutineList() {
+    $("routine-list").innerHTML = routines.map((r) =>
+        `<li data-id="${esc(r.id)}" class="${r.id === editingRoutine ? "active" : ""}">${r.enabled ? "⏰" : "⏸"} ${esc(r.name)}</li>`).join("") +
+        `<li data-id="" class="new ${editingRoutine === "" ? "active" : ""}">+ New routine</li>`;
+    for (const li of $("routine-list").querySelectorAll("li")) li.onclick = () => editRoutine(li.dataset.id);
+    const r = routines.find((x) => x.id === editingRoutine);
+    $("rf-when").textContent = r ? routineWhen(r) : "";
+}
+
+function routineWhen(r) {
+    const fmt = (t) => (t && !t.startsWith("0001") ? new Date(t).toLocaleString() : "never");
+    return `Next run: ${r.enabled ? fmt(r.nextRun) : "off"} · Last run: ${fmt(r.lastRun)}`;
+}
+
+function editRoutine(id) {
+    editingRoutine = id;
+    const r = routines.find((x) => x.id === id) ||
+        {name: "", agent: state.agents[0]?.handle, channelId: "main", schedule: "weekdays 08:00", prompt: "", enabled: true};
+    $("rf-name").value = r.name;
+    $("rf-agent").value = r.agent;
+    $("rf-channel").value = r.channelId;
+    $("rf-schedule").value = r.schedule;
+    $("rf-prompt").value = r.prompt;
+    $("rf-enabled").checked = r.enabled;
+    $("rf-error").textContent = "";
+    $("rf-run").classList.toggle("hidden", id === "");
+    $("rf-delete").classList.toggle("hidden", id === "");
+    renderRoutineList();
+}
+
+$("routine-form").onsubmit = async (e) => {
+    e.preventDefault();
+    const old = routines.find((x) => x.id === editingRoutine) || {};
+    try {
+        const saved = await go.saveRoutine({
+            ...old, id: editingRoutine || "",
+            name: $("rf-name").value, agent: $("rf-agent").value, channelId: $("rf-channel").value,
+            schedule: $("rf-schedule").value, prompt: $("rf-prompt").value, enabled: $("rf-enabled").checked,
+        });
+        routines = (await go.routines()) || [];
+        editRoutine(saved.id);
+        $("rf-error").textContent = "Saved.";
+    } catch (err) {
+        $("rf-error").textContent = errText(err);
+    }
+};
+
+$("rf-run").onclick = async () => {
+    try {
+        await go.runRoutine(editingRoutine);
+        $("rf-error").textContent = "Started. The answer appears in the routine's channel.";
+    } catch (err) {
+        $("rf-error").textContent = errText(err);
+    }
+};
+
+$("rf-delete").onclick = async () => {
+    const btn = $("rf-delete");
+    if (btn.dataset.armed !== editingRoutine) {
+        btn.dataset.armed = editingRoutine;
+        btn.textContent = "Click again to delete";
+        setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Delete"; }, 4000);
+        return;
+    }
+    btn.dataset.armed = "";
+    btn.textContent = "Delete";
+    try {
+        await go.deleteRoutine(editingRoutine);
+        routines = (await go.routines()) || [];
+        editRoutine(routines[0]?.id ?? "");
+    } catch (err) {
+        $("rf-error").textContent = errText(err);
+    }
+};
+
+// ---------- settings: webhook ----------
+
+$("settings-btn").onclick = openSettings;
+$("settings-close").onclick = () => $("settings-modal").classList.add("hidden");
+
+async function openSettings() {
+    $("settings-modal").classList.remove("hidden");
+    $("wh-msg").textContent = "";
+    try {
+        showWebhook(await go.webhook());
+    } catch (err) {
+        $("wh-msg").textContent = errText(err);
+    }
+}
+
+function showWebhook(w) {
+    $("wh-enabled").checked = w.enabled;
+    $("wh-port").value = w.port || "";
+    const example = `curl -X POST ${w.url} \\\n  -H "Authorization: Bearer ${w.token}" \\\n  -d '{"channel":"main","agent":"assistant","text":"Hello from a script"}'`;
+    $("wh-info").innerHTML = !w.enabled ? `<span class="hint">Off.</span>` : `
+        <span>${w.running ? "🟢 Running" : "🔴 Not running"} at <code>${esc(w.url)}</code></span>
+        ${w.error ? `<span class="key-error">${esc(w.error)}</span>` : ""}
+        <span>Token: <code id="wh-token">${esc(w.token)}</code> <button type="button" id="wh-copy" class="small">Copy</button></span>
+        <span class="hint">Example:</span><pre>${esc(example)}</pre>
+        <span class="hint">JSON fields: text (required), channel (name or id, default main), agent (answers even without @mention), thread, from (shown as author).</span>`;
+    const copy = $("wh-copy");
+    if (copy) copy.onclick = () => navigator.clipboard.writeText(w.token)
+        .then(() => ($("wh-msg").textContent = "Token copied."))
+        .catch(() => ($("wh-msg").textContent = "Select the token and press ⌘C."));
+}
+
+$("wh-save").onclick = async () => {
+    try {
+        showWebhook(await go.setWebhook($("wh-enabled").checked, Number($("wh-port").value || 0)));
+        $("wh-msg").textContent = "Saved.";
+    } catch (err) {
+        $("wh-msg").textContent = errText(err);
+        openSettings();
+    }
+};
+
+$("wh-regen").onclick = async () => {
+    try {
+        showWebhook(await go.regenWebhook());
+        $("wh-msg").textContent = "New token made. The old one no longer works.";
+    } catch (err) {
+        $("wh-msg").textContent = errText(err);
+    }
+};

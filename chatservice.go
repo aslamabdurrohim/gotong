@@ -252,3 +252,102 @@ func (c *ChatService) ImportAgents(data string) (int, error) {
 	}
 	return s.ImportAgents(data)
 }
+
+// Routines lists scheduled routines.
+func (c *ChatService) Routines() ([]service.Routine, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.Routines()
+}
+
+// SaveRoutine creates (empty ID) or updates a routine.
+func (c *ChatService) SaveRoutine(r service.Routine) (service.Routine, error) {
+	s, err := c.svc()
+	if err != nil {
+		return r, err
+	}
+	return s.SaveRoutine(r)
+}
+
+// DeleteRoutine removes a routine.
+func (c *ChatService) DeleteRoutine(id string) error {
+	s, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return s.DeleteRoutine(id)
+}
+
+// RunRoutine runs a routine now.
+func (c *ChatService) RunRoutine(id string) error {
+	s, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return s.RunRoutine(id)
+}
+
+// Documents lists an agent's knowledge files.
+func (c *ChatService) Documents(handle string) ([]store.Document, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.Documents(handle)
+}
+
+// AddDocument saves a text file as knowledge for an agent.
+func (c *ChatService) AddDocument(handle, name, text string) (store.Document, error) {
+	s, err := c.svc()
+	if err != nil {
+		return store.Document{}, err
+	}
+	return s.AddDocument(handle, name, text)
+}
+
+// DeleteDocument removes a knowledge file.
+func (c *ChatService) DeleteDocument(id string) error {
+	s, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return s.DeleteDocument(id)
+}
+
+func (c *ChatService) appCore() (*app.App, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.core == nil {
+		return nil, errNotReady
+	}
+	return c.core, nil
+}
+
+// Webhook returns the webhook settings and token.
+func (c *ChatService) Webhook() (app.WebhookStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.WebhookStatus{}, err
+	}
+	return a.Webhook(), nil
+}
+
+// SetWebhook turns the local webhook on or off.
+func (c *ChatService) SetWebhook(enabled bool, port int) (app.WebhookStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.WebhookStatus{}, err
+	}
+	return a.SetWebhook(enabled, port)
+}
+
+// RegenerateWebhookToken replaces the webhook token.
+func (c *ChatService) RegenerateWebhookToken() (app.WebhookStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.WebhookStatus{}, err
+	}
+	return a.RegenerateWebhookToken()
+}

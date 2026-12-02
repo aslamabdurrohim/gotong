@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -201,5 +202,42 @@ func TestSearchUsageNotes(t *testing.T) {
 	ns, _ := db.ListNotes(ctx, "a")
 	if len(ns) != 1 || ns[0].Text != "likes tea" {
 		t.Errorf("notes = %+v", ns)
+	}
+}
+
+func TestRoutinesAndDocuments(t *testing.T) {
+	db, err := Open(filepath.Join(t.TempDir(), "x.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	ctx := context.Background()
+	now := time.Now().Truncate(time.Millisecond)
+	r := store.Routine{ID: "r1", Name: "brief", Agent: "a", ChannelID: "main", Prompt: "hi", Schedule: "daily 08:00", Enabled: true, NextRun: now, CreatedAt: now}
+	db.SaveRoutine(ctx, r)
+	r.Enabled = false
+	db.SaveRoutine(ctx, r)
+	rs, _ := db.ListRoutines(ctx)
+	if len(rs) != 1 || rs[0].Enabled || !rs[0].NextRun.Equal(now) {
+		t.Fatalf("routines = %+v", rs)
+	}
+	if err := db.DeleteRoutine(ctx, "r1"); err != nil {
+		t.Fatal(err)
+	}
+
+	db.AddDocument(ctx, store.Document{ID: "d1", Agent: "a", Name: "prices.md", Size: 40, CreatedAt: now},
+		[]string{"Coffee costs 25000 rupiah", "Tea costs 15000 rupiah"})
+	db.AddDocument(ctx, store.Document{ID: "d2", Agent: "b", Name: "other.md", CreatedAt: now}, []string{"Coffee is for b"})
+	hits, err := db.SearchDocuments(ctx, "a", "coffee", 5)
+	if err != nil || len(hits) != 1 || hits[0].Name != "prices.md" || !strings.Contains(hits[0].Text, "25000") {
+		t.Fatalf("hits = %+v, %v", hits, err)
+	}
+	docs, _ := db.ListDocuments(ctx, "a")
+	if len(docs) != 1 || docs[0].Chunks != 2 {
+		t.Errorf("docs = %+v", docs)
+	}
+	db.DeleteDocument(ctx, "d1")
+	if hits, _ := db.SearchDocuments(ctx, "a", "coffee", 5); len(hits) != 0 {
+		t.Errorf("chunks left after delete: %+v", hits)
 	}
 }

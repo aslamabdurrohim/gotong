@@ -161,3 +161,37 @@ func SaveAPIKey(dir string, sec secrets.Store, key string) error {
 
 // DBPath is where the chat database lives.
 func DBPath(dir string) string { return filepath.Join(dir, "gotong.db") }
+
+// Settings are app options changed from the UI, kept in settings.json.
+type Settings struct {
+	WebhookEnabled bool `json:"webhookEnabled"`
+	WebhookPort    int  `json:"webhookPort,omitempty"`
+}
+
+// LoadSettings reads settings.json; a missing file gives the defaults.
+func LoadSettings(dir string) (Settings, error) {
+	var s Settings
+	b, err := os.ReadFile(filepath.Join(dir, "settings.json"))
+	if os.IsNotExist(err) {
+		return s, nil
+	}
+	if err != nil {
+		return s, err
+	}
+	if err := json.Unmarshal(b, &s); err != nil {
+		return s, fmt.Errorf("parse settings.json: %w", err)
+	}
+	return s, nil
+}
+
+// SaveSettings writes settings.json.
+func SaveSettings(dir string, s Settings) error {
+	b, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, "settings.json"), b, 0o600)
+}
+
+// WebhookTokenSecret is the name of the webhook token in the keychain.
+const WebhookTokenSecret = "webhook-token"

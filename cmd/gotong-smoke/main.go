@@ -8,8 +8,11 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"sync"
@@ -19,6 +22,7 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/app"
 	"github.com/aslamabdurrohim/gotong/core/config"
 	"github.com/aslamabdurrohim/gotong/core/service"
+	"github.com/aslamabdurrohim/gotong/core/webhook"
 )
 
 const stepTimeout = 120 * time.Second
@@ -342,7 +346,120 @@ func main() {
 		return fmt.Errorf("%d hits, none is the question", len(hits))
 	}())
 
-	// 9. Restart: chats and agents are still there.
+	// 9. A routine posts its prompt and only its agent answers.
+	check("routine (Run now makes @writer answer)", func() error {
+		r, err := svc.SaveRoutine(service.Routine{Name: "Smoke routine", Agent: "writer", ChannelID: mainCh,
+			Schedule: "daily 08:00", Prompt: "Say good morning in three words.", Enabled: true})
+		if err != nil {
+			return err
+		}
+		if r.NextRun.IsZero() {
+			return fmt.Errorf("next run not set")
+		}
+		m := rec.mark()
+		if err := svc.RunRoutine(r.ID); err != nil {
+			return err
+		}
+		evs, err := rec.waitRunEnds(m, 1)
+		if err != nil {
+			return err
+		}
+		if err := failedRuns(evs); err != nil {
+			return err
+		}
+		if got := runEnds(evs)[0].Message.Author; got != "writer" {
+			return fmt.Errorf("answered by @%s", got)
+		}
+		h, _ := svc.History(mainCh)
+		for _, msg := range h {
+			if msg.AuthorType == "routine" && msg.Author == "Smoke routine" {
+				return nil
+			}
+		}
+		return fmt.Errorf("no routine message in #main")
+	}())
+
+	// 10. Knowledge file: the agent finds an answer with search_knowledge.
+	check("knowledge (agent answers from its file with search_knowledge)", func() error {
+		_, err := svc.SaveAgent(agent.Agent{Handle: "librarian", Model: config.DefaultModel(), UseTools: true,
+			SystemPrompt: "Answer questions about the office using your knowledge files. Be brief."}, true)
+		if err != nil {
+			return err
+		}
+		doc := "Office handbook\n\nThe guest wifi password is mango-42.\nThe office is open from 9 to 5 on weekdays."
+		if _, err := svc.AddDocument("librarian", "handbook.md", doc); err != nil {
+			return err
+		}
+		m := rec.mark()
+		if _, err := svc.Send(mainCh, "", "@librarian what is the guest wifi password?"); err != nil {
+			return err
+		}
+		evs, err := rec.waitRunEnds(m, 1)
+		if err != nil {
+			return err
+		}
+		if err := failedRuns(evs); err != nil {
+			return err
+		}
+		used := false
+		for _, e := range evs {
+			if t, ok := e.data.(service.RunTool); ok && t.Phase == "end" && t.Tool == "builtin__search_knowledge" && !t.IsError {
+				used = true
+			}
+		}
+		reply := runEnds(evs)[0].Message.Text
+		if !used || !strings.Contains(reply, "mango-42") {
+			return fmt.Errorf("tool used=%v, reply=%q", used, reply)
+		}
+		return nil
+	}())
+
+	// 11. Webhook: a local POST wakes an agent; a wrong token is refused.
+	check("webhook (local POST wakes @writer, bad token refused)", func() error {
+		token, err := webhook.NewToken()
+		if err != nil {
+			return err
+		}
+		var srv webhook.Server
+		const port = 47899
+		if err := srv.Start(svc, port, token); err != nil {
+			return err
+		}
+		defer srv.Stop()
+		url := fmt.Sprintf("http://127.0.0.1:%d/v1/message", port)
+		post := func(tok string) (int, error) {
+			body, _ := json.Marshal(map[string]string{"channel": "main", "agent": "writer", "from": "smoke-script",
+				"text": "Reply with just the word ok."})
+			req, _ := http.NewRequest("POST", url, bytes.NewReader(body))
+			req.Header.Set("Authorization", "Bearer "+tok)
+			res, err := http.DefaultClient.Do(req)
+			if err != nil {
+				return 0, err
+			}
+			res.Body.Close()
+			return res.StatusCode, nil
+		}
+		if code, err := post("wrong"); err != nil || code != http.StatusUnauthorized {
+			return fmt.Errorf("bad token: status %d (%v)", code, err)
+		}
+		m := rec.mark()
+		if code, err := post(token); err != nil || code != http.StatusAccepted {
+			return fmt.Errorf("status %d (%v)", code, err)
+		}
+		evs, err := rec.waitRunEnds(m, 1)
+		if err != nil {
+			return err
+		}
+		if err := failedRuns(evs); err != nil {
+			return err
+		}
+		if got := runEnds(evs)[0].Message.Author; got != "writer" {
+			return fmt.Errorf("answered by @%s", got)
+		}
+		return nil
+	}())
+
+	// 12. Restart: chats and agents are still there.
 	a.Close()
 	check("restart keeps chats and agents", func() error {
 		a2, err := app.Start(context.Background(), newRecorder())
@@ -360,6 +477,23 @@ func main() {
 			}
 		}
 		return fmt.Errorf("@asker or its tool policy was not saved")
+	}())
+
+	check("restart keeps routines and knowledge files", func() error {
+		a3, err := app.Start(context.Background(), newRecorder())
+		if err != nil {
+			return err
+		}
+		defer a3.Close()
+		rs, err := a3.Service.Routines()
+		if err != nil || len(rs) != 1 {
+			return fmt.Errorf("%d routines (%v)", len(rs), err)
+		}
+		docs, err := a3.Service.Documents("librarian")
+		if err != nil || len(docs) != 1 {
+			return fmt.Errorf("%d documents (%v)", len(docs), err)
+		}
+		return nil
 	}())
 
 	if failures > 0 {
