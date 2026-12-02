@@ -123,7 +123,10 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	client := &llm.Client{APIKey: key, BaseURL: os.Getenv("OPENROUTER_BASE_URL"), AppTitle: "Gotong"}
 
 	host := tools.NewMulti()
-	host.Add("builtin", tools.Builtins())
+	var svc *service.Service // set below; the memory tools run only after that
+	builtin := tools.Builtins()
+	addMemoryTools(builtin, func() *service.Service { return svc })
+	host.Add("builtin", builtin)
 	pool := mcphost.Start(ctx, mcpCfg, 20*time.Second)
 	pool.AddTo(host)
 
@@ -145,7 +148,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	runner := &agent.Runner{LLM: client, Tools: host}
-	svc, err := service.New(runner, db, agentsFile.Agents, agentsFile.Default, emit)
+	svc, err = service.New(runner, db, agentsFile.Agents, agentsFile.Default, emit)
 	if err != nil {
 		pool.Close()
 		db.Close()

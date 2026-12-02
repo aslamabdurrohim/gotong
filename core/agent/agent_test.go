@@ -104,3 +104,35 @@ func TestRun_DeniedTool(t *testing.T) {
 		t.Errorf("tool message = %q", got)
 	}
 }
+
+func TestRun_FallbacksAndAgentInContext(t *testing.T) {
+	var seen string
+	host := tools.NewFuncHost(tools.FuncTool{
+		Tool: tools.Tool{Name: "who"},
+		Fn: func(ctx context.Context, _ json.RawMessage) (string, error) {
+			seen = AgentFrom(ctx)
+			return "ok", nil
+		},
+	})
+	l := &scripted{results: []*llm.Result{
+		{ToolCalls: []llm.ToolCall{call("c", "who", `{}`)}},
+		{Content: "done", Model: "backup/model"},
+	}}
+	out, err := (&Runner{LLM: l, Tools: host}).Run(context.Background(),
+		Agent{Handle: "me", Model: "main/model", Fallbacks: []string{" backup/model ", "main/model", ""}, UseTools: true}, nil, Hooks{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(l.reqs[0].Models, ","); got != "main/model,backup/model" {
+		t.Errorf("models = %q", got)
+	}
+	if seen != "me" {
+		t.Errorf("agent in tool context = %q", seen)
+	}
+	if out.Model != "backup/model" {
+		t.Errorf("outcome model = %q", out.Model)
+	}
+	if (Agent{Model: "x"}).models() != nil {
+		t.Error("no fallbacks should send no models list")
+	}
+}

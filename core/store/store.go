@@ -42,6 +42,37 @@ type Message struct {
 	ReplyCount   int       `json:"replyCount,omitempty"` // filled for top-level messages in listings
 }
 
+// Run is one finished agent run.
+type Run struct {
+	ID               string    `json:"id"`
+	Agent            string    `json:"agent"`
+	ChannelID        string    `json:"channelId"`
+	Model            string    `json:"model"`
+	Status           string    `json:"status"`
+	PromptTokens     int       `json:"promptTokens"`
+	CompletionTokens int       `json:"completionTokens"`
+	CostUSD          float64   `json:"costUsd"`
+	StartedAt        time.Time `json:"startedAt"`
+	FinishedAt       time.Time `json:"finishedAt"`
+}
+
+// UsageRow sums runs of one agent with one model.
+type UsageRow struct {
+	Agent   string  `json:"agent"`
+	Model   string  `json:"model"`
+	Runs    int     `json:"runs"`
+	Tokens  int     `json:"tokens"`
+	CostUSD float64 `json:"costUsd"`
+}
+
+// Note is something an agent saved with its remember tool (or you added).
+type Note struct {
+	ID        string    `json:"id"`
+	Agent     string    `json:"agent"`
+	Text      string    `json:"text"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
 // ErrNotFound is returned when a channel or message does not exist.
 var ErrNotFound = errors.New("not found")
 
@@ -66,6 +97,21 @@ type Store interface {
 	SaveAgent(ctx context.Context, a agent.Agent) error
 	// DeleteAgent removes an agent. Its DM and messages stay.
 	DeleteAgent(ctx context.Context, handle string) error
+
+	// AddRun records one finished agent run (for the usage view).
+	AddRun(ctx context.Context, r Run) error
+	// UsageSince sums runs started at or after since, per agent and model.
+	UsageSince(ctx context.Context, since time.Time) ([]UsageRow, error)
+
+	// Search finds messages whose text matches all words of query
+	// (prefix match), newest first.
+	Search(ctx context.Context, query string, limit int) ([]Message, error)
+
+	// ListNotes returns an agent's saved notes, oldest first.
+	ListNotes(ctx context.Context, agent string) ([]Note, error)
+	AddNote(ctx context.Context, n Note) error
+	// DeleteNote removes a note; with agent set, only that agent's note.
+	DeleteNote(ctx context.Context, agent, id string) error
 
 	Close() error
 }

@@ -29,6 +29,8 @@ type Agent struct {
 	Temperature  *float64 `json:"temperature,omitempty"`
 	MaxSteps     int      `json:"maxSteps,omitempty"` // model calls per turn; default 8
 	UseTools     bool     `json:"useTools"`
+	// Fallbacks are tried in order when Model fails (OpenRouter routing).
+	Fallbacks []string `json:"fallbacks,omitempty"`
 	// ToolPolicy maps a tool name to PolicyAuto, PolicyAsk or PolicyDeny.
 	// Tools not listed use DefaultPolicy.
 	ToolPolicy map[string]string `json:"toolPolicy,omitempty"`
@@ -49,6 +51,37 @@ func DefaultPolicy(tool string) string {
 		return PolicyAuto
 	}
 	return PolicyAsk
+}
+
+type ctxKey struct{}
+
+// WithAgent records which agent is running, so tools such as memory can
+// act on behalf of that agent.
+func WithAgent(ctx context.Context, handle string) context.Context {
+	return context.WithValue(ctx, ctxKey{}, handle)
+}
+
+// AgentFrom returns the handle stored by WithAgent, or "".
+func AgentFrom(ctx context.Context) string {
+	h, _ := ctx.Value(ctxKey{}).(string)
+	return h
+}
+
+// models returns the model list for OpenRouter fallbacks (nil if none).
+func (a Agent) models() []string {
+	if len(a.Fallbacks) == 0 {
+		return nil
+	}
+	out := []string{a.Model}
+	for _, m := range a.Fallbacks {
+		if m = strings.TrimSpace(m); m != "" && m != a.Model {
+			out = append(out, m)
+		}
+	}
+	if len(out) == 1 {
+		return nil
+	}
+	return out
 }
 
 // PolicyFor returns the effective policy for a tool.
@@ -82,6 +115,7 @@ type Outcome struct {
 	Usage    llm.Usage     // summed over all model calls
 	Steps    int           // number of model calls
 	HitLimit bool          // stopped because MaxSteps was reached
+	Model    string        // model that actually answered (may be a fallback)
 }
 
 // Runner executes agent turns.
@@ -95,6 +129,7 @@ type Runner struct {
 // and the conversation so far (see service.BuildContext).
 func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hooks) (Outcome, error) {
 	var out Outcome
+	ctx = WithAgent(ctx, a.Handle)
 	maxSteps := a.MaxSteps
 	if maxSteps <= 0 {
 		maxSteps = 8
@@ -122,12 +157,16 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 		// OpenRouter requires the tools list on every request, not only the first.
 		res, err := r.LLM.StreamChat(ctx, llm.Request{
 			Model:       a.Model,
+			Models:      a.models(),
 			Messages:    msgs,
 			Tools:       toolDefs,
 			Temperature: a.Temperature,
 		}, h.OnDelta)
 		if res != nil {
 			out.Usage = out.Usage.Add(res.Usage)
+			if res.Model != "" {
+				out.Model = res.Model
+			}
 		}
 		if err != nil {
 			if res != nil {

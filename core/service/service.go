@@ -440,7 +440,9 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	batch := newBatcher(40*time.Millisecond, func(text, reasoning string) {
 		s.emit.Emit(EvRunDelta, RunDelta{RunID: runID, Text: text, Reasoning: reasoning})
 	})
-	out, err := s.runner.Run(ctx, a, BuildContext(a, others, ch.Kind == store.KindDM, history), agent.Hooks{
+	notes, _ := s.st.ListNotes(context.Background(), a.Handle) // no notes is fine
+	started := time.Now()
+	out, err := s.runner.Run(ctx, a, BuildContext(a, others, ch.Kind == store.KindDM, notes, history), agent.Hooks{
 		OnDelta: func(d llm.Delta) { batch.add(d.Content, d.Reasoning) },
 		OnToolCall: func(c llm.ToolCall) {
 			batch.flush() // keep text and tool cards in order
@@ -464,6 +466,15 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	case err != nil:
 		end.Status, end.Error = "failed", err.Error()
 	}
+	model := out.Model
+	if model == "" {
+		model = a.Model
+	}
+	_ = s.st.AddRun(context.Background(), store.Run{
+		ID: runID, Agent: a.Handle, ChannelID: ch.ID, Model: model, Status: end.Status,
+		PromptTokens: out.Usage.PromptTokens, CompletionTokens: out.Usage.CompletionTokens,
+		CostUSD: out.Usage.Cost, StartedAt: started, FinishedAt: time.Now(),
+	})
 
 	text := out.Final
 	if text == "" && end.Status != "done" {

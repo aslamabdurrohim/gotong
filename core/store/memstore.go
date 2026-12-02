@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 	"sync"
+	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
 )
@@ -16,6 +18,8 @@ type Mem struct {
 	order    []string  // channel IDs in insert order
 	messages []Message // in insert order
 	agents   []agent.Agent
+	runs     []Run
+	notes    []Note
 }
 
 // NewMem returns an empty in-memory store.
@@ -144,6 +148,92 @@ func (s *Mem) DeleteAgent(_ context.Context, handle string) error {
 	for i := range s.agents {
 		if s.agents[i].Handle == handle {
 			s.agents = append(s.agents[:i], s.agents[i+1:]...)
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (s *Mem) AddRun(_ context.Context, r Run) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.runs = append(s.runs, r)
+	return nil
+}
+
+func (s *Mem) UsageSince(_ context.Context, since time.Time) ([]UsageRow, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	idx := map[[2]string]int{}
+	out := []UsageRow{}
+	for _, r := range s.runs {
+		if r.StartedAt.Before(since) {
+			continue
+		}
+		k := [2]string{r.Agent, r.Model}
+		i, ok := idx[k]
+		if !ok {
+			i = len(out)
+			idx[k] = i
+			out = append(out, UsageRow{Agent: r.Agent, Model: r.Model})
+		}
+		out[i].Runs++
+		out[i].Tokens += r.PromptTokens + r.CompletionTokens
+		out[i].CostUSD += r.CostUSD
+	}
+	return out, nil
+}
+
+// Search here is a plain case-insensitive "contains all words" match.
+func (s *Mem) Search(_ context.Context, query string, limit int) ([]Message, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	words := strings.Fields(strings.ToLower(query))
+	out := []Message{}
+	if len(words) == 0 {
+		return out, nil
+	}
+	for i := len(s.messages) - 1; i >= 0 && (limit <= 0 || len(out) < limit); i-- {
+		text := strings.ToLower(s.messages[i].Text)
+		ok := true
+		for _, w := range words {
+			if !strings.Contains(text, w) {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			out = append(out, s.messages[i])
+		}
+	}
+	return out, nil
+}
+
+func (s *Mem) ListNotes(_ context.Context, agent string) ([]Note, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []Note{}
+	for _, n := range s.notes {
+		if n.Agent == agent {
+			out = append(out, n)
+		}
+	}
+	return out, nil
+}
+
+func (s *Mem) AddNote(_ context.Context, n Note) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.notes = append(s.notes, n)
+	return nil
+}
+
+func (s *Mem) DeleteNote(_ context.Context, agent, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, n := range s.notes {
+		if n.ID == id && (agent == "" || n.Agent == agent) {
+			s.notes = append(s.notes[:i], s.notes[i+1:]...)
 			return nil
 		}
 	}
