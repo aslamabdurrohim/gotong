@@ -73,6 +73,37 @@ type Note struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+// Routine is a prompt that runs on a schedule.
+type Routine struct {
+	ID        string    `json:"id"`
+	Name      string    `json:"name"`
+	Agent     string    `json:"agent"`
+	ChannelID string    `json:"channelId"`
+	Prompt    string    `json:"prompt"`
+	Schedule  string    `json:"schedule"` // see package schedule
+	Enabled   bool      `json:"enabled"`
+	LastRun   time.Time `json:"lastRun"`
+	NextRun   time.Time `json:"nextRun"`
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// Document is a knowledge file attached to an agent.
+type Document struct {
+	ID        string    `json:"id"`
+	Agent     string    `json:"agent"`
+	Name      string    `json:"name"`
+	Size      int       `json:"size"`   // characters
+	Chunks    int       `json:"chunks"` // number of searchable pieces
+	CreatedAt time.Time `json:"createdAt"`
+}
+
+// DocumentHit is a matching piece of a knowledge file.
+type DocumentHit struct {
+	DocumentID string `json:"documentId"`
+	Name       string `json:"name"`
+	Text       string `json:"text"`
+}
+
 // ErrNotFound is returned when a channel or message does not exist.
 var ErrNotFound = errors.New("not found")
 
@@ -112,6 +143,19 @@ type Store interface {
 	AddNote(ctx context.Context, n Note) error
 	// DeleteNote removes a note; with agent set, only that agent's note.
 	DeleteNote(ctx context.Context, agent, id string) error
+
+	ListRoutines(ctx context.Context) ([]Routine, error)
+	// SaveRoutine inserts or updates a routine by ID.
+	SaveRoutine(ctx context.Context, r Routine) error
+	DeleteRoutine(ctx context.Context, id string) error
+
+	// AddDocument saves a knowledge file split into chunks.
+	AddDocument(ctx context.Context, d Document, chunks []string) error
+	// ListDocuments returns an agent's knowledge files (without text).
+	ListDocuments(ctx context.Context, agent string) ([]Document, error)
+	DeleteDocument(ctx context.Context, id string) error
+	// SearchDocuments finds chunks of an agent's files matching all words.
+	SearchDocuments(ctx context.Context, agent, query string, limit int) ([]DocumentHit, error)
 
 	Close() error
 }

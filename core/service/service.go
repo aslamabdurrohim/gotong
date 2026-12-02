@@ -104,6 +104,9 @@ type Service struct {
 	pending  map[string]chan approvalAnswer // approval ID -> waiting run
 	limits   Limits
 
+	now       func() time.Time // for tests; nil means time.Now
+	schedOnce sync.Once
+
 	seq atomic.Int64
 }
 
@@ -313,6 +316,13 @@ type SendResult struct {
 // With threadRootID set, the message is a thread reply: agents see only
 // that thread and answer inside it.
 func (s *Service) Send(channelID, threadRootID, text string) (SendResult, error) {
+	return s.SendAs(channelID, threadRootID, text, "user", "you", "")
+}
+
+// SendAs is Send for messages that don't come from you: routines
+// (authorType "routine") and the webhook ("webhook"). If agent is set,
+// that agent answers even when the text mentions nobody.
+func (s *Service) SendAs(channelID, threadRootID, text, authorType, author, agent string) (SendResult, error) {
 	ctx := context.Background()
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -337,7 +347,7 @@ func (s *Service) Send(channelID, threadRootID, text string) (SendResult, error)
 
 	msg := Message{
 		ID: s.newID("msg"), ChannelID: ch.ID, ThreadRootID: threadRootID,
-		AuthorType: "user", Author: "you", Text: text, Status: "done", CreatedAt: time.Now(),
+		AuthorType: authorType, Author: author, Text: text, Status: "done", CreatedAt: time.Now(),
 	}
 	if err := s.st.AddMessage(ctx, msg); err != nil {
 		return SendResult{}, err
@@ -345,6 +355,19 @@ func (s *Service) Send(channelID, threadRootID, text string) (SendResult, error)
 
 	s.mu.Lock()
 	handles := s.route(ch, text)
+	if agent = normalizeHandle(agent); agent != "" {
+		if _, ok := s.agents[agent]; ok {
+			// The named agent answers first, plus anyone explicitly
+			// @mentioned; the channel's default agent does not join in.
+			forced := []string{agent}
+			for _, h := range s.mentionedLocked(text) {
+				if h != agent {
+					forced = append(forced, h)
+				}
+			}
+			handles = forced
+		}
+	}
 	key := ch.ID + "/" + threadRootID
 	lock := s.locks[key]
 	if lock == nil {
@@ -441,6 +464,8 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 		s.emit.Emit(EvRunDelta, RunDelta{RunID: runID, Text: text, Reasoning: reasoning})
 	})
 	notes, _ := s.st.ListNotes(context.Background(), a.Handle) // no notes is fine
+	docs, _ := s.st.ListDocuments(context.Background(), a.Handle)
+	a.SystemPrompt += knowledgeHint(docs)
 	started := time.Now()
 	out, err := s.runner.Run(ctx, a, BuildContext(a, others, ch.Kind == store.KindDM, notes, history), agent.Hooks{
 		OnDelta: func(d llm.Delta) { batch.add(d.Content, d.Reasoning) },
@@ -492,6 +517,15 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	}
 	s.emit.Emit(EvRunEnd, end)
 	return end
+}
+
+func contains(list []string, v string) bool {
+	for _, x := range list {
+		if x == v {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) newID(prefix string) string {

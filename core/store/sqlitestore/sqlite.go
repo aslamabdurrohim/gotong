@@ -94,6 +94,22 @@ var migrations = []string{
 		created_at INTEGER NOT NULL
 	);
 	CREATE INDEX notes_agent ON notes(agent, created_at);`,
+
+	// 5: routines and knowledge files
+	`CREATE TABLE routines (
+		id         TEXT PRIMARY KEY,
+		data       TEXT NOT NULL,
+		created_at INTEGER NOT NULL
+	);
+	CREATE TABLE documents (
+		id         TEXT PRIMARY KEY,
+		agent      TEXT NOT NULL,
+		name       TEXT NOT NULL,
+		size       INTEGER NOT NULL,
+		chunks     INTEGER NOT NULL,
+		created_at INTEGER NOT NULL
+	);
+	CREATE VIRTUAL TABLE document_chunks USING fts5(text, document_id UNINDEXED, agent UNINDEXED);`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -443,4 +459,131 @@ func (s *DB) DeleteNote(ctx context.Context, agentHandle, id string) error {
 		return store.ErrNotFound
 	}
 	return nil
+}
+
+func (s *DB) ListRoutines(ctx context.Context) ([]store.Routine, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT data FROM routines ORDER BY created_at, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []store.Routine{}
+	for rows.Next() {
+		var data string
+		if err := rows.Scan(&data); err != nil {
+			return nil, err
+		}
+		var r store.Routine
+		if err := json.Unmarshal([]byte(data), &r); err != nil {
+			return nil, fmt.Errorf("decode routine: %w", err)
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func (s *DB) SaveRoutine(ctx context.Context, r store.Routine) error {
+	data, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT INTO routines (id, data, created_at) VALUES (?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET data = excluded.data`, r.ID, string(data), ms(r.CreatedAt))
+	return err
+}
+
+func (s *DB) DeleteRoutine(ctx context.Context, id string) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM routines WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return store.ErrNotFound
+	}
+	return nil
+}
+
+func (s *DB) AddDocument(ctx context.Context, d store.Document, chunks []string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO documents (id, agent, name, size, chunks, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		d.ID, d.Agent, d.Name, d.Size, len(chunks), ms(d.CreatedAt)); err != nil {
+		return err
+	}
+	for _, c := range chunks {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO document_chunks (text, document_id, agent) VALUES (?, ?, ?)`, c, d.ID, d.Agent); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *DB) ListDocuments(ctx context.Context, agentHandle string) ([]store.Document, error) {
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT id, agent, name, size, chunks, created_at FROM documents WHERE agent = ? ORDER BY created_at, name`, agentHandle)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []store.Document{}
+	for rows.Next() {
+		var d store.Document
+		var created int64
+		if err := rows.Scan(&d.ID, &d.Agent, &d.Name, &d.Size, &d.Chunks, &created); err != nil {
+			return nil, err
+		}
+		d.CreatedAt = fromMS(created)
+		out = append(out, d)
+	}
+	return out, rows.Err()
+}
+
+func (s *DB) DeleteDocument(ctx context.Context, id string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	res, err := tx.ExecContext(ctx, `DELETE FROM documents WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return store.ErrNotFound
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM document_chunks WHERE document_id = ?`, id); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func (s *DB) SearchDocuments(ctx context.Context, agentHandle, query string, limit int) ([]store.DocumentHit, error) {
+	q := ftsQuery(query)
+	out := []store.DocumentHit{}
+	if q == "" {
+		return out, nil
+	}
+	if limit <= 0 {
+		limit = 5
+	}
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT c.document_id, d.name, c.text
+		FROM document_chunks c JOIN documents d ON d.id = c.document_id
+		WHERE document_chunks MATCH ? AND c.agent = ?
+		ORDER BY rank LIMIT ?`, q, agentHandle, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var h store.DocumentHit
+		if err := rows.Scan(&h.DocumentID, &h.Name, &h.Text); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
 }

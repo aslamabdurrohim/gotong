@@ -59,8 +59,13 @@ func BuildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store
 			continue
 		}
 		who := "user"
-		if m.AuthorType == "agent" {
+		switch m.AuthorType {
+		case "agent":
 			who = m.Author
+		case "routine":
+			who = "routine " + m.Author
+		case "webhook":
+			who = "webhook " + m.Author
 		}
 		msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: "[@" + who + "]: " + m.Text})
 	}

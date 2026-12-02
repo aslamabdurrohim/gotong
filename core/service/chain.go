@@ -73,6 +73,11 @@ func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
 func (s *Service) mentionedAgents(text string) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.mentionedLocked(text)
+}
+
+// mentionedLocked is mentionedAgents for callers holding s.mu.
+func (s *Service) mentionedLocked(text string) []string {
 	var out []string
 	seen := map[string]bool{}
 	for _, m := range mentionRE.FindAllStringSubmatch(text, -1) {

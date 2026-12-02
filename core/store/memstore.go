@@ -20,6 +20,9 @@ type Mem struct {
 	agents   []agent.Agent
 	runs     []Run
 	notes    []Note
+	routines []Routine
+	docs     []Document
+	chunks   map[string][]string // document ID -> chunks
 }
 
 // NewMem returns an empty in-memory store.
@@ -238,4 +241,95 @@ func (s *Mem) DeleteNote(_ context.Context, agent, id string) error {
 		}
 	}
 	return ErrNotFound
+}
+
+func (s *Mem) ListRoutines(context.Context) ([]Routine, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]Routine{}, s.routines...), nil
+}
+
+func (s *Mem) SaveRoutine(_ context.Context, r Routine) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.routines {
+		if s.routines[i].ID == r.ID {
+			s.routines[i] = r
+			return nil
+		}
+	}
+	s.routines = append(s.routines, r)
+	return nil
+}
+
+func (s *Mem) DeleteRoutine(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.routines {
+		if s.routines[i].ID == id {
+			s.routines = append(s.routines[:i], s.routines[i+1:]...)
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (s *Mem) AddDocument(_ context.Context, d Document, chunks []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.chunks == nil {
+		s.chunks = map[string][]string{}
+	}
+	d.Chunks = len(chunks)
+	s.docs = append(s.docs, d)
+	s.chunks[d.ID] = chunks
+	return nil
+}
+
+func (s *Mem) ListDocuments(_ context.Context, agent string) ([]Document, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []Document{}
+	for _, d := range s.docs {
+		if d.Agent == agent {
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+
+func (s *Mem) DeleteDocument(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, d := range s.docs {
+		if d.ID == id {
+			s.docs = append(s.docs[:i], s.docs[i+1:]...)
+			delete(s.chunks, id)
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (s *Mem) SearchDocuments(_ context.Context, agent, query string, limit int) ([]DocumentHit, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	words := strings.Fields(strings.ToLower(query))
+	out := []DocumentHit{}
+	for _, d := range s.docs {
+		if d.Agent != agent {
+			continue
+		}
+		for _, c := range s.chunks[d.ID] {
+			lc := strings.ToLower(c)
+			ok := len(words) > 0
+			for _, w := range words {
+				ok = ok && strings.Contains(lc, w)
+			}
+			if ok && (limit <= 0 || len(out) < limit) {
+				out = append(out, DocumentHit{DocumentID: d.ID, Name: d.Name, Text: c})
+			}
+		}
+	}
+	return out, nil
 }
