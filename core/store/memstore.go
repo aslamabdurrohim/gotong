@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"sort"
 	"sync"
+
+	"github.com/aslamabdurrohim/gotong/core/agent"
 )
 
 // Mem is an in-memory Store, used in tests.
@@ -13,6 +15,7 @@ type Mem struct {
 	channels map[string]Channel
 	order    []string  // channel IDs in insert order
 	messages []Message // in insert order
+	agents   []agent.Agent
 }
 
 // NewMem returns an empty in-memory store.
@@ -115,3 +118,34 @@ func (s *Mem) ListThread(_ context.Context, rootID string) ([]Message, error) {
 }
 
 func (s *Mem) Close() error { return nil }
+
+func (s *Mem) ListAgents(context.Context) ([]agent.Agent, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]agent.Agent{}, s.agents...), nil
+}
+
+func (s *Mem) SaveAgent(_ context.Context, a agent.Agent) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.agents {
+		if s.agents[i].Handle == a.Handle {
+			s.agents[i] = a
+			return nil
+		}
+	}
+	s.agents = append(s.agents, a)
+	return nil
+}
+
+func (s *Mem) DeleteAgent(_ context.Context, handle string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.agents {
+		if s.agents[i].Handle == handle {
+			s.agents = append(s.agents[:i], s.agents[i+1:]...)
+			return nil
+		}
+	}
+	return ErrNotFound
+}

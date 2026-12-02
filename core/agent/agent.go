@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/llm"
@@ -28,6 +29,35 @@ type Agent struct {
 	Temperature  *float64 `json:"temperature,omitempty"`
 	MaxSteps     int      `json:"maxSteps,omitempty"` // model calls per turn; default 8
 	UseTools     bool     `json:"useTools"`
+	// ToolPolicy maps a tool name to PolicyAuto, PolicyAsk or PolicyDeny.
+	// Tools not listed use DefaultPolicy.
+	ToolPolicy map[string]string `json:"toolPolicy,omitempty"`
+}
+
+// Tool policies: what happens when the agent wants to call a tool.
+const (
+	PolicyAuto = "auto" // run without asking
+	PolicyAsk  = "ask"  // show an approval card and wait for the user
+	PolicyDeny = "deny" // never run; the tool is not even offered to the model
+)
+
+// DefaultPolicy is used for tools an agent has no explicit policy for:
+// Gotong's own built-in tools are harmless and run automatically; tools
+// from MCP servers can act on the outside world, so they ask first.
+func DefaultPolicy(tool string) string {
+	if strings.HasPrefix(tool, "builtin__") {
+		return PolicyAuto
+	}
+	return PolicyAsk
+}
+
+// PolicyFor returns the effective policy for a tool.
+func (a Agent) PolicyFor(tool string) string {
+	switch p := a.ToolPolicy[tool]; p {
+	case PolicyAuto, PolicyAsk, PolicyDeny:
+		return p
+	}
+	return DefaultPolicy(tool)
 }
 
 // Chatter is the part of the LLM client the loop needs (lets tests fake it).
@@ -77,7 +107,13 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 			return out, fmt.Errorf("list tools: %w", err)
 		}
 		// A partly failing host still gives us the healthy tools.
-		toolDefs = toLLMTools(ts)
+		allowed := ts[:0]
+		for _, t := range ts {
+			if a.PolicyFor(t.Name) != PolicyDeny {
+				allowed = append(allowed, t)
+			}
+		}
+		toolDefs = toLLMTools(allowed)
 	}
 
 	msgs := append([]llm.Message(nil), history...)

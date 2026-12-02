@@ -8,6 +8,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
+	"strconv"
+	"sync"
 	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
@@ -36,6 +39,51 @@ type App struct {
 	Info    Info
 	pool    *mcphost.Pool
 	db      *sqlitestore.DB
+
+	modelsMu sync.Mutex
+	models   []ModelOption
+	modelsAt time.Time
+}
+
+// ModelOption is one entry in the model picker.
+type ModelOption struct {
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	ContextLength int    `json:"contextLength"`
+	// Prices in USD per million tokens, for display.
+	PromptPerM     float64 `json:"promptPerM"`
+	CompletionPerM float64 `json:"completionPerM"`
+}
+
+// Models lists OpenRouter models that support tool calling, cached for an hour.
+func (a *App) Models(ctx context.Context) ([]ModelOption, error) {
+	a.modelsMu.Lock()
+	defer a.modelsMu.Unlock()
+	if a.models != nil && time.Since(a.modelsAt) < time.Hour {
+		return a.models, nil
+	}
+	ms, err := a.LLM.ListModels(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]ModelOption, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, ModelOption{
+			ID: m.ID, Name: m.Name, ContextLength: m.ContextLength,
+			PromptPerM: perMillion(m.Pricing.Prompt), CompletionPerM: perMillion(m.Pricing.Completion),
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
+	a.models, a.modelsAt = out, time.Now()
+	return out, nil
+}
+
+func perMillion(perToken string) float64 {
+	v, err := strconv.ParseFloat(perToken, 64)
+	if err != nil {
+		return 0
+	}
+	return v * 1e6
 }
 
 // Keychain is where Gotong keeps secrets such as the OpenRouter key.

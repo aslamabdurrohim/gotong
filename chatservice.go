@@ -146,3 +146,44 @@ func (c *ChatService) Cancel(runID string) {
 		s.Cancel(runID)
 	}
 }
+
+// SaveAgent creates (isNew) or updates an agent.
+func (c *ChatService) SaveAgent(a agent.Agent, isNew bool) (agent.Agent, error) {
+	s, err := c.svc()
+	if err != nil {
+		return a, err
+	}
+	return s.SaveAgent(a, isNew)
+}
+
+// DeleteAgent removes an agent (its old messages stay).
+func (c *ChatService) DeleteAgent(handle string) error {
+	s, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return s.DeleteAgent(handle)
+}
+
+// ResolveApproval answers a tool approval card.
+func (c *ChatService) ResolveApproval(id string, allow, always bool) error {
+	s, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return s.ResolveApproval(id, allow, always)
+}
+
+// Models lists OpenRouter models that support tools, for the model picker.
+func (c *ChatService) Models() ([]app.ModelOption, error) {
+	c.mu.Lock()
+	core := c.core
+	c.mu.Unlock()
+	if core == nil {
+		return nil, errNotReady
+	}
+	return core.Models(context.Background())
+}
+
+// DefaultModel is pre-filled for new agents.
+func (c *ChatService) DefaultModel() string { return config.DefaultModel() }

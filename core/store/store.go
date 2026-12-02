@@ -7,6 +7,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/agent"
 )
 
 // Channel kinds.
@@ -57,6 +59,13 @@ type Store interface {
 	ListMessages(ctx context.Context, channelID string, limit int) ([]Message, error)
 	// ListThread returns the root message followed by its replies, oldest first.
 	ListThread(ctx context.Context, rootID string) ([]Message, error)
+
+	// ListAgents returns saved agents in display order.
+	ListAgents(ctx context.Context) ([]agent.Agent, error)
+	// SaveAgent inserts or updates an agent by handle. New agents go last.
+	SaveAgent(ctx context.Context, a agent.Agent) error
+	// DeleteAgent removes an agent. Its DM and messages stay.
+	DeleteAgent(ctx context.Context, handle string) error
 
 	Close() error
 }

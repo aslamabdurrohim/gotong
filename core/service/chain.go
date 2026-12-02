@@ -1,0 +1,98 @@
+package service
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+)
+
+// EvNotice is emitted when Gotong itself adds a note to a chat (for
+// example "stopped: hop limit reached"). Its payload is a Message with
+// AuthorType "system"; it is also saved like any message.
+const EvNotice = "chat:notice"
+
+type chainJob struct {
+	handle string
+	hop    int
+}
+
+// runChain runs the agents you mentioned, then any agents *they* mention
+// in their replies ("@writer please polish this"), one after another.
+// Like a relay race with a referee: the baton may be passed at most
+// MaxHops times, and the race stops once it has cost CostCapUSD.
+func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
+	s.mu.Lock()
+	lim := s.limits
+	s.mu.Unlock()
+
+	queue := make([]chainJob, 0, len(first))
+	queued := map[string]bool{}
+	for _, h := range first {
+		queue = append(queue, chainJob{handle: h})
+		queued[h] = true
+	}
+	var spent float64
+	for len(queue) > 0 {
+		j := queue[0]
+		queue = queue[1:]
+		delete(queued, j.handle)
+
+		if lim.CostCapUSD > 0 && spent >= lim.CostCapUSD {
+			s.notice(ch, threadRootID, fmt.Sprintf(
+				"Stopped before @%s answered: replies to this message already cost $%.4f (limit $%.2f).",
+				j.handle, spent, lim.CostCapUSD))
+			return
+		}
+		end := s.runAgent(ch, threadRootID, j.handle, j.hop)
+		spent += end.Usage.Cost
+		if end.Status == "cancelled" {
+			return
+		}
+		if end.Status != "done" || end.Message == nil {
+			continue
+		}
+
+		for _, h := range s.mentionedAgents(end.Message.Text) {
+			if h == j.handle || queued[h] {
+				continue
+			}
+			if j.hop+1 > lim.MaxHops {
+				s.notice(ch, threadRootID, fmt.Sprintf(
+					"@%s asked @%s, but agents can only pass work to each other %d time(s) per message. Mention @%s yourself to continue.",
+					j.handle, h, lim.MaxHops, h))
+				break
+			}
+			queue = append(queue, chainJob{handle: h, hop: j.hop + 1})
+			queued[h] = true
+		}
+	}
+}
+
+// mentionedAgents returns known agent handles mentioned in text, in order.
+func (s *Service) mentionedAgents(text string) []string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []string
+	seen := map[string]bool{}
+	for _, m := range mentionRE.FindAllStringSubmatch(text, -1) {
+		h := strings.ToLower(m[1])
+		if _, ok := s.agents[h]; ok && !seen[h] {
+			seen[h] = true
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// notice saves and emits a message from Gotong itself.
+func (s *Service) notice(ch Channel, threadRootID, text string) {
+	m := Message{
+		ID: s.newID("msg"), ChannelID: ch.ID, ThreadRootID: threadRootID,
+		AuthorType: "system", Author: "gotong", Text: text, Status: "done", CreatedAt: time.Now(),
+	}
+	if err := s.st.AddMessage(context.Background(), m); err != nil {
+		m.Text += " (not saved: " + err.Error() + ")"
+	}
+	s.emit.Emit(EvNotice, m)
+}
