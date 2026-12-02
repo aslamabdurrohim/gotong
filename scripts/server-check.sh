@@ -43,11 +43,12 @@ grep -q "sk-or-v1-not-a-real-key" "$TMP/nokey.log" && bad "key not in the log" |
 acode -b "$TMP/cj" http://127.0.0.1:18798/api/state >/dev/null; grep -q '"openRouter":true' "$TMP/abody" && ! grep -q "not-a-real-key" "$TMP/abody" && ok "setup page shows the key is set, never the key" || bad "setup page key status"
 PAIR=$(GOTONG_HOME="$H2" "$BIN" pair laptop | grep -o '[A-Z0-9]\{4\}-[A-Z0-9]\{4\}')
 [ -n "$PAIR" ] && ok "pair command makes a code" || bad "pair command"
-[ "$(acode -X POST -d "{\"code\":\"WRONG-CODE\",\"device\":\"x\"}" http://127.0.0.1:18797/v1/pair)" = 401 ] && ok "wrong pairing code → 401" || bad "wrong pairing code"
-[ "$(acode -X POST -d "{\"code\":\"$PAIR\",\"device\":\"ignored\"}" http://127.0.0.1:18797/v1/pair)" = 200 ] && grep -q '"device":"laptop"' "$TMP/abody" && ok "pairing gives the device a token" || { bad "pairing"; cat "$TMP/abody"; }
+pairbody() { printf '{"code":"%s","device":"%s"}' "$1" "$2"; } # (bash 3.2 mangles \" inside "$(...)")
+[ "$(acode -X POST -d "$(pairbody WRONG-CODE x)" http://127.0.0.1:18797/v1/pair)" = 401 ] && ok "wrong pairing code → 401" || bad "wrong pairing code"
+[ "$(acode -X POST -d "$(pairbody "$PAIR" ignored)" http://127.0.0.1:18797/v1/pair)" = 200 ] && grep -q '"device":"laptop"' "$TMP/abody" && ok "pairing gives the device a token" || { bad "pairing"; cat "$TMP/abody"; }
 PTOK=$(grep -o 'gts_[0-9a-f]*' "$TMP/abody")
 [ "$(acode -X POST -H "Authorization: Bearer $PTOK" http://127.0.0.1:18797/v1/rpc/Status)" = 200 ] && ok "paired device can use the API" || bad "paired token"
-[ "$(acode -X POST -d "{\"code\":\"$PAIR\",\"device\":\"again\"}" http://127.0.0.1:18797/v1/pair)" = 401 ] && ok "a pairing code works once" || bad "pairing code reuse"
+[ "$(acode -X POST -d "$(pairbody "$PAIR" again)" http://127.0.0.1:18797/v1/pair)" = 401 ] && ok "a pairing code works once" || bad "pairing code reuse"
 [ "$(acode -X POST -H "Authorization: Bearer $PTOK" -d '["x"]' http://127.0.0.1:18797/v1/rpc/SetOpenRouterKey)" = 404 ] && ok "SetOpenRouterKey hidden → 404" || bad "SetOpenRouterKey hidden"
 [ "$(acode -b "$TMP/cj" -X POST -d '{"name":"laptop"}' http://127.0.0.1:18798/api/devices/revoke)" = 200 ] && [ "$(acode -X POST -H "Authorization: Bearer $PTOK" http://127.0.0.1:18797/v1/rpc/Status)" = 401 ] && ok "removing a device on the setup page signs it out" || bad "setup page revoke"
 kill -TERM $PID; wait $PID 2>/dev/null; PID=""
