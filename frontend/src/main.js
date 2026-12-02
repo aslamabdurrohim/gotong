@@ -265,7 +265,9 @@ async function openChannel(id) {
         ? "direct chat"
         : c.defaultAgent ? `@${c.defaultAgent} answers when nobody is mentioned` : "@mention an agent to get an answer";
     $("composer").querySelector("textarea").placeholder =
-        c.kind === "dm" ? `Message @${c.dmAgent}` : `Message #${c.name} — use @handle to ask a specific agent`;
+        c.kind === "dm" ? `Message @${c.dmAgent}`
+            : matchMedia("(max-width: 760px)").matches ? `Message #${c.name}`
+            : `Message #${c.name} — use @handle to ask a specific agent`;
 
     const list = $("messages");
     list.innerHTML = "";

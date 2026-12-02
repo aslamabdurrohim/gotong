@@ -107,7 +107,30 @@ In Gotong → 🔧 Settings → **Connection**: choose **Server**, enter
 connected (yellow while reconnecting). Choose **This Mac (local)** to go back.
 The token is kept in the Mac's Keychain.
 
-## 8. Daily use
+## 8. Use it on your phone
+
+gotong-server also serves the Gotong web app, the same chat as the desktop
+app, made for small screens.
+
+1. Install Tailscale on the phone and log in to the same account.
+2. Make a token for the phone on the server: `gotong-server token add phone`.
+3. **For an app icon, use HTTPS.** Phones only install web apps
+   ("Add to Home Screen" as a real app) from HTTPS addresses. Tailscale can
+   give the server a free HTTPS address inside your tailnet:
+   ```bash
+   sudo tailscale serve --bg 8787       # if gotong-server listens on 127.0.0.1:8787
+   tailscale serve status               # shows https://<machine>.<tailnet>.ts.net
+   ```
+   (Enable HTTPS certificates once in the Tailscale admin console → DNS.)
+   With `tailscale serve`, gotong-server can keep listening on `127.0.0.1`.
+4. On the phone, open that `https://…ts.net` address (or `http://<tailscale ip>:8787`
+   to just try it), paste the token and press **Connect**.
+5. iPhone: Share → **Add to Home Screen**. Android (Chrome): ⋮ → **Install app**.
+
+Settings → **Log out** removes the token from that phone. A lost phone:
+`gotong-server token revoke phone`. Push notifications are not there yet.
+
+## 9. Daily use
 
 | Task | Command |
 |---|---|
@@ -115,7 +138,7 @@ The token is kept in the Mac's Keychain.
 | Lost a device | `gotong-server token revoke phone` (its open connections close at once) |
 | Backups | automatic once a day while running, newest 14 kept in `<data>/backups`; `gotong-server backup` makes one now |
 | Restore a backup | stop the server, copy `backups/gotong-<date>.db` over `gotong.db` (delete `gotong.db-wal` and `gotong.db-shm`), start |
-| Update | build again (step 3), copy the new binary over the old one, restart (`systemctl restart gotong`) |
+| Update | build again (step 3; it also rebuilds the web app), copy the new binary over the old one, restart (`systemctl restart gotong`) |
 | Webhook from a script | `curl -X POST http://<tailscale ip>:8787/v1/message -H "Authorization: Bearer <device token>" -d '{"channel":"main","agent":"assistant","text":"hi"}'` |
 | Health check | `curl http://<tailscale ip>:8787/healthz` |
 

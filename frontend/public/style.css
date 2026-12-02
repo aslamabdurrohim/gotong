@@ -239,7 +239,8 @@ body.web .chat-header { --wails-draggable: no-drag; }
     .modal-box, .small-box { width: 100vw; height: 100dvh; max-height: none; border-radius: 0; border: 0;
         padding-top: env(safe-area-inset-top); padding-bottom: env(safe-area-inset-bottom); }
     .modal-body { display: flex; flex-direction: column; overflow-y: auto; }
-    .agent-side { width: auto !important; max-height: 30vh; overflow-y: auto; }
+    .agent-side { width: auto !important; flex: none; max-height: 34vh; border-right: 0; border-bottom: 1px solid var(--line); }
+    .agent-side .agent-list { flex: 1 1 auto; min-height: 88px; overflow-y: auto; }
     .key-setup { margin: 24px 12px; }
     .key-setup form { flex-direction: column; }
     .key-setup button { padding: 12px; }

@@ -3,7 +3,7 @@
 > Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-setup.md) · [Server-mode design](docs/server-mode-plan.md).
 > The sections below describe Phase 0; Phases 1–3 added saved chats, an agent editor,
 > approvals, usage, search, memory, routines, knowledge files and a local webhook;
-> Phase 4 added `gotong-server` and Remote mode.
+> Phase 4 added `gotong-server` and Remote mode; Phase 5 the phone web app.
 
 A personal desktop app where AI agents live in a Slack-like chat.
 Go core + Wails v3 shell, models through OpenRouter, tools through MCP.
