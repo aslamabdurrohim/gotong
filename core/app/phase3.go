@@ -79,6 +79,9 @@ func (a *App) SetWebhook(enabled bool, port int) (WebhookStatus, error) {
 	if port < 0 || port > 65535 {
 		return a.Webhook(), errors.New("port must be between 1 and 65535")
 	}
+	if fresh, err := config.LoadSettings(a.Info.ConfigDir); err == nil {
+		a.settings = fresh // keep fields saved by others (e.g. the connection mode)
+	}
 	a.settings.WebhookEnabled, a.settings.WebhookPort = enabled, port
 	if err := config.SaveSettings(a.Info.ConfigDir, a.settings); err != nil {
 		return a.Webhook(), err

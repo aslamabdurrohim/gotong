@@ -166,7 +166,24 @@ func DBPath(dir string) string { return filepath.Join(dir, "gotong.db") }
 type Settings struct {
 	WebhookEnabled bool `json:"webhookEnabled"`
 	WebhookPort    int  `json:"webhookPort,omitempty"`
+
+	// Mode is "remote" when the desktop app uses a gotong-server instead of
+	// its own core; empty or "local" otherwise.
+	Mode      string `json:"mode,omitempty"`
+	RemoteURL string `json:"remoteUrl,omitempty"`
 }
+
+// Remote reports whether the app should use a gotong-server.
+func (s Settings) Remote() bool { return s.Mode == ModeRemote && s.RemoteURL != "" }
+
+// Connection modes.
+const (
+	ModeLocal  = "local"
+	ModeRemote = "remote"
+)
+
+// ServerTokenSecret is the name of this device's gotong-server token in the keychain.
+const ServerTokenSecret = "server-token"
 
 // LoadSettings reads settings.json; a missing file gives the defaults.
 func LoadSettings(dir string) (Settings, error) {
