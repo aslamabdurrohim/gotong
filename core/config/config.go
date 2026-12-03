@@ -175,6 +175,11 @@ type Settings struct {
 	// WebReadModel is the model read_page uses to read long pages
 	// (default DefaultWebReadModel).
 	WebReadModel string `json:"webReadModel,omitempty"`
+
+	// MaxHops and ChainCostCapUSD limit agents passing work to each other
+	// after one message (0 = the defaults: 3 hand-offs, $0.25).
+	MaxHops         int     `json:"maxHops,omitempty"`
+	ChainCostCapUSD float64 `json:"chainCostCapUsd,omitempty"`
 }
 
 // DefaultWebReadModel reads long web pages for agents: cheap and fast.
