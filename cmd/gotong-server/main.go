@@ -140,10 +140,13 @@ func fatal(err error) {
 func serve(dir string, tokens *api.Tokens, args []string) {
 	fs := flag.NewFlagSet("serve", flag.ExitOnError)
 	addr := fs.String("addr", DefaultAddr, "address to listen on (use your Tailscale IP to reach it from other devices)")
-	adminAddr := fs.String("admin-addr", DefaultAdminAddr, "setup page address (this computer only)")
+	adminAddr := fs.String("admin-addr", "", "setup page address, this computer only (default: 127.0.0.1 and the -addr port + 1)")
 	backupDir := fs.String("backup-dir", "", "folder for the daily database backup (default: <data folder>/backups)")
 	keep := fs.Int("backup-keep", 14, "daily backups to keep; 0 turns daily backups off")
 	fs.Parse(args)
+	if *adminAddr == "" {
+		*adminAddr = defaultAdminAddr(*addr)
+	}
 
 	devices, err := tokens.List()
 	if err != nil {
