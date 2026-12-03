@@ -112,6 +112,25 @@ installer takes from the machine (check with `gotong-server info`).
 | Webhook from a script | `curl -X POST http://127.0.0.1:8787/v1/message -H "Authorization: Bearer <device token>" -d '{"channel":"main","agent":"assistant","text":"hi"}'` |
 | Health check | `curl http://127.0.0.1:8787/healthz` |
 
+## Agents that write and build code
+
+To let agents work on a project folder (like a small software team), add two
+MCP servers in Tools, both limited to that folder:
+
+| Name | Command | Arguments |
+|---|---|---|
+| files | `npx` | `-y`, `@modelcontextprotocol/server-filesystem@2.4.1`, `<folder>` |
+| gotools | `~/.gotong/lib/gotong-server` (full path) | `gotools`, `<folder>` |
+
+`gotools` gives agents `go_build`, `go_test`, `go_vet`, `go_mod_tidy` and
+`gofmt`: fixed commands only (no shell), in that folder, 3 minutes at most.
+Set file writes to *Ask* for the agents that should not change code.
+
+**On a Mac, don't put the folder in Desktop, Documents or Downloads.** macOS
+asks before a background program may open those folders, and that question
+waits on the Mac's screen, so the agent's tool call just hangs until it times
+out. Use a folder such as `~/gotong-lab/<project>`.
+
 ## Troubleshooting
 
 - **"Server not reachable" on a device:** is Tailscale on for both? Does
@@ -120,6 +139,12 @@ installer takes from the machine (check with `gotong-server info`).
   save the key.
 - **"That pairing code is wrong or has expired":** make a new one. After 10
   wrong tries all open codes are dropped.
+- **An MCP server says `executable file not found in $PATH`:** the server
+  looks for programs in the PATH it was installed with. Run `bash install.sh`
+  again from a terminal where the program (for example `npx`) works, or use
+  the program's full path.
+- **An agent's file tool hangs, then "Tool timed out":** on a Mac, the folder
+  is probably in Desktop, Documents or Downloads (see above).
 - **"Something else is already using port 8787":** another Gotong server (for
   example an old test one) is running. Stop it, or install with `--port`.
 
