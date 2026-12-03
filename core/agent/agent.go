@@ -286,7 +286,38 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 
 	out.HitLimit = true
 	out.Final = fmt.Sprintf("(Stopped after %d steps without a final answer. Try a simpler request or raise the step limit.)", maxSteps)
+	// One more call without tools, so the agent says where it got to
+	// instead of leaving the work half done without a word.
+	if len(toolDefs) > 0 {
+		if summary := r.wrapUp(ctx, a, msgs, toolDefs, h, &out); summary != "" {
+			out.Final = summary + fmt.Sprintf("\n\n(Stopped at the step limit of %d.)", maxSteps)
+		}
+	}
 	return out, nil
+}
+
+// wrapUpPrompt is sent after the last allowed step.
+const wrapUpPrompt = "You have used all your steps for this message and cannot call tools now. " +
+	"In a few lines, say what you finished, what is not done yet, and what should happen next " +
+	"(mention the teammate who should continue, if any)."
+
+func (r *Runner) wrapUp(ctx context.Context, a Agent, msgs []llm.Message, toolDefs []llm.Tool, h Hooks, out *Outcome) string {
+	req := llm.Request{
+		Model:       a.Model,
+		Models:      a.models(),
+		Messages:    append(append([]llm.Message(nil), msgs...), llm.Message{Role: llm.RoleUser, Content: wrapUpPrompt}),
+		Tools:       toolDefs, // some providers want the tools whenever tool messages are present
+		ToolChoice:  "none",
+		Temperature: a.Temperature,
+	}
+	res, err := r.LLM.StreamChat(ctx, req, h.OnDelta)
+	if res != nil {
+		out.Usage = out.Usage.Add(res.Usage)
+	}
+	if err != nil || res == nil {
+		return ""
+	}
+	return strings.TrimSpace(res.Content)
 }
 
 // runTool never returns a Go error: every problem becomes a tool result the

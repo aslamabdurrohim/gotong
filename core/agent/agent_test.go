@@ -78,13 +78,26 @@ func TestRun_ToolLoop(t *testing.T) {
 
 func TestRun_StepLimit(t *testing.T) {
 	loop := &llm.Result{ToolCalls: []llm.ToolCall{call("c", "echo", `{}`)}}
-	r := &Runner{LLM: &scripted{results: []*llm.Result{loop, loop}}, Tools: echoHost()}
+	wrap := &llm.Result{Content: "Echoed twice. Not done: the summary. @reviewer next."}
+	fake := &scripted{results: []*llm.Result{loop, loop, wrap}}
+	r := &Runner{LLM: fake, Tools: echoHost()}
 	out, err := r.Run(context.Background(), Agent{Model: "m", UseTools: true, MaxSteps: 2}, nil, Hooks{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !out.HitLimit || out.Steps != 2 {
 		t.Errorf("hitLimit=%v steps=%d", out.HitLimit, out.Steps)
+	}
+	// After the limit: one more call that may not use tools, and its text
+	// becomes the answer.
+	if len(fake.reqs) != 3 || fake.reqs[2].ToolChoice != "none" {
+		t.Fatalf("wrap-up request missing: %d requests", len(fake.reqs))
+	}
+	if last := fake.reqs[2].Messages[len(fake.reqs[2].Messages)-1]; last.Role != llm.RoleUser || !strings.Contains(last.Content, "cannot call tools") {
+		t.Errorf("wrap-up prompt = %+v", last)
+	}
+	if !strings.HasPrefix(out.Final, "Echoed twice.") || !strings.Contains(out.Final, "step limit of 2") {
+		t.Errorf("final = %q", out.Final)
 	}
 }
 

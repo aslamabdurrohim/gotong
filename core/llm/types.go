@@ -55,12 +55,15 @@ type Request struct {
 	Model string `json:"model"`
 	// Models lists fallbacks: OpenRouter tries them in order when the
 	// first one is down, rate-limited or refuses the request.
-	Models      []string  `json:"models,omitempty"`
-	Messages    []Message `json:"messages"`
-	Tools       []Tool    `json:"tools,omitempty"`
-	Temperature *float64  `json:"temperature,omitempty"`
-	MaxTokens   int       `json:"max_tokens,omitempty"`
-	Stream      bool      `json:"stream"`
+	Models   []string  `json:"models,omitempty"`
+	Messages []Message `json:"messages"`
+	Tools    []Tool    `json:"tools,omitempty"`
+	// ToolChoice "none" asks the model to answer in text without calling
+	// a tool (empty = the model decides).
+	ToolChoice  string   `json:"tool_choice,omitempty"`
+	Temperature *float64 `json:"temperature,omitempty"`
+	MaxTokens   int      `json:"max_tokens,omitempty"`
+	Stream      bool     `json:"stream"`
 }
 
 // Usage is token and cost accounting. OpenRouter adds Cost (in USD credits).
