@@ -179,6 +179,17 @@ func New(runner *agent.Runner, st store.Store, seed []agent.Agent, defaultHandle
 		s.agents[h] = a
 		s.order = append(s.order, h)
 	}
+	// Agents saved before bot icons had colors get one now, in order, and
+	// keep it.
+	for _, h := range s.order {
+		a := s.agents[h]
+		if agent.ValidColor(a.Color) {
+			continue
+		}
+		a.Color = agent.PickColor(s.usedColorsLocked(h))
+		s.agents[h] = a
+		_ = st.SaveAgent(context.Background(), a)
+	}
 	s.defAgent = normalizeHandle(defaultHandle)
 	if _, ok := s.agents[s.defAgent]; !ok {
 		s.defAgent = s.order[0]

@@ -40,6 +40,9 @@ func (s *Service) SaveAgent(a agent.Agent, isNew bool) (agent.Agent, error) {
 	if a.ID == "" {
 		a.ID = a.Handle
 	}
+	if a.Color != "" && !agent.ValidColor(a.Color) {
+		return a, fmt.Errorf("color must be one of: %s", strings.Join(agent.Colors, ", "))
+	}
 	for tool, p := range a.ToolPolicy {
 		if p != agent.PolicyAuto && p != agent.PolicyAsk && p != agent.PolicyDeny {
 			return a, fmt.Errorf("tool %s: policy must be auto, ask or deny", tool)
@@ -47,7 +50,14 @@ func (s *Service) SaveAgent(a agent.Agent, isNew bool) (agent.Agent, error) {
 	}
 
 	s.mu.Lock()
-	_, exists := s.agents[a.Handle]
+	old, exists := s.agents[a.Handle]
+	if a.Color == "" {
+		if exists && old.Color != "" {
+			a.Color = old.Color
+		} else {
+			a.Color = agent.PickColor(s.usedColorsLocked(""))
+		}
+	}
 	s.mu.Unlock()
 	if isNew && exists {
 		return a, fmt.Errorf("@%s already exists", a.Handle)
@@ -151,4 +161,15 @@ func (s *Service) Agent(handle string) (agent.Agent, bool) {
 	defer s.mu.Unlock()
 	a, ok := s.agents[handle]
 	return a, ok
+}
+
+// usedColorsLocked lists the colors of all agents except skip. s.mu held.
+func (s *Service) usedColorsLocked(skip string) []string {
+	var used []string
+	for h, a := range s.agents {
+		if h != skip && a.Color != "" {
+			used = append(used, a.Color)
+		}
+	}
+	return used
 }

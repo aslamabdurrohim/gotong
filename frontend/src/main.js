@@ -222,6 +222,30 @@ function errText(err) {
 
 // ---------- sidebar ----------
 
+// Bot icons: one bot, in the agent's color. Agents that no longer exist
+// get a grey one.
+const COLORS = ["blue", "green", "amber", "pink", "teal", "orange", "purple", "red", "sky", "lime"];
+
+function agentColor(handle) {
+    const c = state.agents.find((a) => a.handle === handle)?.color;
+    return COLORS.includes(c) ? c : "none";
+}
+
+function botIcon(handle) {
+    return `<span class="bot c-${agentColor(handle)}" aria-hidden="true">${icon("agents")}</span>`;
+}
+
+// After an agent's color changes, repaint what is already on screen.
+function recolorMessages() {
+    for (const el of document.querySelectorAll(".msg.agent[data-author]")) {
+        const cls = `c-${agentColor(el.dataset.author)}`;
+        el.className = el.className.replace(/\bc-[a-z]+\b/g, "").trim() + " " + cls;
+        el.querySelector(".meta .bot")?.setAttribute("class", `bot ${cls}`);
+    }
+    const c = state.channels.find((x) => x.id === state.current);
+    if (c?.kind === "dm") $("chat-title").innerHTML = botIcon(c.dmAgent) + esc(channelLabel(c));
+}
+
 function channelLabel(c) {
     return c.kind === "dm" ? `@${c.dmAgent}` : `# ${c.name}`;
 }
@@ -229,7 +253,8 @@ function channelLabel(c) {
 function renderSidebar() {
     const item = (c) => {
         const cls = [c.id === state.current ? "active" : "", state.unread.has(c.id) ? "unread" : ""].join(" ");
-        return `<li class="${cls}" data-id="${esc(c.id)}">${esc(channelLabel(c))}</li>`;
+        const bot = c.kind === "dm" ? botIcon(c.dmAgent) : "";
+        return `<li class="${cls}" data-id="${esc(c.id)}">${bot}${esc(channelLabel(c))}</li>`;
     };
     $("channels").innerHTML = state.channels.filter((c) => c.kind === "channel").map(item).join("");
     const live = new Set(state.agents.map((a) => a.handle));
@@ -289,7 +314,7 @@ async function openChannel(id) {
     renderSidebar();
 
     const c = state.channels.find((x) => x.id === id);
-    $("chat-title").textContent = channelLabel(c);
+    $("chat-title").innerHTML = (c.kind === "dm" ? botIcon(c.dmAgent) : "") + esc(channelLabel(c));
     $("chat-hint").textContent = c.kind === "dm"
         ? "direct chat"
         : c.defaultAgent ? `@${c.defaultAgent} answers when nobody is mentioned` : "@mention an agent to get an answer";
@@ -394,6 +419,7 @@ on("chat:agents", async (ev) => {
     state.agents = ev.data || [];
     renderAgentSelect();
     renderSidebar();
+    recolorMessages();
     if (!$("agent-modal").classList.contains("hidden")) renderAgentList();
     // Deleting an agent can change channels' default agent: reload them.
     try {
@@ -560,12 +586,17 @@ function messageEl(m, topLevel) {
     const el = document.createElement("div");
     const status = m.status && m.status !== "done" ? m.status : "";
     el.className = `msg ${m.authorType} ${status}`;
+    if (m.authorType === "agent") {
+        el.dataset.author = m.author;
+        el.classList.add(`c-${agentColor(m.author)}`);
+    }
     if (m.id) el.dataset.id = m.id;
     const who = {
         user: esc("you"), system: esc("Gotong"),
         routine: `${icon("routine")}${esc(m.author)}`, webhook: `${icon("webhook")}${esc(m.author)}`,
     }[m.authorType] ?? esc(`@${m.author}`);
-    el.innerHTML = `<div class="meta"><b class="who">${who}</b></div><div class="body">${render(m.text || "")}</div>`;
+    const bot = m.authorType === "agent" ? botIcon(m.author) : "";
+    el.innerHTML = `<div class="meta">${bot}<b class="who">${who}</b></div><div class="body">${render(m.text || "")}</div>`;
     if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
     return el;
 }
@@ -670,7 +701,7 @@ function setupComposer(form, send) {
         const matches = state.agents.filter((a) => a.handle.startsWith(m[1].toLowerCase()));
         if (!matches.length) return hideMenu();
         menu.innerHTML = matches.map((a, i) =>
-            `<div data-handle="${esc(a.handle)}" class="${i === 0 ? "sel" : ""}"><b>@${esc(a.handle)}</b> ${esc(a.name || "")}</div>`).join("");
+            `<div data-handle="${esc(a.handle)}" class="${i === 0 ? "sel" : ""}">${botIcon(a.handle)}<b>@${esc(a.handle)}</b> ${esc(a.name || "")}</div>`).join("");
         menu.querySelectorAll("div").forEach((d) =>
             d.addEventListener("mousedown", (ev) => { ev.preventDefault(); complete(d.dataset.handle); }));
         menu.classList.remove("hidden");
@@ -707,7 +738,7 @@ async function openAgentEditor() {
 
 function renderAgentList() {
     $("agent-list").innerHTML = state.agents.map((a) =>
-        `<li data-h="${esc(a.handle)}" class="${a.handle === editing ? "active" : ""}">@${esc(a.handle)}</li>`).join("") +
+        `<li data-h="${esc(a.handle)}" class="${a.handle === editing ? "active" : ""}">${botIcon(a.handle)}@${esc(a.handle)}</li>`).join("") +
         `<li data-h="" class="new ${editing === "" ? "active" : ""}">+ New agent</li>`;
     for (const li of $("agent-list").querySelectorAll("li")) li.onclick = () => editAgent(li.dataset.h);
 }
@@ -720,6 +751,7 @@ async function editAgent(handle) {
     $("af-handle").value = a.handle;
     $("af-handle").disabled = handle !== "";
     $("af-name").value = a.name || "";
+    renderColors(a.color || "");
     $("af-model").value = a.model || "";
     $("af-prompt").value = a.systemPrompt || "";
     $("af-steps").value = a.maxSteps || "";
@@ -735,6 +767,14 @@ async function editAgent(handle) {
         ? `Skills: ${a.skills.map(esc).join(", ")}. Change them in Skills.`
         : a.handle ? "No skills yet. Give it some in Skills." : "";
     showModelInfo();
+}
+
+// Color swatches. A new agent starts with none picked: the server gives it
+// the least used color.
+function renderColors(current) {
+    $("af-colors").innerHTML = COLORS.map((c) =>
+        `<label class="swatch c-${c}" title="${c}"><input type="radio" name="af-color" value="${c}"${c === current ? " checked" : ""}/>` +
+        `<span class="bot">${icon("agents", c)}</span></label>`).join("");
 }
 
 // Tools with Auto / Ask / Deny. Built-in tools default to Auto, others to Ask.
@@ -782,6 +822,7 @@ $("agent-form").onsubmit = async (e) => {
         useTools: $("af-tools").checked,
         toolPolicy: policy,
         fallbacks: $("af-fallbacks").value.split(",").map((x) => x.trim()).filter(Boolean),
+        color: $("af-colors").querySelector("input:checked")?.value || old.color || "",
     };
     $("af-error").textContent = "";
     try {
