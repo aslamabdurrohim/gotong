@@ -60,6 +60,8 @@ Usage:
                                         Gotong data folder (quit the app first)
   gotong-server backup [-dir d] [-keep n]  copy the database now (also done daily while serving)
   gotong-server info                    show the data folder, time zone and devices
+  gotong-server gotools <folder>        MCP server (stdio) with go build/test/vet, go mod tidy
+                                        and gofmt for one project folder; add it in Tools
   gotong-server version
 
 Every command also takes -data <folder> (same as GOTONG_HOME).
@@ -103,6 +105,8 @@ func main() {
 		backupCmd(dir, args)
 	case "info":
 		info(dir, tokens)
+	case "gotools":
+		goToolsCmd(args)
 	case "version":
 		fmt.Println(Version)
 	case "help", "-h", "--help":
