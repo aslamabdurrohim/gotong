@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -313,5 +314,43 @@ func TestPhase2_UsageSearchNotesImport(t *testing.T) {
 	}
 	if _, err := svc.ImportAgents("not json"); err == nil {
 		t.Error("bad JSON should fail")
+	}
+}
+
+// "Always allow" on the first card counts for the rest of the same run
+// (seen when @dev wrote several files in one reply).
+func TestApproval_AlwaysAllowCountsInSameRun(t *testing.T) {
+	ran := 0
+	host := tools.NewFuncHost(tools.FuncTool{
+		Tool: tools.Tool{Name: "x__write"},
+		Fn:   func(context.Context, json.RawMessage) (string, error) { ran++; return "written", nil },
+	})
+	step := 0
+	l := &funcLLM{fn: func(req llm.Request) *llm.Result {
+		step++
+		if step <= 3 {
+			return &llm.Result{ToolCalls: []llm.ToolCall{{ID: fmt.Sprintf("c%d", step), Type: "function",
+				Function: llm.FunctionCall{Name: "x__write", Arguments: "{}"}}}}
+		}
+		return &llm.Result{Content: "done"}
+	}}
+	ev := newEvents()
+	svc, err := New(&agent.Runner{LLM: l, Tools: host}, store.NewMem(),
+		[]agent.Agent{{Handle: "dev", Model: "M", UseTools: true}}, "dev", ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev.on = func(name string, data any) {
+		if req, ok := data.(ApprovalRequest); ok {
+			go svc.ResolveApproval(req.ID, true, true) // "always allow"
+		}
+	}
+	svc.Send(MainChannelID, "", "write three files")
+	ev.waitIdle(t)
+	if n := ev.count(EvApproval); n != 1 {
+		t.Errorf("approval cards = %d, want 1", n)
+	}
+	if ran != 3 {
+		t.Errorf("tool ran %d times, want 3", ran)
 	}
 }

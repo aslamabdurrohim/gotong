@@ -101,7 +101,7 @@ type Service struct {
 	defAgent string
 	locks    map[string]*sync.Mutex // one active turn per channel/thread
 	runs     map[string]context.CancelFunc
-	pending  map[string]chan approvalAnswer // approval ID -> waiting run
+	pending  map[string]pendingApproval // approval ID -> waiting run
 	limits   Limits
 
 	now       func() time.Time // for tests; nil means time.Now
@@ -164,7 +164,7 @@ func New(runner *agent.Runner, st store.Store, seed []agent.Agent, defaultHandle
 		agents:  map[string]agent.Agent{},
 		locks:   map[string]*sync.Mutex{},
 		runs:    map[string]context.CancelFunc{},
-		pending: map[string]chan approvalAnswer{},
+		pending: map[string]pendingApproval{},
 		limits:  DefaultLimits,
 	}
 	for _, a := range agents {
