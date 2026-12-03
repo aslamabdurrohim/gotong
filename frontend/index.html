@@ -23,15 +23,6 @@
 
         <section>
             <h2>Channels <button id="new-channel-btn" class="icon-btn" title="New channel" data-icon="plus"></button></h2>
-            <form id="new-channel-form" class="new-channel hidden">
-                <input id="new-channel-name" placeholder="channel name" autocomplete="off"/>
-                <select id="new-channel-agent" title="Agent that answers without an @mention"></select>
-                <div class="row">
-                    <button type="submit">Create</button>
-                    <button type="button" id="new-channel-cancel" class="secondary">Cancel</button>
-                </div>
-                <div id="new-channel-error" class="key-error"></div>
-            </form>
             <ul id="channels" class="nav"></ul>
         </section>
 
@@ -162,6 +153,24 @@
                 </div>
             </form>
         </div>
+    </div>
+</div>
+
+<div id="channel-modal" class="modal hidden">
+    <div class="modal-box small-box">
+        <header class="modal-head"><b>New channel</b>
+            <button id="new-channel-close" class="icon-btn" title="Close" data-icon="close"></button></header>
+        <form id="new-channel-form" class="agent-form">
+            <label>Name <small>(lowercase; spaces become -)</small>
+                <input id="new-channel-name" required placeholder="e.g. marketing" autocomplete="off" autocapitalize="off"/></label>
+            <label>Default agent <small>(answers messages that don't @mention anyone)</small>
+                <select id="new-channel-agent"></select></label>
+            <div id="new-channel-error" class="key-error"></div>
+            <div class="row actions">
+                <button type="submit">Create channel</button>
+                <button type="button" id="new-channel-cancel" class="secondary-btn">Cancel</button>
+            </div>
+        </form>
     </div>
 </div>
 

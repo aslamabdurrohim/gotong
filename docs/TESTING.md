@@ -145,7 +145,7 @@ Use the **installed** app, not `wails3 dev`. Tick each item.
 - [ ] DM with `@assistant` gets a streamed answer; the Stop button works
 - [ ] Ask "what time is it in Jakarta?": the tool chip shows `builtin__current_time` and the answer has the right time
 - [ ] Reply in a thread: the answer stays in the thread panel and the "N replies" count updates
-- [ ] Create a new channel with no default agent: a message without @mention gets no answer
+- [ ] Create a new channel with no default agent (the + button opens the "New channel" dialog; on the phone it stays open while you type): a message without @mention gets no answer
 - [ ] Quit and reopen: channels, messages and threads are still there
 
 **Agents (Phase 1b)**

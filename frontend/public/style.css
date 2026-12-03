@@ -117,11 +117,6 @@ pre code { background: none; padding: 0; }
 .nav li.unread::after { content: " •"; color: var(--accent); }
 .hint { color: var(--muted); font-weight: 400; font-size: 12px; margin-left: 6px; }
 
-.new-channel { display: flex; flex-direction: column; gap: 6px; margin-bottom: 8px; }
-.new-channel input, .new-channel select { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px; font: inherit; }
-.new-channel .row { display: flex; gap: 6px; }
-.new-channel button { flex: 1; background: var(--accent); color: #111; border: 0; border-radius: 6px; padding: 5px; font-weight: 600; cursor: pointer; }
-.new-channel button.secondary { background: #26262c; color: var(--text); }
 
 .thread { display: flex; flex-direction: column; min-width: 0; min-height: 0; border-left: 1px solid var(--line); background: var(--bg); }
 .thread .chat-header { --wails-draggable: no-drag; }
@@ -350,3 +345,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 .swatch:hover .bot { background: color-mix(in srgb, var(--c) 28%, transparent); }
 .swatch input:checked + .bot { border-color: var(--c); background: color-mix(in srgb, var(--c) 28%, transparent); }
 .swatch input:focus-visible + .bot { outline: 2px solid var(--text); outline-offset: 2px; }
+
+/* New channel dialog: a short form, so the box only takes what it needs. */
+#channel-modal .agent-form { overflow: visible; }
+@media (max-width: 760px) { #channel-modal .agent-form { overflow-y: auto; } }
