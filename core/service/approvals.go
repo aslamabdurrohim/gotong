@@ -41,10 +41,25 @@ type approvalAnswer struct {
 	always bool
 }
 
+// pendingApproval is a tool call waiting for the user.
+type pendingApproval struct {
+	answer chan approvalAnswer
+	agent  string
+	tool   string
+}
+
 // approve decides whether a tool call may run, asking the user when the
 // agent's policy for that tool is "ask".
 func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch Channel, threadRootID string, call llm.ToolCall) (bool, error) {
-	switch a.PolicyFor(call.Function.Name) {
+	// Use the agent's current policy, not the copy the run started with:
+	// "Always allow" on an earlier card of this run must count.
+	policy := a.PolicyFor(call.Function.Name)
+	s.mu.Lock()
+	if cur, ok := s.agents[a.Handle]; ok {
+		policy = cur.PolicyFor(call.Function.Name)
+	}
+	s.mu.Unlock()
+	switch policy {
 	case agent.PolicyAuto:
 		return true, nil
 	case agent.PolicyDeny:
@@ -54,7 +69,7 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 	id := s.newID("appr")
 	answer := make(chan approvalAnswer, 1)
 	s.mu.Lock()
-	s.pending[id] = answer
+	s.pending[id] = pendingApproval{answer: answer, agent: a.Handle, tool: call.Function.Name}
 	timeout := s.limits.ApprovalTimeout
 	s.mu.Unlock()
 	defer func() {
@@ -79,6 +94,7 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 		if ans.always {
 			reason = "always"
 			s.rememberPolicy(a.Handle, call.Function.Name, ans.allow)
+			s.answerSameTool(id, a.Handle, call.Function.Name, ans.allow)
 		}
 		s.emit.Emit(EvApprovalDone, ApprovalDone{ID: id, RunID: runID, Allowed: ans.allow, Reason: reason})
 		return ans.allow, nil
@@ -95,16 +111,36 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 // answer is saved in the agent's tool policy for next time.
 func (s *Service) ResolveApproval(id string, allow, always bool) error {
 	s.mu.Lock()
-	ch, ok := s.pending[id]
+	p, ok := s.pending[id]
 	s.mu.Unlock()
 	if !ok {
 		return errors.New("this approval is no longer waiting")
 	}
 	select {
-	case ch <- approvalAnswer{allow: allow, always: always}:
+	case p.answer <- approvalAnswer{allow: allow, always: always}:
 		return nil
 	default:
 		return errors.New("this approval was already answered")
+	}
+}
+
+// answerSameTool answers the other cards that are still waiting for the
+// same agent and tool, after "Always allow" / "Always deny" on one of them
+// (models often ask for several file writes at once).
+func (s *Service) answerSameTool(skip, agentHandle, tool string, allow bool) {
+	s.mu.Lock()
+	var waiting []chan approvalAnswer
+	for id, p := range s.pending {
+		if id != skip && p.agent == agentHandle && p.tool == tool {
+			waiting = append(waiting, p.answer)
+		}
+	}
+	s.mu.Unlock()
+	for _, ch := range waiting {
+		select {
+		case ch <- approvalAnswer{allow: allow}:
+		default: // already answered
+		}
 	}
 }
 
