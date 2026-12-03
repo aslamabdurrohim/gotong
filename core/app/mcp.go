@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strings"
 	"time"
@@ -28,6 +30,7 @@ type MCPServer struct {
 	Running bool                 `json:"running"`
 	Error   string               `json:"error,omitempty"`
 	Tools   []string             `json:"tools"` // model-facing names, e.g. "proton__send_email"
+	Warning string               `json:"warning,omitempty"`
 }
 
 var mcpNameRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]|_[a-z0-9-]){0,31}$`)
@@ -48,9 +51,10 @@ func (a *App) MCPServers() ([]MCPServer, error) {
 		return nil, err
 	}
 	info := a.CurrentInfo()
+	home, _ := os.UserHomeDir()
 	out := []MCPServer{}
 	for name, sc := range cfg.MCPServers {
-		srv := MCPServer{Name: name, Config: sc, Tools: []string{}}
+		srv := MCPServer{Name: name, Config: sc, Tools: []string{}, Warning: protectedFolderWarning(runtime.GOOS, home, sc.Args)}
 		running, serr := a.pool.Status(name)
 		srv.Running = running
 		if serr != nil {
@@ -148,6 +152,24 @@ func (a *App) DeleteMCPServer(name string) error {
 	a.pool.Remove(name, a.host)
 	a.refreshTools()
 	return nil
+}
+
+// protectedFolderWarning warns when a server is given a folder that macOS
+// guards (Desktop, Documents, Downloads): a background program asks for
+// permission first, nobody sees the question, and the tool calls hang.
+func protectedFolderWarning(goos, home string, args []string) string {
+	if goos != "darwin" || home == "" {
+		return ""
+	}
+	for _, arg := range args {
+		for _, f := range []string{"Desktop", "Documents", "Downloads"} {
+			dir := filepath.Join(home, f)
+			if arg == dir || strings.HasPrefix(arg, dir+string(filepath.Separator)) {
+				return fmt.Sprintf("%s is inside %s. macOS asks before a background program opens that folder, and nobody sees the question, so tool calls there hang. Use a folder outside Desktop, Documents and Downloads, e.g. ~/gotong-lab.", arg, f)
+			}
+		}
+	}
+	return ""
 }
 
 func (a *App) mcpServer(name string) (MCPServer, error) {

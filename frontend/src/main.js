@@ -1504,6 +1504,7 @@ function showMCPStatus(s) {
         ? `<span class="dot on"></span>Connected · ${s.tools.length} tool${s.tools.length === 1 ? "" : "s"}`
         : s.config.disabled ? `<span class="dot idle"></span>Turned off`
             : `<span class="dot off"></span>Not connected${s.error ? `: ${esc(s.error)}` : ""}`;
+    if (s.warning) $("mf-status").innerHTML += `<div class="key-error">${icon("warning")} ${esc(s.warning)}</div>`;
     $("mf-tools").innerHTML = s.tools.map((t) => `<li title="${esc(t)}">${esc(toolName(t))}</li>`).join("");
 }
 

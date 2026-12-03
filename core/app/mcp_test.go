@@ -89,3 +89,23 @@ func TestMCPServerLifecycle(t *testing.T) {
 		t.Fatalf("built-in tools lost: %v", tl)
 	}
 }
+
+func TestProtectedFolderWarning(t *testing.T) {
+	home := "/Users/a"
+	cases := []struct {
+		goos string
+		args []string
+		warn bool
+	}{
+		{"darwin", []string{"-y", "pkg", "/Users/a/Downloads/lab"}, true},
+		{"darwin", []string{"gotools", "/Users/a/Documents"}, true},
+		{"darwin", []string{"/Users/a/gotong-lab/x"}, false},
+		{"darwin", []string{"/Users/a/DownloadsX/x"}, false},
+		{"linux", []string{"/Users/a/Downloads/lab"}, false},
+	}
+	for _, c := range cases {
+		if got := protectedFolderWarning(c.goos, home, c.args) != ""; got != c.warn {
+			t.Errorf("%s %v: warn=%v", c.goos, c.args, got)
+		}
+	}
+}
