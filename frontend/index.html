@@ -126,6 +126,10 @@
                 <label>Handle <small>(used in @mentions, can't change later)</small>
                     <input id="af-handle" required pattern="[a-z0-9][a-z0-9_-]{0,31}" autocomplete="off"/></label>
                 <label>Name <input id="af-name" autocomplete="off"/></label>
+                <fieldset class="swatches">
+                    <legend>Icon color</legend>
+                    <div id="af-colors"></div>
+                </fieldset>
                 <label>Model <small id="af-model-info"></small>
                     <input id="af-model" list="model-options" required autocomplete="off" placeholder="openai/gpt-4o-mini"/></label>
                 <datalist id="model-options"></datalist>

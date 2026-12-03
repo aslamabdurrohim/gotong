@@ -319,3 +319,34 @@ body.logged-out .composer, body.logged-out .nav-btn { display: none; }
 
 /* Example text in empty fields must not look like a real value. */
 input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
+
+/* ---- bot icons: one bot, in the agent's color ---- */
+.c-blue { --c: #7c9cff; } .c-green { --c: #4ade80; } .c-amber { --c: #fbbf24; }
+.c-pink { --c: #f472b6; } .c-teal { --c: #2dd4bf; } .c-orange { --c: #fb923c; }
+.c-purple { --c: #a78bfa; } .c-red { --c: #f87171; } .c-sky { --c: #38bdf8; }
+.c-lime { --c: #a3e635; } .c-none { --c: #8b8b94; }
+.bot {
+    display: inline-grid; place-items: center; flex: none;
+    width: 20px; height: 20px; border-radius: 6px; margin-right: 6px; vertical-align: middle;
+    color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent);
+}
+.bot .icon { width: 14px; height: 14px; vertical-align: 0; }
+.msg.agent .meta b { color: var(--c, var(--accent)); }
+.msg.agent .meta .bot { width: 24px; height: 24px; border-radius: 7px; margin-right: -2px; }
+.msg.agent .meta .bot .icon { width: 16px; height: 16px; }
+.nav li .bot { width: 18px; height: 18px; border-radius: 5px; }
+.nav li .bot .icon { width: 13px; height: 13px; }
+.agent-list li .bot .icon { width: 14px; height: 14px; margin: 0; color: var(--c); }
+.mention-menu .bot { margin-right: 8px; }
+#chat-title .bot { width: 22px; height: 22px; }
+
+.swatches { border: 0; padding: 0; margin: 0; }
+.swatches legend { font-size: 12px; color: var(--muted); padding: 0; margin-bottom: 6px; }
+.swatches #af-colors { display: flex; flex-wrap: wrap; gap: 6px; }
+.agent-form .swatch { display: block; position: relative; cursor: pointer; }
+.swatch input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+.swatch .bot { width: 30px; height: 30px; border-radius: 8px; margin: 0; border: 2px solid transparent; }
+.swatch .bot .icon { width: 18px; height: 18px; }
+.swatch:hover .bot { background: color-mix(in srgb, var(--c) 28%, transparent); }
+.swatch input:checked + .bot { border-color: var(--c); background: color-mix(in srgb, var(--c) 28%, transparent); }
+.swatch input:focus-visible + .bot { outline: 2px solid var(--text); outline-offset: 2px; }

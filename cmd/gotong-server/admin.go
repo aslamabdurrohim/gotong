@@ -17,6 +17,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strconv"
 	"strings"
 	"time"
 
@@ -38,6 +39,20 @@ import (
 
 // DefaultAdminAddr is the setup page's address.
 const DefaultAdminAddr = "127.0.0.1:8788"
+
+// defaultAdminAddr puts the setup page on 127.0.0.1 at the API port + 1, so
+// two servers on one computer (e.g. a test server) don't clash.
+func defaultAdminAddr(apiAddr string) string {
+	_, port, err := net.SplitHostPort(apiAddr)
+	if err != nil {
+		return DefaultAdminAddr
+	}
+	n, err := strconv.Atoi(port)
+	if err != nil || n <= 0 || n >= 65535 {
+		return DefaultAdminAddr
+	}
+	return net.JoinHostPort("127.0.0.1", strconv.Itoa(n+1))
+}
 
 const (
 	adminTokenFile = "admin-token"

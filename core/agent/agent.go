@@ -38,6 +38,39 @@ type Agent struct {
 
 	// Skills are the names of skills this agent may load (see use_skill).
 	Skills []string `json:"skills,omitempty"`
+
+	// Color of the agent's bot icon, one of Colors. New agents get the
+	// least used color.
+	Color string `json:"color,omitempty"`
+}
+
+// Colors are the bot icon colors, in the order new agents get them.
+var Colors = []string{"blue", "green", "amber", "pink", "teal", "orange", "purple", "red", "sky", "lime"}
+
+// ValidColor reports whether c is one of Colors.
+func ValidColor(c string) bool {
+	for _, x := range Colors {
+		if x == c {
+			return true
+		}
+	}
+	return false
+}
+
+// PickColor returns the color used least in used (ties go to the earlier
+// color in Colors).
+func PickColor(used []string) string {
+	count := map[string]int{}
+	for _, c := range used {
+		count[c]++
+	}
+	best := Colors[0]
+	for _, c := range Colors {
+		if count[c] < count[best] {
+			best = c
+		}
+	}
+	return best
 }
 
 // Tool policies: what happens when the agent wants to call a tool.

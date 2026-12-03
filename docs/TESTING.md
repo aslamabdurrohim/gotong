@@ -150,6 +150,7 @@ Use the **installed** app, not `wails3 dev`. Tick each item.
 
 **Agents (Phase 1b)**
 - [ ] Agent editor: create an agent, choose a model from the picker, save; it shows in the sidebar and a DM opens
+- [ ] Bot icons: each agent has a colored bot icon in the DM list, the agent list, the @mention menu, the DM title and its messages; a new agent gets an unused color; picking another color in the editor updates all of them at once
 - [ ] Set a tool to *Ask*: an approval card appears; Allow, Deny and "Always" all work
 - [ ] An agent that mentions another agent makes it answer next; a ping-pong stops with a Gotong notice
 
@@ -248,5 +249,6 @@ Manager saving, the file picker for knowledge files, and fonts and emoji in the 
 | 2026-12-02 | macOS (MacBook Air) | MCP + skills | OK | 23/23 (public MCP servers), server check 31/31 | Tools and Skills screens (forms via the web app) |
 | 2026-12-02 | macOS (MacBook Air) | Web tools | OK | 25/25 (fake Tavily, real example.com + Wikipedia), server check 36/36 | Settings → Web search in the web app (server hint, reading model saved) |
 | 2026-12-02 | macOS (MacBook Air) | Server app (7a) | OK | 25/25, server check 53/53, install test 12/12 + uninstall | setup page (key, pairing code, devices) and pairing from the web app |
+| 2026-12-03 | macOS (MacBook Air) | Bot icons | OK | 25/25, server check 53/53, new unit tests (colors, setup page port) | icons in DM list, title, messages, @mention menu, agent list; color picker updates everything live; phone layout |
 
 Add a row for each new platform or phase.
