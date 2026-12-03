@@ -8,6 +8,7 @@ package mcphost
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -98,6 +99,9 @@ func Connect(ctx context.Context, name string, cfg ServerConfig) (*Server, error
 
 	session, err := client.Connect(ctx, transport, nil)
 	if err != nil {
+		if errors.Is(err, exec.ErrNotFound) {
+			return nil, fmt.Errorf("connect mcp server %q: %w (Gotong looks for programs in: %s; use the full path, or reinstall the server from a terminal where the program works)", name, err, os.Getenv("PATH"))
+		}
 		return nil, fmt.Errorf("connect mcp server %q: %w", name, err)
 	}
 	return &Server{Name: name, cfg: cfg, session: session}, nil
