@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/tools"
@@ -247,7 +248,7 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 		res, err := r.LLM.StreamChat(ctx, llm.Request{
 			Model:       a.Model,
 			Models:      a.models(),
-			Messages:    msgs,
+			Messages:    compactOld(msgs, len(history), keepToolResults, oldToolLimit),
 			Tools:       toolDefs,
 			Temperature: a.Temperature,
 		}, h.OnDelta)
@@ -289,11 +290,71 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 	// One more call without tools, so the agent says where it got to
 	// instead of leaving the work half done without a word.
 	if len(toolDefs) > 0 {
-		if summary := r.wrapUp(ctx, a, msgs, toolDefs, h, &out); summary != "" {
+		if summary := r.wrapUp(ctx, a, history, msgs, toolDefs, h, &out); summary != "" {
 			out.Final = summary + fmt.Sprintf("\n\n(Stopped at the step limit of %d.)", maxSteps)
 		}
 	}
 	return out, nil
+}
+
+// Within one run, only the newest keepToolResults tool results are sent in
+// full; older ones (and the arguments of older tool calls, e.g. whole files
+// an agent wrote) are cut to oldToolLimit characters. Every step resends
+// the whole conversation, so without this an agent that reads and writes
+// many files pays for them again on every step.
+const (
+	keepToolResults = 6
+	oldToolLimit    = 2000
+)
+
+// compactOld returns the messages for the next request. Only the part this
+// run added (from start on) is changed, and msgs itself is left as it is.
+func compactOld(msgs []llm.Message, start, keep, limit int) []llm.Message {
+	cut, n := -1, 0
+	for i := len(msgs) - 1; i >= start && i >= 0; i-- {
+		if msgs[i].Role == llm.RoleTool {
+			n++
+			if n == keep {
+				cut = i
+				break
+			}
+		}
+	}
+	if cut < 0 {
+		return msgs
+	}
+	out := make([]llm.Message, len(msgs))
+	copy(out, msgs)
+	for i := start; i < cut; i++ {
+		m := out[i]
+		switch {
+		case m.Role == llm.RoleTool && len(m.Content) > limit:
+			m.Content = cutText(m.Content, limit) + fmt.Sprintf(
+				"\n…(%d more characters left out to save space; call the tool again if you need them)", len(m.Content)-limit)
+		case m.Role == llm.RoleAssistant && len(m.ToolCalls) > 0:
+			calls := make([]llm.ToolCall, len(m.ToolCalls))
+			copy(calls, m.ToolCalls)
+			for j := range calls {
+				if len(calls[j].Function.Arguments) > limit {
+					calls[j].Function.Arguments = fmt.Sprintf(`{"note":"%d characters of arguments left out to save space"}`, len(calls[j].Function.Arguments))
+				}
+			}
+			m.ToolCalls = calls
+		}
+		out[i] = m
+	}
+	return out
+}
+
+// cutText shortens s to at most n bytes without splitting a character.
+func cutText(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
 
 // wrapUpPrompt is sent after the last allowed step.
@@ -301,11 +362,11 @@ const wrapUpPrompt = "You have used all your steps for this message and cannot c
 	"In a few lines, say what you finished, what is not done yet, and what should happen next " +
 	"(mention the teammate who should continue, if any)."
 
-func (r *Runner) wrapUp(ctx context.Context, a Agent, msgs []llm.Message, toolDefs []llm.Tool, h Hooks, out *Outcome) string {
+func (r *Runner) wrapUp(ctx context.Context, a Agent, history, msgs []llm.Message, toolDefs []llm.Tool, h Hooks, out *Outcome) string {
 	req := llm.Request{
 		Model:       a.Model,
 		Models:      a.models(),
-		Messages:    append(append([]llm.Message(nil), msgs...), llm.Message{Role: llm.RoleUser, Content: wrapUpPrompt}),
+		Messages:    append(compactOld(msgs, len(history), keepToolResults, oldToolLimit), llm.Message{Role: llm.RoleUser, Content: wrapUpPrompt}),
 		Tools:       toolDefs, // some providers want the tools whenever tool messages are present
 		ToolChoice:  "none",
 		Temperature: a.Temperature,

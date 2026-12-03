@@ -3,8 +3,10 @@ package agent
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/tools"
@@ -226,5 +228,45 @@ func TestRun_ToolUsageAndCounts(t *testing.T) {
 	}
 	if len(uses) != 1 || uses[0] != 1 {
 		t.Errorf("second turn uses = %v", uses)
+	}
+}
+
+func TestCompactOld(t *testing.T) {
+	big := strings.Repeat("é", 3000)                             // 6000 bytes, 2-byte characters
+	history := []llm.Message{{Role: llm.RoleTool, Content: big}} // from earlier: never touched
+	msgs := append([]llm.Message(nil), history...)
+	for i := 0; i < 8; i++ {
+		msgs = append(msgs,
+			llm.Message{Role: llm.RoleAssistant, ToolCalls: []llm.ToolCall{call(fmt.Sprint(i), "write", `{"content":"`+big+`"}`)}},
+			llm.Message{Role: llm.RoleTool, ToolCallID: fmt.Sprint(i), Content: big})
+	}
+	out := compactOld(msgs, len(history), 6, 2000)
+
+	if out[0].Content != big {
+		t.Error("history was changed")
+	}
+	// Run messages: pairs 0 and 1 are old, pairs 2–7 keep their results.
+	for i := 0; i < 8; i++ {
+		as, tool := out[1+2*i], out[2+2*i]
+		old := i < 2
+		if got := len(tool.Content) < len(big); got != old {
+			t.Errorf("pair %d: result cut=%v, want %v", i, got, old)
+		}
+		if old {
+			if !utf8.ValidString(tool.Content) || !strings.Contains(tool.Content, "left out to save space") {
+				t.Errorf("pair %d: cut result = %q", i, tool.Content[len(tool.Content)-80:])
+			}
+			if !json.Valid([]byte(as.ToolCalls[0].Function.Arguments)) || len(as.ToolCalls[0].Function.Arguments) > 100 {
+				t.Errorf("pair %d: arguments = %q", i, as.ToolCalls[0].Function.Arguments)
+			}
+		}
+	}
+	// msgs itself is not changed.
+	if msgs[2].Content != big || len(msgs[1].ToolCalls[0].Function.Arguments) < 6000 {
+		t.Error("input slice was modified")
+	}
+	// Fewer results than keep: nothing to cut.
+	if short := compactOld(msgs[:5], 1, 6, 2000); short[2].Content != big {
+		t.Error("cut although under the keep count")
 	}
 }
