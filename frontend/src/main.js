@@ -276,22 +276,27 @@ function renderTools(st) {
 }
 
 function renderAgentSelect() {
-    $("new-channel-agent").innerHTML = `<option value="">No default agent</option>` +
-        state.agents.map((a) => `<option value="${esc(a.handle)}">Default: @${esc(a.handle)}</option>`).join("");
+    $("new-channel-agent").innerHTML = `<option value="">None (only @mentioned agents answer)</option>` +
+        state.agents.map((a) => `<option value="${esc(a.handle)}">@${esc(a.handle)}</option>`).join("");
 }
 
+const closeChannelDialog = () => $("channel-modal").classList.add("hidden");
 $("new-channel-btn").onclick = () => {
-    $("new-channel-form").classList.toggle("hidden");
+    $("new-channel-name").value = "";
+    $("new-channel-agent").value = "";
+    $("new-channel-error").textContent = "";
+    $("channel-modal").classList.remove("hidden");
     $("new-channel-name").focus();
 };
-$("new-channel-cancel").onclick = () => $("new-channel-form").classList.add("hidden");
+$("new-channel-cancel").onclick = closeChannelDialog;
+$("new-channel-close").onclick = closeChannelDialog;
+$("channel-modal").addEventListener("keydown", (e) => { if (e.key === "Escape") closeChannelDialog(); });
 $("new-channel-form").onsubmit = async (e) => {
     e.preventDefault();
     $("new-channel-error").textContent = "";
     try {
         const c = await go.createChannel($("new-channel-name").value, $("new-channel-agent").value);
-        $("new-channel-name").value = "";
-        $("new-channel-form").classList.add("hidden");
+        closeChannelDialog();
         addChannel(c);
         openChannel(c.id);
     } catch (err) {

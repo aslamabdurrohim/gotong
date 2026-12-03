@@ -145,7 +145,7 @@ Use the **installed** app, not `wails3 dev`. Tick each item.
 - [ ] DM with `@assistant` gets a streamed answer; the Stop button works
 - [ ] Ask "what time is it in Jakarta?": the tool chip shows `builtin__current_time` and the answer has the right time
 - [ ] Reply in a thread: the answer stays in the thread panel and the "N replies" count updates
-- [ ] Create a new channel with no default agent: a message without @mention gets no answer
+- [ ] Create a new channel with no default agent (the + button opens the "New channel" dialog; on the phone it stays open while you type): a message without @mention gets no answer
 - [ ] Quit and reopen: channels, messages and threads are still there
 
 **Agents (Phase 1b)**
@@ -250,5 +250,6 @@ Manager saving, the file picker for knowledge files, and fonts and emoji in the 
 | 2026-12-02 | macOS (MacBook Air) | Web tools | OK | 25/25 (fake Tavily, real example.com + Wikipedia), server check 36/36 | Settings → Web search in the web app (server hint, reading model saved) |
 | 2026-12-02 | macOS (MacBook Air) | Server app (7a) | OK | 25/25, server check 53/53, install test 12/12 + uninstall | setup page (key, pairing code, devices) and pairing from the web app |
 | 2026-12-03 | macOS (MacBook Air) | Bot icons | OK | 25/25, server check 53/53, new unit tests (colors, setup page port) | icons in DM list, title, messages, @mention menu, agent list; color picker updates everything live; phone layout |
+| 2026-12-03 | macOS (MacBook Air) | New channel dialog | OK | smoke all passed, server check all passed | phone size: menu → + opens the dialog, typing works, channel created and opened; desktop: dialog, Escape closes, fields reset |
 
 Add a row for each new platform or phase.
