@@ -603,9 +603,19 @@ function messageEl(m, topLevel) {
         routine: `${icon("routine")}${esc(m.author)}`, webhook: `${icon("webhook")}${esc(m.author)}`,
     }[m.authorType] ?? esc(`@${m.author}`);
     const bot = m.authorType === "agent" ? botIcon(m.author) : "";
-    el.innerHTML = `<div class="meta">${bot}<b class="who">${who}</b></div><div class="body">${render(m.text || "")}</div>`;
+    el.innerHTML = `<div class="meta">${bot}<b class="who">${who}</b></div>` +
+        (m.tools || []).map(toolLogCard).join("") +
+        `<div class="body">${render(m.text || "")}</div>`;
     if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
     return el;
+}
+
+// A tool call saved with an agent's reply (shown after a reload; inputs and
+// results are shortened by the server).
+function toolLogCard(t) {
+    return `<details class="tool ${t.failed ? "err" : "ok"}"><summary title="${esc(t.tool)}">${icon("tool")}` +
+        `<span>${esc(toolName(t.tool))}</span><span class="tool-state">${t.failed ? "Failed" : "Done"}</span></summary>` +
+        `<pre>Input: ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}</details>`;
 }
 
 function addThreadLinks(el, m) {

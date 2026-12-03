@@ -119,6 +119,9 @@ var migrations = []string{
 		data       TEXT NOT NULL,
 		created_at INTEGER NOT NULL
 	);`,
+
+	// 7: the tool calls behind an agent reply (JSON list, '' when none)
+	`ALTER TABLE messages ADD COLUMN tools TEXT NOT NULL DEFAULT '';`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -234,21 +237,33 @@ func (s *DB) SetDefaultAgent(ctx context.Context, id, handle string) error {
 	return nil
 }
 
-const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at`
+const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools`
 
 func scanMessage(row interface{ Scan(...any) error }, extra ...any) (store.Message, error) {
 	var m store.Message
 	var created int64
-	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created}, extra...)
+	var tools string
+	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools}, extra...)
 	err := row.Scan(dest...)
 	m.CreatedAt = fromMS(created)
+	if err == nil && tools != "" {
+		_ = json.Unmarshal([]byte(tools), &m.Tools) // a bad list only hides the tool log
+	}
 	return m, err
 }
 
 func (s *DB) AddMessage(ctx context.Context, m store.Message) error {
+	tools := ""
+	if len(m.Tools) > 0 {
+		b, err := json.Marshal(m.Tools)
+		if err != nil {
+			return err
+		}
+		tools = string(b)
+	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt))
+		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt), tools)
 	return err
 }
 

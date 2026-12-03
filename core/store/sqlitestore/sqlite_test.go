@@ -339,3 +339,38 @@ func TestSkills(t *testing.T) {
 		t.Fatalf("second delete: %v", err)
 	}
 }
+
+// An agent reply keeps its tool calls; other messages have none.
+func TestMessageToolLog(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	steps := []store.ToolStep{
+		{Tool: "gotools__go_test", Args: "{}", Result: "ok  demo 0.1s"},
+		{Tool: "files__write_file", Args: `{"path":"a.go"}`, Result: "denied", Failed: true},
+	}
+	db.AddMessage(ctx, store.Message{ID: "u", ChannelID: "c", AuthorType: "user", Author: "you", Text: "go", Status: "done", CreatedAt: time.Now()})
+	if err := db.AddMessage(ctx, store.Message{ID: "a", ChannelID: "c", AuthorType: "agent", Author: "dev", Text: "done", Status: "done",
+		CreatedAt: time.Now().Add(time.Second), Tools: steps}); err != nil {
+		t.Fatal(err)
+	}
+	msgs, err := db.ListMessages(ctx, "c", 10)
+	if err != nil || len(msgs) != 2 {
+		t.Fatalf("list: %v %d", err, len(msgs))
+	}
+	if msgs[0].Tools != nil {
+		t.Errorf("user message tools = %+v", msgs[0].Tools)
+	}
+	if len(msgs[1].Tools) != 2 || msgs[1].Tools[1] != steps[1] {
+		t.Errorf("agent tools = %+v", msgs[1].Tools)
+	}
+	if m, _ := db.GetMessage(ctx, "a"); len(m.Tools) != 2 {
+		t.Errorf("get: %+v", m.Tools)
+	}
+}

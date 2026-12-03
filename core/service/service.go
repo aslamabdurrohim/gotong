@@ -479,6 +479,7 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	docs, _ := s.st.ListDocuments(context.Background(), a.Handle)
 	a.SystemPrompt += knowledgeHint(docs) + skillHint(a, s.skillsOf(a))
 	started := time.Now()
+	var steps []store.ToolStep // kept with the reply (hooks run on this goroutine's run, one call at a time)
 	out, err := s.runner.Run(ctx, a, BuildContext(a, others, ch.Kind == store.KindDM, notes, history), agent.Hooks{
 		OnDelta: func(d llm.Delta) { batch.add(d.Content, d.Reasoning) },
 		OnToolCall: func(c llm.ToolCall) {
@@ -486,6 +487,8 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 			s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: c.ID, Tool: c.Function.Name, Args: c.Function.Arguments, Phase: "start"})
 		},
 		OnToolResult: func(c llm.ToolCall, r tools.Result) {
+			steps = append(steps, store.ToolStep{Tool: c.Function.Name, Args: truncate(c.Function.Arguments, 200),
+				Result: truncate(r.Text, 300), Failed: r.IsError})
 			s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: c.ID, Tool: c.Function.Name, Args: c.Function.Arguments,
 				Phase: "end", Result: truncate(r.Text, 4000), IsError: r.IsError})
 		},
@@ -521,6 +524,7 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 		reply := Message{
 			ID: s.newID("msg"), ChannelID: ch.ID, ThreadRootID: threadRootID,
 			AuthorType: "agent", Author: a.Handle, Text: text, Status: end.Status, CreatedAt: time.Now(),
+			Tools: steps,
 		}
 		if err := s.st.AddMessage(context.Background(), reply); err != nil {
 			end.Error = strings.TrimSpace(end.Error + " (reply not saved: " + err.Error() + ")")

@@ -40,6 +40,17 @@ type Message struct {
 	Status       string    `json:"status"` // "done", "failed", "cancelled"
 	CreatedAt    time.Time `json:"createdAt"`
 	ReplyCount   int       `json:"replyCount,omitempty"` // filled for top-level messages in listings
+	// Tools is what an agent did while writing this reply, so the work can
+	// still be seen after a reload (short: inputs and results are cut).
+	Tools []ToolStep `json:"tools,omitempty"`
+}
+
+// ToolStep is one tool call of an agent run.
+type ToolStep struct {
+	Tool   string `json:"tool"`
+	Args   string `json:"args,omitempty"`
+	Result string `json:"result,omitempty"`
+	Failed bool   `json:"failed,omitempty"`
 }
 
 // Run is one finished agent run.
