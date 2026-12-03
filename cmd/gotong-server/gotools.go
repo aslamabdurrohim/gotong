@@ -1,0 +1,152 @@
+package main
+
+// gotong-server gotools <folder>: a small MCP server (stdio) that lets
+// agents build and test a Go project in one folder. It runs only fixed go
+// commands (no shell, no free-form commands), in that folder, with a time
+// limit, and returns the output. Add it in Gotong's Tools dialog as a
+// program: command = the gotong-server path, arguments = gotools <folder>.
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+const (
+	goToolTimeout = 3 * time.Minute
+	goToolOutput  = 8000 // characters of output kept (the end)
+)
+
+// testFilter is what go_test accepts as -run: a test name pattern.
+var testFilter = regexp.MustCompile(`^[A-Za-z0-9_|^$.*+?()\[\]/-]{1,200}$`)
+
+type goTools struct {
+	dir string
+	now func() time.Time
+}
+
+type noArgs struct{}
+
+type testArgs struct {
+	Run string `json:"run,omitempty" jsonschema:"only run tests matching this pattern (go test -run), e.g. TestAdd"`
+}
+
+type fmtArgs struct {
+	Fix bool `json:"fix,omitempty" jsonschema:"true rewrites the files (gofmt -w); false only lists unformatted files"`
+}
+
+func goToolsCmd(args []string) {
+	if len(args) != 1 {
+		fatal(errors.New("usage: gotong-server gotools <project folder>"))
+	}
+	dir, err := checkProjectDir(args[0])
+	if err != nil {
+		fatal(err)
+	}
+	g := &goTools{dir: dir, now: time.Now}
+	s := mcp.NewServer(&mcp.Implementation{Name: "gotools", Version: Version}, nil)
+	in := " in " + dir
+	mcp.AddTool(s, &mcp.Tool{Name: "go_build", Description: "Compile the Go project" + in + " (go build ./...). Returns the compiler output."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
+			return g.result(ctx, "go", "build", "./...")
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "go_test", Description: "Run the Go tests" + in + " (go test -count=1 ./...). Returns the test output."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a testArgs) (*mcp.CallToolResult, any, error) {
+			cmd := []string{"go", "test", "-count=1"}
+			if a.Run != "" {
+				if !testFilter.MatchString(a.Run) {
+					return textResult("run: use a test name or pattern like TestAdd or TestStore.*", true), nil, nil
+				}
+				cmd = append(cmd, "-run", a.Run)
+			}
+			return g.result(ctx, append(cmd, "./...")...)
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "go_vet", Description: "Check the Go code" + in + " for common mistakes (go vet ./...)."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
+			return g.result(ctx, "go", "vet", "./...")
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "go_mod_tidy", Description: "Download and tidy the module's dependencies" + in + " (go mod tidy). Run it after changing imports."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
+			return g.result(ctx, "go", "mod", "tidy")
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "gofmt", Description: "List Go files" + in + " that are not gofmt-formatted, or format them with fix=true."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a fmtArgs) (*mcp.CallToolResult, any, error) {
+			if a.Fix {
+				return g.result(ctx, "gofmt", "-l", "-w", ".")
+			}
+			return g.result(ctx, "gofmt", "-l", ".")
+		})
+	if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
+		fmt.Fprintln(os.Stderr, "gotools:", err)
+		os.Exit(1)
+	}
+}
+
+// checkProjectDir wants an existing absolute folder.
+func checkProjectDir(p string) (string, error) {
+	if !filepath.IsAbs(p) {
+		return "", fmt.Errorf("gotools: %q is not an absolute path", p)
+	}
+	st, err := os.Stat(p)
+	if err != nil {
+		return "", fmt.Errorf("gotools: %w", err)
+	}
+	if !st.IsDir() {
+		return "", fmt.Errorf("gotools: %s is not a folder", p)
+	}
+	return filepath.Clean(p), nil
+}
+
+func (g *goTools) result(ctx context.Context, argv ...string) (*mcp.CallToolResult, any, error) {
+	text, failed := g.run(ctx, argv...)
+	return textResult(text, failed), nil, nil
+}
+
+// run runs one fixed command in the project folder and reports its output
+// and exit status. failed is true when the command did not succeed.
+func (g *goTools) run(ctx context.Context, argv ...string) (text string, failed bool) {
+	ctx, cancel := context.WithTimeout(ctx, goToolTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
+	cmd.Dir = g.dir
+	var out bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &out, &out
+	start := g.now()
+	err := cmd.Run()
+	took := g.now().Sub(start).Round(100 * time.Millisecond)
+
+	status := "ok"
+	switch {
+	case ctx.Err() == context.DeadlineExceeded:
+		status, failed = fmt.Sprintf("stopped after %s", goToolTimeout), true
+	case err != nil:
+		var ee *exec.ExitError
+		if errors.As(err, &ee) {
+			status = fmt.Sprintf("exit status %d", ee.ExitCode())
+		} else {
+			status = err.Error()
+		}
+		failed = true
+	}
+	body := strings.TrimSpace(out.String())
+	if len(body) > goToolOutput {
+		body = "…(start cut)\n" + body[len(body)-goToolOutput:]
+	}
+	if body == "" {
+		body = "(no output)"
+	}
+	return fmt.Sprintf("$ %s\n%s (%s)\n\n%s", strings.Join(argv, " "), status, took, body), failed
+}
+
+func textResult(text string, isError bool) *mcp.CallToolResult {
+	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}, IsError: isError}
+}
