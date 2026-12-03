@@ -167,6 +167,23 @@ local_timezone() {
   readlink /etc/localtime 2>/dev/null | sed 's#.*/zoneinfo/##' || true
 }
 
+# service_path is the PATH for the background service: the folders of the
+# PATH this script runs with (so npx, uvx, node… that MCP servers need are
+# found, also when installed with nvm or in ~/.local/bin), then the usual
+# system folders. Only existing absolute folders; XML special characters
+# are left out.
+service_path() {
+  local out="" d IFS=:
+  for d in $PATH /opt/homebrew/bin /usr/local/bin /usr/bin /bin /usr/sbin /sbin; do
+    case "$d" in /*) ;; *) continue ;; esac
+    case "$d" in *'&'*|*'<'*|*'>'*) continue ;; esac
+    [ -d "$d" ] || continue
+    case ":$out:" in *":$d:"*) continue ;; esac
+    out="${out:+$out:}$d"
+  done
+  printf '%s' "$out"
+}
+
 tailscale_bin() {
   command -v tailscale 2>/dev/null && return
   [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ] && echo /Applications/Tailscale.app/Contents/MacOS/Tailscale
@@ -223,7 +240,7 @@ EOF
     <dict>
         <key>GOTONG_HOME</key><string>$DATA</string>
         <key>TZ</key><string>$tz</string>
-        <key>PATH</key><string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>PATH</key><string>$(service_path)</string>
     </dict>
     <key>RunAtLoad</key><true/>
     <key>KeepAlive</key><true/>
