@@ -40,7 +40,7 @@ func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
 
 		if lim.CostCapUSD > 0 && spent >= lim.CostCapUSD {
 			s.notice(ch, threadRootID, fmt.Sprintf(
-				"Stopped before @%s answered: replies to this message already cost $%.4f (limit $%.2f).",
+				"Stopped before @%s answered: replies to this message already cost $%.4f (limit $%.2f, set in Settings → Agent teams).",
 				j.handle, spent, lim.CostCapUSD))
 			return
 		}
@@ -59,7 +59,7 @@ func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
 			}
 			if j.hop+1 > lim.MaxHops {
 				s.notice(ch, threadRootID, fmt.Sprintf(
-					"@%s asked @%s, but agents can only pass work to each other %d time(s) per message. Mention @%s yourself to continue.",
+					"@%s asked @%s, but agents can only pass work to each other %d time(s) per message. Mention @%s yourself to continue (or raise the limit in Settings → Agent teams).",
 					j.handle, h, lim.MaxHops, h))
 				break
 			}

@@ -315,6 +315,16 @@
                 <button type="button" id="cn-save" class="small">Save and switch</button></div>
             <hr/>
             </div>
+            <b>Agent teams</b>
+            <p class="hint">When an agent @mentions another agent, that agent answers next. These limits stop a
+                chain of hand-offs that one message of yours started.</p>
+            <div class="row">
+                <label>Hand-offs per message <input id="tl-hops" type="number" min="1" max="10" step="1"/></label>
+                <label>Cost limit per message ($) <input id="tl-cost" type="number" min="0.01" max="5" step="0.05"/></label>
+            </div>
+            <div class="row"><span id="tl-msg" class="key-error"></span>
+                <button type="button" id="tl-save" class="small">Save</button></div>
+            <hr/>
             <div id="ws-section">
             <b>Web search</b>
             <p class="hint">Agents can read public web pages with <code>read_page</code>. With a Tavily key they can

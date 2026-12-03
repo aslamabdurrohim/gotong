@@ -60,6 +60,8 @@ const go = {
     setTavilyKey: (key) => call("SetTavilyKey", key),
     testWebSearch: () => call("TestWebSearch"),
     setWebReadModel: (model) => call("SetWebReadModel", model),
+    teamLimits: () => call("TeamLimits"),
+    setTeamLimits: (l) => call("SetTeamLimits", l),
     webhook: () => call("Webhook"),
     setWebhook: (enabled, port) => call("SetWebhook", enabled, port),
     regenWebhook: () => call("RegenerateWebhookToken"),
@@ -1171,6 +1173,7 @@ async function openSettings() {
     $("cn-token").value = "";
     showConnFields();
     loadWebSearch();
+    loadTeamLimits();
     const remoteMode = conn.mode !== "local";
     $("wh-local").classList.toggle("hidden", remoteMode);
     $("wh-remote").classList.toggle("hidden", !remoteMode);
@@ -1185,6 +1188,31 @@ async function openSettings() {
         $("wh-msg").textContent = errText(err);
     }
 }
+
+async function loadTeamLimits() {
+    $("tl-msg").textContent = "";
+    try {
+        const l = await go.teamLimits();
+        $("tl-hops").value = l.maxHops;
+        $("tl-cost").value = l.costCapUsd;
+    } catch (err) {
+        $("tl-msg").textContent = errText(err);
+    }
+}
+
+$("tl-save").onclick = async () => {
+    const msg = $("tl-msg");
+    msg.classList.remove("ok");
+    try {
+        const l = await go.setTeamLimits({maxHops: Number($("tl-hops").value), costCapUsd: Number($("tl-cost").value)});
+        $("tl-hops").value = l.maxHops;
+        $("tl-cost").value = l.costCapUsd;
+        msg.textContent = "Saved. It counts from your next message.";
+        msg.classList.add("ok");
+    } catch (err) {
+        msg.textContent = errText(err);
+    }
+};
 
 function chosenMode() {
     return document.querySelector("input[name=cn-mode]:checked")?.value || "local";

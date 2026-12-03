@@ -416,6 +416,24 @@ func (c *Backend) SetWebReadModel(model string) (app.WebStatus, error) {
 	return a.SetWebReadModel(model)
 }
 
+// TeamLimits returns the limits on agents passing work to each other.
+func (c *Backend) TeamLimits() (app.TeamLimits, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.TeamLimits{}, err
+	}
+	return a.TeamLimits(), nil
+}
+
+// SetTeamLimits changes them (hand-offs and cost per message).
+func (c *Backend) SetTeamLimits(l app.TeamLimits) (app.TeamLimits, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.TeamLimits{}, err
+	}
+	return a.SetTeamLimits(l)
+}
+
 // ---- MCP servers ----
 
 // MCPServers lists the MCP servers in mcp.json with their status and tools.

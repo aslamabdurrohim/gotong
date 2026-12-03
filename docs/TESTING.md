@@ -153,6 +153,7 @@ Use the **installed** app, not `wails3 dev`. Tick each item.
 - [ ] Bot icons: each agent has a colored bot icon in the DM list, the agent list, the @mention menu, the DM title and its messages; a new agent gets an unused color; picking another color in the editor updates all of them at once
 - [ ] Set a tool to *Ask*: an approval card appears; Allow, Deny and "Always" all work
 - [ ] An agent that mentions another agent makes it answer next; a ping-pong stops with a Gotong notice
+- [ ] Settings → Agent teams: change hand-offs per message (1–10) and the cost limit ($0.01–5); out-of-range values show an error; a longer chain now runs, and the stop notice points to this setting
 
 **Phase 2**
 - [ ] 📊 Usage shows today / this month cost and a per-agent table

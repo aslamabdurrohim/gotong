@@ -179,6 +179,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 		info.MCPErrors["(settings)"] = err.Error()
 	}
 	a.Service, a.Info, a.pool, a.db, a.settings = svc, info, pool, db, settings
+	svc.SetLimits(limitsFrom(settings))
 	schedCtx, stop := context.WithCancel(context.Background())
 	a.stop = stop
 	svc.StartScheduler(schedCtx, 30*time.Second)
