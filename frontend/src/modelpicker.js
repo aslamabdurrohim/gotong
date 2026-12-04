@@ -54,8 +54,11 @@ export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
     let filter = "all";
     let active = 0; // index in shown
     let shown = [];
+    let typed = false; // the list filters only after you type
+    let keepSelection = false; // the click that opened the picker must not undo select()
 
     const query = () => {
+        if (!typed) return "";
         const v = input.value;
         return (multi ? v.slice(v.lastIndexOf(",") + 1) : v).trim().toLowerCase();
     };
@@ -119,13 +122,33 @@ export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
         panel.querySelector(".mp-row.active")?.scrollIntoView({block: "nearest"});
     }
 
+    // current is the model ID now in the field (the last one for a list).
+    const current = () => (multi ? input.value.slice(input.value.lastIndexOf(",") + 1) : input.value).trim();
+
+    // pointAtCurrent marks the field's model in the full list.
+    function pointAtCurrent() {
+        const i = shown.findIndex((m) => m.id === current());
+        if (i >= 0) {
+            active = i;
+            render();
+        }
+    }
+
     function show() {
-        if (open && open !== api) open.hide();
+        if (open === api) return;
+        if (open) open.hide();
         open = api;
+        typed = false;
+        active = 0;
+        if (!multi) {
+            input.select(); // typing replaces the model with a search
+            keepSelection = true;
+        }
         panel.classList.remove("hidden");
         input.setAttribute("aria-expanded", "true");
         place();
         render();
+        pointAtCurrent();
         if (!models) {
             load().then((ms) => {
                 models = ms || [];
@@ -133,7 +156,10 @@ export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
             }).catch((err) => {
                 error = err?.message || String(err);
             }).finally(() => {
-                if (open === api) render();
+                if (open === api) {
+                    render();
+                    pointAtCurrent();
+                }
             });
         }
     }
@@ -159,8 +185,13 @@ export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
 
     input.addEventListener("focus", show);
     input.addEventListener("click", show);
+    input.addEventListener("mouseup", (e) => {
+        if (keepSelection) e.preventDefault();
+        keepSelection = false;
+    });
     input.addEventListener("input", () => {
         active = 0;
+        typed = true;
         if (open !== api) show();
         else render();
     });
@@ -173,7 +204,7 @@ export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
             e.preventDefault();
             active = Math.max(0, Math.min(shown.length - 1, active + (e.key === "ArrowDown" ? 1 : -1)));
             render();
-        } else if (e.key === "Enter" && shown[active] && query()) {
+        } else if (e.key === "Enter" && shown[active] && (typed || active > 0)) {
             e.preventDefault(); // pick instead of submitting the form
             pick(shown[active]);
         } else if (e.key === "Escape") {
