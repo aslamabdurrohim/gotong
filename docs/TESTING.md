@@ -261,6 +261,7 @@ Manager saving, the file picker for knowledge files, and fonts and emoji in the 
 | 2026-12-02 | macOS (MacBook Air) | Web tools | OK | 25/25 (fake Tavily, real example.com + Wikipedia), server check 36/36 | Settings → Web search in the web app (server hint, reading model saved) |
 | 2026-12-02 | macOS (MacBook Air) | Server app (7a) | OK | 25/25, server check 53/53, install test 12/12 + uninstall | setup page (key, pairing code, devices) and pairing from the web app |
 | 2026-12-03 | macOS (MacBook Air) | Bot icons | OK | 25/25, server check 53/53, new unit tests (colors, setup page port) | icons in DM list, title, messages, @mention menu, agent list; color picker updates everything live; phone layout |
+| 2026-12-04 | macOS (MacBook Air) | Move a server | OK | smoke all passed, server check all passed, export/restore unit tests, move test 18/18 | real server exported (gotong-lab 16.5 MB), restored with another HOME: same counts, workspace, MCP paths, server starts |
 | 2026-12-03 | macOS (MacBook Air) | New channel dialog | OK | smoke all passed, server check all passed | phone size: menu → + opens the dialog, typing works, channel created and opened; desktop: dialog, Escape closes, fields reset |
 
 Add a row for each new platform or phase.
