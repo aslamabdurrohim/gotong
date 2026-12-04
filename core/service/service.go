@@ -364,6 +364,9 @@ func (s *Service) SendAs(channelID, threadRootID, text, authorType, author, agen
 	if err := s.st.AddMessage(ctx, msg); err != nil {
 		return SendResult{}, err
 	}
+	if authorType == "user" {
+		s.answerAsks(ch.ID, threadRootID)
+	}
 
 	s.mu.Lock()
 	handles := s.route(ch, text)
@@ -528,6 +531,8 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 		}
 		if err := s.st.AddMessage(context.Background(), reply); err != nil {
 			end.Error = strings.TrimSpace(end.Error + " (reply not saved: " + err.Error() + ")")
+		} else if end.Status == "done" && mentionsYou(text) {
+			s.addAsk(reply)
 		}
 		end.Message = &reply
 	}

@@ -349,3 +349,19 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 /* New channel dialog: a short form, so the box only takes what it needs. */
 #channel-modal .agent-form { overflow: visible; }
 @media (max-width: 760px) { #channel-modal .agent-form { overflow-y: auto; } }
+
+/* ---- @you: you have a person icon; agents' questions to you stand out ---- */
+.bot.human { --c: #d4d4d8; }
+.msg.user .meta .bot { width: 24px; height: 24px; border-radius: 50%; margin-right: -2px; }
+.msg.user .meta .bot .icon { width: 16px; height: 16px; }
+.mention.you { background: color-mix(in srgb, #fbbf24 22%, transparent); color: #fcd34d; }
+.msg.asks-you { box-shadow: inset 3px 0 0 #fbbf24; background: color-mix(in srgb, #fbbf24 6%, transparent); }
+.nav li.needs-you::after { content: " @"; color: #fbbf24; font-weight: 700; }
+.asks h2 { color: #fcd34d; }
+.asks .count { background: #fbbf24; color: #18181b; border-radius: 9px; padding: 0 6px; font-size: 11px; margin-left: 6px; }
+.asks .nav li { display: flex; align-items: flex-start; gap: 0; white-space: normal; }
+.asks .ask-text { flex: 1; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--text);
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.asks .ask-where { color: var(--muted); font-weight: 400; }
+.asks .ask-done { flex: none; opacity: .6; }
+.asks .ask-done:hover { opacity: 1; }

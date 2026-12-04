@@ -22,6 +22,8 @@ const go = {
     setKey: (key) => call("SetAPIKey", key),
     createChannel: (name, agent) => call("CreateChannel", name, agent),
     history: (channelId) => call("History", channelId),
+    needsYou: () => call("NeedsYou"),
+    dismissAsk: (id) => call("DismissAsk", id),
     thread: (rootId) => call("Thread", rootId),
     send: (channelId, threadRootId, text) => call("Send", channelId, threadRootId, text),
     cancel: (runId) => call("Cancel", runId),
@@ -76,6 +78,7 @@ const state = {
     current: null,     // channel id shown in the middle
     thread: null,      // root message id shown in the thread panel
     unread: new Set(), // channel ids with new messages
+    asks: [], // agent replies that wait for you (@you)
     runs: new Map(),   // runId -> {channelId, threadRootId, el, body, text, tools}
     cost: 0,
 };
@@ -172,6 +175,7 @@ function refreshAfterReconnect(st) {
     renderTools(st);
     renderAgentSelect();
     renderSidebar();
+    loadAsks();
     const thread = state.thread;
     if (state.current) openChannel(state.current).then(() => thread && openThread(thread));
 }
@@ -190,6 +194,7 @@ function showReady(st) {
     state.channels = st.channels || [];
     renderTools(st);
     renderAgentSelect();
+    loadAsks();
     openChannel(state.channels.find((c) => c.kind === "channel")?.id || state.channels[0]?.id);
 }
 
@@ -233,6 +238,13 @@ function agentColor(handle) {
     return COLORS.includes(c) ? c : "none";
 }
 
+// You: a person, never a bot.
+function youIcon() {
+    return `<span class="bot human" aria-hidden="true">${icon("person")}</span>`;
+}
+
+const YOU_RE = /(^|[^\w@])@you\b/i;
+
 function botIcon(handle) {
     return `<span class="bot c-${agentColor(handle)}" aria-hidden="true">${icon("agents")}</span>`;
 }
@@ -248,13 +260,63 @@ function recolorMessages() {
     if (c?.kind === "dm") $("chat-title").innerHTML = botIcon(c.dmAgent) + esc(channelLabel(c));
 }
 
+// ---------- "Needs you": agent replies that mention @you ----------
+
+async function loadAsks() {
+    try {
+        state.asks = (await go.needsYou()) || [];
+    } catch {
+        state.asks = [];
+    }
+    renderAsks();
+}
+
+function renderAsks() {
+    const asks = state.asks;
+    $("asks-section").classList.toggle("hidden", asks.length === 0);
+    $("asks-count").textContent = asks.length;
+    $("asks").innerHTML = asks.map((a) => {
+        const c = state.channels.find((x) => x.id === a.channelId);
+        const where = c ? channelLabel(c) : "";
+        return `<li data-id="${esc(a.id)}" title="${esc(a.text)}">${botIcon(a.agent)}<span class="ask-text">` +
+            `<b>@${esc(a.agent)}</b> <span class="ask-where">${esc(where)}</span><br>${esc(a.text)}</span>` +
+            `<button class="icon-btn ask-done" title="Done (close without answering)">${icon("close")}</button></li>`;
+    }).join("");
+    renderSidebar();
+}
+
+$("asks").onclick = async (e) => {
+    const li = e.target.closest("li");
+    if (!li) return;
+    const ask = state.asks.find((a) => a.id === li.dataset.id);
+    if (!ask) return;
+    if (e.target.closest(".ask-done")) {
+        try {
+            await go.dismissAsk(ask.id);
+        } catch (err) {
+            showBanner(errText(err));
+        }
+        return;
+    }
+    closeNav();
+    await openChannel(ask.channelId);
+    // Answer where the question was asked: in its thread.
+    await openThread(ask.threadRootId || ask.id);
+};
+
+on("chat:asks", (ev) => {
+    state.asks = ev.data || [];
+    renderAsks();
+});
+
 function channelLabel(c) {
     return c.kind === "dm" ? `@${c.dmAgent}` : `# ${c.name}`;
 }
 
 function renderSidebar() {
     const item = (c) => {
-        const cls = [c.id === state.current ? "active" : "", state.unread.has(c.id) ? "unread" : ""].join(" ");
+        const cls = [c.id === state.current ? "active" : "", state.unread.has(c.id) ? "unread" : "",
+            state.asks.some((a) => a.channelId === c.id) ? "needs-you" : ""].join(" ");
         const bot = c.kind === "dm" ? botIcon(c.dmAgent) : "";
         return `<li class="${cls}" data-id="${esc(c.id)}">${bot}${esc(channelLabel(c))}</li>`;
     };
@@ -561,6 +623,7 @@ on("run:end", (ev) => {
     run.el.querySelector(".stop")?.remove();
     run.el.classList.remove("running");
     run.body.innerHTML = render(e.message ? e.message.text : run.text);
+    if (e.message && YOU_RE.test(e.message.text || "")) run.el.classList.add("asks-you");
     if (e.message) run.el.dataset.id = e.message.id;
     if (e.status !== "done") {
         run.el.classList.add(e.status);
@@ -602,7 +665,8 @@ function messageEl(m, topLevel) {
         user: esc("you"), system: esc("Gotong"),
         routine: `${icon("routine")}${esc(m.author)}`, webhook: `${icon("webhook")}${esc(m.author)}`,
     }[m.authorType] ?? esc(`@${m.author}`);
-    const bot = m.authorType === "agent" ? botIcon(m.author) : "";
+    const bot = m.authorType === "agent" ? botIcon(m.author) : m.authorType === "user" ? youIcon() : "";
+    if (m.authorType === "agent" && YOU_RE.test(m.text || "")) el.classList.add("asks-you");
     el.innerHTML = `<div class="meta">${bot}<b class="who">${who}</b></div>` +
         (m.tools || []).map(toolLogCard).join("") +
         `<div class="body">${render(m.text || "")}</div>`;
@@ -641,7 +705,8 @@ function render(text) {
         return p
             .replace(/`([^`]+)`/g, "<code>$1</code>")
             .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
-            .replace(/(^|\s)@([a-zA-Z0-9_-]+)/g, '$1<span class="mention">@$2</span>')
+            .replace(/(^|\s)@([a-zA-Z0-9_-]+)/g, (_, pre, h) =>
+                `${pre}<span class="mention${h.toLowerCase() === "you" ? " you" : ""}">@${h}</span>`)
             .replace(/\n/g, "<br>");
     }).join("");
 }

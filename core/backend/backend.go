@@ -233,6 +233,24 @@ func (c *Backend) Search(query string) ([]service.Message, error) {
 	return s.Search(query)
 }
 
+// NeedsYou returns the agent replies that wait for you (they mention @you).
+func (c *Backend) NeedsYou() ([]service.Ask, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.NeedsYou()
+}
+
+// DismissAsk closes one without answering it.
+func (c *Backend) DismissAsk(id string) error {
+	s, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return s.DismissAsk(id)
+}
+
 // Notes returns an agent's saved notes.
 func (c *Backend) Notes(handle string) ([]store.Note, error) {
 	s, err := c.svc()
