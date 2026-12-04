@@ -22,6 +22,9 @@ func TestPublicAddr(t *testing.T) {
 		"::1":             false, "fd7a:115c:a1e0::1": false, "fe80::1": false,
 		"::ffff:127.0.0.1": false, // IPv4-mapped loopback
 		"0.0.0.0":          false,
+		"::7f00:1":         false, // IPv4-compatible loopback
+		"2002:a9fe:a9fe::": false, // 6to4 around 169.254.169.254
+		"fd00:ec2::254":    false, // AWS metadata over IPv6
 	} {
 		if got := PublicAddr(netip.MustParseAddr(addr)); got != want {
 			t.Errorf("PublicAddr(%s) = %v, want %v", addr, got, want)

@@ -192,6 +192,9 @@ func TestRestoreRefusesBadBackups(t *testing.T) {
 		gz.Close()
 		f.Close()
 	}
+	// A workspace aimed at a hidden folder (e.g. ~/.ssh).
+	ssh := m
+	ssh.Workspaces = []backupWorkspace{{Index: 0, Path: filepath.Join(home, ".ssh")}}
 	notGz := filepath.Join(root, "plain.txt")
 	os.WriteFile(notGz, []byte("hello"), 0o600)
 
@@ -199,6 +202,7 @@ func TestRestoreRefusesBadBackups(t *testing.T) {
 		"newer schema": write("newer.tar.gz", newer),
 		"bad checksum": write("damaged.tar.gz", damaged),
 		"path escape":  evil,
+		"into ~/.ssh":  write("ssh.tar.gz", ssh),
 		"not a backup": notGz,
 	} {
 		target := filepath.Join(root, "restore-"+strings.ReplaceAll(name, " ", "-"))
@@ -208,6 +212,9 @@ func TestRestoreRefusesBadBackups(t *testing.T) {
 		if fileExists(config.DBPath(target)) {
 			t.Errorf("%s: wrote a database before refusing", name)
 		}
+	}
+	if fileExists(filepath.Join(root, "home-into ~/.ssh", ".ssh")) {
+		t.Error("restore made ~/.ssh")
 	}
 	if fileExists(filepath.Join(root, "escape")) || fileExists(filepath.Join(home, "escape")) {
 		t.Error("an entry escaped its workspace")
@@ -249,4 +256,32 @@ func mustJSON(t *testing.T, v any) string {
 		t.Fatal(err)
 	}
 	return string(b)
+}
+
+func TestWorkspaceAllowed(t *testing.T) {
+	home := "/home/a"
+	data := "/home/a/Library/Gotong Server"
+	for p, ok := range map[string]bool{
+		"/home/a/gotong-lab":           true,
+		"/home/a/code/proj":            true,
+		"/home/a":                      false,
+		"/etc":                         false,
+		"/home/b/lab":                  false,
+		"/home/a/.ssh":                 false,
+		"/home/a/.config/autostart":    false,
+		"/home/a/Library/LaunchAgents": false,
+		"/home/a/AppData/Roaming":      false,
+		"/home/a/.gotong/lib":          false,
+	} {
+		if err := workspaceAllowed(p, home, data); (err == nil) != ok {
+			t.Errorf("%s: allowed=%v, want %v (%v)", p, err == nil, ok, err)
+		}
+	}
+	// On Linux the data folder is the service's home; a workspace inside it is fine.
+	if err := workspaceAllowed("/var/lib/gotong/lab", "/var/lib/gotong", "/var/lib/gotong"); err != nil {
+		t.Error(err)
+	}
+	if workspaceAllowed("/var/lib/gotong/backups/x", "/var/lib/gotong", "/var/lib/gotong") == nil {
+		t.Error("backups folder allowed")
+	}
 }
