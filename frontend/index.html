@@ -127,8 +127,7 @@
                     <div id="af-colors"></div>
                 </fieldset>
                 <label>Model <small id="af-model-info"></small>
-                    <input id="af-model" list="model-options" required autocomplete="off" placeholder="openai/gpt-4o-mini"/></label>
-                <datalist id="model-options"></datalist>
+                    <input id="af-model" required autocomplete="off" spellcheck="false" placeholder="Search models, or type an ID like openai/gpt-4o-mini"/></label>
                 <label>Instructions (system prompt)
                     <textarea id="af-prompt" rows="6" placeholder="What is this agent's job? Give it one clear job."></textarea></label>
                 <div class="row">
@@ -136,7 +135,7 @@
                     <label>Temperature <input id="af-temp" type="number" min="0" max="2" step="0.1" placeholder="model default"/></label>
                 </div>
                 <label>Fallback models <small>(comma separated; OpenRouter tries them if the main model fails)</small>
-                    <input id="af-fallbacks" list="model-options" autocomplete="off" placeholder="anthropic/claude-haiku, google/gemini-flash"/></label>
+                    <input id="af-fallbacks" autocomplete="off" spellcheck="false" placeholder="anthropic/claude-haiku, google/gemini-flash"/></label>
                 <label class="check"><input id="af-tools" type="checkbox"/> Can use tools</label>
                 <div id="af-policies" class="policies"></div>
                 <div id="af-skills" class="hint"></div>
@@ -368,7 +367,7 @@
             </div>
             <p id="ws-server" class="hint hidden">The search key lives on the server. Set it there with
                 <code>gotong-server set-tavily-key</code>, then restart the server.</p>
-            <label>Model for reading long pages <input id="ws-model" list="model-options" autocomplete="off" spellcheck="false" placeholder="openai/gpt-4o-mini"/></label>
+            <label>Model for reading long pages <input id="ws-model" autocomplete="off" spellcheck="false" placeholder="openai/gpt-4o-mini"/></label>
             <div class="row"><span id="ws-msg" class="key-error"></span>
                 <button type="button" id="ws-remove" class="small">Remove key</button>
                 <button type="button" id="ws-test" class="small">Test search</button>

@@ -1,0 +1,221 @@
+// A searchable model dropdown for a text input. It opens on focus or click,
+// filters by what you type, groups models by provider and shows prices.
+// The input stays a normal text field, so any model ID can still be typed.
+//
+//   attachModelPicker(input, {load, multi, onPick})
+//     load():  Promise of [{id, name, contextLength, promptPerM, completionPerM}]
+//     multi:   the input holds a comma-separated list (fallbacks); picking
+//              replaces the part being typed
+//     onPick:  called after a model is picked
+
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+
+const isLocal = (m) => m.id.startsWith("local/");
+const isFree = (m) => isLocal(m) || (m.promptPerM === 0 && m.completionPerM === 0);
+const CHEAP = 1; // USD per million input tokens
+
+const FILTERS = [
+    ["all", "All", () => true],
+    ["free", "Free", isFree],
+    ["cheap", `Under $${CHEAP}/M`, (m) => isFree(m) || m.promptPerM < CHEAP],
+    ["local", "Local", isLocal],
+];
+
+function price(m) {
+    if (isLocal(m)) return "local, free";
+    if (isFree(m)) return "free";
+    const f = (v) => (v < 0.1 ? v.toFixed(3) : v.toFixed(2)).replace(/\.?0+$/, "") || "0";
+    return `$${f(m.promptPerM)} in · $${f(m.completionPerM)} out /M`;
+}
+
+function context(m) {
+    const n = m.contextLength || 0;
+    if (!n) return "";
+    return n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M ctx` : `${Math.round(n / 1000)}k ctx`;
+}
+
+const provider = (m) => (m.id.includes("/") ? m.id.split("/")[0] : "other");
+
+let open = null; // the picker that is showing
+
+export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
+    input.removeAttribute("list");
+    input.setAttribute("autocomplete", "off");
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-expanded", "false");
+
+    const panel = document.createElement("div");
+    panel.className = "mp-panel hidden";
+    panel.setAttribute("role", "listbox");
+    document.body.appendChild(panel);
+
+    let models = null; // loaded list
+    let error = "";
+    let filter = "all";
+    let active = 0; // index in shown
+    let shown = [];
+
+    const query = () => {
+        const v = input.value;
+        return (multi ? v.slice(v.lastIndexOf(",") + 1) : v).trim().toLowerCase();
+    };
+
+    // place puts the panel under the input, or above it when there is more
+    // room there. On phones the visible area (visualViewport) is smaller
+    // than the window while the keyboard is up.
+    function place() {
+        const r = input.getBoundingClientRect();
+        const vv = window.visualViewport;
+        const top0 = vv ? vv.offsetTop : 0;
+        const bottom0 = top0 + (vv ? vv.height : window.innerHeight);
+        const below = bottom0 - r.bottom - 8;
+        const above = r.top - top0 - 8;
+        const width = Math.min(Math.max(r.width, 320), window.innerWidth - 16);
+        panel.style.left = `${Math.max(8, Math.min(r.left, window.innerWidth - width - 8))}px`;
+        panel.style.width = `${width}px`;
+        panel.style.bottom = "";
+        if (below >= 220 || below >= above) {
+            panel.style.top = `${r.bottom + 4}px`;
+            panel.style.maxHeight = `${Math.max(120, Math.min(360, below))}px`;
+        } else {
+            const h = Math.max(120, Math.min(360, above));
+            panel.style.top = `${r.top - 4 - h}px`;
+            panel.style.maxHeight = `${h}px`;
+            panel.style.height = `${h}px`;
+            return;
+        }
+        panel.style.height = "";
+    }
+
+    function render() {
+        const q = query();
+        const words = q.split(/\s+/).filter(Boolean);
+        const pass = FILTERS.find((f) => f[0] === filter)[2];
+        shown = (models || []).filter((m) => pass(m) &&
+            words.every((w) => m.id.toLowerCase().includes(w) || (m.name || "").toLowerCase().includes(w)));
+        if (active >= shown.length) active = Math.max(0, shown.length - 1);
+
+        const chips = FILTERS.map(([key, label]) =>
+            `<button type="button" class="mp-chip${key === filter ? " on" : ""}" data-filter="${key}">${esc(label)}</button>`).join("");
+        let rows = "";
+        if (!models) rows = `<div class="mp-note">${error ? `Could not load models: ${esc(error)}` : "Loading models…"}</div>`;
+        else if (!shown.length) rows = `<div class="mp-note">No model matches. You can still type any model ID.</div>`;
+        else {
+            let last = "";
+            shown.forEach((m, i) => {
+                const p = provider(m);
+                if (p !== last) {
+                    rows += `<div class="mp-group">${esc(p)}</div>`;
+                    last = p;
+                }
+                rows += `<div class="mp-row${i === active ? " active" : ""}" role="option" data-i="${i}">
+                    <span class="mp-name">${esc(m.name || m.id)}</span>
+                    <span class="mp-meta">${esc(price(m))}${context(m) ? ` · ${esc(context(m))}` : ""}</span>
+                    <span class="mp-id">${esc(m.id)}</span></div>`;
+            });
+        }
+        const count = models ? `<span class="mp-count">${shown.length} of ${models.length}</span>` : "";
+        panel.innerHTML = `<div class="mp-head">${chips}${count}</div><div class="mp-list">${rows}</div>`;
+        panel.querySelector(".mp-row.active")?.scrollIntoView({block: "nearest"});
+    }
+
+    function show() {
+        if (open && open !== api) open.hide();
+        open = api;
+        panel.classList.remove("hidden");
+        input.setAttribute("aria-expanded", "true");
+        place();
+        render();
+        if (!models) {
+            load().then((ms) => {
+                models = ms || [];
+                error = "";
+            }).catch((err) => {
+                error = err?.message || String(err);
+            }).finally(() => {
+                if (open === api) render();
+            });
+        }
+    }
+
+    function hide() {
+        panel.classList.add("hidden");
+        input.setAttribute("aria-expanded", "false");
+        if (open === api) open = null;
+    }
+
+    function pick(m) {
+        if (multi) {
+            const parts = input.value.split(",").map((s) => s.trim());
+            parts[parts.length - 1] = m.id;
+            input.value = parts.filter(Boolean).join(", ");
+        } else {
+            input.value = m.id;
+        }
+        hide();
+        input.dispatchEvent(new Event("input", {bubbles: true}));
+        onPick?.(m);
+    }
+
+    input.addEventListener("focus", show);
+    input.addEventListener("click", show);
+    input.addEventListener("input", () => {
+        active = 0;
+        if (open !== api) show();
+        else render();
+    });
+    input.addEventListener("keydown", (e) => {
+        if (open !== api) {
+            if (e.key === "ArrowDown") show();
+            return;
+        }
+        if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            active = Math.max(0, Math.min(shown.length - 1, active + (e.key === "ArrowDown" ? 1 : -1)));
+            render();
+        } else if (e.key === "Enter" && shown[active] && query()) {
+            e.preventDefault(); // pick instead of submitting the form
+            pick(shown[active]);
+        } else if (e.key === "Escape") {
+            e.stopPropagation();
+            hide();
+        } else if (e.key === "Tab") {
+            hide();
+        }
+    });
+
+    // mousedown, so the input does not lose focus before the click lands.
+    panel.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        const chip = e.target.closest("[data-filter]");
+        if (chip) {
+            filter = chip.dataset.filter;
+            active = 0;
+            render();
+            return;
+        }
+        const row = e.target.closest(".mp-row");
+        if (row) pick(shown[Number(row.dataset.i)]);
+    });
+
+    document.addEventListener("mousedown", (e) => {
+        if (open === api && e.target !== input && !panel.contains(e.target)) hide();
+    });
+    window.addEventListener("resize", () => open === api && place());
+    window.visualViewport?.addEventListener("resize", () => open === api && place());
+    document.addEventListener("scroll", (e) => {
+        if (open === api && !panel.contains(e.target)) place();
+    }, true);
+
+    const api = {
+        hide,
+        // reload makes the next opening fetch the list again (e.g. after the
+        // local models address changed).
+        reload() {
+            models = null;
+            error = "";
+        },
+        find: (id) => (models || []).find((m) => m.id === id),
+    };
+    return api;
+}

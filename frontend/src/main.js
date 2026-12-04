@@ -1,5 +1,6 @@
 import {Call, Events, platform, token as webToken, rpc as webRpc, pair as webPair} from "gotong-runtime";
 import {icon, fillIcons, toolName, toolSource, groupTools} from "./icons.js";
+import {attachModelPicker} from "./modelpicker.js";
 
 // Bound Go methods (see chatservice.go). Calling by name avoids depending
 // on the generated bindings folder.
@@ -800,26 +801,45 @@ init().catch((err) => showBanner(errText(err)));
 
 let editing = null; // handle being edited, or "" for a new agent
 let modelsLoaded = false;
+let modelsPromise = null; // the model list, loaded once (see forgetModels)
+
+function loadModels() {
+    modelsPromise ??= go.models().then((ms) => {
+        state.models = ms || [];
+        modelsLoaded = true;
+        showModelInfo();
+        return state.models;
+    }).catch((err) => {
+        modelsPromise = null; // try again next time
+        throw err;
+    });
+    return modelsPromise;
+}
+
+const modelPickers = [
+    attachModelPicker($("af-model"), {load: loadModels}),
+    attachModelPicker($("af-fallbacks"), {load: loadModels, multi: true}),
+    attachModelPicker($("ws-model"), {load: loadModels}),
+];
+
+// forgetModels makes the pickers load the list again (local models changed).
+function forgetModels() {
+    modelsPromise = null;
+    modelsLoaded = false;
+    for (const p of modelPickers) p.reload();
+}
 
 $("agents-btn").onclick = openAgentEditor;
-$("agent-close").onclick = () => $("agent-modal").classList.add("hidden");
+$("agent-close").onclick = () => {
+    for (const p of modelPickers) p.hide();
+    $("agent-modal").classList.add("hidden");
+};
 
 async function openAgentEditor() {
     $("agent-modal").classList.remove("hidden");
     renderAgentList();
     editAgent(state.agents[0]?.handle ?? "");
-    if (!modelsLoaded) {
-        try {
-            const models = (await go.models()) || [];
-            state.models = models;
-            $("model-options").innerHTML = models.map((m) =>
-                `<option value="${esc(m.id)}">${esc(m.name)}${m.id.startsWith("local/") ? "" : ` · $${m.promptPerM.toFixed(2)}/$${m.completionPerM.toFixed(2)} per M tokens`}</option>`).join("");
-            modelsLoaded = true;
-            showModelInfo();
-        } catch (err) {
-            $("af-model-info").textContent = `(could not load models: ${errText(err)})`;
-        }
-    }
+    loadModels().catch((err) => ($("af-model-info").textContent = `(could not load models: ${errText(err)})`));
 }
 
 function renderAgentList() {
@@ -1391,7 +1411,7 @@ $("lm-save").onclick = async () => {
         showLocalModels(l);
         msg.textContent = !l.url ? "Local models are off." : l.error ? "Saved, but the server didn't answer (see above)." : "Saved.";
         if (l.url && !l.error) msg.classList.add("ok");
-        modelsLoaded = false; // the agent editor lists local models next time
+        forgetModels(); // the pickers list the local models next time
     } catch (err) {
         msg.textContent = errText(err);
     }
