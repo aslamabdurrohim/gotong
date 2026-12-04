@@ -110,6 +110,7 @@ func (a *adminServer) handler() http.Handler {
 	mux.HandleFunc("/api/pair/cancel", a.authed(a.cancelPairCode))
 	mux.HandleFunc("/api/devices/revoke", a.authed(a.revoke))
 	mux.HandleFunc("/api/tailscale/serve", a.authed(a.tailscaleServe))
+	mux.HandleFunc("/api/export", a.authed(a.export))
 	return a.guard(mux)
 }
 
@@ -325,6 +326,32 @@ func (a *adminServer) revoke(w http.ResponseWriter, r *http.Request) {
 	if reply(w, readJSON(r, &in)) && reply(w, a.tokens.Revoke(in.Name)) {
 		writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 	}
+}
+
+// export sends a backup file to move this server (see export.go).
+func (a *adminServer) export(w http.ResponseWriter, r *http.Request) {
+	tmp, err := os.MkdirTemp("", "gotong-export-")
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	defer os.RemoveAll(tmp)
+	name := "gotong-backup-" + time.Now().Format("20060102-150405") + ".tar.gz"
+	file := filepath.Join(tmp, name)
+	home, _ := os.UserHomeDir()
+	if _, err := exportBackup(a.dir, file, collapseFolders(workspaceFolders(a.dir, home))); err != nil {
+		reply(w, err)
+		return
+	}
+	f, err := os.Open(file)
+	if err != nil {
+		reply(w, err)
+		return
+	}
+	defer f.Close()
+	w.Header().Set("Content-Type", "application/gzip")
+	w.Header().Set("Content-Disposition", `attachment; filename="`+name+`"`)
+	http.ServeContent(w, r, name, time.Now(), f)
 }
 
 func (a *adminServer) tailscaleServe(w http.ResponseWriter, r *http.Request) {

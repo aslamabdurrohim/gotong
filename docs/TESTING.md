@@ -224,6 +224,14 @@ updates. It leaves the test server running; `uninstall-test.command` removes it 
 - [ ] Do not press "Share over Tailscale" on a test server: it would point your tailnet address at it
 - [ ] Linux (systemd): not tested yet (no Linux machine)
 
+**Moving a server (export / restore)**
+`move-test.command` (on the Mac) exports the real server (it keeps running), restores the file into a
+separate data folder with another HOME (so nothing real is touched), starts a test server on it and
+checks: no keys or devices in the file, same number of channels, messages and agents, the workspace
+(`gotong-lab`) is under the new home with its files and exec bits, MCP paths point there, a second
+restore without `-force` is refused, the checklist names keys and devices.
+- [ ] Setup page → **Download backup** gives a `.tar.gz` that restores the same way
+
 ## 5. Platform notes
 
 | | macOS (tested) | Windows (not tested yet) |
@@ -253,6 +261,7 @@ Manager saving, the file picker for knowledge files, and fonts and emoji in the 
 | 2026-12-02 | macOS (MacBook Air) | Web tools | OK | 25/25 (fake Tavily, real example.com + Wikipedia), server check 36/36 | Settings → Web search in the web app (server hint, reading model saved) |
 | 2026-12-02 | macOS (MacBook Air) | Server app (7a) | OK | 25/25, server check 53/53, install test 12/12 + uninstall | setup page (key, pairing code, devices) and pairing from the web app |
 | 2026-12-03 | macOS (MacBook Air) | Bot icons | OK | 25/25, server check 53/53, new unit tests (colors, setup page port) | icons in DM list, title, messages, @mention menu, agent list; color picker updates everything live; phone layout |
+| 2026-12-04 | macOS (MacBook Air) | Move a server | OK | smoke all passed, server check all passed, export/restore unit tests, move test 18/18 | real server exported (gotong-lab 16.5 MB), restored with another HOME: same counts, workspace, MCP paths, server starts |
 | 2026-12-03 | macOS (MacBook Air) | New channel dialog | OK | smoke all passed, server check all passed | phone size: menu → + opens the dialog, typing works, channel created and opened; desktop: dialog, Escape closes, fields reset |
 
 Add a row for each new platform or phase.

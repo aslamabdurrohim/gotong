@@ -90,6 +90,15 @@ footer { color: var(--muted); font-size: 12px; word-break: break-all; }
   <ul id="devices"></ul>
 </section>
 
+<section>
+  <h2>Move this server</h2>
+  <p class="hint">One backup file with your chats, agents, skills, knowledge, routines, MCP servers, settings and the
+    folders your MCP servers work in. Keys and devices are not in it: set them again on the new server.
+    Keep the file private.</p>
+  <p class="hint">On the new machine: <code>bash install.sh --restore &lt;file&gt;</code></p>
+  <button id="export-btn" type="button">Download backup</button>
+</section>
+
 <footer id="foot"></footer>
 </main>
 
@@ -97,6 +106,7 @@ footer { color: var(--muted); font-size: 12px; word-break: break-all; }
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let state = null;
+$("export-btn").onclick = () => { location.href = "/api/export"; };
 
 async function api(path, body) {
   const res = await fetch("/api/" + path, body === undefined ? {} : {

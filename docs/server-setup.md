@@ -112,6 +112,32 @@ installer takes from the machine (check with `gotong-server info`).
 | Webhook from a script | `curl -X POST http://127.0.0.1:8787/v1/message -H "Authorization: Bearer <device token>" -d '{"channel":"main","agent":"assistant","text":"hi"}'` |
 | Health check | `curl http://127.0.0.1:8787/healthz` |
 
+## Move the server to another machine
+
+1. On the old server, make one backup file:
+   ```sh
+   gotong-server export -o gotong-backup.tar.gz
+   ```
+   (or **Download backup** on the setup page). It holds the chats, agents, skills,
+   knowledge, routines, MCP servers, settings, and the folders your MCP servers work
+   in (for example `~/gotong-lab`), so the agents can carry on with their files.
+   `-include <folder>` adds another folder; `-no-workspaces` leaves them out.
+   **Not** in it: the keys and the paired devices. Keep the file private.
+2. Copy the file to the new machine and install from it:
+   ```sh
+   bash install.sh --restore gotong-backup.tar.gz
+   ```
+   The workspaces go to the same place under the new home folder, and the MCP
+   servers' paths are changed to match.
+3. Follow the checklist it prints: set the keys (`gotong-server setup`), pair your
+   devices again (the address is new), and fix MCP servers that need something this
+   machine doesn't have (for example `npx`, or a program built on a Mac that must be
+   rebuilt on Linux; an agent can do that with `go_build`).
+
+To load a backup into a server that is already installed: `bash install.sh restore <file>`
+(it stops the server, restores, and starts it again). Data and folders that are
+already there are only replaced with `--force`, and are kept aside first.
+
 ## Agents that write and build code
 
 To let agents work on a project folder (like a small software team), add two

@@ -4,6 +4,8 @@
 #   bash install.sh                 install, or update to the latest release
 #   bash install.sh uninstall       stop and remove the server (keeps your data)
 #   bash install.sh status          is it running?
+#   bash install.sh restore <file>  stop the server, load a backup made with
+#                                   'gotong-server export', start it again
 #
 # Options:
 #   --from-source        build from the source code instead of downloading
@@ -15,6 +17,10 @@
 #                        data folder and ports
 #   --no-tailscale       do not share the server in your tailnet
 #   --no-open            do not open the setup page at the end
+#   --restore <file>     new install: load this backup before the first start
+#                        (moving a server to this machine)
+#   --force              with restore: replace data and folders that are
+#                        already here (they are kept aside first)
 #
 # The server runs in the background (launchd on macOS, systemd on Linux),
 # starts by itself after a restart, and restarts if it stops. Keys and
@@ -23,10 +29,13 @@ set -euo pipefail
 
 REPO="aslamabdurrohim/gotong"
 CMD="install"; FROM_SOURCE=""; BINARY=""; VERSION="latest"; PORT=8787; NAME=""
-TAILSCALE=1; OPEN=1
+TAILSCALE=1; OPEN=1; RESTORE=""; FORCE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     install|update|uninstall|status) CMD="$1" ;;
+    restore) CMD="restore"; RESTORE="${2:-}"; [ $# -gt 1 ] && shift ;;
+    --restore) RESTORE="$2"; shift ;;
+    --force) FORCE=1 ;;
     --from-source) FROM_SOURCE=1 ;;
     --binary) BINARY="$2"; shift ;;
     --version) VERSION="$2"; shift ;;
@@ -34,7 +43,7 @@ while [ $# -gt 0 ]; do
     --name) NAME="$2"; shift ;;
     --no-tailscale) TAILSCALE="" ;;
     --no-open) OPEN="" ;;
-    -h|--help) sed -n '2,24p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
   shift
@@ -287,6 +296,10 @@ WantedBy=multi-user.target
 EOF
   fi
 
+  if [ -n "$RESTORE" ]; then
+    [ -z "$updating" ] || die "--restore is for a new install; this server already runs. Use: bash install.sh restore <file>"
+    run_restore
+  fi
   if [ -n "$updating" ]; then say "Updating to Gotong Server $ver"; else say "Starting Gotong Server $ver"; fi
   svc_start
   for _ in $(seq 1 50); do healthy && break; sleep 0.3; done
@@ -316,8 +329,37 @@ EOF
   fi
 }
 
+# run_restore loads $RESTORE into the (stopped) server's data folder.
+run_restore() {
+  [ -f "$RESTORE" ] || die "No backup file at $RESTORE"
+  local file="$RESTORE"
+  if [ "$OS" = linux ]; then # the service user must be able to read it
+    file=$(mktemp /tmp/gotong-restore.XXXXXX); cp "$RESTORE" "$file"; chmod 644 "$file"
+  fi
+  say "Loading the backup $RESTORE"
+  "$BIN" restore ${FORCE:+-force} "$file" || { [ "$file" != "$RESTORE" ] && rm -f "$file"; die "Restore failed (nothing was started)."; }
+  [ "$file" != "$RESTORE" ] && rm -f "$file"
+  true
+}
+
+restore_cmd() {
+  [ -n "$RESTORE" ] || die "Usage: bash install.sh restore <backup file>"
+  [ -x "$BIN" ] || die "Gotong Server is not installed here. To move a server to this machine: bash install.sh --restore <file>"
+  say "Stopping the server"
+  svc_stop
+  for _ in $(seq 1 30); do healthy || break; sleep 0.3; done
+  run_restore
+  say "Starting the server"
+  svc_start
+  for _ in $(seq 1 50); do healthy && break; sleep 0.3; done
+  healthy || die "The server did not start. Look at the log: $( [ "$OS" = darwin ] && echo "$DATA/server.log" || echo "journalctl -u $UNIT")"
+  say "Running on this computer at http://127.0.0.1:$PORT"
+  echo "   Next: $BIN setup  (keys and devices)"
+}
+
 case "$CMD" in
   install|update) install ;;
+  restore) restore_cmd ;;
   uninstall) uninstall ;;
   status) status ;;
 esac

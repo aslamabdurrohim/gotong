@@ -750,3 +750,24 @@ func CopyFile(src, dst string) error {
 	_, err = db.Exec("VACUUM INTO ?", dst)
 	return err
 }
+
+// SchemaVersion returns the migration level of the database file at path
+// without changing it.
+func SchemaVersion(path string) (int, error) {
+	if _, err := os.Stat(path); err != nil {
+		return 0, err
+	}
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	if err != nil {
+		return 0, err
+	}
+	defer db.Close()
+	var v int
+	if err := db.QueryRow("PRAGMA user_version").Scan(&v); err != nil {
+		return 0, fmt.Errorf("read schema version: %w", err)
+	}
+	return v, nil
+}
+
+// LatestSchema is the migration level this build creates and understands.
+func LatestSchema() int { return len(migrations) }

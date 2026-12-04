@@ -59,6 +59,10 @@ Usage:
   gotong-server import <folder> [-force]  copy chats, agents and mcp.json from a desktop
                                         Gotong data folder (quit the app first)
   gotong-server backup [-dir d] [-keep n]  copy the database now (also done daily while serving)
+  gotong-server export [-o file]         one backup file to move this server to another machine
+                                        (chats, agents, skills, knowledge, routines, MCP servers,
+                                        settings; not the keys or paired devices)
+  gotong-server restore [-force] <file>  load such a file into this server (stop it first)
   gotong-server info                    show the data folder, time zone and devices
   gotong-server gotools <folder>        MCP server (stdio) with go build/test/vet, go mod tidy
                                         and gofmt for one project folder; add it in Tools
@@ -103,6 +107,10 @@ func main() {
 		importData(dir, args)
 	case "backup":
 		backupCmd(dir, args)
+	case "export":
+		exportCmd(dir, args)
+	case "restore":
+		restoreCmd(dir, args)
 	case "info":
 		info(dir, tokens)
 	case "gotools":
