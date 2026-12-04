@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"strings"
@@ -61,6 +62,7 @@ func NewToken() (string, error) {
 func Handler(svc *service.Service, token string) http.Handler {
 	msg := MessageHandler(svc)
 	mux := http.NewServeMux()
+	mux.Handle("/v1/hook/", HookHandler(svc)) // the link token is the key
 	mux.HandleFunc("/v1/message", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			jsonError(w, http.StatusMethodNotAllowed, "use POST")
@@ -111,6 +113,41 @@ func MessageHandler(svc *service.Service) http.HandlerFunc {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusAccepted)
 		json.NewEncoder(w).Encode(Response{MessageID: res.Message.ID, ChannelID: chID, Agents: res.Agents})
+	}
+}
+
+// HookHandler serves POST /v1/hook/<token>: it starts the routine whose
+// trigger link this is, with the request body (any text or JSON, at most
+// MaxBody) added to its prompt. The token is the only key, so it needs no
+// other auth.
+func HookHandler(svc *service.Service) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			jsonError(w, http.StatusMethodNotAllowed, "use POST")
+			return
+		}
+		token := strings.TrimPrefix(r.URL.Path, "/v1/hook/")
+		body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxBody))
+		if err != nil {
+			jsonError(w, http.StatusRequestEntityTooLarge, fmt.Sprintf("the body is too large (at most %d KB)", MaxBody>>10))
+			return
+		}
+		run, err := svc.RunRoutineLink(token, string(body))
+		switch {
+		case errors.Is(err, store.ErrNotFound):
+			jsonError(w, http.StatusNotFound, "unknown or removed link")
+			return
+		case errors.Is(err, service.ErrTooSoon):
+			w.Header().Set("Retry-After", "10")
+			jsonError(w, http.StatusTooManyRequests, err.Error())
+			return
+		case err != nil:
+			jsonError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusAccepted)
+		json.NewEncoder(w).Encode(run)
 	}
 }
 

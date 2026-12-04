@@ -69,8 +69,18 @@ type ModelOption struct {
 	CompletionPerM float64 `json:"completionPerM"`
 }
 
-// Models lists OpenRouter models that support tool calling, cached for an hour.
+// Models lists OpenRouter models that support tool calling (cached for an
+// hour), then the local server's models, if one is set.
 func (a *App) Models(ctx context.Context) ([]ModelOption, error) {
+	remote, err := a.remoteModels(ctx)
+	local := a.localOptions(ctx)
+	if err != nil && len(local) == 0 {
+		return nil, err
+	}
+	return append(append([]ModelOption{}, remote...), local...), nil
+}
+
+func (a *App) remoteModels(ctx context.Context) ([]ModelOption, error) {
 	a.modelsMu.Lock()
 	defer a.modelsMu.Unlock()
 	if a.models != nil && time.Since(a.modelsAt) < time.Hour {
@@ -179,6 +189,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 		info.MCPErrors["(settings)"] = err.Error()
 	}
 	a.Service, a.Info, a.pool, a.db, a.settings = svc, info, pool, db, settings
+	client.SetLocalURL(settings.LocalModelsURL)
 	svc.SetLimits(limitsFrom(settings))
 	schedCtx, stop := context.WithCancel(context.Background())
 	a.stop = stop

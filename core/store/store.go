@@ -108,6 +108,10 @@ type Routine struct {
 	LastRun   time.Time `json:"lastRun"`
 	NextRun   time.Time `json:"nextRun"`
 	CreatedAt time.Time `json:"createdAt"`
+	// HookHash is the SHA-256 (hex) of the routine's trigger link token;
+	// "" = no link. The service never sends it to clients; they see HasLink.
+	HookHash string `json:"hookHash,omitempty"`
+	HasLink  bool   `json:"hasLink,omitempty"`
 }
 
 // Document is a knowledge file attached to an agent.

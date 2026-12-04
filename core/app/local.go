@@ -1,0 +1,81 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"strings"
+	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/config"
+	"github.com/aslamabdurrohim/gotong/core/llm"
+)
+
+// LocalModels is the local model server setting and what it offers.
+type LocalModels struct {
+	URL    string   `json:"url"`             // "" = off
+	Models []string `json:"models"`          // IDs to use, e.g. "local/llama3.2"
+	Error  string   `json:"error,omitempty"` // the server could not be reached
+}
+
+// LocalModels returns the setting and asks the server for its models.
+func (a *App) LocalModels(ctx context.Context) LocalModels {
+	out := LocalModels{URL: a.LLM.LocalURL(), Models: []string{}}
+	if out.URL == "" {
+		return out
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	ms, err := a.LLM.ListLocalModels(ctx)
+	if err != nil {
+		out.Error = err.Error()
+		return out
+	}
+	for _, m := range ms {
+		out.Models = append(out.Models, m.ID)
+	}
+	return out
+}
+
+// SetLocalModels saves the local server's address ("" turns local models
+// off) and reports what the server offers.
+func (a *App) SetLocalModels(ctx context.Context, raw string) (LocalModels, error) {
+	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
+	if raw != "" {
+		u, err := url.Parse(raw)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+			return a.LocalModels(ctx), errors.New("use an address like http://127.0.0.1:11434/v1")
+		}
+	}
+	a.settingsMu.Lock()
+	if fresh, err := config.LoadSettings(a.dir); err == nil {
+		a.settings = fresh
+	}
+	a.settings.LocalModelsURL = raw
+	err := config.SaveSettings(a.dir, a.settings)
+	a.settingsMu.Unlock()
+	if err != nil {
+		return a.LocalModels(ctx), err
+	}
+	a.LLM.SetLocalURL(raw)
+	return a.LocalModels(ctx), nil
+}
+
+// localOptions lists the local models for the model picker (none when the
+// server is off or can't be reached; Settings shows why).
+func (a *App) localOptions(ctx context.Context) []ModelOption {
+	if a.LLM.LocalURL() == "" {
+		return nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	ms, err := a.LLM.ListLocalModels(ctx)
+	if err != nil {
+		return nil
+	}
+	out := make([]ModelOption, 0, len(ms))
+	for _, m := range ms {
+		out = append(out, ModelOption{ID: m.ID, Name: strings.TrimPrefix(m.ID, llm.LocalPrefix) + " (local, free)", ContextLength: m.ContextLength})
+	}
+	return out
+}

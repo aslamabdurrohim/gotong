@@ -1,0 +1,82 @@
+package llm
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+func TestLocalModelGoesToLocalServer(t *testing.T) {
+	var orCalls int
+	or := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		orCalls++
+		var req Request
+		_ = json.NewDecoder(r.Body).Decode(&req)
+		for _, m := range req.Models {
+			if IsLocal(m) {
+				t.Errorf("local fallback sent to OpenRouter: %v", req.Models)
+			}
+		}
+		fmt.Fprint(w, sse(`{"id":"g","model":"openai/x","choices":[{"delta":{"content":"cloud"},"finish_reason":"stop"}]}`, "[DONE]"))
+	}))
+	defer or.Close()
+	var got Request
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/models":
+			fmt.Fprint(w, `{"object":"list","data":[{"id":"llama3.2","object":"model"},{"id":"qwen3:8b","object":"model"}]}`)
+			return
+		case "/v1/chat/completions":
+		default:
+			t.Errorf("path %s", r.URL.Path)
+		}
+		if a := r.Header.Get("Authorization"); a != "" {
+			t.Errorf("OpenRouter key sent to the local server: %q", a)
+		}
+		if r.Header.Get("X-Title") != "" {
+			t.Error("OpenRouter headers sent to the local server")
+		}
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		fmt.Fprint(w, sse(`{"id":"l","model":"llama3.2","choices":[{"delta":{"content":"hi"},"finish_reason":"stop"}],"usage":{"prompt_tokens":2,"completion_tokens":1,"total_tokens":3}}`, "[DONE]"))
+	}))
+	defer local.Close()
+
+	c := &Client{BaseURL: or.URL, APIKey: "sk-or-secret", AppTitle: "Gotong"}
+	ctx := context.Background()
+	msgs := []Message{{Role: RoleUser, Content: "hi"}}
+
+	if _, err := c.StreamChat(ctx, Request{Model: "local/llama3.2", Messages: msgs}, nil); !errors.Is(err, ErrNoLocal) {
+		t.Fatalf("no address: err = %v", err)
+	}
+	c.SetLocalURL(local.URL + "/v1/")
+	res, err := c.StreamChat(ctx, Request{Model: "local/llama3.2", Models: []string{"local/llama3.2", "openai/x"}, Messages: msgs}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Model != "llama3.2" || len(got.Models) != 0 {
+		t.Errorf("local request: model %q models %v", got.Model, got.Models)
+	}
+	if res.Content != "hi" || res.Model != "local/llama3.2" || res.Usage.Cost != 0 {
+		t.Errorf("result = %+v", res)
+	}
+	if orCalls != 0 {
+		t.Error("OpenRouter was called for a local model")
+	}
+
+	// An OpenRouter model with a local fallback: the local one is left out.
+	if _, err := c.StreamChat(ctx, Request{Model: "openai/x", Models: []string{"openai/x", "local/llama3.2"}, Messages: msgs}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if orCalls != 1 {
+		t.Errorf("OpenRouter calls = %d", orCalls)
+	}
+
+	ms, err := c.ListLocalModels(ctx)
+	if err != nil || len(ms) != 2 || ms[0].ID != "local/llama3.2" || ms[1].Name != "local/qwen3:8b" {
+		t.Fatalf("local models = %+v, %v", ms, err)
+	}
+}

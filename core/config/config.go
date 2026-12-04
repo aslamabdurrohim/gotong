@@ -180,6 +180,15 @@ type Settings struct {
 	// after one message (0 = the defaults: 3 hand-offs, $0.25).
 	MaxHops         int     `json:"maxHops,omitempty"`
 	ChainCostCapUSD float64 `json:"chainCostCapUsd,omitempty"`
+
+	// MonthlyCapUSD stops new agent replies once this calendar month's
+	// runs cost this much (0 = no limit).
+	MonthlyCapUSD float64 `json:"monthlyCapUsd,omitempty"`
+
+	// LocalModelsURL is the base URL of a local OpenAI-compatible server
+	// (Ollama, LM Studio, llama.cpp), e.g. http://127.0.0.1:11434/v1.
+	// Its models are named local/<model>. Empty = off.
+	LocalModelsURL string `json:"localModelsUrl,omitempty"`
 }
 
 // DefaultWebReadModel reads long web pages for agents: cheap and fast.

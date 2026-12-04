@@ -103,6 +103,7 @@ type Service struct {
 	runs     map[string]context.CancelFunc
 	pending  map[string]pendingApproval // approval ID -> waiting run
 	limits   Limits
+	linkRuns map[string]time.Time // routine ID -> last run from its link
 
 	now       func() time.Time // for tests; nil means time.Now
 	schedOnce sync.Once
@@ -121,6 +122,9 @@ type Limits struct {
 	CostCapUSD float64
 	// ApprovalTimeout denies a tool call nobody answered in time.
 	ApprovalTimeout time.Duration
+	// MonthlyCapUSD stops new agent replies once this calendar month's
+	// runs (local time) cost this much. 0 = no limit.
+	MonthlyCapUSD float64
 }
 
 // DefaultLimits are used unless SetLimits is called.

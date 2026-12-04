@@ -43,6 +43,10 @@ const go = {
     saveRoutine: (r) => call("SaveRoutine", r),
     deleteRoutine: (id) => call("DeleteRoutine", id),
     runRoutine: (id) => call("RunRoutine", id),
+    newRoutineLink: (id) => call("NewRoutineLink", id),
+    removeRoutineLink: (id) => call("RemoveRoutineLink", id),
+    localModels: () => call("LocalModels"),
+    setLocalModels: (url) => call("SetLocalModels", url),
     documents: (handle) => call("Documents", handle),
     addDocument: (handle, name, text) => call("AddDocument", handle, name, text),
     deleteDocument: (id) => call("DeleteDocument", id),
@@ -809,7 +813,7 @@ async function openAgentEditor() {
             const models = (await go.models()) || [];
             state.models = models;
             $("model-options").innerHTML = models.map((m) =>
-                `<option value="${esc(m.id)}">${esc(m.name)} · $${m.promptPerM.toFixed(2)}/$${m.completionPerM.toFixed(2)} per M tokens</option>`).join("");
+                `<option value="${esc(m.id)}">${esc(m.name)}${m.id.startsWith("local/") ? "" : ` · $${m.promptPerM.toFixed(2)}/$${m.completionPerM.toFixed(2)} per M tokens`}</option>`).join("");
             modelsLoaded = true;
             showModelInfo();
         } catch (err) {
@@ -878,9 +882,12 @@ $("af-model").oninput = showModelInfo;
 
 function showModelInfo() {
     const m = (state.models || []).find((x) => x.id === $("af-model").value.trim());
-    $("af-model-info").textContent = m
-        ? `${m.name} · $${m.promptPerM.toFixed(2)} in / $${m.completionPerM.toFixed(2)} out per million tokens · supports tools`
-        : (modelsLoaded && $("af-model").value ? "(not in OpenRouter's list of tool-capable models)" : "");
+    const id = $("af-model").value.trim();
+    $("af-model-info").textContent = m && id.startsWith("local/")
+        ? `${m.name} · runs on your local model server; check that it supports tools if this agent uses them`
+        : m ? `${m.name} · $${m.promptPerM.toFixed(2)} in / $${m.completionPerM.toFixed(2)} out per million tokens · supports tools`
+        : id.startsWith("local/") ? "(a local model; set the address in Settings → Local models)"
+        : (modelsLoaded && id ? "(not in OpenRouter's list of tool-capable models)" : "");
 }
 
 $("agent-form").onsubmit = async (e) => {
@@ -1181,6 +1188,7 @@ function editRoutine(id) {
     $("rf-error").textContent = "";
     $("rf-run").classList.toggle("hidden", id === "");
     $("rf-delete").classList.toggle("hidden", id === "");
+    showRoutineLink(r, "");
     renderRoutineList();
 }
 
@@ -1196,6 +1204,66 @@ $("routine-form").onsubmit = async (e) => {
         routines = (await go.routines()) || [];
         editRoutine(saved.id);
         $("rf-error").textContent = "Saved.";
+    } catch (err) {
+        $("rf-error").textContent = errText(err);
+    }
+};
+
+// showRoutineLink shows the trigger link part of the routine form. token
+// is set only right after making a link (Gotong keeps only its hash).
+async function showRoutineLink(r, token) {
+    const box = $("rf-link-box");
+    box.classList.toggle("hidden", !r.id);
+    if (!r.id) return;
+    $("rf-link-new").textContent = r.hasLink || token ? "New link" : "Make link";
+    $("rf-link-remove").classList.toggle("hidden", !(r.hasLink || token));
+    if (!token) {
+        $("rf-link").innerHTML = r.hasLink
+            ? `<span>This routine has a link. It was shown once when it was made; if you lost it, make a new one (the old one stops working).</span>`
+            : `<span class="hint">No link.</span>`;
+        return;
+    }
+    let base = "";
+    if (conn.mode !== "local") base = conn.url || "";
+    else {
+        try {
+            const w = await go.webhook();
+            if (w.enabled) base = String(w.url || "").replace(/\/v1\/message$/, "");
+        } catch {}
+    }
+    const url = `${base || "<your Gotong address>"}/v1/hook/${token}`;
+    const example = `curl -X POST ${url} \\\n  -d 'Build 142 failed on main'`;
+    $("rf-link").innerHTML = `
+        <span><b>Copy this link now:</b> it is not shown again.</span>
+        <span><code id="rf-link-url">${esc(url)}</code> <button type="button" id="rf-link-copy" class="small">Copy</button></span>
+        ${base ? "" : `<span class="key-error">Turn on the webhook in Settings so programs on this computer can reach the link.</span>`}
+        <span class="hint">Example (the text or JSON you send reaches the agent as data):</span><pre>${esc(example)}</pre>
+        <span class="hint">Keep the link secret: anyone who has it can start this routine (at most once every 10 seconds).</span>`;
+    $("rf-link-copy").onclick = () => navigator.clipboard.writeText(url)
+        .then(() => ($("rf-error").textContent = "Link copied."))
+        .catch(() => ($("rf-error").textContent = "Select the link and copy it."));
+}
+
+$("rf-link-new").onclick = async () => {
+    const r = routines.find((x) => x.id === editingRoutine);
+    if (!r) return;
+    if (r.hasLink && !confirm("Make a new link? The old link stops working.")) return;
+    try {
+        const token = await go.newRoutineLink(r.id);
+        await showRoutineLink({...r, hasLink: true}, token);
+        $("rf-error").textContent = "";
+    } catch (err) {
+        $("rf-error").textContent = errText(err);
+    }
+};
+
+$("rf-link-remove").onclick = async () => {
+    const r = routines.find((x) => x.id === editingRoutine);
+    if (!r || !confirm("Remove the link? Programs that use it can no longer start this routine.")) return;
+    try {
+        await go.removeRoutineLink(r.id);
+        await showRoutineLink({...r, hasLink: false}, "");
+        $("rf-error").textContent = "Link removed.";
     } catch (err) {
         $("rf-error").textContent = errText(err);
     }
@@ -1249,6 +1317,7 @@ async function openSettings() {
     showConnFields();
     loadWebSearch();
     loadTeamLimits();
+    loadLocalModels();
     const remoteMode = conn.mode !== "local";
     $("wh-local").classList.toggle("hidden", remoteMode);
     $("wh-remote").classList.toggle("hidden", !remoteMode);
@@ -1267,23 +1336,62 @@ async function openSettings() {
 async function loadTeamLimits() {
     $("tl-msg").textContent = "";
     try {
-        const l = await go.teamLimits();
-        $("tl-hops").value = l.maxHops;
-        $("tl-cost").value = l.costCapUsd;
+        showTeamLimits(await go.teamLimits());
     } catch (err) {
         $("tl-msg").textContent = errText(err);
     }
+}
+
+function showTeamLimits(l) {
+    $("tl-hops").value = l.maxHops;
+    $("tl-cost").value = l.costCapUsd;
+    $("tl-month").value = l.monthlyCapUsd || 0;
+    const spent = `This month so far: $${(l.monthSpentUsd || 0).toFixed(2)}`;
+    $("tl-spent").textContent = l.monthlyCapUsd ? `${spent} of $${l.monthlyCapUsd.toFixed(2)}` : spent;
 }
 
 $("tl-save").onclick = async () => {
     const msg = $("tl-msg");
     msg.classList.remove("ok");
     try {
-        const l = await go.setTeamLimits({maxHops: Number($("tl-hops").value), costCapUsd: Number($("tl-cost").value)});
-        $("tl-hops").value = l.maxHops;
-        $("tl-cost").value = l.costCapUsd;
+        showTeamLimits(await go.setTeamLimits({maxHops: Number($("tl-hops").value), costCapUsd: Number($("tl-cost").value),
+            monthlyCapUsd: Number($("tl-month").value || 0)}));
         msg.textContent = "Saved. It counts from your next message.";
         msg.classList.add("ok");
+    } catch (err) {
+        msg.textContent = errText(err);
+    }
+};
+
+// ---------- settings: local models ----------
+
+function showLocalModels(l) {
+    $("lm-url").value = l.url || "";
+    $("lm-status").innerHTML = !l.url ? `<span class="hint">Off.</span>`
+        : l.error ? `<span class="key-error">Can't reach it: ${esc(l.error)}</span>`
+        : l.models.length ? `<span>${l.models.length} model(s): ${l.models.map((m) => `<code>${esc(m)}</code>`).join(" ")}</span>`
+        : `<span class="hint">Reached, but it has no models yet (for Ollama: <code>ollama pull qwen3:8b</code>).</span>`;
+}
+
+async function loadLocalModels() {
+    $("lm-msg").textContent = "";
+    try {
+        showLocalModels(await go.localModels());
+    } catch (err) {
+        $("lm-msg").textContent = errText(err);
+    }
+}
+
+$("lm-save").onclick = async () => {
+    const msg = $("lm-msg");
+    msg.classList.remove("ok");
+    msg.textContent = "Checking…";
+    try {
+        const l = await go.setLocalModels($("lm-url").value);
+        showLocalModels(l);
+        msg.textContent = !l.url ? "Local models are off." : l.error ? "Saved, but the server didn't answer (see above)." : "Saved.";
+        if (l.url && !l.error) msg.classList.add("ok");
+        modelsLoaded = false; // the agent editor lists local models next time
     } catch (err) {
         msg.textContent = errText(err);
     }
@@ -1673,12 +1781,22 @@ async function openSkills(id) {
 
 function renderSkillList() {
     $("skill-list").innerHTML = skills.map((k) =>
-        `<li data-id="${esc(k.id)}" class="${k.id === editingSkill ? "active" : ""}">${icon("skill")}${esc(k.name)}</li>`).join("") +
+        `<li data-id="${esc(k.id)}" class="${k.id === editingSkill ? "active" : ""}">${icon("skill")}${esc(k.name)}${k.warnings?.length ? `<span class="warn-mark" title="Has warnings">${icon("warning")}</span>` : ""}</li>`).join("") +
         `<li data-id="" class="new ${editingSkill === "" ? "active" : ""}">+ New skill</li>`;
     for (const li of $("skill-list").querySelectorAll("li")) li.onclick = () => editSkill(li.dataset.id);
 }
 
+function showSkillWarnings(warnings, imported) {
+    const box = $("sf-warn");
+    box.classList.toggle("hidden", !warnings?.length);
+    if (!warnings?.length) return;
+    box.innerHTML = `${icon("warning")} <b>Read this skill before you use it.</b>
+        ${imported ? `<span class="hint">No agent gets it until you tick one below.</span>` : ""}
+        <ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
+}
+
 function fillSkillForm(k, agents) {
+    showSkillWarnings(k.warnings, false);
     $("sf-name").value = k.name || "";
     $("sf-desc").value = k.description || "";
     $("sf-instr").value = k.instructions || "";
@@ -1709,7 +1827,7 @@ $("skill-form").onsubmit = async (e) => {
         const v = await go.saveSkill(skillFromForm(), editingSkill === "", skillAgents());
         await loadSkills();
         editSkill(v.id);
-        $("sf-error").textContent = "Saved.";
+        $("sf-error").textContent = v.warnings?.length ? "Saved, with warnings (see above)." : "Saved.";
     } catch (err) {
         $("sf-error").textContent = errText(err);
     }
@@ -1724,9 +1842,13 @@ $("sf-import").onchange = async (e) => {
         if (!k.name) k.name = file.name.replace(/\.(md|markdown)$/i, "").replace(/^skill$/i, "").toLowerCase();
         editingSkill = skills.find((x) => x.name === k.name)?.id ?? "";
         renderSkillList();
-        fillSkillForm(k, skillAgents().length ? skillAgents() : state.agents.map((a) => a.handle));
+        const risky = (k.warnings || []).length > 0;
+        fillSkillForm(k, risky ? [] : skillAgents().length ? skillAgents() : state.agents.map((a) => a.handle));
+        showSkillWarnings(k.warnings, true);
         $("sf-delete").classList.toggle("hidden", editingSkill === "");
-        $("sf-error").textContent = `Loaded ${file.name}. Check it, then Save.`;
+        $("sf-error").textContent = risky
+            ? `Loaded ${file.name}. It has warnings: read it carefully before you save it or give it to agents.`
+            : `Loaded ${file.name}. Check it, then Save.`;
     } catch (err) {
         $("sf-error").textContent = `${file.name}: ${errText(err)}`;
     }

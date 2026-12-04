@@ -31,6 +31,9 @@ type Skill = store.Skill
 type SkillView struct {
 	Skill
 	Agents []string `json:"agents"`
+	// Warnings are signs that the skill could make an agent do harm
+	// (see ScanSkill). Read the skill before giving it to agents.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 var skillNameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
@@ -45,7 +48,7 @@ func (s *Service) Skills() ([]SkillView, error) {
 	defer s.mu.Unlock()
 	out := make([]SkillView, 0, len(all))
 	for _, sk := range all {
-		v := SkillView{Skill: sk, Agents: []string{}}
+		v := SkillView{Skill: sk, Agents: []string{}, Warnings: ScanSkill(sk)}
 		for _, h := range s.order {
 			if contains(s.agents[h].Skills, sk.Name) {
 				v.Agents = append(v.Agents, h)
@@ -58,9 +61,9 @@ func (s *Service) Skills() ([]SkillView, error) {
 
 // SaveSkill adds (isNew) or changes a skill and sets which agents may use it.
 func (s *Service) SaveSkill(sk Skill, isNew bool, agents []string) (SkillView, error) {
-	sk.Name = strings.ToLower(strings.TrimSpace(sk.Name))
-	sk.Description = strings.TrimSpace(sk.Description)
-	sk.Instructions = strings.TrimSpace(sk.Instructions)
+	sk.Name, _ = removeHidden(strings.ToLower(strings.TrimSpace(sk.Name)))
+	sk.Description, _ = removeHidden(strings.TrimSpace(sk.Description))
+	sk.Instructions, _ = removeHidden(strings.TrimSpace(sk.Instructions))
 	switch {
 	case !skillNameRE.MatchString(sk.Name):
 		return SkillView{}, errors.New("name: use lowercase letters, digits and - (for example meeting-notes)")
@@ -119,7 +122,21 @@ func (s *Service) SaveSkill(sk Skill, isNew bool, agents []string) (SkillView, e
 			return v, nil
 		}
 	}
-	return SkillView{Skill: sk, Agents: []string{}}, nil
+	return SkillView{Skill: sk, Agents: []string{}, Warnings: ScanSkill(sk)}, nil
+}
+
+// ImportSkill reads a SKILL.md file for the editor: the skill, with its
+// warnings (hidden characters already removed). Nothing is saved.
+func ImportSkill(markdown string) (SkillView, error) {
+	sk, err := ParseSkill(markdown)
+	if err != nil {
+		return SkillView{}, err
+	}
+	warn := ScanSkill(sk)
+	sk.Name, _ = removeHidden(sk.Name)
+	sk.Description, _ = removeHidden(sk.Description)
+	sk.Instructions, _ = removeHidden(sk.Instructions)
+	return SkillView{Skill: sk, Agents: []string{}, Warnings: warn}, nil
 }
 
 // setAgentSkill makes agent h use skill newName (removing oldName) or not.

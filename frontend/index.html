@@ -209,6 +209,14 @@
                 <label>Prompt <textarea id="rf-prompt" rows="5" required placeholder="What should the agent do each time?"></textarea></label>
                 <label class="check"><input id="rf-enabled" type="checkbox" checked/> Enabled</label>
                 <div id="rf-when" class="hint"></div>
+                <div id="rf-link-box" class="sf-agents-box hidden"><span class="label">Trigger link</span>
+                    <p class="hint">Another program (a script, a cron job, a phone shortcut) can start this routine by
+                        sending a POST to its link. What it sends is added to the prompt as data. The link works
+                        even while the schedule is paused, and starts only this routine.</p>
+                    <div id="rf-link" class="wh-info"></div>
+                    <div class="row"><button type="button" id="rf-link-new" class="small">Make link</button>
+                        <button type="button" id="rf-link-remove" class="small secondary-btn hidden">Remove link</button></div>
+                </div>
                 <div id="rf-error" class="key-error"></div>
                 <div class="row actions">
                     <button type="submit">Save</button>
@@ -277,6 +285,7 @@
                     <textarea id="sf-desc" rows="2" required placeholder="Use when the user shares a meeting transcript and wants notes."></textarea></label>
                 <label>Instructions <small>Markdown; what the agent should do, step by step</small>
                     <textarea id="sf-instr" rows="12" required spellcheck="false"></textarea></label>
+                <div id="sf-warn" class="skill-warn hidden"></div>
                 <div class="sf-agents-box"><span class="label">Agents that can use it</span><div id="sf-agents" class="checks"></div></div>
                 <div id="sf-error" class="key-error"></div>
                 <div class="row actions">
@@ -327,9 +336,27 @@
                 <label>Hand-offs per message <input id="tl-hops" type="number" min="1" max="10" step="1"/></label>
                 <label>Cost limit per message ($) <input id="tl-cost" type="number" min="0.01" max="5" step="0.05"/></label>
             </div>
+            <div class="row">
+                <label>Monthly limit ($, 0 = none) <input id="tl-month" type="number" min="0" max="10000" step="1"/></label>
+                <span id="tl-spent" class="hint"></span>
+            </div>
+            <p class="hint">The monthly limit stops all agent replies (your messages, routines, webhooks) for the rest
+                of the calendar month once they cost that much. Raise it or set 0 to go on.</p>
             <div class="row"><span id="tl-msg" class="key-error"></span>
                 <button type="button" id="tl-save" class="small">Save</button></div>
             <hr/>
+            <div id="lm-section">
+            <b>Local models</b>
+            <p class="hint">Use models running on this computer or your network for free, with an OpenAI-compatible
+                server such as Ollama (<code>http://127.0.0.1:11434/v1</code>) or LM Studio
+                (<code>http://127.0.0.1:1234/v1</code>). They appear in the model list as <code>local/…</code>.
+                Pick one that supports tools for agents that use tools.</p>
+            <label>Address <input id="lm-url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:11434/v1 (empty = off)"/></label>
+            <div id="lm-status" class="wh-info"></div>
+            <div class="row"><span id="lm-msg" class="key-error"></span>
+                <button type="button" id="lm-save" class="small">Save and check</button></div>
+            <hr/>
+            </div>
             <div id="ws-section">
             <b>Web search</b>
             <p class="hint">Agents can read public web pages with <code>read_page</code>. With a Tavily key they can

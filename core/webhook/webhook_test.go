@@ -121,3 +121,58 @@ func TestServerListensOnLocalhostOnly(t *testing.T) {
 		t.Errorf("token = %q", tok)
 	}
 }
+
+func TestHookHandler(t *testing.T) {
+	ends := make(chan struct{}, 4)
+	svc, err := service.New(&agent.Runner{LLM: okLLM{}}, store.NewMem(),
+		[]agent.Agent{{Handle: "assistant", Model: "m"}}, "assistant",
+		service.EmitterFunc(func(ev string, _ any) {
+			if ev == service.EvRunEnd {
+				ends <- struct{}{}
+			}
+		}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := svc.SaveRoutine(service.Routine{Name: "Deploy", Agent: "assistant", Prompt: "Check the deploy.", Schedule: "daily 08:00"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := svc.NewRoutineLink(r.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := Handler(svc, "secret")
+	do := func(method, path, body string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(method, path, strings.NewReader(body))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		return w
+	}
+	if w := do(http.MethodGet, "/v1/hook/"+token, ""); w.Code != http.StatusMethodNotAllowed {
+		t.Errorf("GET: %d", w.Code)
+	}
+	if w := do(http.MethodPost, "/v1/hook/grl_wrong", "x"); w.Code != http.StatusNotFound {
+		t.Errorf("wrong token: %d", w.Code)
+	}
+	if w := do(http.MethodPost, "/v1/hook/"+token, strings.Repeat("x", MaxBody+1)); w.Code != http.StatusRequestEntityTooLarge {
+		t.Errorf("big body: %d", w.Code)
+	}
+	w := do(http.MethodPost, "/v1/hook/"+token, `{"status":"failed"}`)
+	if w.Code != http.StatusAccepted {
+		t.Fatalf("run: %d %s", w.Code, w.Body)
+	}
+	var run service.LinkRun
+	json.NewDecoder(w.Body).Decode(&run)
+	if run.Routine != "Deploy" || run.MessageID == "" {
+		t.Errorf("response = %+v", run)
+	}
+	select {
+	case <-ends:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the routine's agent did not run")
+	}
+	if w := do(http.MethodPost, "/v1/hook/"+token, ""); w.Code != http.StatusTooManyRequests || w.Header().Get("Retry-After") == "" {
+		t.Errorf("too soon: %d", w.Code)
+	}
+}

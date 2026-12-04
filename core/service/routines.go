@@ -17,9 +17,15 @@ const EvRoutines = "chat:routines"
 // Routine is the store type, re-exported for callers.
 type Routine = store.Routine
 
-// Routines returns all routines.
+// Routines returns all routines (without their link hashes; HasLink says
+// whether one exists).
 func (s *Service) Routines() ([]Routine, error) {
-	return s.st.ListRoutines(context.Background())
+	rs, err := s.st.ListRoutines(context.Background())
+	for i := range rs {
+		rs[i].HasLink = rs[i].HookHash != ""
+		rs[i].HookHash = ""
+	}
+	return rs, err
 }
 
 // SaveRoutine creates (empty ID) or updates a routine and plans its next run.
@@ -52,9 +58,14 @@ func (s *Service) SaveRoutine(r Routine) (Routine, error) {
 	if _, err := s.st.GetChannel(ctx, r.ChannelID); err != nil {
 		return r, fmt.Errorf("channel: %w", err)
 	}
+	r.HookHash, r.HasLink = "", false // only NewRoutineLink sets a link
 	if r.ID == "" {
 		r.ID = s.newID("routine")
 		r.CreatedAt = s.clock()
+	} else if old, found, err := s.routineByID(r.ID); err != nil {
+		return r, err
+	} else if found {
+		r.HookHash = old.HookHash // clients never see it, so keep the stored one
 	}
 	r.NextRun = sch.Next(s.clock())
 	if err := s.st.SaveRoutine(ctx, r); err != nil {

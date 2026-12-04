@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
@@ -217,5 +218,26 @@ func TestRPCBodyLimit(t *testing.T) {
 	ok := strings.Repeat("é", 2_000_000)
 	if err := c.Call(context.Background(), "History", nil, ok); err != nil {
 		t.Fatalf("2M characters refused: %v", err)
+	}
+}
+
+func TestHookNeedsNoDeviceToken(t *testing.T) {
+	_, _, ts := setup(t)
+	resp, err := http.Post(ts.URL+"/v1/hook/grl_unknown", "text/plain", strings.NewReader("x"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusNotFound { // reaches the routine lookup, not 401
+		t.Errorf("status %d", resp.StatusCode)
+	}
+	// Other paths still need a device token.
+	resp, err = http.Post(ts.URL+"/v1/message", "application/json", strings.NewReader(`{"text":"x"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Errorf("/v1/message without token: %d", resp.StatusCode)
 	}
 }

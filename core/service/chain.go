@@ -38,6 +38,14 @@ func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
 		queue = queue[1:]
 		delete(queued, j.handle)
 
+		if lim.MonthlyCapUSD > 0 {
+			if month, err := s.MonthSpent(); err == nil && month >= lim.MonthlyCapUSD {
+				s.notice(ch, threadRootID, fmt.Sprintf(
+					"Stopped before @%s answered: this month's agent replies already cost $%.2f (monthly limit $%.2f, set in Settings → Agent teams).",
+					j.handle, month, lim.MonthlyCapUSD))
+				return
+			}
+		}
 		if lim.CostCapUSD > 0 && spent >= lim.CostCapUSD {
 			s.notice(ch, threadRootID, fmt.Sprintf(
 				"Stopped before @%s answered: replies to this message already cost $%.4f (limit $%.2f, set in Settings → Agent teams).",
@@ -100,4 +108,19 @@ func (s *Service) notice(ch Channel, threadRootID, text string) {
 		m.Text += " (not saved: " + err.Error() + ")"
 	}
 	s.emit.Emit(EvNotice, m)
+}
+
+// MonthSpent is what agent runs cost this calendar month (local time).
+func (s *Service) MonthSpent() (float64, error) {
+	now := s.clock()
+	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+	rows, err := s.st.UsageSince(context.Background(), start)
+	if err != nil {
+		return 0, err
+	}
+	var sum float64
+	for _, r := range rows {
+		sum += r.CostUSD
+	}
+	return sum, nil
 }

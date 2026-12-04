@@ -3,6 +3,7 @@
 //	POST /v1/rpc/<Method>   JSON array of arguments → {"result": ...} or {"error": "..."}
 //	GET  /v1/events         Server-Sent Events: the same events the desktop UI gets
 //	POST /v1/message        the webhook (see package webhook)
+//	POST /v1/hook/<token>   start one routine from its trigger link (no device token)
 //	GET  /healthz           no auth; {"ok": true, ...}
 //
 // Every /v1 request needs "Authorization: Bearer <device token>".
@@ -91,6 +92,15 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/v1/pair", s.handlePair) // no token yet: the pairing code is the proof
 	mux.HandleFunc("/v1/rpc/", s.auth(s.rpc))
 	mux.HandleFunc("/v1/events", s.auth(s.events))
+	// A routine's trigger link: its token is the key, so no device token.
+	mux.HandleFunc("/v1/hook/", func(w http.ResponseWriter, r *http.Request) {
+		svc, err := s.Target.Svc()
+		if err != nil {
+			writeJSON(w, http.StatusServiceUnavailable, map[string]string{"error": err.Error()})
+			return
+		}
+		webhook.HookHandler(svc)(w, r)
+	})
 	mux.HandleFunc("/v1/message", s.auth(func(w http.ResponseWriter, r *http.Request, _ string) {
 		svc, err := s.Target.Svc()
 		if err != nil {

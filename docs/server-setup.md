@@ -110,6 +110,9 @@ installer takes from the machine (check with `gotong-server info`).
 | Restore a backup | `bash install.sh uninstall`, copy `backups/gotong-<date>.db` over `gotong.db` (delete `gotong.db-wal` and `gotong.db-shm`), `bash install.sh` |
 | Update | `bash install.sh` |
 | Webhook from a script | `curl -X POST http://127.0.0.1:8787/v1/message -H "Authorization: Bearer <device token>" -d '{"channel":"main","agent":"assistant","text":"hi"}'` |
+| Start one routine from a script | Routines → the routine → Make link, then `curl -X POST <link> -d 'any text or JSON'` (no device token; the link only starts that routine) |
+| Use local models | Settings → Local models, e.g. `http://127.0.0.1:11434/v1` for Ollama on the server machine |
+| Limit monthly spending | Settings → Agent teams → Monthly limit |
 | Health check | `curl http://127.0.0.1:8787/healthz` |
 
 ## Move the server to another machine

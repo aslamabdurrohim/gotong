@@ -390,3 +390,30 @@ func TestReplyKeepsToolLog(t *testing.T) {
 		t.Errorf("stored reply tools = %+v", last.Tools)
 	}
 }
+
+func TestChain_MonthlyCap(t *testing.T) {
+	svc, ev := newPingPong(t, pingPong(0.2), Limits{MaxHops: 10, CostCapUSD: 10, MonthlyCapUSD: 0.5})
+	svc.Send(MainChannelID, "", "@ping start")
+	ends := ev.waitIdle(t)
+	// 0.2, 0.4 (still under $0.50), 0.6: the fourth reply is stopped.
+	if len(ends) != 3 {
+		t.Fatalf("runs = %d, want 3", len(ends))
+	}
+	if !ev.has(EvNotice, "monthly limit $0.50") {
+		t.Error("no monthly limit notice")
+	}
+	if spent, err := svc.MonthSpent(); err != nil || spent < 0.59 || spent > 0.61 {
+		t.Errorf("month spent = %v, %v", spent, err)
+	}
+	// A new message this month gets no reply at all.
+	svc.Send(MainChannelID, "", "@pong hello")
+	if ends := ev.waitIdle(t); len(ends) != 0 {
+		t.Errorf("runs after the limit = %d", len(ends))
+	}
+	// Raising the limit lets agents answer again.
+	svc.SetLimits(Limits{MaxHops: 0, CostCapUSD: 10, MonthlyCapUSD: 5})
+	svc.Send(MainChannelID, "", "@pong hello again")
+	if ends := ev.waitIdle(t); len(ends) != 1 {
+		t.Errorf("runs after raising the limit = %d", len(ends))
+	}
+}
