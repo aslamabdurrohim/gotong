@@ -76,8 +76,38 @@ An agent can only use the tools you give it.
   workspaces inside the home folder, never in hidden or system folders
   (`~/.ssh`, `~/.config`, `~/Library`, …).
 
+## Skills
+
+A skill is text an agent follows, so a skill written by someone else can try
+to make an agent do harm. Gotong checks every skill for download-and-run
+commands (`curl … | sh`), long encoded blobs, hidden Unicode characters,
+attempts to override the agent's instructions or to hide things from you,
+and mentions of secret files or keys. Hidden characters are removed when a
+skill is imported or saved. An imported skill with warnings is given to no
+agent until you tick one. The check can't prove a skill is safe: read skills
+from others before you use them.
+
+## Local models
+
+Models named `local/…` go to the address set in Settings → Local models,
+without your OpenRouter key. That address is chosen by you (any paired
+device can change it), so point it only at a model server you run.
+
+## Spending
+
+Settings → Agent teams has limits per message and an optional monthly limit
+that stops all agent replies once the month's runs cost that much.
+
 ## Webhook
 
 The desktop app's webhook listens on `127.0.0.1` only and needs its own token
 (`Authorization: Bearer gtk_…`). On the server, the webhook is
 `POST /v1/message` with a device token.
+
+**Routine trigger links** (`POST /v1/hook/grl_…`) need no device token: the
+link's secret token is the key, and it can only start that one routine (at
+most once every 10 seconds). Use them instead of giving a device token to a
+script. Gotong stores only a hash of the token, so the link is shown once.
+What a caller sends is passed to the agent marked as outside data, but it
+can still contain prompt injection, which is one more reason MCP tools ask
+first. Make a new link or remove it if it leaks.

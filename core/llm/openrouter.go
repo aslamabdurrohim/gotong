@@ -37,8 +37,40 @@ type Client struct {
 	// silence means a stuck connection). Default DefaultIdleTimeout.
 	IdleTimeout time.Duration
 
-	keyMu  sync.RWMutex
-	newKey string // set by SetAPIKey while requests may be running
+	keyMu    sync.RWMutex
+	newKey   string // set by SetAPIKey while requests may be running
+	localURL string // set by SetLocalURL; "" = local models are off
+}
+
+// LocalPrefix marks a model served by the local OpenAI-compatible server
+// (Ollama, LM Studio, llama.cpp …) set with SetLocalURL, for example
+// "local/llama3.2". Everything else goes to OpenRouter.
+const LocalPrefix = "local/"
+
+// LocalIdleTimeout replaces IdleTimeout for local models: loading a large
+// model can take minutes before the first word, without any keep-alive.
+const LocalIdleTimeout = 10 * time.Minute
+
+// IsLocal reports whether model is served by the local server.
+func IsLocal(model string) bool { return strings.HasPrefix(model, LocalPrefix) }
+
+// ErrNoLocal means a local model was asked for but no address is set.
+var ErrNoLocal = errors.New("local models are off: set the local models address in Settings")
+
+// SetLocalURL sets the base URL of the local OpenAI-compatible server
+// (for example http://127.0.0.1:11434/v1). "" turns local models off.
+// Safe while requests run.
+func (c *Client) SetLocalURL(u string) {
+	c.keyMu.Lock()
+	c.localURL = strings.TrimRight(strings.TrimSpace(u), "/")
+	c.keyMu.Unlock()
+}
+
+// LocalURL returns the local server's base URL ("" = off).
+func (c *Client) LocalURL() string {
+	c.keyMu.RLock()
+	defer c.keyMu.RUnlock()
+	return c.localURL
 }
 
 // SetAPIKey replaces the key for the next requests. Safe while requests run.
@@ -77,12 +109,28 @@ func (c *Client) httpClient() *http.Client {
 	return http.DefaultClient
 }
 
-func (c *Client) newRequest(ctx context.Context, method, path string, body io.Reader) (*http.Request, error) {
-	req, err := http.NewRequestWithContext(ctx, method, c.baseURL()+path, body)
+// endpoint is where one request goes: OpenRouter, or the local server.
+type endpoint struct {
+	base, key string
+	local     bool
+}
+
+func (c *Client) openRouter() endpoint { return endpoint{base: c.baseURL(), key: c.apiKey()} }
+
+func (c *Client) newRequest(ctx context.Context, method string, ep endpoint, path string, body io.Reader) (*http.Request, error) {
+	req, err := http.NewRequestWithContext(ctx, method, ep.base+path, body)
 	if err != nil {
 		return nil, err
 	}
-	req.Header.Set("Authorization", "Bearer "+c.apiKey())
+	if ep.key != "" {
+		req.Header.Set("Authorization", "Bearer "+ep.key)
+	}
+	if ep.local {
+		if body != nil {
+			req.Header.Set("Content-Type", "application/json")
+		}
+		return req, nil // no OpenRouter headers for a local server
+	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
@@ -104,6 +152,26 @@ func (c *Client) newRequest(ctx context.Context, method, path string, body io.Re
 // output was streamed, so the caller never sees duplicated text.
 func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta)) (*Result, error) {
 	req.Stream = true
+	ep := c.openRouter()
+	local := IsLocal(req.Model)
+	if local {
+		base := c.LocalURL()
+		if base == "" {
+			return nil, ErrNoLocal
+		}
+		ep = endpoint{base: base, local: true}
+		req.Model = strings.TrimPrefix(req.Model, LocalPrefix)
+		req.Models = nil // fallbacks are an OpenRouter feature
+	} else {
+		// OpenRouter can't serve local fallbacks; keep the others.
+		var keep []string
+		for _, m := range req.Models {
+			if !IsLocal(m) {
+				keep = append(keep, m)
+			}
+		}
+		req.Models = keep
+	}
 	body, err := json.Marshal(req)
 	if err != nil {
 		return nil, fmt.Errorf("encode request: %w", err)
@@ -117,9 +185,15 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 	if idle <= 0 {
 		idle = DefaultIdleTimeout
 	}
+	if local && idle < LocalIdleTimeout {
+		idle = LocalIdleTimeout
+	}
 	for attempt := 0; ; attempt++ {
-		res, retry, err := c.streamOnce(ctx, body, idle, onDelta)
+		res, retry, err := c.streamOnce(ctx, ep, body, idle, onDelta)
 		if !retry {
+			if local && res != nil && res.Model != "" && !IsLocal(res.Model) {
+				res.Model = LocalPrefix + res.Model // so usage shows it was local
+			}
 			return res, err
 		}
 		var apiErr *APIError
@@ -135,7 +209,7 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 // streamOnce makes one request, watched by an idle timer that cancels it
 // when the server sends nothing for idle. retry reports a failure before
 // any output, so StreamChat may try again.
-func (c *Client) streamOnce(ctx context.Context, body []byte, idle time.Duration, onDelta func(Delta)) (res *Result, retry bool, err error) {
+func (c *Client) streamOnce(ctx context.Context, ep endpoint, body []byte, idle time.Duration, onDelta func(Delta)) (res *Result, retry bool, err error) {
 	rctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	var stalled atomic.Bool
@@ -151,7 +225,7 @@ func (c *Client) streamOnce(ctx context.Context, body []byte, idle time.Duration
 		return err
 	}
 
-	resp, err := c.post(rctx, body)
+	resp, err := c.post(rctx, ep, body)
 	if err != nil {
 		return nil, !stalled.Load(), idleErr(err)
 	}
@@ -179,8 +253,8 @@ func (ir *idleReader) Read(p []byte) (int, error) {
 	return n, err
 }
 
-func (c *Client) post(ctx context.Context, body []byte) (*http.Response, error) {
-	httpReq, err := c.newRequest(ctx, http.MethodPost, "/chat/completions", bytes.NewReader(body))
+func (c *Client) post(ctx context.Context, ep endpoint, body []byte) (*http.Response, error) {
+	httpReq, err := c.newRequest(ctx, http.MethodPost, ep, "/chat/completions", bytes.NewReader(body))
 	if err != nil {
 		return nil, err
 	}
@@ -412,7 +486,31 @@ func (c *Client) ListModels(ctx context.Context, toolsOnly bool) ([]Model, error
 	if toolsOnly {
 		path += "?" + url.Values{"supported_parameters": {"tools"}}.Encode()
 	}
-	req, err := c.newRequest(ctx, http.MethodGet, path, nil)
+	return c.listModels(ctx, c.openRouter(), path)
+}
+
+// ListLocalModels returns the models of the local server, with IDs
+// prefixed by LocalPrefix. The server decides which support tools.
+func (c *Client) ListLocalModels(ctx context.Context) ([]Model, error) {
+	base := c.LocalURL()
+	if base == "" {
+		return nil, ErrNoLocal
+	}
+	ms, err := c.listModels(ctx, endpoint{base: base, local: true}, "/models")
+	if err != nil {
+		return nil, err
+	}
+	for i := range ms {
+		ms[i].ID = LocalPrefix + ms[i].ID
+		if ms[i].Name == "" {
+			ms[i].Name = ms[i].ID
+		}
+	}
+	return ms, nil
+}
+
+func (c *Client) listModels(ctx context.Context, ep endpoint, path string) ([]Model, error) {
+	req, err := c.newRequest(ctx, http.MethodGet, ep, path, nil)
 	if err != nil {
 		return nil, err
 	}

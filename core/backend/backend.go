@@ -452,6 +452,43 @@ func (c *Backend) SetTeamLimits(l app.TeamLimits) (app.TeamLimits, error) {
 	return a.SetTeamLimits(l)
 }
 
+// NewRoutineLink makes a new trigger link token for a routine (an older
+// one stops working). The token is shown only now.
+func (c *Backend) NewRoutineLink(id string) (string, error) {
+	svc, err := c.Svc()
+	if err != nil {
+		return "", err
+	}
+	return svc.NewRoutineLink(id)
+}
+
+// RemoveRoutineLink turns a routine's trigger link off.
+func (c *Backend) RemoveRoutineLink(id string) error {
+	svc, err := c.Svc()
+	if err != nil {
+		return err
+	}
+	return svc.RemoveRoutineLink(id)
+}
+
+// LocalModels returns the local model server's address and its models.
+func (c *Backend) LocalModels() (app.LocalModels, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.LocalModels{}, err
+	}
+	return a.LocalModels(context.Background()), nil
+}
+
+// SetLocalModels sets the local model server's address ("" = off).
+func (c *Backend) SetLocalModels(url string) (app.LocalModels, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.LocalModels{}, err
+	}
+	return a.SetLocalModels(context.Background(), url)
+}
+
 // ---- MCP servers ----
 
 // MCPServers lists the MCP servers in mcp.json with their status and tools.
@@ -519,9 +556,10 @@ func (c *Backend) DeleteSkill(id string) error {
 	return svc.DeleteSkill(id)
 }
 
-// ParseSkill reads a SKILL.md file's text (for importing).
-func (c *Backend) ParseSkill(markdown string) (service.Skill, error) {
-	return service.ParseSkill(markdown)
+// ParseSkill reads a SKILL.md file's text (for importing), with warnings
+// about anything risky in it. Nothing is saved.
+func (c *Backend) ParseSkill(markdown string) (service.SkillView, error) {
+	return service.ImportSkill(markdown)
 }
 
 // SkillMarkdown writes a skill as SKILL.md text (for exporting).

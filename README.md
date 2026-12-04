@@ -20,7 +20,10 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
   step limit, fallback models, and per-tool rules: *run without asking*, *ask me
   first* (approval card), or *never*.
 - **Agents working together:** an agent that mentions another hands over the work,
-  with limits (3 hand-offs, $0.25 per chain).
+  with limits (3 hand-offs, $0.25 per chain). An optional **monthly limit** stops all
+  agent replies once the month's cost reaches it (Settings → Agent teams).
+- **Models:** any OpenRouter model, or **local models** from an OpenAI-compatible server
+  such as Ollama or LM Studio (Settings → Local models; listed as `local/<model>`, free).
 - **Tools:** built-in `current_time`, `remember` / `forget_note` (agent memory),
   `search_knowledge` and `use_skill`, plus tools from MCP servers. Add, edit, turn off,
   restart and remove MCP servers in the **Tools** screen (saved to `mcp.json`, applied
@@ -31,9 +34,13 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
   private and Tailscale addresses are refused; at most 5 searches and 5 pages per reply.
 - **Skills:** reusable instructions with a "when to use it" description, given to chosen
   agents. Agents see only the descriptions and load a skill when a task matches.
-  Import or copy them as `SKILL.md`.
+  Import or copy them as `SKILL.md`. Skills are checked for signs of harm (download-and-run
+  commands, encoded blobs, hidden characters, attempts to override instructions, secret
+  files); an imported skill with warnings goes to no agent until you choose.
 - **Knowledge files:** give an agent text, Markdown, CSV or JSON files; it searches them.
-- **Routines:** run an agent on a schedule (`weekdays 08:00`, `every 30m`, …).
+- **Routines:** run an agent on a schedule (`weekdays 08:00`, `every 30m`, …). A routine
+  can also get a secret **trigger link** (`POST …/v1/hook/<token>`) so a script, cron job
+  or phone shortcut starts it; what it sends reaches the agent as data.
 - **Webhook:** scripts can post a message and wake an agent.
 - **Usage view** (cost today, last 7 and 30 days, per agent and model), **search** across all chats,
   **export/import** of agents.
