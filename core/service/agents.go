@@ -27,6 +27,8 @@ func (s *Service) SaveAgent(a agent.Agent, isNew bool) (agent.Agent, error) {
 	switch {
 	case !handleRE.MatchString(a.Handle):
 		return a, errors.New("handle: use 1–32 lowercase letters, digits, - or _ (it starts with a letter or digit)")
+	case a.Handle == "you" || a.Handle == "gotong":
+		return a, fmt.Errorf("handle: @%s is reserved", a.Handle)
 	case a.Model == "":
 		return a, errors.New("model is required (an OpenRouter model ID such as openai/gpt-4o-mini)")
 	case a.MaxSteps < 0 || a.MaxSteps > 30:

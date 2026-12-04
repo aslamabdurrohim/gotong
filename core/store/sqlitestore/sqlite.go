@@ -122,6 +122,13 @@ var migrations = []string{
 
 	// 7: the tool calls behind an agent reply (JSON list, '' when none)
 	`ALTER TABLE messages ADD COLUMN tools TEXT NOT NULL DEFAULT '';`,
+
+	// 8: open questions from agents to the user (@you)
+	`CREATE TABLE asks (
+		id         TEXT PRIMARY KEY,
+		data       TEXT NOT NULL,
+		created_at INTEGER NOT NULL
+	);`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -542,6 +549,48 @@ func (s *DB) SaveRoutine(ctx context.Context, r store.Routine) error {
 
 func (s *DB) DeleteRoutine(ctx context.Context, id string) error {
 	res, err := s.db.ExecContext(ctx, `DELETE FROM routines WHERE id = ?`, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return store.ErrNotFound
+	}
+	return nil
+}
+
+func (s *DB) ListAsks(ctx context.Context) ([]store.Ask, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT data FROM asks ORDER BY created_at, id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []store.Ask{}
+	for rows.Next() {
+		var data string
+		if err := rows.Scan(&data); err != nil {
+			return nil, err
+		}
+		var a store.Ask
+		if err := json.Unmarshal([]byte(data), &a); err != nil {
+			return nil, fmt.Errorf("decode ask: %w", err)
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+func (s *DB) AddAsk(ctx context.Context, a store.Ask) error {
+	data, err := json.Marshal(a)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `INSERT INTO asks (id, data, created_at) VALUES (?, ?, ?)
+		ON CONFLICT(id) DO NOTHING`, a.ID, string(data), ms(a.CreatedAt))
+	return err
+}
+
+func (s *DB) DeleteAsk(ctx context.Context, id string) error {
+	res, err := s.db.ExecContext(ctx, `DELETE FROM asks WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}

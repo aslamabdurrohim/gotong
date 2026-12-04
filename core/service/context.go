@@ -36,6 +36,9 @@ func BuildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store
 		sys.WriteString(" (other AI agents in this workspace: @" + strings.Join(otherHandles, ", @") + ")")
 	}
 	sys.WriteString(". Messages from others start with [@name]. Reply only as yourself, without a [@name] prefix.")
+	if !isDM {
+		sys.WriteString(youPrompt)
+	}
 	if len(notes) > 0 {
 		sys.WriteString("\n\nYour saved notes (from the remember tool; forget_note removes one by id):")
 		if len(notes) > MaxNotesInContext {

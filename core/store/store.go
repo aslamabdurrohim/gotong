@@ -45,6 +45,18 @@ type Message struct {
 	Tools []ToolStep `json:"tools,omitempty"`
 }
 
+// Ask is an agent reply that mentions @you: something only the user can
+// answer. It stays open until the user writes in the same conversation or
+// dismisses it.
+type Ask struct {
+	ID           string    `json:"id"` // the reply's message ID
+	ChannelID    string    `json:"channelId"`
+	ThreadRootID string    `json:"threadRootId,omitempty"`
+	Agent        string    `json:"agent"`
+	Text         string    `json:"text"` // the start of the reply
+	CreatedAt    time.Time `json:"createdAt"`
+}
+
 // ToolStep is one tool call of an agent run.
 type ToolStep struct {
 	Tool   string `json:"tool"`
@@ -180,6 +192,11 @@ type Store interface {
 	ListDocuments(ctx context.Context, agent string) ([]Document, error)
 	DeleteDocument(ctx context.Context, id string) error
 	// ListSkills returns all skills, oldest first; SaveSkill adds or replaces one.
+	// Open asks (agent replies that mention @you), oldest first.
+	ListAsks(ctx context.Context) ([]Ask, error)
+	AddAsk(ctx context.Context, a Ask) error
+	DeleteAsk(ctx context.Context, id string) error
+
 	ListSkills(ctx context.Context) ([]Skill, error)
 	SaveSkill(ctx context.Context, sk Skill) error
 	DeleteSkill(ctx context.Context, id string) error
