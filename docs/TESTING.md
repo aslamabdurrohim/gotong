@@ -224,6 +224,14 @@ updates. It leaves the test server running; `uninstall-test.command` removes it 
 - [ ] Do not press "Share over Tailscale" on a test server: it would point your tailnet address at it
 - [ ] Linux (systemd): not tested yet (no Linux machine)
 
+**Moving a server (export / restore)**
+`move-test.command` (on the Mac) exports the real server (it keeps running), restores the file into a
+separate data folder with another HOME (so nothing real is touched), starts a test server on it and
+checks: no keys or devices in the file, same number of channels, messages and agents, the workspace
+(`gotong-lab`) is under the new home with its files and exec bits, MCP paths point there, a second
+restore without `-force` is refused, the checklist names keys and devices.
+- [ ] Setup page → **Download backup** gives a `.tar.gz` that restores the same way
+
 ## 5. Platform notes
 
 | | macOS (tested) | Windows (not tested yet) |
