@@ -55,6 +55,7 @@ export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
     let active = 0; // index in shown
     let shown = [];
     let typed = false; // the list filters only after you type
+    let picking = false; // pick() is announcing the new value
     let keepSelection = false; // the click that opened the picker must not undo select()
 
     const query = () => {
@@ -179,7 +180,9 @@ export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
             input.value = m.id;
         }
         hide();
+        picking = true; // other listeners see the change; ours must not reopen
         input.dispatchEvent(new Event("input", {bubbles: true}));
+        picking = false;
         onPick?.(m);
     }
 
@@ -190,6 +193,7 @@ export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
         keepSelection = false;
     });
     input.addEventListener("input", () => {
+        if (picking) return;
         active = 0;
         typed = true;
         if (open !== api) show();
