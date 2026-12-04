@@ -194,10 +194,10 @@ export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
     });
     input.addEventListener("input", () => {
         if (picking) return;
-        active = 0;
+        if (open !== api) show(); // (resets the state below)
         typed = true;
-        if (open !== api) show();
-        else render();
+        active = 0;
+        render();
     });
     input.addEventListener("keydown", (e) => {
         if (open !== api) {
