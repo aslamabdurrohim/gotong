@@ -81,6 +81,8 @@ var blockedPrefixes = func() []netip.Prefix {
 		"fe80::/10",    // link-local
 		"ff00::/8",     // multicast
 		"64:ff9b::/96", // NAT64, can reach private IPv4
+		"::/96",        // IPv4-compatible (old), can carry a private IPv4
+		"2002::/16",    // 6to4, can carry a private IPv4
 	} {
 		out = append(out, netip.MustParsePrefix(s))
 	}

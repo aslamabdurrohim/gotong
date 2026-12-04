@@ -333,12 +333,13 @@ EOF
 run_restore() {
   [ -f "$RESTORE" ] || die "No backup file at $RESTORE"
   local file="$RESTORE"
-  if [ "$OS" = linux ]; then # the service user must be able to read it
-    file=$(mktemp /tmp/gotong-restore.XXXXXX); cp "$RESTORE" "$file"; chmod 644 "$file"
+  if [ "$OS" = linux ]; then # a copy only the service user can read (it has your chats)
+    file=$($SUDO mktemp /tmp/gotong-restore.XXXXXX)
+    $SUDO install -m 600 -o "$SVC_USER" -g "$SVC_USER" "$RESTORE" "$file"
   fi
   say "Loading the backup $RESTORE"
-  "$BIN" restore ${FORCE:+-force} "$file" || { [ "$file" != "$RESTORE" ] && rm -f "$file"; die "Restore failed (nothing was started)."; }
-  [ "$file" != "$RESTORE" ] && rm -f "$file"
+  "$BIN" restore ${FORCE:+-force} "$file" || { [ "$file" != "$RESTORE" ] && $SUDO rm -f "$file"; die "Restore failed (nothing was started)."; }
+  [ "$file" != "$RESTORE" ] && $SUDO rm -f "$file"
   true
 }
 

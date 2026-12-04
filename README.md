@@ -113,3 +113,8 @@ See [docs/TESTING.md](docs/TESTING.md): unit tests (`go test -race ./core/... ./
 the end-to-end smoke test (`go run ./cmd/gotong-smoke`, real OpenRouter calls,
 under $0.01), `scripts/server-check.sh`, and manual checklists. No GitHub
 Actions: everything runs on a real machine.
+
+## Security
+
+See [SECURITY.md](SECURITY.md): what a paired device can do, how agents' tools
+are approved, what backups contain, and how to report a problem privately.

@@ -66,7 +66,7 @@ func goToolsCmd(args []string) {
 				if !testFilter.MatchString(a.Run) {
 					return textResult("run: use a test name or pattern like TestAdd or TestStore.*", true), nil, nil
 				}
-				cmd = append(cmd, "-run", a.Run)
+				cmd = append(cmd, "-run="+a.Run) // one argument: never read as another flag
 			}
 			return g.result(ctx, append(cmd, "./...")...)
 		})
