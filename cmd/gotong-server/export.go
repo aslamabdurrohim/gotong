@@ -517,11 +517,11 @@ func restoreBackup(dataDir, home, file string, force bool) (restoreResult, error
 		res.placed = append(res.placed, [2]string{w.Path, dst})
 	}
 
-	// MCP servers: paths in the old home folder now point to this one.
-	if m.Home != "" && home != "" && m.Home != home {
-		if err := rewriteMCPHome(filepath.Join(dataDir, "mcp.json"), m.Home, home); err != nil {
-			return res, fmt.Errorf("update MCP server paths: %w", err)
-		}
+	// MCP servers: paths in the old home folder now point to this one, and
+	// servers that ran gotong-server itself (e.g. gotools) run this one.
+	self, _ := os.Executable()
+	if err := rewriteMCPPaths(filepath.Join(dataDir, "mcp.json"), m.Home, home, self); err != nil {
+		return res, fmt.Errorf("update MCP server paths: %w", err)
 	}
 	return res, nil
 }
@@ -541,7 +541,7 @@ func mapHome(p, oldHome, newHome string) string {
 	return p
 }
 
-func rewriteMCPHome(file, oldHome, newHome string) error {
+func rewriteMCPPaths(file, oldHome, newHome, self string) error {
 	if !fileExists(file) {
 		return nil
 	}
@@ -551,6 +551,9 @@ func rewriteMCPHome(file, oldHome, newHome string) error {
 	}
 	for name, sc := range cfg.MCPServers {
 		sc.Command = mapHome(sc.Command, oldHome, newHome)
+		if self != "" && filepath.IsAbs(sc.Command) && filepath.Base(sc.Command) == "gotong-server" && !fileExists(sc.Command) {
+			sc.Command = self
+		}
 		for i, a := range sc.Args {
 			sc.Args[i] = mapHome(a, oldHome, newHome)
 		}

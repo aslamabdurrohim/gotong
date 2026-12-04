@@ -40,9 +40,10 @@ func oldServer(t *testing.T, home string) string {
 	os.Symlink("main.go", filepath.Join(lab, "proj", "link.go"))
 
 	cfg := mcphost.Config{MCPServers: map[string]mcphost.ServerConfig{
-		"files": {Command: "npx", Args: []string{"-y", "server-filesystem", filepath.Join(lab, "proj")}},
-		"tasks": {Command: filepath.Join(lab, "proj", "bin", "tool"), Env: map[string]string{"TASKS_FILE": filepath.Join(lab, "tasks.json")}},
-		"web":   {URL: "https://example.com/mcp"},
+		"files":   {Command: "npx", Args: []string{"-y", "server-filesystem", filepath.Join(lab, "proj")}},
+		"tasks":   {Command: filepath.Join(lab, "proj", "bin", "tool"), Env: map[string]string{"TASKS_FILE": filepath.Join(lab, "tasks.json")}},
+		"web":     {URL: "https://example.com/mcp"},
+		"gotools": {Command: filepath.Join(home, ".gotong", "lib", "gotong-server"), Args: []string{"gotools", filepath.Join(lab, "proj")}},
 	}}
 	if err := mcphost.SaveConfig(filepath.Join(data, "mcp.json"), cfg); err != nil {
 		t.Fatal(err)
@@ -118,6 +119,9 @@ func TestExportRestore(t *testing.T) {
 	}
 	if got := cfg.MCPServers["tasks"].Env["TASKS_FILE"]; got != filepath.Join(labB, "tasks.json") {
 		t.Errorf("TASKS_FILE = %s", got)
+	}
+	if self, _ := os.Executable(); cfg.MCPServers["gotools"].Command != self {
+		t.Errorf("gotools command = %s, want this program %s", cfg.MCPServers["gotools"].Command, self)
 	}
 	if cfg.MCPServers["web"].URL != "https://example.com/mcp" {
 		t.Error("URL server changed")
