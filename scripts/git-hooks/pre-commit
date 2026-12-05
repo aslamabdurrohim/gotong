@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+# Stops a commit that adds a key, token or private key.
+# Turn it on once per clone:  bash scripts/install-hooks.sh
+# A false alarm? Check the line, then commit with:  git commit --no-verify
+set -u
+
+# Patterns for real secrets (long enough that test values don't match).
+PATTERNS=(
+  'sk-or-v1-[0-9a-f]{32,}'                 # OpenRouter
+  'sk-ant-[A-Za-z0-9_-]{30,}'              # Anthropic
+  'sk-(proj-)?[A-Za-z0-9]{40,}'            # OpenAI
+  'tvly-[A-Za-z0-9-]{20,}'                 # Tavily
+  'gh[pousr]_[A-Za-z0-9]{36,}'             # GitHub tokens
+  'github_pat_[A-Za-z0-9_]{40,}'
+  'AKIA[0-9A-Z]{16}'                       # AWS access key
+  'xox[abpr]-[A-Za-z0-9-]{20,}'            # Slack
+  'AIza[0-9A-Za-z_-]{35}'                  # Google API key
+  'tskey-[a-z]+-[A-Za-z0-9-]{20,}'         # Tailscale
+  '-----BEGIN [A-Z ]*PRIVATE KEY-----'     # private keys
+  'gt[sk]_[0-9a-f]{40,}'                   # Gotong device / webhook tokens
+  'grl_[0-9a-f]{40,}'                      # Gotong routine links
+  'login\?t=[0-9a-f]{40,}'                 # Gotong setup page link
+)
+RE=$(IFS='|'; echo "${PATTERNS[*]}")
+
+# Files that must never be committed, whatever is in them.
+BAD_FILES='(^|/)(secrets\.json|admin-token|devices\.json|\.env|id_rsa|id_ed25519|[^/]*\.pem|[^/]*\.p12|[^/]*\.key)$'
+
+found=0
+bad=$(git diff --cached --name-only --diff-filter=ACMR | grep -E "$BAD_FILES" || true)
+if [ -n "$bad" ]; then
+  echo "pre-commit: these files hold secrets and should not be committed:" >&2
+  echo "$bad" | sed 's/^/  /' >&2
+  found=1
+fi
+
+# Only the lines this commit adds, with file names.
+hits=$(git diff --cached -U0 --diff-filter=ACMR --no-color | awk '
+  /^\+\+\+ b\// { file = substr($0, 7); next }
+  /^\+/ && !/^\+\+\+/ { print file "\t" substr($0, 2) }' | grep -E -- "$RE" || true)
+if [ -n "$hits" ]; then
+  echo "pre-commit: this commit adds what looks like a secret:" >&2
+  # Show the file and only the start of what matched, never the whole secret.
+  while IFS=$'\t' read -r file line; do
+    m=$(printf '%s' "$line" | grep -oE -- "$RE" | head -1)
+    echo "  $file: ${m:0:10}… (${#m} characters)" >&2
+  done <<< "$hits"
+  found=1
+fi
+
+if command -v gitleaks >/dev/null 2>&1; then
+  if ! gitleaks git --pre-commit --staged --redact --no-banner >/dev/null 2>&1 &&
+     ! gitleaks protect --staged --redact --no-banner >/dev/null 2>&1; then
+    echo "pre-commit: gitleaks found a secret (run 'gitleaks git --pre-commit --staged -v' to see it)." >&2
+    found=1
+  fi
+fi
+
+if [ "$found" = 1 ]; then
+  echo "Commit stopped. Remove the secret (keep it in the keychain or secrets.json), then commit again." >&2
+  echo "If this is a false alarm: git commit --no-verify" >&2
+  exit 1
+fi
