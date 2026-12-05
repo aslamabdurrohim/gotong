@@ -125,3 +125,7 @@ Actions: everything runs on a real machine.
 
 See [SECURITY.md](SECURITY.md): what a paired device can do, how agents' tools
 are approved, what backups contain, and how to report a problem privately.
+
+## License
+
+Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE).
