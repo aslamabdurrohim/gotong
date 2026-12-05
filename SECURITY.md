@@ -4,6 +4,15 @@ Gotong is a personal tool: one person runs it for themselves, on their own
 computer or server. This page explains what it protects, what it trusts, and
 what you should know before you give agents tools.
 
+## Keeping secrets out of the repo
+
+Run `bash scripts/install-hooks.sh` once after cloning. Before each commit, a
+git hook (`scripts/git-hooks/pre-commit`) checks the lines being added for
+API keys, tokens and private keys, and refuses files such as `secrets.json`,
+`.env` or `*.pem`. It uses built-in patterns, plus
+[gitleaks](https://github.com/gitleaks/gitleaks) when it is installed. For a
+false alarm: `git commit --no-verify`.
+
 ## Reporting a problem
 
 Please report security problems privately with GitHub's **Report a
