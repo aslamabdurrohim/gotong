@@ -96,7 +96,9 @@ pre code { background: none; padding: 0; }
 .key-setup { margin: 40px auto; max-width: 460px; padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
 .key-setup h3 { margin: 0 0 8px; }
 .key-setup p { color: var(--muted); line-height: 1.5; }
-.key-setup form { display: flex; gap: 8px; margin-top: 12px; }
+.key-setup form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.key-setup #login-url { flex-basis: 100%; } /* desktop: the address on its own line */
+.key-setup .hidden { display: none; }
 .key-setup input { flex: 1; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; outline: none; }
 .key-setup input:focus { border-color: var(--accent); }
 .key-setup button { background: var(--accent); color: #111; border: 0; border-radius: 8px; padding: 0 14px; font-weight: 600; cursor: pointer; }

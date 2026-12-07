@@ -10,8 +10,10 @@ const local = (method, ...args) => Call.ByName(`main.ChatService.${method}`, ...
 // (ChatService.RemoteCall), and Go relays the server's live events as the
 // same window events. These calls always stay on this device:
 const LOCAL_ONLY = new Set(["Connection", "SetConnection", "TestConnection", "RemoteCall", "RemoteState",
-    "SetAPIKey", "SetTavilyKey", "Webhook", "SetWebhook", "RegenerateWebhookToken"]);
-let conn = {mode: "local"}; // from Connection()
+    "Pair", "Disconnect"]);
+// The desktop app is a client of a gotong-server: mode "remote" (set up) or
+// "setup" (no server yet: show the connect screen). The web app is "web".
+let conn = {mode: "setup"}; // from Connection()
 
 const call = (method, ...args) =>
     conn.mode === "remote" && !LOCAL_ONLY.has(method) ? local("RemoteCall", method, args) : local(method, ...args);
@@ -20,7 +22,6 @@ const on = (name, fn) => Events.On(name, fn);
 
 const go = {
     status: () => call("Status"),
-    setKey: (key) => call("SetAPIKey", key),
     createChannel: (name, agent) => call("CreateChannel", name, agent),
     history: (channelId) => call("History", channelId),
     needsYou: () => call("NeedsYou"),
@@ -65,7 +66,7 @@ const go = {
     parseSkill: (md) => call("ParseSkill", md),
     skillMarkdown: (sk) => call("SkillMarkdown", sk),
     connection: () => call("Connection"),
-    setConnection: (mode, url, token) => call("SetConnection", mode, url, token),
+    setConnection: (url, token) => call("SetConnection", url, token),
     testConnection: (url, token) => call("TestConnection", url, token),
     webStatus: () => call("WebStatus"),
     setTavilyKey: (key) => call("SetTavilyKey", key),
@@ -73,9 +74,6 @@ const go = {
     setWebReadModel: (model) => call("SetWebReadModel", model),
     teamLimits: () => call("TeamLimits"),
     setTeamLimits: (l) => call("SetTeamLimits", l),
-    webhook: () => call("Webhook"),
-    setWebhook: (enabled, port) => call("SetWebhook", enabled, port),
-    regenWebhook: () => call("RegenerateWebhookToken"),
 };
 
 const $ = (id) => document.getElementById(id);
@@ -97,13 +95,8 @@ const state = {
 async function init() {
     conn = await go.connection();
     document.body.classList.toggle("web", platform === "web");
-    $("conn-state").classList.toggle("hidden", conn.mode === "local");
-    if (conn.mode === "web" && !webToken.get()) return showLogin();
-    if (conn.mode !== "local") return initRemote();
-    const st = await go.status();
-    if (st.needsKey) return showKeyForm();
-    if (!st.ready) return showBanner(`Not ready: ${st.error}`);
-    showReady(st);
+    if (conn.mode === "setup" || (conn.mode === "web" && !webToken.get())) return showLogin();
+    return initRemote();
 }
 
 // initRemote loads everything from the server. "conn:state" events tell
@@ -118,7 +111,7 @@ async function initRemote() {
             webToken.clear();
             return showLogin(`The server refused this device's token. Enter a new one.`);
         }
-        if (st.fatal) return showConnError(`Server: ${st.error}. Make a new token with: gotong-server token add <device>`);
+        if (st.fatal) return showLogin(`Server: ${st.error}. Enter a new pairing code from the server's setup page.`);
         if (!st.up) {
             wasDown = true;
             return showBanner(`Reconnecting to the server at ${conn.url}… (${st.error || "lost"})`);
@@ -129,7 +122,7 @@ async function initRemote() {
             try { refreshAfterReconnect(await go.status()); } catch (err) { showBanner(errText(err)); }
         }
     });
-    if (conn.error && conn.mode === "remote") return showConnError(`Server: ${conn.error}. Open Settings to enter the device token.`);
+    if (conn.error && conn.mode === "remote") return showLogin(`Server: ${conn.error}. Enter a new pairing code.`);
     try {
         const st = await go.status();
         if (!st.ready) return showConnError(st.needsKey
@@ -140,21 +133,40 @@ async function initRemote() {
         $("conn-state").classList.toggle("down", !rs.up);
     } catch (err) {
         if (conn.mode === "web" && !webToken.get()) return showLogin();
+        // The server answered but refused this device's token (removed on
+        // the setup page, or from an older server): pair again.
+        if (/wrong device token|refused this device|token/i.test(errText(err)) && !/cannot reach/i.test(errText(err))) {
+            if (conn.mode === "web") webToken.clear();
+            return showLogin("The server did not accept this device's token. Enter a new pairing code from the server's setup page.");
+        }
         showConnError(`${errText(err)}. Is gotong-server running, and is Tailscale on?`);
     }
 }
 
-// showLogin asks a phone or browser for its device token.
+// showLogin asks for a pairing code (the desktop app also for the server
+// address; a phone or browser is already on the server's address).
 function showLogin(message = "") {
+    const desktop = conn.mode !== "web";
     $("login").classList.remove("hidden");
     document.body.classList.add("logged-out");
     $("login-error").textContent = message;
-    $("login-token").focus();
+    $("login-url").classList.toggle("hidden", !desktop);
+    if (desktop && !$("login-url").value) $("login-url").value = conn.url || "";
+    (desktop && !$("login-url").value ? $("login-url") : $("login-token")).focus();
     $("login-form").onsubmit = async (e) => {
         e.preventDefault();
         const input = $("login-token").value.trim();
         if (!input) return;
         $("login-error").textContent = "Checking…";
+        if (desktop) {
+            try {
+                await local("Pair", $("login-url").value, input);
+                location.reload();
+            } catch (err) {
+                $("login-error").textContent = errText(err);
+            }
+            return;
+        }
         try {
             // A device token (gts_…) still works; normally it's a pairing code.
             const tok = input.startsWith("gts_") ? input : await webPair(input, deviceName());
@@ -196,7 +208,6 @@ function showConnError(text) {
 
 function showReady(st) {
     loadSkills();
-    $("key-setup").classList.add("hidden");
     $("banner").classList.add("hidden");
     state.agents = st.agents || [];
     state.tools = st.info.tools || [];
@@ -205,25 +216,6 @@ function showReady(st) {
     renderAgentSelect();
     loadAsks();
     openChannel(state.channels.find((c) => c.kind === "channel")?.id || state.channels[0]?.id);
-}
-
-function showKeyForm() {
-    $("key-setup").classList.remove("hidden");
-    $("key-input").focus();
-    $("key-form").onsubmit = async (e) => {
-        e.preventDefault();
-        const key = $("key-input").value.trim();
-        if (!key) return;
-        $("key-error").textContent = "";
-        try {
-            const st = await go.setKey(key);
-            $("key-input").value = "";
-            if (st.ready) showReady(st);
-            else $("key-error").textContent = st.error || "Could not start.";
-        } catch (err) {
-            $("key-error").textContent = errText(err);
-        }
-    };
 }
 
 function showBanner(text) {
@@ -343,9 +335,7 @@ function renderTools(st) {
         ids.map((t) => `<li title="${esc(t)}">${esc(toolName(t))}</li>`).join("") + `</ul></li>`).join("");
     $("mcp-errors").innerHTML = Object.entries(st.info.mcpErrors || {})
         .map(([k, v]) => `<li title="${esc(v)}">${icon("warning")}<span>${esc(k)} could not start: ${esc(v)}</span></li>`).join("");
-    $("config-dir").textContent = conn.mode !== "local"
-        ? `Server: ${conn.url} · data: ${st.info.configDir}`
-        : `Config: ${st.info.configDir}`;
+    $("config-dir").textContent = `Server: ${conn.url} · data: ${st.info.configDir}`;
 }
 
 function renderAgentSelect() {
@@ -1370,14 +1360,7 @@ async function showRoutineLink(r, token) {
             : `<span class="hint">No link.</span>`;
         return;
     }
-    let base = "";
-    if (conn.mode !== "local") base = conn.url || "";
-    else {
-        try {
-            const w = await go.webhook();
-            if (w.enabled) base = String(w.url || "").replace(/\/v1\/message$/, "");
-        } catch {}
-    }
+    const base = conn.url || "";
     const url = `${base || "<your Gotong address>"}/v1/hook/${token}`;
     const example = `curl -X POST ${url} \\\n  -d 'Build 142 failed on main'`;
     $("rf-link").innerHTML = `
@@ -1451,7 +1434,6 @@ $("settings-close").onclick = () => $("settings-modal").classList.add("hidden");
 
 async function openSettings() {
     $("settings-modal").classList.remove("hidden");
-    $("wh-msg").textContent = "";
     $("cn-msg").textContent = conn.error || "";
     const web = conn.mode === "web";
     $("web-section").classList.toggle("hidden", !web);
@@ -1459,26 +1441,14 @@ async function openSettings() {
     $("web-url").textContent = conn.url || "";
     if (web) loadPush();
     const saved = await go.connection().catch(() => conn);
-    for (const r of document.querySelectorAll("input[name=cn-mode]")) r.checked = r.value === saved.mode;
     $("cn-url").value = saved.url || "";
     $("cn-token").value = "";
-    showConnFields();
     loadWebSearch();
     loadTeamLimits();
     loadLocalModels();
-    const remoteMode = conn.mode !== "local";
-    $("wh-local").classList.toggle("hidden", remoteMode);
-    $("wh-remote").classList.toggle("hidden", !remoteMode);
-    if (remoteMode) {
-        $("wh-remote").innerHTML = `The server handles webhooks: <code>POST ${esc(conn.url)}/v1/message</code>
-            with a device token (<code>Authorization: Bearer gts_…</code>). Same JSON fields as before.`;
-        return;
-    }
-    try {
-        showWebhook(await go.webhook());
-    } catch (err) {
-        $("wh-msg").textContent = errText(err);
-    }
+    $("wh-remote").innerHTML = `Scripts can post a message: <code>POST ${esc(conn.url)}/v1/message</code> with a
+        device token (<code>Authorization: Bearer gts_…</code>); JSON fields: text, channel, agent, thread, from.
+        To start one routine without a device token, give it a trigger link (Routines).`;
 }
 
 async function loadTeamLimits() {
@@ -1545,21 +1515,14 @@ $("lm-save").onclick = async () => {
     }
 };
 
-function chosenMode() {
-    return document.querySelector("input[name=cn-mode]:checked")?.value || "local";
-}
-
-function showConnFields() {
-    $("cn-remote").classList.toggle("hidden", chosenMode() !== "remote");
-}
-for (const r of document.querySelectorAll("input[name=cn-mode]")) r.onchange = showConnFields;
-
 $("cn-test").onclick = async () => {
     const msg = $("cn-msg");
     msg.classList.remove("ok");
     msg.textContent = "Testing…";
+    const code = $("cn-token").value.trim();
     try {
-        msg.textContent = await go.testConnection($("cn-url").value, $("cn-token").value.trim());
+        // A pairing code works once, so Test only checks a device token (or the saved one).
+        msg.textContent = await go.testConnection($("cn-url").value, code.startsWith("gts_") ? code : "");
         msg.classList.add("ok");
     } catch (err) {
         msg.textContent = errText(err);
@@ -1567,9 +1530,21 @@ $("cn-test").onclick = async () => {
 };
 
 $("cn-save").onclick = async () => {
-    $("cn-msg").textContent = chosenMode() === "remote" ? "Connecting…" : "Switching…";
+    $("cn-msg").textContent = "Connecting…";
+    const code = $("cn-token").value.trim();
     try {
-        await go.setConnection(chosenMode(), $("cn-url").value, $("cn-token").value.trim());
+        if (code) await local("Pair", $("cn-url").value, code);
+        else await go.setConnection($("cn-url").value, "");
+        location.reload();
+    } catch (err) {
+        $("cn-msg").textContent = errText(err);
+    }
+};
+
+$("cn-forget").onclick = async () => {
+    if (!confirm("Disconnect from this server? You need a new pairing code to connect again.")) return;
+    try {
+        await local("Disconnect");
         location.reload();
     } catch (err) {
         $("cn-msg").textContent = errText(err);
@@ -1578,55 +1553,12 @@ $("cn-save").onclick = async () => {
 
 $("ce-retry").onclick = () => location.reload();
 $("ce-settings").onclick = () => { $("conn-error").classList.add("hidden"); openSettings(); };
-$("ce-local").onclick = async () => {
-    try {
-        await go.setConnection("local", "", "");
-        location.reload();
-    } catch (err) {
-        $("conn-error-text").textContent = errText(err);
-    }
-};
-
-function showWebhook(w) {
-    $("wh-enabled").checked = w.enabled;
-    $("wh-port").value = w.port || "";
-    const example = `curl -X POST ${w.url} \\\n  -H "Authorization: Bearer ${w.token}" \\\n  -d '{"channel":"main","agent":"assistant","text":"Hello from a script"}'`;
-    $("wh-info").innerHTML = !w.enabled ? `<span class="hint">Off.</span>` : `
-        <span><span class="dot ${w.running ? "on" : "off"}"></span>${w.running ? "Running" : "Not running"} at <code>${esc(w.url)}</code></span>
-        ${w.error ? `<span class="key-error">${esc(w.error)}</span>` : ""}
-        <span>Token: <code id="wh-token">${esc(w.token)}</code> <button type="button" id="wh-copy" class="small">Copy</button></span>
-        <span class="hint">Example:</span><pre>${esc(example)}</pre>
-        <span class="hint">JSON fields: text (required), channel (name or id, default main), agent (answers even without @mention), thread, from (shown as author).</span>`;
-    const copy = $("wh-copy");
-    if (copy) copy.onclick = () => navigator.clipboard.writeText(w.token)
-        .then(() => ($("wh-msg").textContent = "Token copied."))
-        .catch(() => ($("wh-msg").textContent = "Select the token and press ⌘C."));
-}
-
-$("wh-save").onclick = async () => {
-    try {
-        showWebhook(await go.setWebhook($("wh-enabled").checked, Number($("wh-port").value || 0)));
-        $("wh-msg").textContent = "Saved.";
-    } catch (err) {
-        $("wh-msg").textContent = errText(err);
-        openSettings();
-    }
-};
-
-$("wh-regen").onclick = async () => {
-    try {
-        showWebhook(await go.regenWebhook());
-        $("wh-msg").textContent = "New token made. The old one no longer works.";
-    } catch (err) {
-        $("wh-msg").textContent = errText(err);
-    }
-};
 
 // ---------- settings: web search ----------
 
-// The key can only be changed where the agents run on this device; a server
-// keeps its own key (gotong-server set-tavily-key).
-const canSetSearchKey = () => conn.mode === "local";
+// The key is set on the server only (its setup page or gotong-server
+// set-tavily-key), never over the network.
+const canSetSearchKey = () => false;
 
 async function loadWebSearch() {
     const local = canSetSearchKey();

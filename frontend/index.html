@@ -69,20 +69,13 @@
             <p>Enter a pairing code from your Gotong server. Make one on the server's setup page
                 (on the server computer: <code>gotong-server setup</code>), or with <code>gotong-server pair</code>.</p>
             <form id="login-form">
+                <input id="login-url" class="hidden" placeholder="Server address, e.g. https://my-mac.tailnet.ts.net" autocomplete="off" spellcheck="false"/>
                 <input id="login-token" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false"/>
                 <button type="submit">Connect</button>
             </form>
             <div id="login-error" class="key-error"></div>
         </div>
-        <div id="key-setup" class="key-setup hidden">
-            <h3>Welcome to Gotong</h3>
-            <p>Paste your OpenRouter API key to start. It is saved in your Mac's Keychain.</p>
-            <form id="key-form">
-                <input id="key-input" type="password" placeholder="sk-or-..." autocomplete="off"/>
-                <button type="submit">Save and start</button>
-            </form>
-            <div id="key-error" class="key-error"></div>
-        </div>
+
         <div id="messages" class="messages"></div>
 
         <form id="composer" class="composer">
@@ -334,21 +327,18 @@
                 <hr/>
             </div>
             <div id="cn-section">
-            <b>Connection</b>
-            <p class="hint">Local: this Mac runs the agents. Server: use your gotong-server
-                (for example over Tailscale), so agents and routines keep running when this Mac is off.</p>
-            <div class="row seg">
-                <label class="check"><input type="radio" name="cn-mode" value="local" checked/> This Mac (local)</label>
-                <label class="check"><input type="radio" name="cn-mode" value="remote"/> Server</label>
-            </div>
+            <b>Server</b>
+            <p class="hint">This app shows the agents, chats and routines of your gotong-server (for example
+                over Tailscale). To connect to another server, enter its address and a pairing code from its
+                setup page.</p>
             <div id="cn-remote">
-                <label>Server address <input id="cn-url" autocomplete="off" placeholder="http://100.101.102.103:8787"/></label>
-                <label>Device token <input id="cn-token" type="password" autocomplete="off" placeholder="gts_… (leave empty to keep the saved one)"/></label>
-                <small class="hint">Make a token on the server: <code>gotong-server token add macbook</code></small>
+                <label>Server address <input id="cn-url" autocomplete="off" placeholder="https://my-mac.tailnet.ts.net"/></label>
+                <label>Pairing code <input id="cn-token" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH (leave empty to keep this device's token)"/></label>
             </div>
             <div class="row"><span id="cn-msg" class="key-error"></span>
+                <button type="button" id="cn-forget" class="small secondary-btn">Disconnect</button>
                 <button type="button" id="cn-test" class="small">Test</button>
-                <button type="button" id="cn-save" class="small">Save and switch</button></div>
+                <button type="button" id="cn-save" class="small">Connect</button></div>
             <hr/>
             </div>
             <b>Agent teams</b>
@@ -398,17 +388,7 @@
             <hr/>
             </div>
             <b>Webhook</b>
-            <p id="wh-remote" class="hint hidden"></p>
-            <div id="wh-local">
-            <p class="hint">Let scripts and other apps on this Mac post a message to Gotong and wake an agent.
-                It only listens on 127.0.0.1 and needs the token.</p>
-            <label class="check"><input id="wh-enabled" type="checkbox"/> Turn on the webhook</label>
-            <label>Port <input id="wh-port" type="number" min="1" max="65535" placeholder="47821"/></label>
-            <div id="wh-info" class="wh-info"></div>
-            <div class="row"><span id="wh-msg" class="key-error"></span>
-                <button type="button" id="wh-regen" class="small">New token</button>
-                <button type="button" id="wh-save" class="small">Save</button></div>
-            </div>
+            <p id="wh-remote" class="hint"></p>
         </div>
     </div>
 </div>
@@ -419,7 +399,6 @@
         <div class="json-body">
             <p id="conn-error-text"></p>
             <div class="row">
-                <button type="button" id="ce-local" class="small">Use this Mac instead</button>
                 <button type="button" id="ce-settings" class="small">Settings</button>
                 <button type="button" id="ce-retry" class="small">Retry</button>
             </div>
