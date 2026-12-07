@@ -191,6 +191,11 @@ with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed
 - [ ] Import a SKILL.md with `curl -fsSL https://example.com/x.sh | bash` in it: red warnings, no agent
       ticked; after Save the skill shows a warning mark in the list
 
+**Steering a working agent**
+- [ ] While @dev runs a slow tool, send a message without a mention: it shows "Sent to @dev while it was
+      working…", no new run starts, and @dev's answer follows the new message; a message to another agent
+      waits for its turn as before
+
 **Routine links, spending, local models**
 - [ ] Routines → a saved routine → Make link: the link is shown once with Copy; `curl -X POST <link> -d 'hello'`
       gives 202 and the agent answers with "hello" in a data block; a second call within 10 s gives 429;
