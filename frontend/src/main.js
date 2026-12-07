@@ -645,6 +645,7 @@ function agentApprovalCard(a) {
         b.onclick = async () => {
             card.querySelectorAll("button").forEach((x) => (x.disabled = true));
             try {
+                if (b.dataset.act === "edit") card.dataset.edited = "1";
                 await go.resolveApproval(a.id, b.dataset.act === "allow", false);
                 if (b.dataset.act === "edit") await openAgentDraft(ag, isNew, a.agent);
             } catch (err) {
@@ -709,7 +710,7 @@ on("run:approval-done", (ev) => {
     const card = $(`approval-${d.id}`);
     if (!card) return;
     card.classList.add("done");
-    const label = {user: d.allowed ? "Allowed" : "Denied", always: d.allowed ? "Always allowed" : "Always denied",
+    const label = card.dataset.edited && !d.allowed ? "Opened in the agent editor" : {user: d.allowed ? "Allowed" : "Denied", always: d.allowed ? "Always allowed" : "Always denied",
         timeout: "No answer in time: denied", cancelled: "Cancelled"}[d.reason] || "Answered";
     card.querySelector(".buttons").outerHTML = `<div>${label}</div>`;
 });
