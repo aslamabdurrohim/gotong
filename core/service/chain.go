@@ -54,6 +54,21 @@ func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
 		}
 		end := s.runAgent(ch, threadRootID, j.handle, j.hop)
 		spent += end.Usage.Cost
+		if end.unread {
+			// You wrote to this agent while it worked, but it finished
+			// before reading it: it answers next (even after a cancel,
+			// since you wrote after that run started).
+			if end.Status == "cancelled" {
+				queue, queued = nil, map[string]bool{}
+			}
+			if !queued[j.handle] {
+				queue = append([]chainJob{{handle: j.handle, hop: j.hop}}, queue...)
+				queued[j.handle] = true
+			}
+			if end.Status == "cancelled" {
+				continue
+			}
+		}
 		if end.Status == "cancelled" {
 			return
 		}

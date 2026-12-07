@@ -193,7 +193,14 @@ type Hooks struct {
 	// Approve is asked before each tool call. Nil means auto-approve.
 	// Phase 1 will show an approval card in the UI here.
 	Approve func(ctx context.Context, call llm.ToolCall) (bool, error)
+	// Steer returns messages the user sent while this turn was working
+	// (and forgets them). They are given to the model before its next
+	// step, so it can change course. Nil means none.
+	Steer func() []string
 }
+
+// SteerPrefix starts a message the user sent while the agent was working.
+const SteerPrefix = "[New message from the user while you were working. Read it before you go on, and change your plan if it asks you to.]\n"
 
 // Outcome is the result of one agent turn.
 type Outcome struct {
@@ -282,6 +289,13 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 			toolMsg := llm.Message{Role: llm.RoleTool, ToolCallID: call.ID, Content: result.Text}
 			msgs = append(msgs, toolMsg)
 			out.Messages = append(out.Messages, toolMsg)
+		}
+		if h.Steer != nil {
+			for _, text := range h.Steer() {
+				steer := llm.Message{Role: llm.RoleUser, Content: SteerPrefix + text}
+				msgs = append(msgs, steer)
+				out.Messages = append(out.Messages, steer)
+			}
 		}
 	}
 

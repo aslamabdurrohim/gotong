@@ -397,3 +397,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
     .mp-row { padding: 9px 12px; }
     .mp-meta { font-size: 11px; }
 }
+
+/* a message given to an agent that was already working (run:steer) */
+.msg .steer-note { color: var(--muted); font-size: 12px; margin-top: 2px; font-style: italic; }
