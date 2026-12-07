@@ -107,6 +107,16 @@ device can change it), so point it only at a model server you run.
 Settings → Agent teams has limits per message and an optional monthly limit
 that stops all agent replies once the month's runs cost that much.
 
+## Push notifications
+
+The server signs notifications with its own key (`vapid.json`, mode 600)
+and encrypts each one for the device (Web Push, RFC 8291/8292). Devices
+are listed in `push.json` (mode 600). The server only sends to the
+browsers' push services (Apple, Google, Mozilla, Microsoft), so a
+subscription can't make it call any other address. A notification holds
+the agent's name and the start of its message; the push service only
+sees it encrypted.
+
 ## Webhook
 
 The desktop app's webhook listens on `127.0.0.1` only and needs its own token

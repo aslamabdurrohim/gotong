@@ -1343,6 +1343,7 @@ async function openSettings() {
     $("web-section").classList.toggle("hidden", !web);
     $("cn-section").classList.toggle("hidden", web);
     $("web-url").textContent = conn.url || "";
+    if (web) loadPush();
     const saved = await go.connection().catch(() => conn);
     for (const r of document.querySelectorAll("input[name=cn-mode]")) r.checked = r.value === saved.mode;
     $("cn-url").value = saved.url || "";
@@ -1593,6 +1594,118 @@ $("ws-remove").onclick = async () => {
     }
     b.dataset.confirm = "";
     b.textContent = "Remove key";
+};
+
+// ---------- web app: push notifications ----------
+
+const pushAPI = {
+    status: (endpoint) => call("PushStatus", endpoint),
+    subscribe: (sub, name, asks, replies) => call("PushSubscribe", sub, name, asks, replies),
+    unsubscribe: (endpoint) => call("PushUnsubscribe", endpoint),
+    test: (endpoint) => call("PushTest", endpoint),
+};
+
+function pushSupported() {
+    return window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+
+async function currentPushSub() {
+    const reg = await navigator.serviceWorker.ready;
+    return reg.pushManager.getSubscription();
+}
+
+function npMessage(text, ok = false) {
+    $("np-msg").textContent = text;
+    $("np-msg").classList.toggle("ok", ok);
+}
+
+async function loadPush() {
+    npMessage("");
+    const on = $("np-on"), off = $("np-off"), test = $("np-test");
+    if (!pushSupported()) {
+        $("np-status").innerHTML = `<span class="hint">This browser can't get notifications here${window.isSecureContext ? "" : " (it needs HTTPS)"}.` +
+            ` On iPhone, add Gotong to the Home Screen and open it from there.</span>`;
+        for (const b of [on, off, test]) b.classList.add("hidden");
+        return;
+    }
+    try {
+        const sub = await currentPushSub();
+        const st = await pushAPI.status(sub?.endpoint || "");
+        const active = !!sub && st.subscribed;
+        if (active) {
+            $("np-asks").checked = st.asks;
+            $("np-replies").checked = st.replies;
+        }
+        $("np-status").innerHTML = active
+            ? `<span><span class="dot on"></span>On for this device · ${st.devices} device(s) get notifications</span>`
+            : Notification.permission === "denied"
+                ? `<span class="key-error">Notifications are blocked for Gotong in this browser's settings.</span>`
+                : `<span><span class="dot off"></span>Off for this device</span>`;
+        on.textContent = active ? "Save" : "Turn on";
+        on.classList.remove("hidden");
+        off.classList.toggle("hidden", !active);
+        test.classList.toggle("hidden", !active);
+    } catch (err) {
+        npMessage(errText(err));
+    }
+}
+
+function b64ToBytes(b64) {
+    const s = atob(b64.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64.length + 3) % 4));
+    return Uint8Array.from(s, (c) => c.charCodeAt(0));
+}
+
+function pushDeviceName() {
+    const ua = navigator.userAgent;
+    return /iPhone/.test(ua) ? "iPhone" : /iPad/.test(ua) ? "iPad" : /Android/.test(ua) ? "Android phone"
+        : /Mac/.test(ua) ? "Mac browser" : /Windows/.test(ua) ? "Windows browser" : "Browser";
+}
+
+$("np-on").onclick = async () => {
+    npMessage("Turning on…");
+    try {
+        // Must come straight from the tap (iOS asks only then).
+        const perm = await Notification.requestPermission();
+        if (perm !== "granted") {
+            npMessage("Notifications were not allowed. Allow them for Gotong in this browser's settings.");
+            return;
+        }
+        let sub = await currentPushSub();
+        const st = await pushAPI.status(sub?.endpoint || "");
+        if (!sub) {
+            const reg = await navigator.serviceWorker.ready;
+            sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64ToBytes(st.publicKey)});
+        }
+        await pushAPI.subscribe(sub.toJSON(), pushDeviceName(), $("np-asks").checked, $("np-replies").checked);
+        await loadPush();
+        npMessage("Notifications are on. Try Send a test.", true);
+    } catch (err) {
+        npMessage(errText(err));
+    }
+};
+
+$("np-off").onclick = async () => {
+    try {
+        const sub = await currentPushSub();
+        if (sub) {
+            await pushAPI.unsubscribe(sub.endpoint);
+            await sub.unsubscribe();
+        }
+        await loadPush();
+        npMessage("Notifications are off for this device.", true);
+    } catch (err) {
+        npMessage(errText(err));
+    }
+};
+
+$("np-test").onclick = async () => {
+    try {
+        const sub = await currentPushSub();
+        await pushAPI.test(sub?.endpoint || "");
+        npMessage("Sent. It should appear in a few seconds.", true);
+    } catch (err) {
+        npMessage(errText(err));
+    }
 };
 
 // ---------- web app: log out, phone menu ----------
