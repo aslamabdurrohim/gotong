@@ -27,7 +27,8 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
   and an agent can't change itself or give that right to others.
 - **Phone notifications:** in the web app, Settings → Notifications turns on push
   notifications when an agent needs you (@you), and optionally when a reply is ready
-  (iPhone: from the app added to the Home Screen).
+  (iPhone: from the app added to the Home Screen). No notification comes for the
+  conversation you have open on screen (on any device: phone, browser or desktop app).
 - **Memory history:** every note an agent (or you) adds or removes is kept in the agent's
   History, newest first, with Undo.
 - **Team files:** Agents → Export team writes your agents, skills, channels and routines as

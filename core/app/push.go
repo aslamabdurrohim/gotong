@@ -277,6 +277,9 @@ func (a *App) pushEmitter(next service.Emitter) service.Emitter {
 			}
 			a.push.mu.Unlock()
 			for _, k := range fresh {
+				if a.view.watching(k.ChannelID) {
+					continue // you're looking at it
+				}
 				a.push.notify("asks", notification{
 					Title: "@" + k.Agent + " needs you" + a.channelSuffix(k.ChannelID),
 					Body:  shorten(strings.ReplaceAll(k.Text, "@you", ""), 180),
@@ -289,6 +292,9 @@ func (a *App) pushEmitter(next service.Emitter) service.Emitter {
 				return
 			}
 			m := end.Message
+			if a.view.watching(m.ChannelID) {
+				return // you're looking at it
+			}
 			a.push.notify("replies", notification{
 				Title: "@" + m.Author + " replied" + a.channelSuffix(m.ChannelID),
 				Body:  shorten(m.Text, 180),

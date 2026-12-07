@@ -22,6 +22,7 @@ const on = (name, fn) => Events.On(name, fn);
 
 const go = {
     status: () => call("Status"),
+    setViewing: (viewer, channelId, threadRootId) => call("SetViewing", viewer, channelId, threadRootId),
     createChannel: (name, agent) => call("CreateChannel", name, agent),
     history: (channelId) => call("History", channelId),
     needsYou: () => call("NeedsYou"),
@@ -117,6 +118,7 @@ async function initRemote() {
             return showBanner(`Reconnecting to the server at ${conn.url}… (${st.error || "lost"})`);
         }
         $("banner").classList.add("hidden");
+        reportViewing(true); // a restarted server has forgotten what's on screen
         if (wasDown && state.channels.length) {
             wasDown = false;
             try { refreshAfterReconnect(await go.status()); } catch (err) { showBanner(errText(err)); }
@@ -393,6 +395,7 @@ async function openChannel(id) {
     const c = state.channels.find((x) => x.id === id);
     $("chat-title").innerHTML = (c.kind === "dm" ? botIcon(c.dmAgent) : "") + esc(channelLabel(c));
     document.body.classList.toggle("in-dm", c.kind === "dm");
+    reportViewing();
     $("chat-hint").textContent = c.kind === "dm"
         ? "direct chat · @mentions here open that agent's DM"
         : c.defaultAgent ? `@${c.defaultAgent} answers when nobody is mentioned` : "@mention an agent to get an answer";
@@ -425,6 +428,7 @@ async function openChannel(id) {
 
 async function openThread(rootId) {
     state.thread = rootId;
+    reportViewing();
     $("thread").classList.remove("hidden");
     $("app").classList.add("with-thread");
     const c = state.channels.find((x) => x.id === state.current);
@@ -452,7 +456,25 @@ function closeThread() {
     state.thread = null;
     $("thread").classList.add("hidden");
     $("app").classList.remove("with-thread");
+    reportViewing();
 }
+
+// ---------- what's on screen ----------
+// Each window tells the server which channel it shows while it is on screen
+// (and again every 30 s), so you get no notification for the conversation
+// you are looking at. Hidden or in the background: nothing.
+const viewerId = globalThis.crypto?.randomUUID?.() || `v${Date.now()}${Math.random().toString(36).slice(2)}`;
+let lastView = null;
+function reportViewing(again = false) {
+    const ch = document.visibilityState === "visible" ? state.current || "" : "";
+    const key = `${ch}/${ch ? state.thread || "" : ""}`;
+    if (!again && key === lastView) return;
+    lastView = key;
+    go.setViewing(viewerId, ch, ch ? state.thread || "" : "").catch(() => { lastView = null; });
+}
+document.addEventListener("visibilitychange", () => reportViewing());
+window.addEventListener("pagehide", () => go.setViewing(viewerId, "", "").catch(() => {}));
+setInterval(() => document.visibilityState === "visible" && state.current && reportViewing(true), 30000);
 
 $("thread-close").onclick = closeThread;
 

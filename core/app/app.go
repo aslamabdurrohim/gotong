@@ -48,6 +48,7 @@ type App struct {
 	builtin *tools.FuncHost
 	web     *webState
 	push    *pushState
+	view    *viewers // which channel each open window shows (no push for those)
 
 	modelsMu sync.Mutex
 	models   []ModelOption
@@ -152,7 +153,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	host := tools.NewMulti()
 	var svc *service.Service // set below; the memory tools run only after that
 	builtin := tools.Builtins()
-	a := &App{LLM: client, dir: dir, host: host, emit: emit, builtin: builtin, web: newWebState(dir), push: newPushState(dir)}
+	a := &App{LLM: client, dir: dir, host: host, emit: emit, builtin: builtin, web: newWebState(dir), push: newPushState(dir), view: newViewers()}
 	addMemoryTools(builtin, func() *service.Service { return svc })
 	addKnowledgeTool(builtin, func() *service.Service { return svc })
 	addSkillTool(builtin, func() *service.Service { return svc })
