@@ -374,3 +374,38 @@ func TestMessageToolLog(t *testing.T) {
 		t.Errorf("get: %+v", m.Tools)
 	}
 }
+
+// Migration 10 lets an existing @assistant build agents, once, and only
+// @assistant.
+func TestMigration10_AssistantBuilds(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "gotong.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, h := range []string{"assistant", "dev"} {
+		if err := db.SaveAgent(ctx, agent.Agent{Handle: h, Model: "M"}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// Pretend the database is from before migration 10.
+	if _, err := db.db.Exec("PRAGMA user_version = 9"); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	db, err = Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	as, err := db.ListAgents(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range as {
+		if a.CanBuildAgents != (a.Handle == "assistant") {
+			t.Errorf("@%s canBuildAgents = %v", a.Handle, a.CanBuildAgents)
+		}
+	}
+}

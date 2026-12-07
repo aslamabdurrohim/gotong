@@ -175,3 +175,58 @@ func (s *Service) usedColorsLocked(skip string) []string {
 	}
 	return used
 }
+
+// SaveAgentBy creates or updates an agent on behalf of another agent (the
+// builder tools; the user has already approved the change on a card). It
+// adds rules that hold whatever the model asks for:
+//   - the builder must still be allowed to build agents;
+//   - an agent cannot change itself;
+//   - only the user turns on "Can build agents" or the builder tools;
+//   - tools from MCP servers can be set to ask or never, not to run
+//     without asking (a setting the user made earlier is kept).
+func (s *Service) SaveAgentBy(by string, a agent.Agent, isNew bool) (agent.Agent, error) {
+	by = normalizeHandle(by)
+	a.Handle = normalizeHandle(a.Handle)
+	s.mu.Lock()
+	builder, okBuilder := s.agents[by]
+	old, exists := s.agents[a.Handle]
+	s.mu.Unlock()
+	switch {
+	case !okBuilder || !builder.CanBuildAgents:
+		return a, fmt.Errorf("@%s is not allowed to build agents", by)
+	case a.Handle == by:
+		return a, errors.New("an agent cannot change its own settings; ask the user to do it in the agent editor")
+	case isNew && exists:
+		return a, fmt.Errorf("@%s already exists; pick another handle or update it", a.Handle)
+	case !isNew && !exists:
+		return a, fmt.Errorf("@%s does not exist", a.Handle)
+	}
+
+	policy := map[string]string{}
+	for tool, p := range a.ToolPolicy {
+		if agent.IsBuilderTool(tool) {
+			continue // only the user changes these
+		}
+		if p == agent.PolicyAuto && !strings.HasPrefix(tool, "builtin__") && old.PolicyFor(tool) != agent.PolicyAuto {
+			return a, fmt.Errorf("tool %s: only the user can let an agent run MCP tools without asking; use \"ask\" or \"deny\"", tool)
+		}
+		policy[tool] = p
+	}
+	a.CanBuildAgents = false
+	if exists {
+		a.ID = old.ID
+		a.CanBuildAgents = old.CanBuildAgents
+		for tool, p := range old.ToolPolicy {
+			if agent.IsBuilderTool(tool) {
+				policy[tool] = p
+			}
+		}
+	} else {
+		a.ID = ""
+	}
+	a.ToolPolicy = policy
+	if len(a.ToolPolicy) == 0 {
+		a.ToolPolicy = nil
+	}
+	return s.SaveAgent(a, isNew)
+}

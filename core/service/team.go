@@ -140,6 +140,7 @@ func (s *Service) ExportTeam(name string) (string, error) {
 		_ = json.Unmarshal(raw, &fields)
 		delete(fields, "id")
 		delete(fields, "systemPrompt")
+		delete(fields, "canBuildAgents") // only set by the user, on each server
 		writeJSONBlock(&b, "gotong-agent", fields)
 		writeTextBlock(&b, "Instructions", prompt)
 	}
@@ -389,6 +390,21 @@ func (s *Service) ImportTeam(md string, apply bool) (TeamReport, error) {
 		if len(loosened) > 0 {
 			sort.Strings(loosened)
 			notes = append(notes, "asks before using "+strings.Join(loosened, ", ")+" (was: run without asking)")
+		}
+		// "Can build agents" is never taken from a file: a new agent does
+		// not get it, an existing one keeps its own setting.
+		wanted := a.CanBuildAgents
+		a.CanBuildAgents = false
+		if cur, ok := s.Agent(h); ok && hadAgent[h] {
+			a.CanBuildAgents = cur.CanBuildAgents
+		}
+		if wanted && !a.CanBuildAgents {
+			notes = append(notes, "\"Can build agents\" left off (turn it on yourself in the agent editor)")
+		}
+		for tool := range a.ToolPolicy {
+			if agent.IsBuilderTool(tool) {
+				delete(a.ToolPolicy, tool)
+			}
 		}
 		action := "add"
 		if hadAgent[h] {

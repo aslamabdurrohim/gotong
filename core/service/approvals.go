@@ -91,6 +91,9 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 	select {
 	case ans := <-answer:
 		reason := "user"
+		if ans.always && agent.AlwaysAsk(call.Function.Name) {
+			ans.always = false // asks every time; nothing to remember
+		}
 		if ans.always {
 			reason = "always"
 			s.rememberPolicy(a.Handle, call.Function.Name, ans.allow)
