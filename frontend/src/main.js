@@ -1723,8 +1723,18 @@ function pushSupported() {
     return window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
 }
 
+// swReady is the service worker's registration, or an error after a few
+// seconds (it never starts in some in-app browsers or without HTTPS).
+function swReady() {
+    return Promise.race([
+        navigator.serviceWorker.ready,
+        new Promise((_, reject) => setTimeout(() => reject(new Error(
+            "the app's service worker is not running in this browser; open Gotong from the Home Screen app or in Safari/Chrome over HTTPS")), 4000)),
+    ]);
+}
+
 async function currentPushSub() {
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await swReady();
     return reg.pushManager.getSubscription();
 }
 
@@ -1760,7 +1770,8 @@ async function loadPush() {
         off.classList.toggle("hidden", !active);
         test.classList.toggle("hidden", !active);
     } catch (err) {
-        npMessage(errText(err));
+        $("np-status").innerHTML = `<span class="hint">Notifications can't be set up here: ${esc(errText(err))}.</span>`;
+        for (const b of [on, off, test]) b.classList.add("hidden");
     }
 }
 
@@ -1787,7 +1798,7 @@ $("np-on").onclick = async () => {
         let sub = await currentPushSub();
         const st = await pushAPI.status(sub?.endpoint || "");
         if (!sub) {
-            const reg = await navigator.serviceWorker.ready;
+            const reg = await swReady();
             sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64ToBytes(st.publicKey)});
         }
         await pushAPI.subscribe(sub.toJSON(), pushDeviceName(), $("np-asks").checked, $("np-replies").checked);
