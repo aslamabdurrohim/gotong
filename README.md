@@ -19,6 +19,9 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
 - **Agents:** an editor for instructions, model (picker with prices), temperature,
   step limit, fallback models, and per-tool rules: *run without asking*, *ask me
   first* (approval card), or *never*.
+- **Talk to a working agent:** a message you send while an agent is working in the same
+  channel or thread (without @mentioning another agent) goes to that agent, which reads it
+  before its next step and can change course.
 - **Agents working together:** an agent that mentions another hands over the work,
   with limits (3 hand-offs, $0.25 per chain). An optional **monthly limit** stops all
   agent replies once the month's cost reaches it (Settings → Agent teams).

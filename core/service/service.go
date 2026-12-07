@@ -87,6 +87,26 @@ type RunEnd struct {
 	Usage   llm.Usage `json:"usage"`
 	Steps   int       `json:"steps"`
 	Message *Message  `json:"message,omitempty"`
+
+	// unread: the user sent messages to this run that it never read (it
+	// ended first); the agent then gets another turn for them.
+	unread bool
+}
+
+// EvSteer: a message was given to an agent that was already working.
+const EvSteer = "run:steer"
+
+// Steer is the EvSteer payload.
+type Steer struct {
+	MessageID string `json:"messageId"`
+	RunID     string `json:"runId"`
+	Agent     string `json:"agent"`
+}
+
+// steerBox collects messages for the agent working in one conversation.
+type steerBox struct {
+	handle, runID string
+	msgs          []string
 }
 
 // Service is safe for concurrent use.
@@ -100,6 +120,7 @@ type Service struct {
 	order    []string               // handles in display order
 	defAgent string
 	locks    map[string]*sync.Mutex // one active turn per channel/thread
+	steer    map[string]*steerBox   // channel/thread -> the agent working there now
 	runs     map[string]context.CancelFunc
 	pending  map[string]pendingApproval // approval ID -> waiting run
 	limits   Limits
@@ -168,6 +189,7 @@ func New(runner *agent.Runner, st store.Store, seed []agent.Agent, defaultHandle
 		emit:    emit,
 		agents:  map[string]agent.Agent{},
 		locks:   map[string]*sync.Mutex{},
+		steer:   map[string]*steerBox{},
 		runs:    map[string]context.CancelFunc{},
 		pending: map[string]pendingApproval{},
 		limits:  DefaultLimits,
@@ -322,6 +344,9 @@ func (s *Service) Thread(rootID string) ([]Message, error) {
 type SendResult struct {
 	Message Message  `json:"message"`
 	Agents  []string `json:"agents"` // handles that will answer, in order (may be empty)
+	// Steered: the message went to the agent already working in this
+	// conversation (Agents[0]) instead of starting a new turn.
+	Steered bool `json:"steered,omitempty"`
 }
 
 // Send stores a user message and starts the agents that should answer:
@@ -401,6 +426,19 @@ func (s *Service) sendAs(channelID, threadRootID, text, authorType, author, agen
 		}
 	}
 	key := ch.ID + "/" + threadRootID
+	// A message from you that names no other agent goes to the agent
+	// working here now, which reads it before its next step.
+	if box := s.steer[key]; box != nil && authorType == "user" && agent == "" {
+		named := s.mentionedLocked(text)
+		if len(named) == 0 || (len(named) == 1 && named[0] == box.handle) {
+			box.msgs = append(box.msgs, text)
+			handle, runID := box.handle, box.runID
+			s.mu.Unlock()
+			s.emit.Emit(EvMessage, msg)
+			s.emit.Emit(EvSteer, Steer{MessageID: msg.ID, RunID: runID, Agent: handle})
+			return SendResult{Message: msg, Agents: []string{handle}, Steered: true}, nil
+		}
+	}
 	lock := s.locks[key]
 	if lock == nil {
 		lock = &sync.Mutex{}
@@ -481,17 +519,33 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	runID := s.newID("run")
 	ctx, cancel := context.WithCancel(context.Background())
 	s.runs[runID] = cancel
+	key := ch.ID + "/" + threadRootID
+	box := &steerBox{handle: handle, runID: runID}
+	s.steer[key] = box
 	s.mu.Unlock()
+	unread := false
 	defer func() {
 		cancel()
 		s.mu.Lock()
 		delete(s.runs, runID)
 		s.mu.Unlock()
 	}()
+	// closeBox stops steering into this run; messages it never read get
+	// another turn (see runChain).
+	closeBox := func() {
+		s.mu.Lock()
+		if s.steer[key] == box {
+			delete(s.steer, key)
+		}
+		unread = len(box.msgs) > 0
+		box.msgs = nil
+		s.mu.Unlock()
+	}
 
 	s.emit.Emit(EvRunStart, RunStart{RunID: runID, ChannelID: ch.ID, ThreadRootID: threadRootID, Agent: a.Handle, AgentName: a.Name, Hop: hop})
 	if err != nil {
-		end := RunEnd{RunID: runID, Status: "failed", Error: "load history: " + err.Error()}
+		closeBox()
+		end := RunEnd{RunID: runID, Status: "failed", Error: "load history: " + err.Error(), unread: unread}
 		s.emit.Emit(EvRunEnd, end)
 		return end
 	}
@@ -520,10 +574,18 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 			batch.flush()
 			return s.approve(ctx, a, runID, ch, threadRootID, c)
 		},
+		Steer: func() []string {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			msgs := box.msgs
+			box.msgs = nil
+			return msgs
+		},
 	})
 	batch.stop()
+	closeBox()
 
-	end := RunEnd{RunID: runID, Status: "done", Usage: out.Usage, Steps: out.Steps}
+	end := RunEnd{RunID: runID, Status: "done", Usage: out.Usage, Steps: out.Steps, unread: unread}
 	switch {
 	case errors.Is(err, context.Canceled):
 		end.Status = "cancelled"

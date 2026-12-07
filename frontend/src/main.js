@@ -578,6 +578,19 @@ on("chat:message", (ev) => {
     else if (!list) markUnread(m.channelId);
 });
 
+// A message you sent while an agent was working went to that agent, which
+// reads it before its next step (no new turn starts).
+on("run:steer", (ev) => {
+    for (const box of [$("messages"), $("thread-messages")]) {
+        const el = box.querySelector(`.msg[data-id="${CSS.escape(ev.messageId)}"]`);
+        if (!el || el.querySelector(".steer-note")) continue;
+        const note = document.createElement("div");
+        note.className = "steer-note";
+        note.textContent = `Sent to @${ev.agent} while it was working; it reads this before its next step.`;
+        el.querySelector(".body")?.after(note);
+    }
+});
+
 on("run:start", (ev) => {
     const r = ev.data;
     const el = messageEl({authorType: "agent", author: r.agent, text: "", status: "running"}, false);
