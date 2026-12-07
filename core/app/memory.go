@@ -33,7 +33,7 @@ func addMemoryTools(h *tools.FuncHost, svc func() *service.Service) {
 			if err != nil {
 				return "", err
 			}
-			n, err := s.AddNote(handle, in.Note)
+			n, err := s.AddNoteBy(handle, in.Note, "agent")
 			if err != nil {
 				return "", err
 			}
@@ -57,7 +57,7 @@ func addMemoryTools(h *tools.FuncHost, svc func() *service.Service) {
 			if err != nil {
 				return "", err
 			}
-			if err := s.DeleteNote(handle, in.ID); err != nil {
+			if err := s.DeleteNoteBy(handle, in.ID, "agent"); err != nil {
 				return "", fmt.Errorf("note %s: %w", in.ID, err)
 			}
 			return "Deleted.", nil

@@ -22,6 +22,12 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
 - **Phone notifications:** in the web app, Settings → Notifications turns on push
   notifications when an agent needs you (@you), and optionally when a reply is ready
   (iPhone: from the app added to the Home Screen).
+- **Memory history:** every note an agent (or you) adds or removes is kept in the agent's
+  History, newest first, with Undo.
+- **Team files:** Agents → Export team writes your agents, skills, channels and routines as
+  one Markdown file (no chats, notes, keys or devices). Import team shows what it will add
+  or update first; imported routines are paused, MCP tools ask before running, and skills
+  with warnings go to no agent.
 - **Talk to a working agent:** a message you send while an agent is working in the same
   channel or thread (without @mentioning another agent) goes to that agent, which reads it
   before its next step and can change course.

@@ -129,6 +129,15 @@ var migrations = []string{
 		data       TEXT NOT NULL,
 		created_at INTEGER NOT NULL
 	);`,
+
+	// 9: memory history (changes to agents' notes, for undo)
+	`CREATE TABLE note_changes (
+		id    TEXT PRIMARY KEY,
+		agent TEXT NOT NULL,
+		data  TEXT NOT NULL,
+		at    INTEGER NOT NULL
+	);
+	CREATE INDEX note_changes_agent ON note_changes (agent, at);`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -556,6 +565,46 @@ func (s *DB) DeleteRoutine(ctx context.Context, id string) error {
 		return store.ErrNotFound
 	}
 	return nil
+}
+
+func (s *DB) ListNoteChanges(ctx context.Context, agentHandle string, limit int) ([]store.NoteChange, error) {
+	if limit <= 0 {
+		limit = store.MaxNoteChanges
+	}
+	rows, err := s.db.QueryContext(ctx,
+		`SELECT data FROM note_changes WHERE agent = ? ORDER BY at DESC, rowid DESC LIMIT ?`, agentHandle, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []store.NoteChange{}
+	for rows.Next() {
+		var data string
+		if err := rows.Scan(&data); err != nil {
+			return nil, err
+		}
+		var c store.NoteChange
+		if err := json.Unmarshal([]byte(data), &c); err != nil {
+			return nil, fmt.Errorf("decode note change: %w", err)
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (s *DB) SaveNoteChange(ctx context.Context, c store.NoteChange) error {
+	data, err := json.Marshal(c)
+	if err != nil {
+		return err
+	}
+	if _, err := s.db.ExecContext(ctx, `INSERT INTO note_changes (id, agent, data, at) VALUES (?, ?, ?, ?)
+		ON CONFLICT(id) DO UPDATE SET data = excluded.data`, c.ID, c.Agent, string(data), ms(c.At)); err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx, `DELETE FROM note_changes WHERE agent = ? AND id NOT IN
+		(SELECT id FROM note_changes WHERE agent = ? ORDER BY at DESC, rowid DESC LIMIT ?)`,
+		c.Agent, c.Agent, store.MaxNoteChanges)
+	return err
 }
 
 func (s *DB) ListAsks(ctx context.Context) ([]store.Ask, error) {
