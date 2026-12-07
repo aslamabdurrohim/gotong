@@ -130,6 +130,7 @@ type Service struct {
 	linkRuns map[string]time.Time // routine ID -> last run from its link
 	busy     map[string]bool      // routine ID -> its last run has not finished
 	built    map[string][]string  // builder handle -> agents it created/changed in its current run
+	precheck func(ctx context.Context, by string, call llm.ToolCall) error
 
 	now       func() time.Time // for tests; nil means time.Now
 	schedOnce sync.Once

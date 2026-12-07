@@ -169,7 +169,7 @@ func (a *App) addBuilderTools(h *tools.FuncHost, svc func() *service.Service) {
 				builderSchemaAgent + `},"required":["handle","name","instructions","model"]}`),
 		},
 		Fn: func(ctx context.Context, args json.RawMessage) (string, error) {
-			return a.saveFromSpec(ctx, svc, args, true)
+			return a.saveFromSpec(ctx, svc, args, true, false)
 		},
 	})
 	h.Add(tools.FuncTool{
@@ -182,7 +182,7 @@ func (a *App) addBuilderTools(h *tools.FuncHost, svc func() *service.Service) {
 				builderSchemaAgent + `},"required":["handle"]}`),
 		},
 		Fn: func(ctx context.Context, args json.RawMessage) (string, error) {
-			return a.saveFromSpec(ctx, svc, args, false)
+			return a.saveFromSpec(ctx, svc, args, false, false)
 		},
 	})
 }
@@ -215,14 +215,28 @@ func (a *App) mcpTools(ctx context.Context) []tools.Tool {
 	return out
 }
 
-func (a *App) saveFromSpec(ctx context.Context, svc func() *service.Service, args json.RawMessage, isNew bool) (string, error) {
+// checkBuilderCall checks a create_agent / update_agent call before the
+// approval card is shown (Service.SetPrecheck), so a wrong model ID or tool
+// name goes back to the agent with suggestions instead of to the user.
+func (a *App) checkBuilderCall(ctx context.Context, svc func() *service.Service, call llm.ToolCall) error {
+	args := json.RawMessage(call.Function.Arguments)
+	if len(args) == 0 {
+		args = json.RawMessage(`{}`)
+	}
+	_, err := a.saveFromSpec(ctx, svc, args, call.Function.Name == agent.ToolCreateAgent, true)
+	return err
+}
+
+// saveFromSpec turns a create/update call into an agent and saves it
+// (dry: only checks).
+func (a *App) saveFromSpec(ctx context.Context, svc func() *service.Service, args json.RawMessage, isNew, dry bool) (string, error) {
 	s, me, err := builderCaller(ctx, svc)
 	if err != nil {
 		return "", err
 	}
 	var in agentSpec
 	if err := json.Unmarshal(args, &in); err != nil {
-		return "", err
+		return "", fmt.Errorf("the arguments don't match the tool's schema: %v", err)
 	}
 	in.Handle = strings.TrimPrefix(strings.ToLower(strings.TrimSpace(in.Handle)), "@")
 
@@ -266,17 +280,23 @@ func (a *App) saveFromSpec(ctx context.Context, svc func() *service.Service, arg
 		}
 	}
 	if in.Skills != nil {
-		known := map[string]bool{}
+		var names []string
 		sks, _ := s.Skills()
 		for _, sk := range sks {
-			known[sk.Name] = true
+			names = append(names, sk.Name)
 		}
+		ag.Skills = nil
 		for _, k := range *in.Skills {
-			if !known[k] {
-				return "", fmt.Errorf("skill %q does not exist (see list_tools)", k)
+			real, ok := matchName(k, names)
+			if !ok {
+				avail := "none yet (leave skills out)"
+				if len(names) > 0 {
+					avail = strings.Join(names, ", ")
+				}
+				return "", fmt.Errorf("skill %q does not exist. Skills you can give: %s", k, avail)
 			}
+			ag.Skills = append(ag.Skills, real)
 		}
-		ag.Skills = *in.Skills
 	}
 	if in.MCPTools != nil || isNew {
 		var want []string
@@ -290,6 +310,9 @@ func (a *App) saveFromSpec(ctx context.Context, svc func() *service.Service, arg
 		ag.ToolPolicy = policy
 	}
 
+	if dry {
+		return "", s.CheckAgentBy(me.Handle, ag, isNew)
+	}
 	saved, err := s.SaveAgentBy(me.Handle, ag, isNew)
 	if err != nil {
 		return "", err
@@ -307,17 +330,17 @@ func (a *App) saveFromSpec(ctx context.Context, svc func() *service.Service, arg
 // set to never. Unknown names are an error, so the model can't invent
 // tools. Built-in tools keep their settings.
 func mcpPolicy(all []tools.Tool, cur map[string]string, want []string) (map[string]string, error) {
-	exists := map[string]bool{}
+	var names []string
 	for _, t := range all {
-		exists[t.Name] = true
+		names = append(names, t.Name)
 	}
 	wanted := map[string]bool{}
 	for _, w := range want {
-		w = strings.TrimSpace(w)
-		if !exists[w] {
-			return nil, fmt.Errorf("MCP tool %q does not exist (use the full names from list_tools)", w)
+		real, ok := matchName(w, names)
+		if !ok {
+			return nil, fmt.Errorf("MCP tool %q does not exist. %s", w, didYouMean(w, names, 5, "Leave mcp_tools out if the agent needs none."))
 		}
-		wanted[w] = true
+		wanted[real] = true
 	}
 	out := map[string]string{}
 	for k, v := range cur {
@@ -348,9 +371,14 @@ func (a *App) checkModels(ctx context.Context, ids []string) error {
 	for _, m := range ms {
 		known[m.ID] = true
 	}
+	var all []string
+	for _, m := range ms {
+		all = append(all, m.ID)
+	}
 	for _, id := range ids {
 		if id = strings.TrimSpace(id); id != "" && !known[id] {
-			return fmt.Errorf("model %q is not in the list of tool-capable models; use list_models to find a real ID", id)
+			return fmt.Errorf("model %q is not in the list of tool-capable models. %s", id,
+				didYouMean(id, all, 3, "Copy IDs exactly from list_models."))
 		}
 	}
 	return nil
@@ -388,7 +416,7 @@ func filterModels(ms []ModelOption, query string, maxPrice *float64, minContext 
 		if ri, rj := rank(out[i]), rank(out[j]); ri != rj {
 			return ri < rj
 		}
-		return out[i].PromptPerM < out[j].PromptPerM
+		return out[i].PromptPerM+out[i].CompletionPerM < out[j].PromptPerM+out[j].CompletionPerM
 	})
 	return out
 }
@@ -410,7 +438,7 @@ func formatModels(ms []ModelOption, limit int) string {
 		return "No models match. Try fewer words or a higher max_price."
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d models match (paid cheapest first, free last", len(ms))
+	fmt.Fprintf(&b, "%d models match (paid cheapest first by input + output price, free last", len(ms))
 	if len(ms) > limit {
 		fmt.Fprintf(&b, ", showing %d; narrow the search for others", limit)
 	}
@@ -449,4 +477,79 @@ func oneLine(s string, n int) string {
 		return string(r[:n]) + "…"
 	}
 	return s
+}
+
+// norm keeps only lowercase letters and digits: "z.ai/GLM-5.2" and
+// "z-ai/glm-5.2" are the same.
+func norm(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') {
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
+}
+
+// matchName finds name in names exactly, or else by norm when that gives
+// exactly one (so a different case or "-" for "." still works).
+func matchName(name string, names []string) (string, bool) {
+	name = strings.TrimSpace(name)
+	var hit []string
+	for _, n := range names {
+		if n == name {
+			return n, true
+		}
+		if norm(n) == norm(name) && norm(name) != "" {
+			hit = append(hit, n)
+		}
+	}
+	if len(hit) == 1 {
+		return hit[0], true
+	}
+	return "", false
+}
+
+// didYouMean suggests the n names closest to name (edit distance after
+// norm), or says what to do when the list is empty.
+func didYouMean(name string, names []string, n int, hint string) string {
+	if len(names) == 0 {
+		return hint
+	}
+	type cand struct {
+		name string
+		d    int
+	}
+	key := norm(name)
+	cs := make([]cand, 0, len(names))
+	for _, x := range names {
+		cs = append(cs, cand{x, editDistance(key, norm(x))})
+	}
+	sort.SliceStable(cs, func(i, j int) bool { return cs[i].d < cs[j].d })
+	var out []string
+	for i := 0; i < n && i < len(cs); i++ {
+		out = append(out, cs[i].name)
+	}
+	return "Did you mean: " + strings.Join(out, ", ") + "? " + hint
+}
+
+// editDistance is the Levenshtein distance between a and b.
+func editDistance(a, b string) int {
+	prev := make([]int, len(b)+1)
+	cur := make([]int, len(b)+1)
+	for j := range prev {
+		prev[j] = j
+	}
+	for i := 1; i <= len(a); i++ {
+		cur[0] = i
+		for j := 1; j <= len(b); j++ {
+			cost := 1
+			if a[i-1] == b[j-1] {
+				cost = 0
+			}
+			cur[j] = min(prev[j]+1, cur[j-1]+1, prev[j-1]+cost)
+		}
+		prev, cur = cur, prev
+	}
+	return prev[len(b)]
 }

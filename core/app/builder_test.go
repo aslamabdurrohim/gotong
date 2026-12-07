@@ -67,3 +67,27 @@ func TestFilterAndFormatModels(t *testing.T) {
 		t.Error("empty result text")
 	}
 }
+
+// The model IDs @assistant really got wrong on Aslam's server (Dec 8).
+func TestDidYouMean(t *testing.T) {
+	ids := []string{"z-ai/glm-5.2", "upstage/solar-mini-4-5", "deepseek/deepseek-v4.1-flash-1017", "openai/gpt-4o-mini"}
+	for bad, want := range map[string]string{
+		"z.ai/glm-5.2":                     "z-ai/glm-5.2",
+		"upstage/solar-mini-4.5":           "upstage/solar-mini-4-5",
+		"deepseek/deepseek-v41-flash-1017": "deepseek/deepseek-v4.1-flash-1017",
+	} {
+		got := didYouMean(bad, ids, 1, "")
+		if !strings.Contains(got, want) {
+			t.Errorf("%s: %q, want %s", bad, got, want)
+		}
+	}
+	if real, ok := matchName("Graphic-Design", []string{"graphic design", "notes"}); !ok || real != "graphic design" {
+		t.Errorf("matchName = %q, %v", real, ok)
+	}
+	if _, ok := matchName("designing", []string{"graphic design"}); ok {
+		t.Error("a different name matched")
+	}
+	if !strings.Contains(didYouMean("x", nil, 3, "Leave it out."), "Leave it out.") {
+		t.Error("hint for an empty list")
+	}
+}

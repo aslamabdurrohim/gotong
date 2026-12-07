@@ -51,6 +51,14 @@ type Agent struct {
 	CanBuildAgents bool `json:"canBuildAgents,omitempty"`
 }
 
+// CheckError is returned by Hooks.Approve when a tool call was checked and
+// refused before the user was asked (for example an unknown model ID in
+// create_agent). The model sees the message and can fix its call.
+type CheckError struct{ Err error }
+
+func (e *CheckError) Error() string { return e.Err.Error() }
+func (e *CheckError) Unwrap() error { return e.Err }
+
 // Builder tools: given only to agents with CanBuildAgents.
 const (
 	ToolDesignGuide = "builtin__agent_design_guide"
@@ -478,6 +486,10 @@ func (r *Runner) execTool(ctx context.Context, call llm.ToolCall, h Hooks) tools
 
 	if h.Approve != nil {
 		ok, err := h.Approve(ctx, call)
+		var bad *CheckError
+		if errors.As(err, &bad) {
+			return tools.Result{Text: bad.Error() + "\n(Nothing was shown to the user. Fix the call and try again.)", IsError: true}
+		}
 		if err != nil {
 			return tools.Result{Text: "Approval failed: " + err.Error(), IsError: true}
 		}
