@@ -211,3 +211,102 @@ func TestBuilder_Hint(t *testing.T) {
 		t.Error("no hint for a builder")
 	}
 }
+
+// "@design is ready, try it" in the builder's reply must not start
+// @design (it ran with no task and failed on a busy free model).
+func TestBuilder_NoHandOffToJustBuilt(t *testing.T) {
+	var svc *Service
+	host := tools.NewFuncHost(tools.FuncTool{
+		Tool: tools.Tool{Name: agent.ToolCreateAgent},
+		Fn: func(ctx context.Context, _ json.RawMessage) (string, error) {
+			_, err := svc.SaveAgentBy(agent.AgentFrom(ctx), agent.Agent{Handle: "design", Model: "M", SystemPrompt: "I AM DESIGN"}, true)
+			return "created", err
+		},
+	})
+	var designRan bool
+	l := &funcLLM{fn: func(req llm.Request) *llm.Result {
+		last := req.Messages[len(req.Messages)-1]
+		switch {
+		case strings.Contains(req.Messages[0].Content, "I AM DESIGN"):
+			designRan = true
+			return &llm.Result{Content: "design here"}
+		case strings.Contains(req.Messages[0].Content, "You are @writer"):
+			return &llm.Result{Content: "announced"}
+		case last.Role == llm.RoleTool:
+			return &llm.Result{Content: "Done! Try @design with a task, or ask @writer to announce it."}
+		}
+		return &llm.Result{ToolCalls: []llm.ToolCall{{ID: "c", Type: "function",
+			Function: llm.FunctionCall{Name: agent.ToolCreateAgent, Arguments: `{}`}}}}
+	}}
+	ev := newEvents()
+	var err error
+	svc, err = New(&agent.Runner{LLM: l, Tools: host}, store.NewMem(), []agent.Agent{
+		{Handle: "assistant", Model: "M", UseTools: true, CanBuildAgents: true},
+		{Handle: "writer", Model: "M", SystemPrompt: "You are @writer."},
+	}, "assistant", ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev.on = func(name string, data any) {
+		if req, ok := data.(ApprovalRequest); ok {
+			go svc.ResolveApproval(req.ID, true, false)
+		}
+	}
+	svc.Send(MainChannelID, "", "make a design agent")
+	ev.waitIdle(t)
+	if _, ok := svc.Agent("design"); !ok {
+		t.Fatal("design not created")
+	}
+	if designRan {
+		t.Error("@design was started by the builder's reply")
+	}
+	if !ev.has(EvNotice, "@design was not started") {
+		t.Error("no notice about @design")
+	}
+	// Other agents mentioned in the same reply still get the hand-off.
+	if n := ev.count(EvRunStart); n != 2 {
+		t.Errorf("runs = %d, want 2 (@assistant, then @writer)", n)
+	}
+}
+
+func TestFriendlyError(t *testing.T) {
+	if e := friendlyError("openrouter: HTTP 429: Provider returned error"); !strings.Contains(e, "rate-limited") {
+		t.Errorf("429: %s", e)
+	}
+	if e := friendlyError("boom"); e != "boom" {
+		t.Errorf("other: %s", e)
+	}
+}
+
+// A DM is one-to-one: @mentions there (yours or the agent's) are links,
+// not calls.
+func TestDM_MentionsDontCallOthers(t *testing.T) {
+	var ran []string
+	l := &funcLLM{fn: func(req llm.Request) *llm.Result {
+		who := "assistant"
+		if strings.Contains(req.Messages[0].Content, "You are @writer") {
+			who = "writer"
+		}
+		ran = append(ran, who)
+		return &llm.Result{Content: "Ask @writer about that."}
+	}}
+	ev := newEvents()
+	svc, err := New(&agent.Runner{LLM: l}, store.NewMem(), []agent.Agent{
+		{Handle: "assistant", Model: "M"},
+		{Handle: "writer", Model: "M", SystemPrompt: "You are @writer."},
+	}, "assistant", ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := svc.Send("dm-assistant", "", "@writer what do you think?")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev.waitIdle(t)
+	if strings.Join(res.Agents, ",") != "assistant" || strings.Join(ran, ",") != "assistant" {
+		t.Errorf("agents = %v, ran = %v; want only @assistant", res.Agents, ran)
+	}
+	if n := ev.count(EvNotice); n != 0 {
+		t.Errorf("notices = %d, want 0", n)
+	}
+}

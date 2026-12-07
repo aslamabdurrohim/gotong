@@ -45,6 +45,9 @@ Don't paste the whole conversation into the instructions. Don't promise things t
 ## 4. Choose the model
 - Give 2-3 options from list_models: cheap, balanced, strong. Show the ID and the price per million tokens (in/out), and one short reason each.
 - Agents that use tools need a model that supports tools (list_models only returns those).
+- Don't choose free models (":free", price $0) unless the user asks for free: they are often rate-limited (HTTP 429) and then the agent fails. A cheap paid model costs very little.
+- Add one backup model (fallbacks) from another provider, so the agent still works when the main one is busy.
+- list_models' query matches model names (claude, gemini, deepseek, gpt, qwen...), not words like "cheap" or "fast"; use max_price for cheap.
 - Long documents or long channels need a large context.
 - Your knowledge of models may be old: say so when you are not sure about a model's quality, and suggest a test run.
 - Recommend one, and let the user choose.
@@ -57,5 +60,5 @@ Don't paste the whole conversation into the instructions. Don't promise things t
 ## 6. Create, then test
 - Call create_agent (or update_agent). The user sees a preview card and approves, edits or denies it.
 - If the user denies, ask what to change; don't send the same thing again.
-- After it is created, offer a test run: the user mentions the new agent with the example task in a channel, then checks the answer and the cost.
+- After it is created, offer a test run: the user mentions the new agent with the example task in a channel, then checks the answer and the cost. Mentioning it in your own reply does not start it.
 `

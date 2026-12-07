@@ -37,8 +37,10 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
 - **Talk to a working agent:** a message you send while an agent is working in the same
   channel or thread (without @mentioning another agent) goes to that agent, which reads it
   before its next step and can change course.
-- **Agents working together:** an agent that mentions another hands over the work,
-  with limits (3 hand-offs, $0.25 per chain). An optional **monthly limit** stops all
+- **Agents working together:** in a channel, an agent that mentions another hands over the work,
+  with limits (3 hand-offs, $0.25 per chain). A DM stays one-to-one: an @mention there is a
+  link to that agent's DM, not a call. An agent that @assistant just created or changed is not
+  started by @assistant's own reply; you start it with a task. An optional **monthly limit** stops all
   agent replies once the month's cost reaches it (Settings → Agent teams).
 - **Models:** any OpenRouter model, or **local models** from an OpenAI-compatible server
   such as Ollama or LM Studio (Settings → Local models; listed as `local/<model>`, free).

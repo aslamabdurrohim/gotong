@@ -164,6 +164,8 @@ pre code { background: none; padding: 0; }
 .agent-preview .old { text-decoration: line-through; opacity: .6; }
 .help-row { align-items: center; gap: 8px; }
 .help-row button { white-space: nowrap; flex: none; }
+.banner.clickable { cursor: pointer; text-decoration: underline; }
+body.in-dm .mention:not(.you) { cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
 .msg.system { color: var(--muted); font-size: 12px; font-style: italic; }
 .msg.system .meta { display: none; }
 
