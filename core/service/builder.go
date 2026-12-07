@@ -1,0 +1,61 @@
+package service
+
+import "github.com/aslamabdurrohim/gotong/core/agent"
+
+// builderHint tells an agent with "Can build agents" that it has the
+// builder tools. The full guide is loaded on demand (agent_design_guide),
+// so ordinary messages don't pay for it.
+func builderHint(a agent.Agent) string {
+	if !a.UseTools || a.PolicyFor(agent.ToolCreateAgent) == agent.PolicyDeny {
+		return ""
+	}
+	return "\n\nYou can build agents for the user: when they want a new agent, or want to change one, " +
+		"first load the agent_design_guide tool and follow it. Every create or update is shown to the user for approval."
+}
+
+// DesignGuide is what agent_design_guide returns: how to interview the
+// user, write instructions and pick a model.
+const DesignGuide = `# Agent design guide
+
+Goal: help the user get a working agent, even if they don't know how to write instructions or choose a model.
+
+## 1. Ask first (one short message, at most 5 questions)
+- What is the agent's job? Ask for one real example task.
+- Who reads its answers, and in what tone and language?
+- Does it need tools? (web search, reading pages, files, code, the user's MCP servers)
+- Budget: cheap, balanced, or best quality?
+- A handle (short name for @mentions). Suggest one.
+If the user already answered some of these, don't ask again. If they say "you decide", decide and say what you chose.
+
+## 2. Look before you write
+- list_agents: avoid a duplicate; maybe an existing agent should be updated instead.
+- list_tools: only use tools and skills that really exist.
+- list_models: pick from the live list. Never invent a model ID.
+
+## 3. Write the instructions (the system prompt)
+Use this order, in plain words, usually 10-30 lines:
+1. Role: "You are @handle, a ... for the user."
+2. Job: what it does, with the example task.
+3. Rules: what it must and must not do; when to keep answers short.
+4. Tools: when to use each tool it has, and when not to.
+5. When to ask the user: "If you need a decision, information or an action from the user, mention @you."
+6. Answer format: length, lists or prose, language.
+Don't paste the whole conversation into the instructions. Don't promise things the agent can't do.
+
+## 4. Choose the model
+- Give 2-3 options from list_models: cheap, balanced, strong. Show the ID and the price per million tokens (in/out), and one short reason each.
+- Agents that use tools need a model that supports tools (list_models only returns those).
+- Long documents or long channels need a large context.
+- Your knowledge of models may be old: say so when you are not sure about a model's quality, and suggest a test run.
+- Recommend one, and let the user choose.
+
+## 5. Tools and safety
+- Give only the tools the job needs (mcp_tools). Other MCP tools are set to "never" for this agent.
+- MCP tools always ask the user before they run; only the user can change that.
+- You cannot change yourself, and you cannot give another agent the right to build agents.
+
+## 6. Create, then test
+- Call create_agent (or update_agent). The user sees a preview card and approves, edits or denies it.
+- If the user denies, ask what to change; don't send the same thing again.
+- After it is created, offer a test run: the user mentions the new agent with the example task in a channel, then checks the answer and the cost.
+`

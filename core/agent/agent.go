@@ -43,6 +43,42 @@ type Agent struct {
 	// Color of the agent's bot icon, one of Colors. New agents get the
 	// least used color.
 	Color string `json:"color,omitempty"`
+
+	// CanBuildAgents gives the agent the builder tools (BuilderTools): it
+	// can look up models, agents and tools, and create or change other
+	// agents after the user approves each change. Only the user can turn
+	// this on (agent editor); agents and team files cannot.
+	CanBuildAgents bool `json:"canBuildAgents,omitempty"`
+}
+
+// Builder tools: given only to agents with CanBuildAgents.
+const (
+	ToolDesignGuide = "builtin__agent_design_guide"
+	ToolListModels  = "builtin__list_models"
+	ToolListAgents  = "builtin__list_agents"
+	ToolListTools   = "builtin__list_tools"
+	ToolCreateAgent = "builtin__create_agent"
+	ToolUpdateAgent = "builtin__update_agent"
+)
+
+// BuilderTools are the tools that need CanBuildAgents.
+var BuilderTools = []string{ToolDesignGuide, ToolListModels, ToolListAgents, ToolListTools, ToolCreateAgent, ToolUpdateAgent}
+
+// IsBuilderTool reports whether tool is one of BuilderTools.
+func IsBuilderTool(tool string) bool {
+	for _, t := range BuilderTools {
+		if t == tool {
+			return true
+		}
+	}
+	return false
+}
+
+// AlwaysAsk reports whether a tool asks the user every time, whatever the
+// agent's tool policy says ("Always allow" is not saved for it): tools
+// that change agents.
+func AlwaysAsk(tool string) bool {
+	return tool == ToolCreateAgent || tool == ToolUpdateAgent
 }
 
 // Colors are the bot icon colors, in the order new agents get them.
@@ -173,6 +209,15 @@ func (a Agent) models() []string {
 
 // PolicyFor returns the effective policy for a tool.
 func (a Agent) PolicyFor(tool string) string {
+	if IsBuilderTool(tool) {
+		switch {
+		case !a.CanBuildAgents || a.ToolPolicy[tool] == PolicyDeny:
+			return PolicyDeny // not offered at all
+		case AlwaysAsk(tool):
+			return PolicyAsk
+		}
+		return PolicyAuto // looking things up is harmless
+	}
 	switch p := a.ToolPolicy[tool]; p {
 	case PolicyAuto, PolicyAsk, PolicyDeny:
 		return p

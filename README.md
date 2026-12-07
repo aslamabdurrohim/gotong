@@ -19,6 +19,12 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
 - **Agents:** an editor for instructions, model (picker with prices), temperature,
   step limit, fallback models, and per-tool rules: *run without asking*, *ask me
   first* (approval card), or *never*.
+- **Agents that build agents:** not sure how to write instructions or which model to pick?
+  Ask @assistant (or press **Help me write this** in the agent editor). It asks a few
+  questions, looks up live models with prices, and proposes the agent on a card: **Create**,
+  **Open in editor** or **Deny**. Only agents with **Can build agents** (on for @assistant
+  by default) can do this; you approve every change, new agents' MCP tools always ask first,
+  and an agent can't change itself or give that right to others.
 - **Phone notifications:** in the web app, Settings → Notifications turns on push
   notifications when an agent needs you (@you), and optionally when a reply is ready
   (iPhone: from the app added to the Home Screen).

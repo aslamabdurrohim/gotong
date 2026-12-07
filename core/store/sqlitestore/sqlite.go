@@ -138,6 +138,10 @@ var migrations = []string{
 		at    INTEGER NOT NULL
 	);
 	CREATE INDEX note_changes_agent ON note_changes (agent, at);`,
+
+	// 10: @assistant may build agents (new installs get this from the
+	// default agents; existing ones once, here). Agents are JSON (see 2).
+	`UPDATE agents SET data = json_set(data, '$.canBuildAgents', json('true')) WHERE handle = 'assistant';`,
 }
 
 // Open opens (or creates) the database file and applies migrations.

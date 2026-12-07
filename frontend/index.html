@@ -123,6 +123,8 @@
                     <input id="af-model" required autocomplete="off" spellcheck="false" placeholder="Search models, or type an ID like openai/gpt-4o-mini"/></label>
                 <label>Instructions (system prompt)
                     <textarea id="af-prompt" rows="6" placeholder="What is this agent's job? Give it one clear job."></textarea></label>
+                <div class="row help-row"><button type="button" id="af-help" class="small">Help me write this</button>
+                    <small class="hint">Not sure what to write or which model to pick? An agent that can build agents asks you a few questions.</small></div>
                 <div class="row">
                     <label>Max steps <input id="af-steps" type="number" min="0" max="30" placeholder="8"/></label>
                     <label>Temperature <input id="af-temp" type="number" min="0" max="2" step="0.1" placeholder="model default"/></label>
@@ -130,6 +132,8 @@
                 <label>Fallback models <small>(comma separated; OpenRouter tries them if the main model fails)</small>
                     <input id="af-fallbacks" autocomplete="off" spellcheck="false" placeholder="anthropic/claude-haiku, google/gemini-flash"/></label>
                 <label class="check"><input id="af-tools" type="checkbox"/> Can use tools</label>
+                <label class="check"><input id="af-build" type="checkbox"/> Can build agents
+                    <small>(it can create and change other agents; you approve every change)</small></label>
                 <div id="af-policies" class="policies"></div>
                 <div id="af-skills" class="hint"></div>
                 <div id="af-notes-box" class="notes">

@@ -63,8 +63,9 @@ func DefaultAgents() AgentsFile {
 		Agents: []agent.Agent{
 			{
 				ID: "assistant", Handle: "assistant", Name: "Assistant",
-				SystemPrompt: "You are a helpful assistant. Use tools when they help. Be concise.",
-				UseTools:     true,
+				SystemPrompt:   "You are a helpful assistant. Use tools when they help. Be concise.",
+				UseTools:       true,
+				CanBuildAgents: true,
 			},
 			{
 				ID: "writer", Handle: "writer", Name: "Writer",

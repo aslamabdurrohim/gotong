@@ -157,6 +157,12 @@ pre code { background: none; padding: 0; }
 .approval button.allow { background: var(--ok); color: #111; }
 .approval button.deny { background: #3b1d1d; color: var(--err); }
 .approval.done { opacity: .7; }
+.agent-preview { margin: 8px 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; }
+.agent-preview dt { color: var(--muted, #999); }
+.agent-preview dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.agent-preview pre { margin: 0; max-height: 240px; overflow: auto; white-space: pre-wrap; }
+.agent-preview .old { text-decoration: line-through; opacity: .6; }
+.help-row { align-items: center; gap: 8px; }
 .msg.system { color: var(--muted); font-size: 12px; font-style: italic; }
 .msg.system .meta { display: none; }
 

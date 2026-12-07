@@ -1,0 +1,213 @@
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/aslamabdurrohim/gotong/core/agent"
+	"github.com/aslamabdurrohim/gotong/core/llm"
+	"github.com/aslamabdurrohim/gotong/core/store"
+	"github.com/aslamabdurrohim/gotong/core/tools"
+)
+
+func builderSvc(t *testing.T) *Service {
+	t.Helper()
+	svc, err := New(&agent.Runner{LLM: echoLLM{}}, store.NewMem(), []agent.Agent{
+		{Handle: "assistant", Model: "A", UseTools: true, CanBuildAgents: true},
+		{Handle: "writer", Model: "W", ToolPolicy: map[string]string{"files__write": agent.PolicyAuto}},
+	}, "assistant", &recorder{ends: make(chan RunEnd, 8)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return svc
+}
+
+func TestBuilder_PolicyFor(t *testing.T) {
+	plain := agent.Agent{Handle: "a"}
+	builder := agent.Agent{Handle: "b", CanBuildAgents: true,
+		ToolPolicy: map[string]string{agent.ToolCreateAgent: agent.PolicyAuto}}
+	if p := plain.PolicyFor(agent.ToolListModels); p != agent.PolicyDeny {
+		t.Errorf("plain agent list_models = %s, want deny (not offered)", p)
+	}
+	if p := builder.PolicyFor(agent.ToolListModels); p != agent.PolicyAuto {
+		t.Errorf("builder list_models = %s, want auto", p)
+	}
+	if p := builder.PolicyFor(agent.ToolCreateAgent); p != agent.PolicyAsk {
+		t.Errorf("builder create_agent = %s, want ask even when set to auto", p)
+	}
+	builder.ToolPolicy[agent.ToolUpdateAgent] = agent.PolicyDeny
+	if p := builder.PolicyFor(agent.ToolUpdateAgent); p != agent.PolicyDeny {
+		t.Errorf("user can still turn update_agent off: got %s", p)
+	}
+}
+
+func TestBuilder_SaveAgentByRules(t *testing.T) {
+	svc := builderSvc(t)
+
+	// A new agent never gets "Can build agents", and builder tool settings
+	// from the model are dropped.
+	a, err := svc.SaveAgentBy("assistant", agent.Agent{Handle: "reviewer", Model: "M", UseTools: true,
+		CanBuildAgents: true, ToolPolicy: map[string]string{agent.ToolCreateAgent: agent.PolicyAuto, "files__read": agent.PolicyAsk}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if a.CanBuildAgents || a.ToolPolicy[agent.ToolCreateAgent] != "" || a.ToolPolicy["files__read"] != agent.PolicyAsk {
+		t.Errorf("saved = %+v", a)
+	}
+
+	cases := []struct {
+		name, by string
+		a        agent.Agent
+		isNew    bool
+		want     string
+	}{
+		{"not a builder", "writer", agent.Agent{Handle: "x", Model: "M"}, true, "not allowed"},
+		{"itself", "assistant", agent.Agent{Handle: "assistant", Model: "M"}, false, "its own settings"},
+		{"mcp auto", "assistant", agent.Agent{Handle: "y", Model: "M", ToolPolicy: map[string]string{"files__write": agent.PolicyAuto}}, true, "only the user"},
+		{"exists", "assistant", agent.Agent{Handle: "writer", Model: "M"}, true, "already exists"},
+		{"missing", "assistant", agent.Agent{Handle: "ghost", Model: "M"}, false, "does not exist"},
+	}
+	for _, c := range cases {
+		if _, err := svc.SaveAgentBy(c.by, c.a, c.isNew); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: err = %v, want %q", c.name, err, c.want)
+		}
+	}
+
+	// An update keeps the user's own "run without asking" and the
+	// agent's "Can build agents" setting.
+	w, _ := svc.Agent("writer")
+	w.SystemPrompt = "new job"
+	w.CanBuildAgents = true // asked for by the model: ignored
+	got, err := svc.SaveAgentBy("assistant", w, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.CanBuildAgents || got.ToolPolicy["files__write"] != agent.PolicyAuto || got.SystemPrompt != "new job" {
+		t.Errorf("updated = %+v", got)
+	}
+
+	// A builder that lost the right can't keep building.
+	as, _ := svc.Agent("assistant")
+	as.CanBuildAgents = false
+	if _, err := svc.SaveAgent(as, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.SaveAgentBy("assistant", agent.Agent{Handle: "z", Model: "M"}, true); err == nil {
+		t.Error("builder without the right could still create agents")
+	}
+}
+
+// create_agent asks every time: "Always allow" is treated as "Allow once"
+// and nothing is saved.
+func TestBuilder_CreateAlwaysAsks(t *testing.T) {
+	ran := 0
+	host := tools.NewFuncHost(tools.FuncTool{
+		Tool: tools.Tool{Name: agent.ToolCreateAgent},
+		Fn:   func(context.Context, json.RawMessage) (string, error) { ran++; return "created", nil },
+	})
+	step := 0
+	l := &funcLLM{fn: func(req llm.Request) *llm.Result {
+		step++
+		if step <= 2 {
+			return &llm.Result{ToolCalls: []llm.ToolCall{{ID: "c", Type: "function",
+				Function: llm.FunctionCall{Name: agent.ToolCreateAgent, Arguments: `{"handle":"x"}`}}}}
+		}
+		return &llm.Result{Content: "done"}
+	}}
+	ev := newEvents()
+	svc, err := New(&agent.Runner{LLM: l, Tools: host}, store.NewMem(),
+		[]agent.Agent{{Handle: "assistant", Model: "M", UseTools: true, CanBuildAgents: true}}, "assistant", ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ev.on = func(name string, data any) {
+		if req, ok := data.(ApprovalRequest); ok {
+			go svc.ResolveApproval(req.ID, true, true) // "always allow"
+		}
+	}
+	svc.Send(MainChannelID, "", "make two agents")
+	ev.waitIdle(t)
+	if n := ev.count(EvApproval); n != 2 {
+		t.Errorf("approval cards = %d, want 2 (one per create)", n)
+	}
+	if ran != 2 {
+		t.Errorf("ran = %d, want 2", ran)
+	}
+	if a, _ := svc.Agent("assistant"); a.ToolPolicy[agent.ToolCreateAgent] != "" {
+		t.Errorf("policy saved: %v", a.ToolPolicy)
+	}
+}
+
+// Agents without "Can build agents" are not even offered the builder tools.
+func TestBuilder_ToolsOfferedOnlyToBuilders(t *testing.T) {
+	host := tools.NewFuncHost(
+		tools.FuncTool{Tool: tools.Tool{Name: agent.ToolListModels}, Fn: func(context.Context, json.RawMessage) (string, error) { return "", nil }},
+		tools.FuncTool{Tool: tools.Tool{Name: "builtin__current_time"}, Fn: func(context.Context, json.RawMessage) (string, error) { return "", nil }},
+	)
+	var offered []string
+	l := &funcLLM{fn: func(req llm.Request) *llm.Result {
+		offered = nil
+		for _, tl := range req.Tools {
+			offered = append(offered, tl.Function.Name)
+		}
+		return &llm.Result{Content: "ok"}
+	}}
+	ev := newEvents()
+	svc, err := New(&agent.Runner{LLM: l, Tools: host}, store.NewMem(), []agent.Agent{
+		{Handle: "assistant", Model: "M", UseTools: true, CanBuildAgents: true},
+		{Handle: "dev", Model: "M", UseTools: true},
+	}, "assistant", ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Send(MainChannelID, "", "@dev hi")
+	ev.waitIdle(t)
+	if strings.Contains(strings.Join(offered, ","), "list_models") {
+		t.Errorf("@dev was offered %v", offered)
+	}
+	svc.Send(MainChannelID, "", "@assistant hi")
+	ev.waitIdle(t)
+	if !strings.Contains(strings.Join(offered, ","), "list_models") {
+		t.Errorf("@assistant was offered %v", offered)
+	}
+}
+
+// Team files never carry "Can build agents".
+func TestBuilder_TeamFileDropsRight(t *testing.T) {
+	src := builderSvc(t)
+	md, err := src.ExportTeam("t")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(md, "canBuildAgents") {
+		t.Error("export contains canBuildAgents")
+	}
+	// A hand-made file that asks for it.
+	md = strings.Replace(md, `"handle": "writer"`, `"handle": "writer", "canBuildAgents": true`, 1)
+	dst, err := New(&agent.Runner{LLM: echoLLM{}}, store.NewMem(), []agent.Agent{{Handle: "assistant", Model: "A"}}, "assistant", &recorder{ends: make(chan RunEnd, 8)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep, err := dst.ImportTeam(md, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w, _ := dst.Agent("writer"); w.CanBuildAgents {
+		t.Error("imported agent can build agents")
+	}
+	b, _ := json.Marshal(rep)
+	if !strings.Contains(string(b), "Can build agents") {
+		t.Errorf("report doesn't mention it: %s", b)
+	}
+}
+
+func TestBuilder_Hint(t *testing.T) {
+	if builderHint(agent.Agent{UseTools: true}) != "" {
+		t.Error("hint for a plain agent")
+	}
+	if !strings.Contains(builderHint(agent.Agent{UseTools: true, CanBuildAgents: true}), "agent_design_guide") {
+		t.Error("no hint for a builder")
+	}
+}

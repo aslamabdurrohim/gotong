@@ -518,6 +518,17 @@ on("chat:notice", (ev) => {
 on("run:approval", (ev) => {
     const a = ev.data;
     const run = state.runs.get(a.runId);
+    const card = AGENT_CHANGE_TOOLS.includes(a.tool) ? agentApprovalCard(a) : toolApprovalCard(a);
+    if (run) {
+        run.el.insertBefore(card, run.body);
+        scrollIfShown(run);
+    } else {
+        showBanner(`@${a.agent} wants to run ${a.tool} in another channel.`);
+    }
+    if (!targetList(a.channelId, a.threadRootId || "")) markUnread(a.channelId);
+});
+
+function toolApprovalCard(a) {
     const card = document.createElement("div");
     card.className = "approval";
     card.id = `approval-${a.id}`;
@@ -541,14 +552,157 @@ on("run:approval", (ev) => {
             }
         };
     }
-    if (run) {
-        run.el.insertBefore(card, run.body);
-        scrollIfShown(run);
-    } else {
-        showBanner(`@${a.agent} wants to run ${a.tool} in another channel.`);
+    return card;
+}
+
+// ---------- agents built by an agent ----------
+
+// Tools only agents with "Can build agents" get; they are not listed in
+// the per-tool settings (the "Can build agents" switch controls them).
+const BUILDER_TOOLS = ["builtin__agent_design_guide", "builtin__list_models", "builtin__list_agents",
+    "builtin__list_tools", "builtin__create_agent", "builtin__update_agent"];
+const AGENT_CHANGE_TOOLS = ["builtin__create_agent", "builtin__update_agent"];
+
+// agentFromSpec turns create_agent / update_agent arguments into an agent
+// as the editor knows it, on top of base (the current agent for updates).
+// It mirrors core/app/builder.go.
+function agentFromSpec(spec, base, isNew) {
+    const ag = {...base, toolPolicy: {...(base.toolPolicy || {})}};
+    if (isNew) Object.assign(ag, {handle: String(spec.handle || "").replace(/^@/, "").toLowerCase(), useTools: true});
+    const set = (key, field) => { if (spec[key] !== undefined) ag[field] = spec[key]; };
+    set("name", "name"); set("instructions", "systemPrompt"); set("model", "model"); set("fallbacks", "fallbacks");
+    set("use_tools", "useTools"); set("skills", "skills"); set("max_steps", "maxSteps"); set("temperature", "temperature");
+    set("color", "color");
+    if (spec.mcp_tools !== undefined || isNew) {
+        const want = new Set(spec.mcp_tools || []);
+        for (const t of state.tools) {
+            if (t.startsWith("builtin__")) continue;
+            ag.toolPolicy[t] = !want.has(t) ? "deny" : base.toolPolicy?.[t] === "auto" ? "auto" : "ask";
+        }
     }
-    if (!targetList(a.channelId, a.threadRootId || "")) markUnread(a.channelId);
-});
+    return ag;
+}
+
+function modelText(id) {
+    const m = (state.models || []).find((x) => x.id === id);
+    if (!id) return "";
+    if (!m) return id;
+    return id.startsWith("local/") ? `${id} (local)` : `${id} · $${m.promptPerM.toFixed(2)} in / $${m.completionPerM.toFixed(2)} out per million tokens`;
+}
+
+function agentRows(ag) {
+    const mcp = Object.entries(ag.toolPolicy || {}).filter(([t, p]) => !t.startsWith("builtin__") && p !== "deny")
+        .map(([t, p]) => toolName(t) + (p === "auto" ? " (runs without asking)" : ""));
+    return [
+        ["Agent", `@${ag.handle || "?"}${ag.name ? " · " + ag.name : ""}`],
+        ["Model", modelText(ag.model)],
+        ["Backup models", (ag.fallbacks || []).join(", ") || "none"],
+        ["Tools", !ag.useTools ? "no tools" : mcp.length ? "built-in, " + mcp.join(", ") + " (ask you first)" : "built-in only"],
+        ["Skills", (ag.skills || []).join(", ") || "none"],
+        ["Max steps", ag.maxSteps ? String(ag.maxSteps) : "default (8)"],
+        ["Temperature", ag.temperature ?? "model default"],
+        ["Instructions", ag.systemPrompt || ""],
+    ];
+}
+
+// A create/update card: a readable preview instead of raw JSON, with
+// Create / Open in editor / Deny. These tools ask every time, so there is
+// no "Always allow".
+function agentApprovalCard(a) {
+    let spec = {};
+    try { spec = JSON.parse(a.args || "{}"); } catch { /* shown as raw text below */ }
+    const isNew = a.tool === "builtin__create_agent";
+    const handle = String(spec.handle || "").replace(/^@/, "").toLowerCase();
+    const base = isNew ? {} : state.agents.find((x) => x.handle === handle) || {handle};
+    const ag = agentFromSpec(spec, base, isNew);
+    const card = document.createElement("div");
+    card.className = "approval";
+    card.id = `approval-${a.id}`;
+    const render = () => {
+        const now = agentRows(ag);
+        const before = isNew ? null : agentRows(base);
+        const rows = now.map(([label, val], i) => {
+            const old = before?.[i][1];
+            if (before && String(old) === String(val) && label !== "Agent") return "";
+            const v = label === "Instructions" ? `<pre>${esc(String(val))}</pre>` : esc(String(val));
+            const o = before && label !== "Agent" ? (label === "Instructions" ? `<pre class="old">${esc(String(old))}</pre>` : `<span class="old">${esc(String(old))}</span> → `) : "";
+            return `<dt>${esc(label)}</dt><dd>${o}${v}</dd>`;
+        }).join("");
+        card.querySelector(".agent-preview").innerHTML = rows || `<dt></dt><dd>No changes.</dd>`;
+    };
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to
+        ${isNew ? "create a new agent" : `change <b>@${esc(handle)}</b>`}</span></div>
+        <dl class="agent-preview"></dl>
+        ${a.args && !Object.keys(spec).length ? `<pre>${esc(a.args)}</pre>` : ""}
+        <div class="buttons">
+            <button class="allow" data-act="allow">${isNew ? "Create" : "Save changes"}</button>
+            <button data-act="edit">Open in editor</button>
+            <button class="deny" data-act="deny">Deny</button>
+        </div>`;
+    render();
+    loadModels().then(render).catch(() => {}); // prices, when the list arrives
+    for (const b of card.querySelectorAll("button")) {
+        b.onclick = async () => {
+            card.querySelectorAll("button").forEach((x) => (x.disabled = true));
+            try {
+                await go.resolveApproval(a.id, b.dataset.act === "allow", false);
+                if (b.dataset.act === "edit") await openAgentDraft(ag, isNew, a.agent);
+            } catch (err) {
+                showBanner(errText(err));
+            }
+        };
+    }
+    return card;
+}
+
+// openAgentDraft opens the agent editor filled with an agent's proposal,
+// so you can change it before saving yourself.
+let draftExtra = {}; // draft fields the editor has no input for (skills)
+async function openAgentDraft(ag, isNew, by) {
+    $("agent-modal").classList.remove("hidden");
+    await editAgent(isNew ? "" : ag.handle);
+    loadModels().then(showModelInfo).catch(() => {});
+    if (isNew) $("af-handle").value = ag.handle || "";
+    $("af-name").value = ag.name || "";
+    renderColors(ag.color || "");
+    $("af-model").value = ag.model || "";
+    $("af-prompt").value = ag.systemPrompt || "";
+    $("af-steps").value = ag.maxSteps || "";
+    $("af-temp").value = ag.temperature ?? "";
+    $("af-tools").checked = !!ag.useTools;
+    $("af-fallbacks").value = (ag.fallbacks || []).join(", ");
+    renderPolicies(ag.toolPolicy || {});
+    if (isNew && (ag.skills || []).length) draftExtra = {skills: ag.skills};
+    showModelInfo();
+    $("af-error").textContent = `Draft from @${by}. Check it, then Save.`;
+}
+
+// "Help me write this": open a DM with an agent that can build agents,
+// with a message about the agent you are editing.
+$("af-help").onclick = async () => {
+    const builder = state.agents.find((x) => x.canBuildAgents && x.handle !== editing);
+    if (!builder) {
+        $("af-error").textContent = state.agents.some((x) => x.canBuildAgents)
+            ? "An agent can't change itself. Turn on \u201cCan build agents\u201d for another agent, or edit this one here."
+            : "No agent can build agents yet. Turn on \u201cCan build agents\u201d for one (for example @assistant) and Save.";
+        return;
+    }
+    const lines = [];
+    const add = (label, v) => { if (v) lines.push(`${label}: ${v}`); };
+    add("Handle", $("af-handle").value.trim());
+    add("Name", $("af-name").value.trim());
+    add("Model", $("af-model").value.trim());
+    add("Instructions so far", $("af-prompt").value.trim());
+    const text = (editing ? `Help me improve @${editing}.` : "Help me create a new agent.") +
+        (lines.length ? " Here is what I have:\n" + lines.join("\n") : " Ask me what you need to know.");
+    for (const p of modelPickers) p.hide();
+    $("agent-modal").classList.add("hidden");
+    await openChannel(`dm-${builder.handle}`);
+    const input = $("composer").querySelector("textarea");
+    input.value = text;
+    input.dispatchEvent(new Event("input"));
+    input.focus();
+};
 
 on("run:approval-done", (ev) => {
     const d = ev.data;
@@ -870,7 +1024,9 @@ async function editAgent(handle) {
     $("af-steps").value = a.maxSteps || "";
     $("af-temp").value = a.temperature ?? "";
     $("af-tools").checked = !!a.useTools;
+    $("af-build").checked = !!a.canBuildAgents;
     $("af-fallbacks").value = (a.fallbacks || []).join(", ");
+    draftExtra = {};
     renderNotes(handle);
     renderDocs(handle);
     $("af-delete").classList.toggle("hidden", handle === "");
@@ -894,7 +1050,7 @@ function renderColors(current) {
 function renderPolicies(policy) {
     const box = $("af-policies");
     box.classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
-    box.innerHTML = groupTools(state.tools).map(([source, ids]) => `<div class="pol-source">${esc(source)}</div>` +
+    box.innerHTML = groupTools(state.tools.filter((t) => !BUILDER_TOOLS.includes(t))).map(([source, ids]) => `<div class="pol-source">${esc(source)}</div>` +
         ids.map((t) => {
             const def = t.startsWith("builtin__") ? "auto" : "ask";
             const cur = policy[t] || def;
@@ -929,6 +1085,7 @@ $("agent-form").onsubmit = async (e) => {
     const temp = $("af-temp").value;
     const agent = {
         ...old,
+        ...(isNew ? draftExtra : {}),
         handle: $("af-handle").value.trim().toLowerCase(),
         name: $("af-name").value.trim(),
         model: $("af-model").value.trim(),
@@ -936,6 +1093,7 @@ $("agent-form").onsubmit = async (e) => {
         maxSteps: Number($("af-steps").value || 0),
         temperature: temp === "" ? null : Number(temp),
         useTools: $("af-tools").checked,
+        canBuildAgents: $("af-build").checked,
         toolPolicy: policy,
         fallbacks: $("af-fallbacks").value.split(",").map((x) => x.trim()).filter(Boolean),
         color: $("af-colors").querySelector("input:checked")?.value || old.color || "",

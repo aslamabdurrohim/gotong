@@ -197,6 +197,16 @@ with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed
 - [ ] An agent reply with @you gives "@pm needs you in #…"; with "When an agent finishes a reply" on, replies notify too
 - [ ] Turn off: no more notifications; on iPhone it works only from the Home Screen app
 
+**Agents that build agents**
+- [ ] Agent editor: @assistant has "Can build agents" on; other agents don't; the builder tools are not in the per-tool list
+- [ ] DM @assistant "help me make an agent that reviews Go code": it asks questions, then a card shows the agent with model price, tools and instructions (no raw JSON, no "Always allow")
+- [ ] Create: the new agent appears with its DM; its MCP tools are "Ask me first" or "Never", none "Run without asking"
+- [ ] Open in editor: the editor opens with the draft filled in; Save creates it; the agent is told the card was not approved
+- [ ] Update an agent: the card shows old (struck through) → new only for changed fields
+- [ ] Ask @assistant to change itself: it refuses (the tool returns an error)
+- [ ] "Help me write this" in the editor opens the DM with @assistant and a prefilled message
+- [ ] Turn "Can build agents" off for @assistant: it no longer has the tools
+
 **Team files**
 - [ ] Agents → Export team: the file lists agents, skills, channels and routines; Download saves `team-<name>.md`
 - [ ] Import team on another data folder: Check shows add/update/skip with notes; Import creates them, routines
