@@ -19,6 +19,10 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
 - **Agents:** an editor for instructions, model (picker with prices), temperature,
   step limit, fallback models, and per-tool rules: *run without asking*, *ask me
   first* (approval card), or *never*.
+- **Team files:** Agents → Export team writes your agents, skills, channels and routines as
+  one Markdown file (no chats, notes, keys or devices). Import team shows what it will add
+  or update first; imported routines are paused, MCP tools ask before running, and skills
+  with warnings go to no agent.
 - **Talk to a working agent:** a message you send while an agent is working in the same
   channel or thread (without @mentioning another agent) goes to that agent, which reads it
   before its next step and can change course.

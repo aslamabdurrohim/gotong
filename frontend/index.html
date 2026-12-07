@@ -115,8 +115,8 @@
         <div class="modal-body">
             <div class="agent-side">
                 <ul id="agent-list" class="agent-list"></ul>
-                <div class="io"><button type="button" id="agents-export" class="small">Export</button>
-                    <button type="button" id="agents-import" class="small">Import</button></div>
+                <div class="io"><button type="button" id="agents-export" class="small" title="Agents, skills, channels and routines as one file">Export team</button>
+                    <button type="button" id="agents-import" class="small">Import team</button></div>
             </div>
             <form id="agent-form" class="agent-form">
                 <label>Handle <small>(used in @mentions, can't change later)</small>
@@ -183,10 +183,17 @@
         <header class="modal-head"><b id="json-title">Agents JSON</b>
             <button id="json-close" class="icon-btn" title="Close" data-icon="close"></button></header>
         <div class="json-body">
+            <div id="team-row" class="row hidden">
+                <label>Team name <input id="team-name" autocomplete="off" placeholder="My team"/></label>
+                <button type="button" id="team-file" class="small secondary-btn">Open file…</button>
+                <input id="team-file-input" type="file" accept=".md,.markdown,text/markdown,text/plain" class="hidden"/></div>
             <textarea id="json-text" spellcheck="false"></textarea>
+            <div id="team-preview" class="team-preview hidden"></div>
             <div class="row"><span id="json-msg" class="key-error"></span>
                 <button type="button" id="json-copy" class="small">Copy</button>
-                <button type="button" id="json-apply" class="small">Import these agents</button></div>
+                <button type="button" id="team-download" class="small hidden">Download</button>
+                <button type="button" id="team-check" class="small hidden">Check</button>
+                <button type="button" id="json-apply" class="small">Import</button></div>
         </div>
     </div>
 </div>
