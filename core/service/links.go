@@ -132,7 +132,7 @@ func (s *Service) RunRoutineLink(token, data string) (LinkRun, error) {
 	if !agentOK {
 		return LinkRun{}, fmt.Errorf("routine %q: its agent @%s no longer exists", r.Name, r.Agent)
 	}
-	res, err := s.SendAs(r.ChannelID, "", withTriggerData(r.Prompt, data), "routine", r.Name, r.Agent)
+	res, err := s.startRoutine(r, withTriggerData(r.Prompt, data))
 	if err != nil {
 		return LinkRun{}, err
 	}

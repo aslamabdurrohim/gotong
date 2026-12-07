@@ -137,6 +137,9 @@ func HookHandler(svc *service.Service) http.HandlerFunc {
 		case errors.Is(err, store.ErrNotFound):
 			jsonError(w, http.StatusNotFound, "unknown or removed link")
 			return
+		case errors.Is(err, service.ErrRoutineBusy):
+			jsonError(w, http.StatusConflict, "this routine's previous run is still going; try again when it has finished")
+			return
 		case errors.Is(err, service.ErrTooSoon):
 			w.Header().Set("Retry-After", "10")
 			jsonError(w, http.StatusTooManyRequests, err.Error())

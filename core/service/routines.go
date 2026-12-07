@@ -126,8 +126,33 @@ func (s *Service) fire(stale Routine, now time.Time) error {
 	if !ok {
 		return fmt.Errorf("its agent @%s no longer exists; edit the routine to pick another", r.Agent)
 	}
-	_, err = s.SendAs(r.ChannelID, "", r.Prompt, "routine", r.Name, r.Agent)
+	_, err = s.startRoutine(r, r.Prompt)
 	return err
+}
+
+// ErrRoutineBusy: the routine's previous run has not finished, so this
+// one is skipped (runs would otherwise pile up and cost money).
+var ErrRoutineBusy = errors.New("its previous run is still going, so this run was skipped")
+
+// startRoutine posts the routine's prompt (or text) and starts its agent,
+// unless the routine's previous run is still going (ErrRoutineBusy). The
+// routine counts as busy until its agents have finished.
+func (s *Service) startRoutine(r Routine, text string) (SendResult, error) {
+	s.mu.Lock()
+	if s.busy == nil {
+		s.busy = map[string]bool{}
+	}
+	if s.busy[r.ID] {
+		s.mu.Unlock()
+		return SendResult{}, ErrRoutineBusy
+	}
+	s.busy[r.ID] = true
+	s.mu.Unlock()
+	return s.sendAs(r.ChannelID, "", text, "routine", r.Name, r.Agent, func() {
+		s.mu.Lock()
+		delete(s.busy, r.ID)
+		s.mu.Unlock()
+	})
 }
 
 func (s *Service) routineByID(id string) (Routine, bool, error) {
@@ -167,7 +192,11 @@ func (s *Service) Tick(now time.Time) int {
 	ran := 0
 	for _, r := range rs {
 		if r.Enabled && !r.NextRun.IsZero() && !r.NextRun.After(now) {
-			if err := s.fire(r, now); err != nil {
+			if err := s.fire(r, now); errors.Is(err, ErrRoutineBusy) {
+				if ch, cerr := s.st.GetChannel(context.Background(), r.ChannelID); cerr == nil {
+					s.notice(ch, "", fmt.Sprintf("Skipped a run of the routine %q: its previous run is still going.", r.Name))
+				}
+			} else if err != nil {
 				s.emit.Emit(EvNotice, Message{AuthorType: "system", Author: "gotong",
 					Text: fmt.Sprintf("Routine %q could not run: %v", r.Name, err)})
 			}

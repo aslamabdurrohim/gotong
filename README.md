@@ -47,7 +47,8 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
 - **Knowledge files:** give an agent text, Markdown, CSV or JSON files; it searches them.
 - **Routines:** run an agent on a schedule (`weekdays 08:00`, `every 30m`, …). A routine
   can also get a secret **trigger link** (`POST …/v1/hook/<token>`) so a script, cron job
-  or phone shortcut starts it; what it sends reaches the agent as data.
+  or phone shortcut starts it; what it sends reaches the agent as data. A routine whose
+  previous run is still going skips the next one (with a notice), so runs never pile up.
 - **Webhook:** scripts can post a message and wake an agent.
 - **Usage view** (cost today, last 7 and 30 days, per agent and model), **search** across all chats,
   **export/import** of agents.
