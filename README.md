@@ -60,11 +60,10 @@ You can set a cost limit per message and per month (Settings → Agent teams).
 
 ## Status
 
-Gotong is a personal project, at version 0.7. It is used every day on macOS. The Linux
+Gotong is a personal project, at version 0.8. It is used every day on macOS. The Linux
 server, the Windows desktop app and Android are written but not yet tested on real
 machines. There is no ready-made desktop app download yet: build it from source (below)
-or use the web app, which does everything the desktop app does. Issues and ideas are
-welcome.
+or use the web app, which does everything the desktop app does.
 
 ## Security
 
@@ -85,7 +84,7 @@ bash install.sh --from-source     # build the server from source and install it
 wails3 package                    # desktop app → bin/gotong.app (macOS)
 wails3 dev                        # desktop app with hot reload
 scripts/build-server.sh           # gotong-server for Linux and macOS → dist/
-scripts/release.sh v0.8.0         # release files (binaries, SHA256SUMS, install.sh)
+scripts/release.sh v0.9.0         # release files (binaries, SHA256SUMS, install.sh)
 go run ./cmd/gotong-cli           # chat in the terminal
 ```
 
