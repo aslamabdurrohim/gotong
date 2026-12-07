@@ -400,3 +400,10 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 
 /* a message given to an agent that was already working (run:steer) */
 .msg .steer-note { color: var(--muted); font-size: 12px; margin-top: 2px; font-style: italic; }
+
+/* team import preview */
+.team-preview { max-height: 40vh; overflow-y: auto; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.team-preview ul { margin: 6px 0 0; padding: 0; list-style: none; }
+.team-preview li { display: flex; flex-direction: column; padding: 3px 0; border-top: 1px solid var(--line); }
+.team-preview li small { color: var(--muted); }
+.team-preview li.ti-skip span { color: var(--muted); }

