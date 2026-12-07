@@ -1,6 +1,6 @@
-// Gotong desktop shell (Wails v3). All the real work happens in core/;
-// this file only opens a window, adds the menu-bar icon and forwards
-// calls and events.
+// Gotong desktop app (Wails v3): a client of a gotong-server. This file
+// opens the window and adds the menu-bar icon; chatservice.go connects to
+// the server and forwards calls and events.
 package main
 
 import (
@@ -10,8 +10,6 @@ import (
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
-
-	"github.com/aslamabdurrohim/gotong/core/backend"
 )
 
 //go:embed all:frontend/dist
@@ -21,7 +19,7 @@ var assets embed.FS
 var trayIcon []byte
 
 func main() {
-	chat := &ChatService{Backend: &backend.Backend{}}
+	chat := &ChatService{}
 
 	app := application.New(application.Options{
 		Name:        "Gotong",
@@ -33,8 +31,8 @@ func main() {
 			Handler: application.AssetFileServerFS(assets),
 		},
 		Mac: application.MacOptions{
-			// Keep running when the window is closed, so routines and the
-			// webhook keep working. Quit from the menu-bar icon or ⌘Q.
+			// Keep running when the window is closed (menu-bar icon), so
+			// opening it again is instant. Quit from the menu-bar icon or ⌘Q.
 			ApplicationShouldTerminateAfterLastWindowClosed: false,
 		},
 	})

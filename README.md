@@ -59,12 +59,14 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
   **export/import** of agents.
 - **Gotong Server:** keeps agents and routines running 24/7 on a Mac or Linux
   machine, installed with `bash install.sh` as a background service. Keys are set
-  on its local setup page; devices join with a one-time pairing code. The
-  desktop app connects in Remote mode; phones use the web app. Private access
-  through Tailscale, daily backups. See [docs/server-setup.md](docs/server-setup.md).
+  on its local setup page; devices join with a one-time pairing code. Private
+  access through Tailscale, daily backups. See [docs/server-setup.md](docs/server-setup.md).
+- **Clients:** the desktop app (macOS, Windows) and the web app (phones, browsers) only
+  show what the server has. On first start the desktop app asks for the server's address
+  and a pairing code; its device token is kept in the OS keychain.
 
-Chats are saved in SQLite. The OpenRouter key is kept in the OS keychain (on a
-server: a file only its owner can read).
+Chats are saved in SQLite on the server. Keys (OpenRouter, Tavily) stay on the server, in
+a file only its owner can read.
 
 ## Layout
 
@@ -81,7 +83,7 @@ core/backend      the UI's API, shared by the desktop app and the server
 core/api, hub     the server's HTTP API (RPC + Server-Sent Events), device tokens
 core/webui        the phone/browser web app, embedded in gotong-server
 cmd/gotong-server the server; cmd/gotong-cli terminal client; cmd/gotong-smoke end-to-end tests
-main.go, chatservice.go, frontend/   the Wails desktop app (frontend also builds for the web)
+main.go, chatservice.go, frontend/   the Wails desktop app, a client of gotong-server (frontend also builds for the web)
 install.sh        installs Gotong Server (macOS launchd / Linux systemd); scripts/ build, release and check scripts
 ```
 

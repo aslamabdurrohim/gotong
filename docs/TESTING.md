@@ -167,7 +167,7 @@ Use the **installed** app, not `wails3 dev`. Tick each item.
 - [ ] ⏰ Routines: create one (e.g. `every 30m`), "Run now" posts a ⏰ message and the agent answers in the chosen channel; "Next run" is shown
 - [ ] A bad schedule (e.g. `every 1m`) shows an error
 - [ ] Knowledge files: add a .md file in the agent editor, then ask a question only that file answers
-- [ ] 🔧 Settings → webhook: turn on, copy the curl example, run it in a terminal: a 🔗 message appears and the agent answers; "New token" makes the old token fail; turn it off again
+- [ ] Settings → Webhook shows the server's `/v1/message` address; a curl with a device token posts a message and the agent answers
 - [ ] Close the window: the app keeps running (menu-bar / tray icon); the icon menu's "Open Gotong" brings it back; "Quit Gotong" quits
 
 **Remote mode (Phase 4)**
@@ -177,8 +177,9 @@ with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed
 - [ ] The script's webhook message and the agent run appear live
 - [ ] Settings → Connection → Test says "Connected. Server version …" in green
 - [ ] When the script stops the server for 20 s: yellow badge and "Reconnecting…"; afterwards the banner goes away and the next message arrives live
-- [ ] Settings → This Mac (local) → Save and switch: local chats are back; switching to Server again works
-- [ ] With no server running: the "Server not reachable" screen; "Use this Mac instead" works
+- [ ] First start without a server saved: the connect screen asks for the address and a pairing code; Connect pairs
+      and shows the server's chats; Settings → Server → Disconnect brings the connect screen back
+- [ ] With no server running: the "Server not reachable" screen; Retry and Settings work
 
 **Tools and skills**
 - [ ] Sidebar → Tools: Built-in lists the built-in tools; "+ Add MCP server" → Remote server (URL),

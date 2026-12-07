@@ -5,25 +5,31 @@ import (
 	"encoding/json"
 	"errors"
 	"log"
+	"os"
+	"strings"
 	"sync"
 	"time"
 
 	"github.com/wailsapp/wails/v3/pkg/application"
 
 	"github.com/aslamabdurrohim/gotong/core/api"
-	"github.com/aslamabdurrohim/gotong/core/app"
-	"github.com/aslamabdurrohim/gotong/core/backend"
 	"github.com/aslamabdurrohim/gotong/core/config"
 	"github.com/aslamabdurrohim/gotong/core/secrets"
-	"github.com/aslamabdurrohim/gotong/core/service"
+	"github.com/aslamabdurrohim/gotong/core/secrets/oskeyring"
 )
 
-// ChatService is bound to the frontend. Its exported methods (most come from
-// the embedded backend.Backend) can be called from JavaScript as
-// "main.ChatService.<Method>". In Remote mode the frontend sends the backend
-// calls to gotong-server instead; the connection methods below stay local.
+// The desktop app is a client of a gotong-server: agents, routines, tools
+// and data live on the server. ChatService only connects (pairing, the
+// device token in the keychain), relays the window's calls to the server
+// (RemoteCall) and relays the server's live events to the window. Requests
+// leave from Go, so no web-view network rules apply and the token never
+// reaches the page.
+
+// keychain keeps this device's server token.
+var keychain secrets.Store = oskeyring.Keyring{Service: "gotong"}
+
+// ChatService is bound to the frontend as "main.ChatService.<Method>".
 type ChatService struct {
-	*backend.Backend
 	wails *application.App
 
 	connMu     sync.Mutex
@@ -33,53 +39,48 @@ type ChatService struct {
 	connState  ConnState
 }
 
-// ServiceStartup runs when the app starts. A startup error (e.g. no API
-// key yet) is shown in the UI instead of crashing the app. In Remote mode
-// the local core does not start: the server runs agents and routines.
-func (c *ChatService) ServiceStartup(ctx context.Context, _ application.ServiceOptions) error {
-	if conn := c.Connection(); conn.Mode == config.ModeRemote {
+// ServiceStartup connects to the saved server, if there is one.
+func (c *ChatService) ServiceStartup(context.Context, application.ServiceOptions) error {
+	if conn := c.Connection(); conn.Mode == ModeRemote && conn.Error == "" {
 		c.connectRemote(conn.URL)
-		return nil
 	}
-	c.startLocal(ctx)
 	return nil
 }
 
-func (c *ChatService) startLocal(ctx context.Context) {
-	c.Backend.Start(ctx, service.EmitterFunc(func(event string, data any) {
-		c.wails.Event.Emit(event, data)
-	}))
-}
-
-// ServiceShutdown stops MCP servers and closes the database.
+// ServiceShutdown stops relaying events.
 func (c *ChatService) ServiceShutdown() error {
 	c.disconnectRemote()
-	c.Backend.Close()
 	return nil
 }
 
-// Connection says whether the app uses its own core or a gotong-server.
+// Connection modes the window sees.
+const (
+	ModeRemote = "remote" // connected to (or set up for) a server
+	ModeSetup  = "setup"  // no server yet: the window shows the connect screen
+)
+
+// Connection says which server the app uses.
 type Connection struct {
-	Mode  string `json:"mode"` // "local" or "remote"
+	Mode  string `json:"mode"` // "remote" or "setup"
 	URL   string `json:"url,omitempty"`
 	Error string `json:"error,omitempty"`
 }
 
-// Connection returns the current mode. The device token stays in Go.
+// Connection returns the saved server. The device token stays in Go.
 func (c *ChatService) Connection() Connection {
 	dir, err := config.Dir()
 	if err != nil {
-		return Connection{Mode: config.ModeLocal, Error: err.Error()}
+		return Connection{Mode: ModeSetup, Error: err.Error()}
 	}
 	st, err := config.LoadSettings(dir)
 	if err != nil {
-		return Connection{Mode: config.ModeLocal, Error: err.Error()}
+		return Connection{Mode: ModeSetup, Error: err.Error()}
 	}
-	if !st.Remote() {
-		return Connection{Mode: config.ModeLocal, URL: st.RemoteURL}
+	if st.RemoteURL == "" {
+		return Connection{Mode: ModeSetup}
 	}
-	conn := Connection{Mode: config.ModeRemote, URL: st.RemoteURL}
-	if tok, err := app.Keychain.Get(config.ServerTokenSecret); err != nil || tok == "" {
+	conn := Connection{Mode: ModeRemote, URL: st.RemoteURL}
+	if tok, err := keychain.Get(config.ServerTokenSecret); err != nil || tok == "" {
 		if err == nil || errors.Is(err, secrets.ErrNotFound) {
 			conn.Error = "no device token saved"
 		} else {
@@ -89,10 +90,11 @@ func (c *ChatService) Connection() Connection {
 	return conn
 }
 
-// TestConnection checks a server address and token without saving them.
+// TestConnection checks a server address and token without saving them
+// (an empty token uses the saved one).
 func (c *ChatService) TestConnection(url, token string) (string, error) {
 	if token == "" {
-		token, _ = app.Keychain.Get(config.ServerTokenSecret)
+		token, _ = keychain.Get(config.ServerTokenSecret)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
@@ -103,10 +105,35 @@ func (c *ChatService) TestConnection(url, token string) (string, error) {
 	return "Connected. Server version " + v + ".", nil
 }
 
-// SetConnection switches between Local and Remote mode. For Remote, the
-// address and token are checked first; an empty token keeps the saved one.
-// The window reloads afterwards.
-func (c *ChatService) SetConnection(mode, url, token string) (Connection, error) {
+// Pair connects this app to a server with a one-time pairing code from
+// the server's setup page (a device token gts_… works too).
+func (c *ChatService) Pair(url, code string) (Connection, error) {
+	code = strings.TrimSpace(code)
+	if code == "" {
+		return c.Connection(), errors.New("enter the pairing code from the server's setup page")
+	}
+	if strings.HasPrefix(code, "gts_") {
+		return c.SetConnection(url, code)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	token, err := api.PairDevice(ctx, url, code, deviceName())
+	if err != nil {
+		return c.Connection(), err
+	}
+	return c.SetConnection(url, token)
+}
+
+func deviceName() string {
+	if h, err := os.Hostname(); err == nil && h != "" {
+		return strings.TrimSuffix(h, ".local") + "-app"
+	}
+	return "desktop-app"
+}
+
+// SetConnection checks and saves the server address and token (an empty
+// token keeps the saved one), then connects. The window reloads afterwards.
+func (c *ChatService) SetConnection(url, token string) (Connection, error) {
 	c.connMu.Lock()
 	defer c.connMu.Unlock()
 	dir, err := config.Dir()
@@ -117,50 +144,55 @@ func (c *ChatService) SetConnection(mode, url, token string) (Connection, error)
 	if err != nil {
 		return c.Connection(), err
 	}
-	switch mode {
-	case config.ModeRemote:
-		u, err := api.NormalizeURL(url)
-		if err != nil {
-			return c.Connection(), err
-		}
-		if token == "" {
-			token, _ = app.Keychain.Get(config.ServerTokenSecret)
-		}
-		if token == "" {
-			return c.Connection(), errors.New("enter this device's token (gotong-server token add <device>)")
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
-		defer cancel()
-		if _, err := api.Probe(ctx, u, token); err != nil {
-			return c.Connection(), err
-		}
-		if err := app.Keychain.Set(config.ServerTokenSecret, token); err != nil {
-			return c.Connection(), errors.New("could not save the token in the keychain: " + err.Error())
-		}
-		st.Mode, st.RemoteURL = config.ModeRemote, u
-		if err := config.SaveSettings(dir, st); err != nil {
-			return c.Connection(), err
-		}
-		c.Backend.Close() // the server runs agents, routines and the webhook now
-		c.connectRemote(u)
-	case config.ModeLocal:
-		st.Mode = config.ModeLocal // keep the URL and token for switching back
-		if err := config.SaveSettings(dir, st); err != nil {
-			return c.Connection(), err
-		}
-		c.disconnectRemote()
-		if _, err := c.Backend.Svc(); err != nil {
-			c.startLocal(context.Background())
-		}
-	default:
-		return c.Connection(), errors.New(`mode must be "local" or "remote"`)
+	u, err := api.NormalizeURL(url)
+	if err != nil {
+		return c.Connection(), err
 	}
+	if token == "" {
+		token, _ = keychain.Get(config.ServerTokenSecret)
+	}
+	if token == "" {
+		return c.Connection(), errors.New("enter a pairing code from the server's setup page")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+	defer cancel()
+	if _, err := api.Probe(ctx, u, token); err != nil {
+		return c.Connection(), err
+	}
+	if err := keychain.Set(config.ServerTokenSecret, token); err != nil {
+		return c.Connection(), errors.New("could not save the token in the keychain: " + err.Error())
+	}
+	st.Mode, st.RemoteURL = config.ModeRemote, u
+	if err := config.SaveSettings(dir, st); err != nil {
+		return c.Connection(), err
+	}
+	c.connectRemote(u)
 	return c.Connection(), nil
 }
 
-// RemoteCall runs a backend method on the server (Remote mode). The window
-// calls this instead of the local method, so requests leave from Go: no
-// web-view network rules apply and the token never reaches the page.
+// Disconnect forgets the server and this device's token (the server still
+// lists the device until it is removed on the setup page).
+func (c *ChatService) Disconnect() (Connection, error) {
+	c.connMu.Lock()
+	defer c.connMu.Unlock()
+	c.disconnectRemote()
+	dir, err := config.Dir()
+	if err != nil {
+		return c.Connection(), err
+	}
+	st, err := config.LoadSettings(dir)
+	if err != nil {
+		return c.Connection(), err
+	}
+	st.RemoteURL = ""
+	if err := config.SaveSettings(dir, st); err != nil {
+		return c.Connection(), err
+	}
+	_ = keychain.Delete(config.ServerTokenSecret)
+	return c.Connection(), nil
+}
+
+// RemoteCall runs a backend method on the server.
 func (c *ChatService) RemoteCall(method string, args []json.RawMessage) (json.RawMessage, error) {
 	c.remoteMu.Lock()
 	cl := c.remote
@@ -209,7 +241,7 @@ type ConnState struct {
 // reconnecting with back-off. "conn:state" tells the window about it.
 func (c *ChatService) connectRemote(url string) {
 	c.disconnectRemote()
-	tok, err := app.Keychain.Get(config.ServerTokenSecret)
+	tok, err := keychain.Get(config.ServerTokenSecret)
 	if err != nil || tok == "" {
 		c.emitConn(ConnState{Error: "no device token saved", Fatal: true})
 		return

@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -89,5 +90,27 @@ func TestPairEndpoint(t *testing.T) {
 	}
 	if _, ok := tok.Check(out.Token); !ok {
 		t.Fatal("token not accepted")
+	}
+}
+
+func TestPairDeviceClient(t *testing.T) {
+	tok := &Tokens{Path: filepath.Join(t.TempDir(), "devices.json")}
+	s := &Server{Target: &target{}, Tokens: tok, Pairing: &Pairing{Tokens: tok}}
+	ts := httptest.NewServer(s.Handler())
+	defer ts.Close()
+	pc, _ := s.Pairing.New("macbook-app")
+	ctx := context.Background()
+	if _, err := PairDevice(ctx, ts.URL, "WRONG-CODE", "x"); err == nil || !strings.Contains(err.Error(), "pairing code") {
+		t.Fatalf("wrong code: %v", err)
+	}
+	token, err := PairDevice(ctx, strings.TrimPrefix(ts.URL, "http://"), pc.Code, "ignored")
+	if err != nil || !strings.HasPrefix(token, "gts_") {
+		t.Fatalf("pair: %q, %v", token, err)
+	}
+	if _, ok := tok.Check(token); !ok {
+		t.Error("the token from pairing is not valid")
+	}
+	if _, err := PairDevice(ctx, ts.URL, pc.Code, "x"); err == nil {
+		t.Error("a pairing code worked twice")
 	}
 }
