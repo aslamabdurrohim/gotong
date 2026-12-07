@@ -19,6 +19,8 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
 - **Agents:** an editor for instructions, model (picker with prices), temperature,
   step limit, fallback models, and per-tool rules: *run without asking*, *ask me
   first* (approval card), or *never*.
+- **Memory history:** every note an agent (or you) adds or removes is kept in the agent's
+  History, newest first, with Undo.
 - **Talk to a working agent:** a message you send while an agent is working in the same
   channel or thread (without @mentioning another agent) goes to that agent, which reads it
   before its next step and can change course.

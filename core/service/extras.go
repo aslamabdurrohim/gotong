@@ -92,8 +92,14 @@ func (s *Service) Notes(handle string) ([]store.Note, error) {
 // MaxNoteLength keeps notes short; they are added to every prompt.
 const MaxNoteLength = 500
 
-// AddNote saves a note for an agent (from the remember tool or the UI).
+// AddNote saves a note for an agent, added by you (the UI).
 func (s *Service) AddNote(handle, text string) (store.Note, error) {
+	return s.AddNoteBy(handle, text, "you")
+}
+
+// AddNoteBy saves a note and records who added it ("agent" or "you") in
+// the agent's memory history.
+func (s *Service) AddNoteBy(handle, text, by string) (store.Note, error) {
 	handle = normalizeHandle(handle)
 	text = strings.TrimSpace(text)
 	s.mu.Lock()
@@ -108,12 +114,123 @@ func (s *Service) AddNote(handle, text string) (store.Note, error) {
 		return store.Note{}, fmt.Errorf("notes are limited to %d characters", MaxNoteLength)
 	}
 	n := store.Note{ID: s.newID("note"), Agent: handle, Text: text, CreatedAt: time.Now()}
-	return n, s.st.AddNote(context.Background(), n)
+	if err := s.st.AddNote(context.Background(), n); err != nil {
+		return n, err
+	}
+	s.journal(n, "add", by)
+	return n, nil
 }
 
-// DeleteNote removes a note. With handle set, only that agent's note.
+// DeleteNote removes a note (by you, the UI). With handle set, only that
+// agent's note.
 func (s *Service) DeleteNote(handle, id string) error {
-	return s.st.DeleteNote(context.Background(), normalizeHandle(handle), strings.TrimSpace(id))
+	return s.DeleteNoteBy(handle, id, "you")
+}
+
+// DeleteNoteBy removes a note and records it in the memory history.
+func (s *Service) DeleteNoteBy(handle, id, by string) error {
+	ctx := context.Background()
+	handle, id = normalizeHandle(handle), strings.TrimSpace(id)
+	note, found := s.findNote(handle, id)
+	if err := s.st.DeleteNote(ctx, handle, id); err != nil {
+		return err
+	}
+	if found {
+		s.journal(note, "delete", by)
+	}
+	return nil
+}
+
+// findNote looks a note up by ID (in one agent's notes, or all agents'
+// when handle is empty).
+func (s *Service) findNote(handle, id string) (store.Note, bool) {
+	handles := []string{handle}
+	if handle == "" {
+		s.mu.Lock()
+		handles = append([]string{}, s.order...)
+		s.mu.Unlock()
+	}
+	for _, h := range handles {
+		notes, _ := s.st.ListNotes(context.Background(), h)
+		for _, n := range notes {
+			if n.ID == id {
+				return n, true
+			}
+		}
+	}
+	return store.Note{}, false
+}
+
+// EvNotes: an agent's notes or memory history changed (payload: handle).
+const EvNotes = "chat:notes"
+
+// journal records a note change; a failure only loses history, never the
+// note itself.
+func (s *Service) journal(n store.Note, action, by string) store.NoteChange {
+	c := store.NoteChange{ID: s.newID("nc"), Agent: n.Agent, NoteID: n.ID, Action: action,
+		Text: n.Text, NoteAt: n.CreatedAt, By: by, At: time.Now()}
+	_ = s.st.SaveNoteChange(context.Background(), c)
+	s.emit.Emit(EvNotes, n.Agent)
+	return c
+}
+
+// NoteHistory returns an agent's memory history, newest first.
+func (s *Service) NoteHistory(handle string, limit int) ([]store.NoteChange, error) {
+	return s.st.ListNoteChanges(context.Background(), normalizeHandle(handle), limit)
+}
+
+// UndoNoteChange reverses one change in an agent's memory history: an
+// added note is deleted, a deleted note comes back (same ID and date).
+// Undo entries themselves can't be undone; undo the original again by
+// making the note again.
+func (s *Service) UndoNoteChange(handle, changeID string) (store.NoteChange, error) {
+	ctx := context.Background()
+	handle = normalizeHandle(handle)
+	all, err := s.st.ListNoteChanges(ctx, handle, 0)
+	if err != nil {
+		return store.NoteChange{}, err
+	}
+	var c *store.NoteChange
+	for i := range all {
+		if all[i].ID == changeID {
+			c = &all[i]
+		}
+	}
+	switch {
+	case c == nil:
+		return store.NoteChange{}, store.ErrNotFound
+	case c.Undone:
+		return store.NoteChange{}, errors.New("this change was already undone")
+	case c.By == "undo":
+		return store.NoteChange{}, errors.New("an undo can't be undone")
+	}
+	note := store.Note{ID: c.NoteID, Agent: c.Agent, Text: c.Text, CreatedAt: c.NoteAt}
+	var undo store.NoteChange
+	switch c.Action {
+	case "add":
+		if _, found := s.findNote(handle, c.NoteID); found {
+			if err := s.st.DeleteNote(ctx, handle, c.NoteID); err != nil {
+				return store.NoteChange{}, err
+			}
+			undo = s.journal(note, "delete", "undo")
+		} // already gone: nothing to remove
+	case "delete":
+		if _, found := s.findNote(handle, c.NoteID); found {
+			return store.NoteChange{}, errors.New("this note is already there")
+		}
+		if err := s.st.AddNote(ctx, note); err != nil {
+			return store.NoteChange{}, err
+		}
+		undo = s.journal(note, "add", "undo")
+	default:
+		return store.NoteChange{}, fmt.Errorf("unknown change %q", c.Action)
+	}
+	c.Undone, c.UndoneBy = true, undo.ID
+	if err := s.st.SaveNoteChange(ctx, *c); err != nil {
+		return store.NoteChange{}, err
+	}
+	s.emit.Emit(EvNotes, handle)
+	return *c, nil
 }
 
 // ExportAgents returns all agents as pretty JSON.
