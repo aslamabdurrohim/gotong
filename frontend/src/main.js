@@ -41,6 +41,8 @@ const go = {
     addNote: (handle, text) => call("AddNote", handle, text),
     deleteNote: (handle, id) => call("DeleteNote", handle, id),
     exportAgents: () => call("ExportAgents"),
+    exportTeam: (name) => call("ExportTeam", name),
+    importTeam: (md, apply) => call("ImportTeam", md, apply),
     importAgents: (json) => call("ImportAgents", json),
     routines: () => call("Routines"),
     saveRoutine: (r) => call("SaveRoutine", r),
@@ -1060,21 +1062,88 @@ $("af-note-add").onclick = async () => {
 
 // ---------- export / import agents ----------
 
+// The window serves the team file (export: copy or download; import: open
+// or paste, Check shows what will happen, Import applies it).
 $("agents-export").onclick = async () => {
-    openJSON("Export agents", await go.exportAgents(), false);
+    openJSON("Export team", "", false);
+    await refreshTeamExport();
 };
-$("agents-import").onclick = () => openJSON("Import agents (paste JSON)", "", true);
+$("agents-import").onclick = () => openJSON("Import team: open a team file or paste it", "", true);
 $("json-close").onclick = () => $("json-modal").classList.add("hidden");
 
 function openJSON(title, text, importing) {
     $("json-title").textContent = title;
     $("json-text").value = text;
     $("json-msg").textContent = "";
+    $("json-msg").classList.remove("ok");
+    $("team-preview").classList.add("hidden");
+    $("team-row").classList.remove("hidden");
+    $("team-name").parentElement.classList.toggle("hidden", importing);
+    $("team-file").classList.toggle("hidden", !importing);
+    $("team-check").classList.toggle("hidden", !importing);
     $("json-apply").classList.toggle("hidden", !importing);
+    $("json-apply").disabled = true; // Check first
     $("json-copy").classList.toggle("hidden", importing);
+    $("team-download").classList.toggle("hidden", importing);
     $("json-modal").classList.remove("hidden");
-    $("json-text").focus();
+    if (importing) $("json-text").focus();
 }
+
+async function refreshTeamExport() {
+    try {
+        $("json-text").value = await go.exportTeam($("team-name").value.trim() || "My team");
+    } catch (err) {
+        $("json-msg").textContent = errText(err);
+    }
+}
+$("team-name").onchange = refreshTeamExport;
+
+$("team-download").onclick = () => {
+    const name = ($("team-name").value.trim() || "my-team").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    const url = URL.createObjectURL(new Blob([$("json-text").value], {type: "text/markdown"}));
+    const a = Object.assign(document.createElement("a"), {href: url, download: `team-${name || "export"}.md`});
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+$("team-file").onclick = () => $("team-file-input").click();
+$("team-file-input").onchange = async () => {
+    const file = $("team-file-input").files[0];
+    $("team-file-input").value = "";
+    if (!file) return;
+    $("json-text").value = await file.text();
+    $("team-check").click();
+};
+$("json-text").oninput = () => {
+    $("json-apply").disabled = true; // changed: Check again
+    $("team-preview").classList.add("hidden");
+};
+
+function showTeamReport(r) {
+    const verb = {add: "Add", update: "Update", skip: "Skip"};
+    const box = $("team-preview");
+    box.innerHTML = `<b>${esc(r.name || "Team")}</b>: ${r.applied ? "imported" : "this will happen when you import"}` +
+        `<ul>${(r.items || []).map((it) => `<li class="ti-${esc(it.action)}"><span>${esc(verb[it.action] || it.action)} ${esc(it.kind)} <b>${esc(it.name)}</b></span>` +
+            (it.note ? `<small>${esc(it.note)}</small>` : "") + "</li>").join("")}</ul>`;
+    box.classList.remove("hidden");
+}
+
+$("team-check").onclick = async () => {
+    $("json-msg").classList.remove("ok");
+    try {
+        const r = await go.importTeam($("json-text").value, false);
+        showTeamReport(r);
+        const n = (r.items || []).filter((it) => it.action !== "skip").length;
+        $("json-msg").textContent = n ? "Check the list, then Import." : "Nothing to import.";
+        $("json-apply").disabled = n === 0;
+    } catch (err) {
+        $("team-preview").classList.add("hidden");
+        $("json-msg").textContent = errText(err);
+        $("json-apply").disabled = true;
+    }
+};
 
 $("json-copy").onclick = async () => {
     $("json-text").select();
@@ -1088,8 +1157,10 @@ $("json-copy").onclick = async () => {
 
 $("json-apply").onclick = async () => {
     try {
-        const n = await go.importAgents($("json-text").value);
-        $("json-msg").textContent = `Imported ${n} agent(s).`;
+        showTeamReport(await go.importTeam($("json-text").value, true));
+        $("json-msg").textContent = "Imported. Imported routines are paused.";
+        $("json-msg").classList.add("ok");
+        $("json-apply").disabled = true;
     } catch (err) {
         $("json-msg").textContent = errText(err);
     }

@@ -21,6 +21,10 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
   first* (approval card), or *never*.
 - **Memory history:** every note an agent (or you) adds or removes is kept in the agent's
   History, newest first, with Undo.
+- **Team files:** Agents → Export team writes your agents, skills, channels and routines as
+  one Markdown file (no chats, notes, keys or devices). Import team shows what it will add
+  or update first; imported routines are paused, MCP tools ask before running, and skills
+  with warnings go to no agent.
 - **Talk to a working agent:** a message you send while an agent is working in the same
   channel or thread (without @mentioning another agent) goes to that agent, which reads it
   before its next step and can change course.
@@ -45,7 +49,8 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
 - **Knowledge files:** give an agent text, Markdown, CSV or JSON files; it searches them.
 - **Routines:** run an agent on a schedule (`weekdays 08:00`, `every 30m`, …). A routine
   can also get a secret **trigger link** (`POST …/v1/hook/<token>`) so a script, cron job
-  or phone shortcut starts it; what it sends reaches the agent as data.
+  or phone shortcut starts it; what it sends reaches the agent as data. A routine whose
+  previous run is still going skips the next one (with a notice), so runs never pile up.
 - **Webhook:** scripts can post a message and wake an agent.
 - **Usage view** (cost today, last 7 and 30 days, per agent and model), **search** across all chats,
   **export/import** of agents.

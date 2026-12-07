@@ -470,6 +470,25 @@ func (c *Backend) SetTeamLimits(l app.TeamLimits) (app.TeamLimits, error) {
 	return a.SetTeamLimits(l)
 }
 
+// ExportTeam writes all agents, skills, channels and routines as one
+// Markdown team file.
+func (c *Backend) ExportTeam(name string) (string, error) {
+	svc, err := c.Svc()
+	if err != nil {
+		return "", err
+	}
+	return svc.ExportTeam(name)
+}
+
+// ImportTeam reads a team file; with apply false it only previews.
+func (c *Backend) ImportTeam(markdown string, apply bool) (service.TeamReport, error) {
+	svc, err := c.Svc()
+	if err != nil {
+		return service.TeamReport{}, err
+	}
+	return svc.ImportTeam(markdown, apply)
+}
+
 // NewRoutineLink makes a new trigger link token for a routine (an older
 // one stops working). The token is shown only now.
 func (c *Backend) NewRoutineLink(id string) (string, error) {

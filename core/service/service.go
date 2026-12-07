@@ -125,6 +125,7 @@ type Service struct {
 	pending  map[string]pendingApproval // approval ID -> waiting run
 	limits   Limits
 	linkRuns map[string]time.Time // routine ID -> last run from its link
+	busy     map[string]bool      // routine ID -> its last run has not finished
 
 	now       func() time.Time // for tests; nil means time.Now
 	schedOnce sync.Once
@@ -364,6 +365,18 @@ func (s *Service) Send(channelID, threadRootID, text string) (SendResult, error)
 // (authorType "routine") and the webhook ("webhook"). If agent is set,
 // that agent answers even when the text mentions nobody.
 func (s *Service) SendAs(channelID, threadRootID, text, authorType, author, agent string) (SendResult, error) {
+	return s.sendAs(channelID, threadRootID, text, authorType, author, agent, nil)
+}
+
+// sendAs is SendAs; done (if set) is called once the agents it started
+// have finished (at once when none start, or when sending fails).
+func (s *Service) sendAs(channelID, threadRootID, text, authorType, author, agent string, done func()) (res SendResult, err error) {
+	started := false
+	defer func() {
+		if done != nil && !started {
+			done()
+		}
+	}()
 	ctx := context.Background()
 	text = strings.TrimSpace(text)
 	if text == "" {
@@ -435,7 +448,11 @@ func (s *Service) SendAs(channelID, threadRootID, text, authorType, author, agen
 	s.emit.Emit(EvMessage, msg)
 
 	if len(handles) > 0 {
+		started = true
 		go func() {
+			if done != nil {
+				defer done()
+			}
 			lock.Lock() // wait for an earlier turn in this channel/thread
 			defer lock.Unlock()
 			s.runChain(ch, threadRootID, handles)
