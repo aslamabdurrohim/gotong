@@ -209,6 +209,7 @@ with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed
 - [ ] In a channel, @assistant's reply "try @x" right after creating @x does not start @x; a notice says so
 - [ ] DM @assistant with "@writer hi": only @assistant answers; tapping "@writer" in the DM opens @writer's DM
 - [ ] Model choice: @assistant doesn't pick a ":free" model unless asked, and suggests a backup model
+- [ ] Notifications (replies on): with #main open on the phone or the Mac, a reply in #main sends no notification; with a DM open instead (or the app in the background), it does
 - [ ] Phone: update the server while the Home Screen app is open; reopening it shows "Gotong was updated. Tap here to reload."
 
 **Team files**

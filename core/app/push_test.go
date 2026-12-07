@@ -75,6 +75,25 @@ func TestPushNotifiesNewAsksAndReplies(t *testing.T) {
 		t.Errorf("reply notification = %+v, %v", n, ok)
 	}
 
+	// No notification for the conversation that is on screen somewhere.
+	a.view = newViewers()
+	a.SetViewing("mac-window", "main", "")
+	emit.Emit(service.EvRunEnd, reply)
+	emit.Emit(service.EvAsks, []store.Ask{{ID: "m2", ChannelID: "main", Agent: "pm", Text: "@you ok?"}})
+	if n, ok := wait(); ok {
+		t.Errorf("notified while #main is on screen: %+v", n)
+	}
+	other := service.RunEnd{Status: "done", Message: &service.Message{AuthorType: "agent", Author: "dev", ChannelID: "dm-dev", Text: "Hi."}}
+	emit.Emit(service.EvRunEnd, other)
+	if _, ok := wait(); !ok {
+		t.Error("no notification for a conversation that is not on screen")
+	}
+	a.SetViewing("mac-window", "", "") // window hidden
+	emit.Emit(service.EvRunEnd, reply)
+	if _, ok := wait(); !ok {
+		t.Error("no notification after the window was hidden")
+	}
+
 	// A device that is gone is dropped.
 	a.push.send = func(context.Context, PushDevice, []byte) error { return push.ErrGone }
 	if err := a.PushTest(sub.Endpoint); err == nil {

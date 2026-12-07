@@ -537,6 +537,17 @@ func (c *Backend) PushUnsubscribe(endpoint string) error {
 	return a.PushUnsubscribe(endpoint)
 }
 
+// SetViewing tells the server which channel a window shows ("" when it is
+// hidden), so you get no notifications for the conversation on screen.
+func (c *Backend) SetViewing(viewer, channelID, threadRootID string) error {
+	a, err := c.appCore()
+	if err != nil {
+		return err
+	}
+	a.SetViewing(viewer, channelID, threadRootID)
+	return nil
+}
+
 // PushTest sends a test notification to a device.
 func (c *Backend) PushTest(endpoint string) error {
 	a, err := c.appCore()
