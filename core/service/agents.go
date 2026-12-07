@@ -20,6 +20,15 @@ var handleRE = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,31}$`)
 // SaveAgent creates (isNew) or updates an agent. The handle cannot change
 // after creation, because messages and DMs refer to it.
 func (s *Service) SaveAgent(a agent.Agent, isNew bool) (agent.Agent, error) {
+	a, err := validateAgent(a)
+	if err != nil {
+		return a, err
+	}
+	return s.saveValid(a, isNew)
+}
+
+// validateAgent tidies and checks an agent's fields.
+func validateAgent(a agent.Agent) (agent.Agent, error) {
 	a.Handle = normalizeHandle(a.Handle)
 	a.Name = strings.TrimSpace(a.Name)
 	a.Model = strings.TrimSpace(a.Model)
@@ -50,7 +59,10 @@ func (s *Service) SaveAgent(a agent.Agent, isNew bool) (agent.Agent, error) {
 			return a, fmt.Errorf("tool %s: policy must be auto, ask or deny", tool)
 		}
 	}
+	return a, nil
+}
 
+func (s *Service) saveValid(a agent.Agent, isNew bool) (agent.Agent, error) {
 	s.mu.Lock()
 	old, exists := s.agents[a.Handle]
 	if a.Color == "" {
@@ -185,6 +197,33 @@ func (s *Service) usedColorsLocked(skip string) []string {
 //   - tools from MCP servers can be set to ask or never, not to run
 //     without asking (a setting the user made earlier is kept).
 func (s *Service) SaveAgentBy(by string, a agent.Agent, isNew bool) (agent.Agent, error) {
+	a, err := s.prepareAgentBy(by, a, isNew)
+	if err != nil {
+		return a, err
+	}
+	saved, err := s.SaveAgent(a, isNew)
+	if err == nil {
+		s.mu.Lock()
+		if !contains(s.built[normalizeHandle(by)], saved.Handle) {
+			s.built[normalizeHandle(by)] = append(s.built[normalizeHandle(by)], saved.Handle)
+		}
+		s.mu.Unlock()
+	}
+	return saved, err
+}
+
+// CheckAgentBy runs SaveAgentBy's rules and SaveAgent's checks without
+// saving (before the approval card).
+func (s *Service) CheckAgentBy(by string, a agent.Agent, isNew bool) error {
+	a, err := s.prepareAgentBy(by, a, isNew)
+	if err != nil {
+		return err
+	}
+	_, err = validateAgent(a)
+	return err
+}
+
+func (s *Service) prepareAgentBy(by string, a agent.Agent, isNew bool) (agent.Agent, error) {
 	by = normalizeHandle(by)
 	a.Handle = normalizeHandle(a.Handle)
 	s.mu.Lock()
@@ -228,13 +267,5 @@ func (s *Service) SaveAgentBy(by string, a agent.Agent, isNew bool) (agent.Agent
 	if len(a.ToolPolicy) == 0 {
 		a.ToolPolicy = nil
 	}
-	saved, err := s.SaveAgent(a, isNew)
-	if err == nil {
-		s.mu.Lock()
-		if !contains(s.built[by], saved.Handle) {
-			s.built[by] = append(s.built[by], saved.Handle)
-		}
-		s.mu.Unlock()
-	}
-	return saved, err
+	return a, nil
 }

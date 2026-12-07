@@ -66,6 +66,17 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 		return false, nil
 	}
 
+	// Calls that change agents are checked first, so you never approve a
+	// card that then fails (a misspelled model ID, an unknown tool).
+	s.mu.Lock()
+	check := s.precheck
+	s.mu.Unlock()
+	if check != nil && agent.AlwaysAsk(call.Function.Name) {
+		if err := check(ctx, a.Handle, call); err != nil {
+			return false, &agent.CheckError{Err: err}
+		}
+	}
+
 	id := s.newID("appr")
 	answer := make(chan approvalAnswer, 1)
 	s.mu.Lock()
@@ -169,4 +180,12 @@ func (s *Service) rememberPolicy(handle, tool string, allow bool) {
 		s.emit.Emit(EvNotice, Message{AuthorType: "system", Author: "gotong",
 			Text: fmt.Sprintf("Could not save the tool setting for @%s: %v", handle, err)})
 	}
+}
+
+// SetPrecheck sets the check run before an approval card for tools that
+// change agents (agent.AlwaysAsk). by is the calling agent.
+func (s *Service) SetPrecheck(f func(ctx context.Context, by string, call llm.ToolCall) error) {
+	s.mu.Lock()
+	s.precheck = f
+	s.mu.Unlock()
 }

@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -308,5 +309,49 @@ func TestDM_MentionsDontCallOthers(t *testing.T) {
 	}
 	if n := ev.count(EvNotice); n != 0 {
 		t.Errorf("notices = %d, want 0", n)
+	}
+}
+
+// A create/update call that fails its check never reaches the user: the
+// agent gets the reason and can fix the call.
+func TestBuilder_PrecheckBeforeCard(t *testing.T) {
+	ran := 0
+	host := tools.NewFuncHost(tools.FuncTool{
+		Tool: tools.Tool{Name: agent.ToolUpdateAgent},
+		Fn:   func(context.Context, json.RawMessage) (string, error) { ran++; return "updated", nil },
+	})
+	var got string
+	step := 0
+	l := &funcLLM{fn: func(req llm.Request) *llm.Result {
+		step++
+		if step == 1 {
+			return &llm.Result{ToolCalls: []llm.ToolCall{{ID: "c", Type: "function",
+				Function: llm.FunctionCall{Name: agent.ToolUpdateAgent, Arguments: `{"handle":"design","model":"z.ai/glm-5.2"}`}}}}
+		}
+		got = req.Messages[len(req.Messages)-1].Content
+		return &llm.Result{Content: "ok"}
+	}}
+	ev := newEvents()
+	svc, err := New(&agent.Runner{LLM: l, Tools: host}, store.NewMem(),
+		[]agent.Agent{{Handle: "assistant", Model: "M", UseTools: true, CanBuildAgents: true}}, "assistant", ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetPrecheck(func(_ context.Context, by string, call llm.ToolCall) error {
+		if by != "assistant" {
+			t.Errorf("by = %s", by)
+		}
+		return errors.New(`model "z.ai/glm-5.2" is not in the list. Did you mean: z-ai/glm-5.2?`)
+	})
+	svc.Send(MainChannelID, "", "update design")
+	ev.waitIdle(t)
+	if n := ev.count(EvApproval); n != 0 {
+		t.Errorf("approval cards = %d, want 0", n)
+	}
+	if ran != 0 {
+		t.Error("the tool ran")
+	}
+	if !strings.Contains(got, "Did you mean: z-ai/glm-5.2") || !strings.Contains(got, "Nothing was shown to the user") {
+		t.Errorf("tool result = %q", got)
 	}
 }

@@ -31,6 +31,8 @@ If the user already answered some of these, don't ask again. If they say "you de
 - list_agents: avoid a duplicate; maybe an existing agent should be updated instead.
 - list_tools: only use tools and skills that really exist.
 - list_models: pick from the live list. Never invent a model ID.
+- Copy model IDs, MCP tool names and skill names exactly as listed (character by character: "z-ai/glm-5.2" is not "z.ai/glm-5.2"). If a call is refused, use one of the names it suggests.
+- Skills and MCP tools are optional: leave them out unless one listed fits the job.
 
 ## 3. Write the instructions (the system prompt)
 Use this order, in plain words, usually 10-30 lines:
