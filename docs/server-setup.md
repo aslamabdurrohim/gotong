@@ -22,15 +22,15 @@ your own devices. The server is never open to the internet.
 On the server machine, in Terminal:
 
 ```bash
-bash install.sh
+curl -fsSL https://github.com/aslamabdurrohim/gotong/releases/latest/download/install.sh | bash
 ```
 
-(`install.sh` is in the repository and attached to each release.) It:
+(or `bash install.sh` from a checkout of the repository; it is also attached to
+each release.) It:
 
-1. downloads the right `gotong-server` for this machine and checks its SHA-256
-   checksum (the repository is private for now, so it uses your GitHub login
-   through the `gh` command; `--from-source` builds it instead, which needs git,
-   Go and Node.js);
+1. downloads the right `gotong-server` for this machine from the latest GitHub
+   release and checks its SHA-256 checksum (`--version v0.7.0` picks a release;
+   `--from-source` builds it instead, which needs git, Go and Node.js);
 2. installs it as a background service: **launchd** on macOS (starts at login,
    restarts if it stops, keeps the Mac awake while on power), **systemd** on
    Linux (starts at boot; asks for `sudo`);

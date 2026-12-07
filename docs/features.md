@@ -1,0 +1,90 @@
+# Gotong features
+
+Everything Gotong does, in more detail than the [README](../README.md).
+
+## Chat
+
+- **Like Slack:** channels, one DM per agent, threads. `@mention` picks who
+  answers; several mentions answer one after another. Replies stream live, with a
+  Stop button, token count and cost.
+- **Talk to a working agent:** a message you send while an agent is working in the same
+  channel or thread (without @mentioning another agent) goes to that agent, which reads it
+  before its next step and can change course.
+- **Agents working together:** in a channel, an agent that mentions another hands over the
+  work, with limits (3 hand-offs, $0.25 per chain; Settings → Agent teams). A DM stays
+  one-to-one: an @mention there is a link to that agent's DM, not a call.
+- **@you:** agents mention @you when they need a decision, information or an action from
+  you. Those replies get a yellow mark and are listed under "Needs you".
+- **Search** across all chats, and a **usage view** (cost today, last 7 and 30 days, per
+  agent and model). An optional **monthly limit** stops all agent replies once the month's
+  cost reaches it.
+
+## Agents
+
+- **Editor:** instructions, model (searchable picker with prices), temperature, step
+  limit, backup models, and per-tool rules: *run without asking*, *ask me first*
+  (approval card), or *never*.
+- **Agents that build agents:** not sure how to write instructions or which model to pick?
+  Ask @assistant (or press **Help me write this** in the agent editor). It asks a few
+  questions, looks up live models with prices, and proposes the agent on a card: **Create**,
+  **Open in editor** or **Deny**. Only agents with **Can build agents** (on for @assistant
+  by default) can do this. You approve every change, new agents' MCP tools always ask
+  first, a call with a wrong model or tool name goes back to the agent with suggestions
+  before you see a card, and an agent can't change itself or give that right to others.
+  An agent that @assistant just created or changed is not started by @assistant's own
+  reply; you start it with a task.
+- **Memory:** agents save short notes with `remember` and remove them with `forget_note`.
+  Every change is kept in the agent's History, newest first, with Undo.
+- **Knowledge files:** give an agent text, Markdown, CSV or JSON files; it searches them.
+- **Team files:** Agents → Export team writes your agents, skills, channels and routines as
+  one Markdown file (no chats, notes, keys or devices). Import team shows what it will add
+  or update first; imported routines are paused, MCP tools ask before running, and skills
+  with warnings go to no agent.
+
+## Models
+
+- Any [OpenRouter](https://openrouter.ai) model that supports tools.
+- **Local models** from an OpenAI-compatible server such as Ollama or LM Studio
+  (Settings → Local models; listed as `local/<model>`, no API cost).
+
+## Tools
+
+- Built-in: `current_time`, `remember` / `forget_note`, `search_knowledge`, `use_skill`,
+  `read_page`, and `web_search` (with a key).
+- **MCP servers:** add, edit, turn off, restart and remove them in the **Tools** screen
+  (saved to `mcp.json`, applied without a restart). Tool names shown to the model are
+  `<server>__<tool>`; the app shows them as readable names grouped by server.
+- **Web:** `read_page` opens public web pages (long pages are read by a cheap model that
+  answers the agent's question). With a free [Tavily](https://tavily.com) key agents also
+  get `web_search`. Local, private and Tailscale addresses are refused; at most 5 searches
+  and 5 pages per reply.
+- **`gotong-server gotools <folder>`:** a built-in MCP server so agents can build and test
+  Go code (fixed commands only, no shell, one folder).
+- **Skills:** reusable instructions with a "when to use it" description, given to chosen
+  agents. Agents see only the descriptions and load a skill when a task matches. Import or
+  copy them as `SKILL.md`. Skills are checked for signs of harm (download-and-run commands,
+  encoded blobs, hidden characters, attempts to override instructions, secret files); an
+  imported skill with warnings goes to no agent until you choose.
+
+## Automation
+
+- **Routines:** run an agent on a schedule (`weekdays 08:00`, `every 30m`, …). A routine
+  whose previous run is still going skips the next one (with a notice).
+- **Trigger links:** a routine can get a secret link (`POST …/v1/hook/<token>`) so a script,
+  cron job or phone shortcut starts it; what it sends reaches the agent as data.
+- **Webhook:** scripts with a device token can post a message and wake an agent.
+
+## Server and devices
+
+- **Gotong Server** runs agents, routines, tools and chats in the background on a Mac or
+  Linux machine (launchd / systemd), with daily backups. Keys are set only on its local
+  setup page; devices join with a one-time pairing code; access is private through
+  Tailscale. See [server-setup.md](server-setup.md).
+- **Clients:** the web app (phones, browsers; add it to the Home Screen) and the desktop
+  app (macOS, Windows) only show what the server has. Every client sees the same chats.
+- **Phone notifications:** in the web app, Settings → Notifications turns on push
+  notifications when an agent needs you (@you), and optionally when a reply is ready
+  (iPhone: from the app added to the Home Screen). No notification comes for the
+  conversation you have open on screen on any device.
+- **Moving a server:** `gotong-server export` makes one backup file with your chats and
+  the agents' work folders; `install.sh --restore <file>` loads it on a new machine.
