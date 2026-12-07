@@ -133,6 +133,12 @@ async function initRemote() {
         $("conn-state").classList.toggle("down", !rs.up);
     } catch (err) {
         if (conn.mode === "web" && !webToken.get()) return showLogin();
+        // The server answered but refused this device's token (removed on
+        // the setup page, or from an older server): pair again.
+        if (/wrong device token|refused this device|token/i.test(errText(err)) && !/cannot reach/i.test(errText(err))) {
+            if (conn.mode === "web") webToken.clear();
+            return showLogin("The server did not accept this device's token. Enter a new pairing code from the server's setup page.");
+        }
         showConnError(`${errText(err)}. Is gotong-server running, and is Tailscale on?`);
     }
 }
