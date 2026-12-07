@@ -68,7 +68,8 @@ func (a *App) addBuilderTools(h *tools.FuncHost, svc func() *service.Service) {
 		Tool: tools.Tool{
 			Name: "list_models",
 			Description: "Search the models an agent can use (live list from OpenRouter, plus local models). Only models that support tools. " +
-				"Prices are USD per million tokens (input / output).",
+				"Prices are USD per million tokens (input / output). query matches words in model IDs and names (e.g. \"claude\", \"gemini flash\", \"deepseek\"), " +
+				"not qualities: for cheap models use max_price instead. Paid models come first (cheapest first); free models are listed last.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{
 				"query":       {"type":"string","description":"Words to match in the model ID or name, e.g. \"claude\", \"gemini flash\", \"deepseek\""},
 				"max_price":   {"type":"number","description":"Highest input price in USD per million tokens"},
@@ -92,7 +93,14 @@ func (a *App) addBuilderTools(h *tools.FuncHost, svc func() *service.Service) {
 			if err != nil {
 				return "", fmt.Errorf("could not load the model list: %w", err)
 			}
-			return formatModels(filterModels(ms, in.Query, in.MaxPrice, in.MinContext), in.Limit), nil
+			found := filterModels(ms, in.Query, in.MaxPrice, in.MinContext)
+			if len(found) == 0 && strings.TrimSpace(in.Query) != "" {
+				// "cheap", "fast", "smart": words about qualities match no
+				// model name. Show the list without them instead of nothing.
+				return fmt.Sprintf("No model name matches %q (query matches model names, not qualities). Without it:\n", in.Query) +
+					formatModels(filterModels(ms, "", in.MaxPrice, in.MinContext), in.Limit), nil
+			}
+			return formatModels(found, in.Limit), nil
 		},
 	})
 	h.Add(tools.FuncTool{
@@ -290,8 +298,8 @@ func (a *App) saveFromSpec(ctx context.Context, svc func() *service.Service, arg
 	if isNew {
 		verb = "Created"
 	}
-	return fmt.Sprintf("%s @%s (model %s). Offer the user a test run: mention @%s with an example task in a channel.",
-		verb, saved.Handle, saved.Model, saved.Handle), nil
+	return fmt.Sprintf("%s @%s (model %s). It does not start by itself: tell the user they can try it by "+
+		"mentioning it with an example task in a channel.", verb, saved.Handle, saved.Model), nil
 }
 
 // mcpPolicy sets the agent's MCP tools: the wanted ones ask first (or keep
@@ -365,8 +373,30 @@ func filterModels(ms []ModelOption, query string, maxPrice *float64, minContext 
 		}
 		out = append(out, m)
 	}
-	sort.SliceStable(out, func(i, j int) bool { return out[i].PromptPerM < out[j].PromptPerM })
+	// Paid models first, cheapest first; then local; free models last
+	// (they are often rate-limited, HTTP 429, so they make poor defaults).
+	rank := func(m ModelOption) int {
+		switch {
+		case strings.HasPrefix(m.ID, llm.LocalPrefix):
+			return 1
+		case isFree(m):
+			return 2
+		}
+		return 0
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if ri, rj := rank(out[i]), rank(out[j]); ri != rj {
+			return ri < rj
+		}
+		return out[i].PromptPerM < out[j].PromptPerM
+	})
 	return out
+}
+
+// isFree: an OpenRouter model with no price (often ending in ":free").
+func isFree(m ModelOption) bool {
+	return !strings.HasPrefix(m.ID, llm.LocalPrefix) &&
+		(strings.HasSuffix(m.ID, ":free") || (m.PromptPerM == 0 && m.CompletionPerM == 0))
 }
 
 func formatModels(ms []ModelOption, limit int) string {
@@ -380,7 +410,7 @@ func formatModels(ms []ModelOption, limit int) string {
 		return "No models match. Try fewer words or a higher max_price."
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "%d models match (cheapest first", len(ms))
+	fmt.Fprintf(&b, "%d models match (paid cheapest first, free last", len(ms))
 	if len(ms) > limit {
 		fmt.Fprintf(&b, ", showing %d; narrow the search for others", limit)
 	}
@@ -392,8 +422,8 @@ func formatModels(ms []ModelOption, limit int) string {
 		price := fmt.Sprintf("$%.2f / $%.2f", m.PromptPerM, m.CompletionPerM)
 		if strings.HasPrefix(m.ID, llm.LocalPrefix) {
 			price = "local (no API cost)"
-		} else if m.PromptPerM == 0 && m.CompletionPerM == 0 {
-			price = "free (often rate-limited)"
+		} else if isFree(m) {
+			price = "free (often rate-limited: HTTP 429; avoid unless the user asks)"
 		}
 		ctxLen := "?"
 		if m.ContextLength > 0 {

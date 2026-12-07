@@ -206,6 +206,10 @@ with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed
 - [ ] Ask @assistant to change itself: it refuses (the tool returns an error)
 - [ ] "Help me write this" in the editor opens the DM with @assistant and a prefilled message
 - [ ] Turn "Can build agents" off for @assistant: it no longer has the tools
+- [ ] In a channel, @assistant's reply "try @x" right after creating @x does not start @x; a notice says so
+- [ ] DM @assistant with "@writer hi": only @assistant answers; tapping "@writer" in the DM opens @writer's DM
+- [ ] Model choice: @assistant doesn't pick a ":free" model unless asked, and suggests a backup model
+- [ ] Phone: update the server while the Home Screen app is open; reopening it shows "Gotong was updated. Tap here to reload."
 
 **Team files**
 - [ ] Agents → Export team: the file lists agents, skills, channels and routines; Download saves `team-<name>.md`

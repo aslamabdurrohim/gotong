@@ -228,5 +228,13 @@ func (s *Service) SaveAgentBy(by string, a agent.Agent, isNew bool) (agent.Agent
 	if len(a.ToolPolicy) == 0 {
 		a.ToolPolicy = nil
 	}
-	return s.SaveAgent(a, isNew)
+	saved, err := s.SaveAgent(a, isNew)
+	if err == nil {
+		s.mu.Lock()
+		if !contains(s.built[by], saved.Handle) {
+			s.built[by] = append(s.built[by], saved.Handle)
+		}
+		s.mu.Unlock()
+	}
+	return saved, err
 }

@@ -44,14 +44,21 @@ func TestFilterAndFormatModels(t *testing.T) {
 		t.Fatalf("filter = %+v", got)
 	}
 	all := filterModels(ms, "", nil, 0)
-	if all[0].PromptPerM != 0 || all[len(all)-1].ID != "openai/gpt-4o" {
-		t.Errorf("not cheapest first: %+v", all)
+	var order []string
+	for _, m := range all {
+		order = append(order, m.ID)
+	}
+	if strings.Join(order, ",") != "openai/gpt-4o-mini,openai/gpt-4o,local/llama3,x/free" {
+		t.Errorf("order = %v, want paid cheapest first, then local, then free", order)
 	}
 	out := formatModels(all, 2)
-	for _, w := range []string{"4 models match", "showing 2", "free (often rate-limited)"} {
+	for _, w := range []string{"4 models match", "showing 2", "gpt-4o-mini"} {
 		if !strings.Contains(out, w) {
 			t.Errorf("output lacks %q:\n%s", w, out)
 		}
+	}
+	if !strings.Contains(formatModels(all, 10), "free (often rate-limited") {
+		t.Error("free model not marked")
 	}
 	if !strings.Contains(formatModels(all, 0), "local (no API cost)") {
 		t.Error("local model not marked")

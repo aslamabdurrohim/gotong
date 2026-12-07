@@ -128,6 +128,7 @@ async function startStream() {
                         wait = 1000;
                         streamUp = true;
                         emit("conn:state", {up: true});
+                        checkForUpdate();
                         continue;
                     }
                     try { emit(name, JSON.parse(data)); } catch (err) { console.error(err); }
@@ -142,6 +143,18 @@ async function startStream() {
         wake = null;
         wait = Math.min(wait * 2, 15000);
     }
+}
+
+// checkForUpdate tells the page when the server has a newer web app than
+// the one running (the server was updated while the page stayed open, as
+// a Home Screen app does for days). Each build has its own script name.
+async function checkForUpdate() {
+    const mine = document.querySelector("script[type=module][src]")?.getAttribute("src");
+    if (!mine) return;
+    try {
+        const res = await fetch("/", {cache: "no-store"});
+        if (res.ok && !(await res.text()).includes(mine)) emit("app:update", {});
+    } catch { /* offline: try at the next connect */ }
 }
 
 // Phones pause pages in the background, which can leave a dead stream.

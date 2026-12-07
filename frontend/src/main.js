@@ -221,8 +221,17 @@ function showReady(st) {
 function showBanner(text) {
     const b = $("banner");
     b.textContent = text;
-    b.classList.remove("hidden");
+    b.onclick = null;
+    b.classList.remove("hidden", "clickable");
 }
+
+// The server has a newer web app (it was updated while this page was open).
+on("app:update", () => {
+    showBanner("Gotong was updated. Tap here to reload.");
+    const b = $("banner");
+    b.classList.add("clickable");
+    b.onclick = () => location.reload();
+});
 
 function errText(err) {
     return String(err?.message || err);
@@ -383,8 +392,9 @@ async function openChannel(id) {
 
     const c = state.channels.find((x) => x.id === id);
     $("chat-title").innerHTML = (c.kind === "dm" ? botIcon(c.dmAgent) : "") + esc(channelLabel(c));
+    document.body.classList.toggle("in-dm", c.kind === "dm");
     $("chat-hint").textContent = c.kind === "dm"
-        ? "direct chat"
+        ? "direct chat · @mentions here open that agent's DM"
         : c.defaultAgent ? `@${c.defaultAgent} answers when nobody is mentioned` : "@mention an agent to get an answer";
     $("composer").querySelector("textarea").placeholder =
         c.kind === "dm" ? `Message @${c.dmAgent}`
@@ -877,6 +887,17 @@ function render(text) {
             .replace(/\n/g, "<br>");
     }).join("");
 }
+
+// In a DM, an @mention of an agent is a link to that agent's DM (it does
+// not call the agent there). In channels it stays a plain mention.
+document.addEventListener("click", (e) => {
+    const m = e.target.closest?.(".mention");
+    if (!m || !document.body.classList.contains("in-dm")) return;
+    const h = m.textContent.replace(/^@/, "").toLowerCase();
+    if (!state.channels.some((c) => c.id === `dm-${h}`)) return;
+    e.preventDefault();
+    openChannel(`dm-${h}`);
+});
 
 function esc(s) {
     return String(s ?? "").replace(/[&<>"']/g, (c) =>

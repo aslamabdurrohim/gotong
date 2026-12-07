@@ -91,6 +91,9 @@ type RunEnd struct {
 	// unread: the user sent messages to this run that it never read (it
 	// ended first); the agent then gets another turn for them.
 	unread bool
+	// built: agents this run created or changed (builder tools). The
+	// chain does not start them when the reply mentions them.
+	built []string
 }
 
 // EvSteer: a message was given to an agent that was already working.
@@ -126,6 +129,7 @@ type Service struct {
 	limits   Limits
 	linkRuns map[string]time.Time // routine ID -> last run from its link
 	busy     map[string]bool      // routine ID -> its last run has not finished
+	built    map[string][]string  // builder handle -> agents it created/changed in its current run
 
 	now       func() time.Time // for tests; nil means time.Now
 	schedOnce sync.Once
@@ -192,6 +196,7 @@ func New(runner *agent.Runner, st store.Store, seed []agent.Agent, defaultHandle
 		steer:   map[string]*steerBox{},
 		runs:    map[string]context.CancelFunc{},
 		pending: map[string]pendingApproval{},
+		built:   map[string][]string{},
 		limits:  DefaultLimits,
 	}
 	for _, a := range agents {
@@ -418,7 +423,7 @@ func (s *Service) sendAs(channelID, threadRootID, text, authorType, author, agen
 			// @mentioned; the channel's default agent does not join in.
 			forced := []string{agent}
 			for _, h := range s.mentionedLocked(text) {
-				if h != agent {
+				if h != agent && ch.Kind != store.KindDM {
 					forced = append(forced, h)
 				}
 			}
@@ -430,7 +435,7 @@ func (s *Service) sendAs(channelID, threadRootID, text, authorType, author, agen
 	// working here now, which reads it before its next step.
 	if box := s.steer[key]; box != nil && authorType == "user" && agent == "" {
 		named := s.mentionedLocked(text)
-		if len(named) == 0 || (len(named) == 1 && named[0] == box.handle) {
+		if len(named) == 0 || (len(named) == 1 && named[0] == box.handle) || ch.Kind == store.KindDM {
 			box.msgs = append(box.msgs, text)
 			handle, runID := box.handle, box.runID
 			s.mu.Unlock()
@@ -475,6 +480,14 @@ var mentionRE = regexp.MustCompile(`(?:^|[^\w@])@([a-zA-Z0-9_-]+)`)
 
 // route returns the agents to run, in mention order. Caller holds s.mu.
 func (s *Service) route(ch Channel, text string) []string {
+	if ch.Kind == store.KindDM {
+		// A DM is one-to-one: only its agent answers. @mentions there are
+		// links to other agents' DMs (in the app), not calls.
+		if _, ok := s.agents[ch.DMAgent]; ok {
+			return []string{ch.DMAgent}
+		}
+		return nil
+	}
 	var out []string
 	seen := map[string]bool{}
 	for _, m := range mentionRE.FindAllStringSubmatch(text, -1) {
@@ -510,6 +523,7 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 
 	s.mu.Lock()
 	a := s.agents[handle]
+	delete(s.built, handle)
 	others := make([]string, 0, len(s.order))
 	for _, h := range s.order {
 		if h != handle {
@@ -586,11 +600,15 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	closeBox()
 
 	end := RunEnd{RunID: runID, Status: "done", Usage: out.Usage, Steps: out.Steps, unread: unread}
+	s.mu.Lock()
+	end.built = s.built[handle]
+	delete(s.built, handle)
+	s.mu.Unlock()
 	switch {
 	case errors.Is(err, context.Canceled):
 		end.Status = "cancelled"
 	case err != nil:
-		end.Status, end.Error = "failed", err.Error()
+		end.Status, end.Error = "failed", friendlyError(err.Error())
 	}
 	model := out.Model
 	if model == "" {

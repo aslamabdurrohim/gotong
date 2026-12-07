@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/store"
 )
 
 // EvNotice is emitted when Gotong itself adds a note to a chat (for
@@ -72,12 +74,20 @@ func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
 		if end.Status == "cancelled" {
 			return
 		}
-		if end.Status != "done" || end.Message == nil {
-			continue
+		if end.Status != "done" || end.Message == nil || ch.Kind == store.KindDM {
+			continue // in a DM, mentions are links, not hand-offs
 		}
 
 		for _, h := range s.mentionedAgents(end.Message.Text) {
 			if h == j.handle || queued[h] {
+				continue
+			}
+			if contains(end.built, h) {
+				// "You can try @design now" must not start @design
+				// without a task.
+				s.notice(ch, threadRootID, fmt.Sprintf(
+					"@%s was not started: @%s just created or changed it. Mention @%s yourself with a task to try it.",
+					h, j.handle, h))
 				continue
 			}
 			if j.hop+1 > lim.MaxHops {
@@ -138,4 +148,16 @@ func (s *Service) MonthSpent() (float64, error) {
 		sum += r.CostUSD
 	}
 	return sum, nil
+}
+
+// friendlyError adds a hint to model errors people often meet.
+func friendlyError(e string) string {
+	switch {
+	case strings.Contains(e, "HTTP 429"):
+		return e + ". The model is busy or rate-limited (free \":free\" models often are). " +
+			"Try again in a minute, pick a paid model, or add a backup model in the agent editor."
+	case strings.Contains(e, "HTTP 402"):
+		return e + ". Your OpenRouter credit is used up; add credit on openrouter.ai."
+	}
+	return e
 }
