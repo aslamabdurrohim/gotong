@@ -96,6 +96,24 @@ type Note struct {
 	CreatedAt time.Time `json:"createdAt"`
 }
 
+// NoteChange is one entry in an agent's memory history: a note was added
+// or deleted (by the agent, by you, or by undoing an earlier change).
+type NoteChange struct {
+	ID       string    `json:"id"`
+	Agent    string    `json:"agent"`
+	NoteID   string    `json:"noteId"`
+	Action   string    `json:"action"` // "add" or "delete"
+	Text     string    `json:"text"`
+	NoteAt   time.Time `json:"noteAt"` // when the note was first made
+	By       string    `json:"by"`     // "agent", "you" or "undo"
+	At       time.Time `json:"at"`
+	Undone   bool      `json:"undone,omitempty"`
+	UndoneBy string    `json:"undoneBy,omitempty"` // the change that undid it
+}
+
+// MaxNoteChanges is how many history entries are kept per agent.
+const MaxNoteChanges = 500
+
 // Routine is a prompt that runs on a schedule.
 type Routine struct {
 	ID        string    `json:"id"`
@@ -197,6 +215,12 @@ type Store interface {
 	DeleteDocument(ctx context.Context, id string) error
 	// ListSkills returns all skills, oldest first; SaveSkill adds or replaces one.
 	// Open asks (agent replies that mention @you), oldest first.
+	// Memory history: newest first, at most limit (0 = all kept).
+	ListNoteChanges(ctx context.Context, agent string, limit int) ([]NoteChange, error)
+	// SaveNoteChange adds or replaces an entry; only the newest
+	// MaxNoteChanges per agent are kept.
+	SaveNoteChange(ctx context.Context, c NoteChange) error
+
 	ListAsks(ctx context.Context) ([]Ask, error)
 	AddAsk(ctx context.Context, a Ask) error
 	DeleteAsk(ctx context.Context, id string) error

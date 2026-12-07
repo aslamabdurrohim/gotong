@@ -269,6 +269,24 @@ func (c *Backend) AddNote(handle, text string) (store.Note, error) {
 	return s.AddNote(handle, text)
 }
 
+// NoteHistory returns an agent's memory history, newest first.
+func (c *Backend) NoteHistory(handle string) ([]store.NoteChange, error) {
+	s, err := c.Svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.NoteHistory(handle, 100)
+}
+
+// UndoNoteChange reverses one change in an agent's memory history.
+func (c *Backend) UndoNoteChange(handle, changeID string) (store.NoteChange, error) {
+	s, err := c.Svc()
+	if err != nil {
+		return store.NoteChange{}, err
+	}
+	return s.UndoNoteChange(handle, changeID)
+}
+
 // DeleteNote removes one of an agent's notes.
 func (c *Backend) DeleteNote(handle, id string) error {
 	s, err := c.svc()

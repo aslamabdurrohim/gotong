@@ -24,6 +24,7 @@ type Mem struct {
 	routines []Routine
 	skills   []Skill
 	asks     []Ask
+	changes  []NoteChange // oldest first
 	docs     []Document
 	chunks   map[string][]string // document ID -> chunks
 }
@@ -256,6 +257,43 @@ func (s *Mem) DeleteNote(_ context.Context, agent, id string) error {
 		}
 	}
 	return ErrNotFound
+}
+
+func (s *Mem) ListNoteChanges(_ context.Context, agent string, limit int) ([]NoteChange, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if limit <= 0 {
+		limit = MaxNoteChanges
+	}
+	out := []NoteChange{}
+	for i := len(s.changes) - 1; i >= 0 && len(out) < limit; i-- {
+		if s.changes[i].Agent == agent {
+			out = append(out, s.changes[i])
+		}
+	}
+	return out, nil
+}
+
+func (s *Mem) SaveNoteChange(_ context.Context, c NoteChange) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.changes {
+		if s.changes[i].ID == c.ID {
+			s.changes[i] = c
+			return nil
+		}
+	}
+	s.changes = append(s.changes, c)
+	n := 0
+	for i := len(s.changes) - 1; i >= 0; i-- {
+		if s.changes[i].Agent == c.Agent {
+			n++
+			if n > MaxNoteChanges {
+				s.changes = append(s.changes[:i], s.changes[i+1:]...)
+			}
+		}
+	}
+	return nil
 }
 
 func (s *Mem) ListAsks(context.Context) ([]Ask, error) {

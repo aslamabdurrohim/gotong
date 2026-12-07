@@ -401,6 +401,13 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 /* a message given to an agent that was already working (run:steer) */
 .msg .steer-note { color: var(--muted); font-size: 12px; margin-top: 2px; font-style: italic; }
 
+/* memory history under an agent's notes */
+.note-history { margin-top: 8px; font-size: 13px; }
+.note-history summary { cursor: pointer; color: var(--muted); }
+.note-history ul { list-style: none; margin: 6px 0 0; padding: 0; max-height: 260px; overflow-y: auto; }
+.note-history li { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; padding: 4px 0; border-top: 1px solid var(--line); }
+.note-history li span { word-break: break-word; }
+.note-history li.undone span { color: var(--muted); text-decoration: line-through; }
 /* team import preview */
 .team-preview { max-height: 40vh; overflow-y: auto; font-size: 13px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .team-preview ul { margin: 6px 0 0; padding: 0; list-style: none; }

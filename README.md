@@ -19,6 +19,8 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
 - **Agents:** an editor for instructions, model (picker with prices), temperature,
   step limit, fallback models, and per-tool rules: *run without asking*, *ask me
   first* (approval card), or *never*.
+- **Memory history:** every note an agent (or you) adds or removes is kept in the agent's
+  History, newest first, with Undo.
 - **Team files:** Agents → Export team writes your agents, skills, channels and routines as
   one Markdown file (no chats, notes, keys or devices). Import team shows what it will add
   or update first; imported routines are paused, MCP tools ask before running, and skills

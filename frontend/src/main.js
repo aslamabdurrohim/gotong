@@ -36,6 +36,8 @@ const go = {
     usage: () => call("Usage"),
     search: (q) => call("Search", q),
     notes: (handle) => call("Notes", handle),
+    noteHistory: (handle) => call("NoteHistory", handle),
+    undoNoteChange: (handle, id) => call("UndoNoteChange", handle, id),
     addNote: (handle, text) => call("AddNote", handle, text),
     deleteNote: (handle, id) => call("DeleteNote", handle, id),
     exportAgents: () => call("ExportAgents"),
@@ -1003,7 +1005,48 @@ async function renderNotes(handle) {
             renderNotes(handle);
         };
     }
+    if ($("af-history").open) renderNoteHistory(handle);
 }
+
+// The memory history lists note changes, newest first, with Undo.
+async function renderNoteHistory(handle) {
+    let list = [];
+    try {
+        list = (await go.noteHistory(handle)) || [];
+    } catch (err) {
+        $("af-error").textContent = errText(err);
+    }
+    const who = {agent: `@${handle}`, you: "you", undo: "undo"};
+    $("af-history-list").innerHTML = list.length ? list.map((c) => {
+        const what = c.action === "add" ? "added" : "removed";
+        const when = new Date(c.at).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"});
+        const undo = c.by !== "undo" && !c.undone
+            ? `<button type="button" class="small secondary-btn" data-id="${esc(c.id)}">Undo</button>`
+            : c.undone ? `<small class="hint">undone</small>` : "";
+        return `<li class="${c.undone ? "undone" : ""}"><span><b>${esc(who[c.by] || c.by)}</b> ${what}: ${esc(c.text)}` +
+            `<small class="hint"> · ${esc(when)}</small></span>${undo}</li>`;
+    }).join("") : `<li><span class="hint">No changes yet.</span></li>`;
+    for (const b of $("af-history-list").querySelectorAll("button[data-id]")) {
+        b.onclick = async () => {
+            try {
+                await go.undoNoteChange(handle, b.dataset.id);
+            } catch (err) {
+                $("af-error").textContent = errText(err);
+            }
+            renderNotes(handle);
+            renderNoteHistory(handle);
+        };
+    }
+}
+
+$("af-history").ontoggle = () => {
+    if ($("af-history").open && editing) renderNoteHistory(editing);
+};
+
+// An agent's notes changed (e.g. it used remember): refresh if shown.
+on("chat:notes", (handle) => {
+    if (handle === editing && !$("agent-modal").classList.contains("hidden")) renderNotes(handle);
+});
 
 $("af-note-add").onclick = async () => {
     const text = $("af-note-new").value.trim();
