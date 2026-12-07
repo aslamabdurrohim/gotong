@@ -47,6 +47,7 @@ type App struct {
 	db      *sqlitestore.DB
 	builtin *tools.FuncHost
 	web     *webState
+	push    *pushState
 
 	modelsMu sync.Mutex
 	models   []ModelOption
@@ -151,7 +152,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	host := tools.NewMulti()
 	var svc *service.Service // set below; the memory tools run only after that
 	builtin := tools.Builtins()
-	a := &App{LLM: client, dir: dir, host: host, emit: emit, builtin: builtin, web: newWebState(dir)}
+	a := &App{LLM: client, dir: dir, host: host, emit: emit, builtin: builtin, web: newWebState(dir), push: newPushState(dir)}
 	addMemoryTools(builtin, func() *service.Service { return svc })
 	addKnowledgeTool(builtin, func() *service.Service { return svc })
 	addSkillTool(builtin, func() *service.Service { return svc })
@@ -178,11 +179,16 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	runner := &agent.Runner{LLM: client, Tools: host}
-	svc, err = service.New(runner, db, agentsFile.Agents, agentsFile.Default, emit)
+	svc, err = service.New(runner, db, agentsFile.Agents, agentsFile.Default, a.pushEmitter(emit))
 	if err != nil {
 		pool.Close()
 		db.Close()
 		return nil, err
+	}
+	if open, err := svc.NeedsYou(); err == nil { // already open: no notification after a restart
+		for _, k := range open {
+			a.push.asks[k.ID] = true
+		}
 	}
 	settings, err := config.LoadSettings(dir)
 	if err != nil {

@@ -13,6 +13,7 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/app"
 	"github.com/aslamabdurrohim/gotong/core/config"
 	"github.com/aslamabdurrohim/gotong/core/mcphost"
+	"github.com/aslamabdurrohim/gotong/core/push"
 	"github.com/aslamabdurrohim/gotong/core/service"
 	"github.com/aslamabdurrohim/gotong/core/store"
 )
@@ -506,6 +507,43 @@ func (c *Backend) RemoveRoutineLink(id string) error {
 		return err
 	}
 	return svc.RemoveRoutineLink(id)
+}
+
+// PushStatus says whether the device with this push endpoint gets
+// notifications, with the server's public key for subscribing.
+func (c *Backend) PushStatus(endpoint string) (app.PushStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.PushStatus{}, err
+	}
+	return a.PushStatus(endpoint)
+}
+
+// PushSubscribe turns notifications on for a device (web app).
+func (c *Backend) PushSubscribe(sub push.Subscription, name string, asks, replies bool) (app.PushStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.PushStatus{}, err
+	}
+	return a.PushSubscribe(sub, name, asks, replies)
+}
+
+// PushUnsubscribe turns notifications off for a device.
+func (c *Backend) PushUnsubscribe(endpoint string) error {
+	a, err := c.appCore()
+	if err != nil {
+		return err
+	}
+	return a.PushUnsubscribe(endpoint)
+}
+
+// PushTest sends a test notification to a device.
+func (c *Backend) PushTest(endpoint string) error {
+	a, err := c.appCore()
+	if err != nil {
+		return err
+	}
+	return a.PushTest(endpoint)
 }
 
 // LocalModels returns the local model server's address and its models.

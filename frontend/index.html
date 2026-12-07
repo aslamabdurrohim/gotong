@@ -320,6 +320,18 @@
                 <div class="row"><span class="hint">Log out removes this device's token from this browser.</span>
                     <button type="button" id="web-logout" class="small">Log out</button></div>
                 <hr/>
+                <b>Notifications</b>
+                <p class="hint">Get a notification on this device when an agent needs you (@you), and if you like,
+                    when an agent finishes a reply. On iPhone this works only in the app added to the Home Screen
+                    (Share → Add to Home Screen), opened over HTTPS.</p>
+                <div id="np-status" class="wh-info"></div>
+                <label class="check"><input id="np-asks" type="checkbox" checked/> When an agent needs me (@you)</label>
+                <label class="check"><input id="np-replies" type="checkbox"/> When an agent finishes a reply</label>
+                <div class="row"><span id="np-msg" class="key-error"></span>
+                    <button type="button" id="np-test" class="small secondary-btn hidden">Send a test</button>
+                    <button type="button" id="np-off" class="small secondary-btn hidden">Turn off</button>
+                    <button type="button" id="np-on" class="small">Turn on</button></div>
+                <hr/>
             </div>
             <div id="cn-section">
             <b>Connection</b>

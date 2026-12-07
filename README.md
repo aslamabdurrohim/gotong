@@ -19,6 +19,9 @@ Docs: [Testing guide](docs/TESTING.md) · [Run Gotong on a server](docs/server-s
 - **Agents:** an editor for instructions, model (picker with prices), temperature,
   step limit, fallback models, and per-tool rules: *run without asking*, *ask me
   first* (approval card), or *never*.
+- **Phone notifications:** in the web app, Settings → Notifications turns on push
+  notifications when an agent needs you (@you), and optionally when a reply is ready
+  (iPhone: from the app added to the Home Screen).
 - **Memory history:** every note an agent (or you) adds or removes is kept in the agent's
   History, newest first, with Undo.
 - **Team files:** Agents → Export team writes your agents, skills, channels and routines as
