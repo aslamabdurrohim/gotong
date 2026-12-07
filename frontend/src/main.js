@@ -283,6 +283,12 @@ async function loadAsks() {
     renderAsks();
 }
 
+// plainText drops the markdown that render() would format (code fences,
+// backticks, bold) for one-line previews.
+function plainText(text) {
+    return String(text ?? "").replace(/```[a-zA-Z0-9_-]*\n?/g, "").replace(/`|\*\*/g, "").replace(/\s+/g, " ").trim();
+}
+
 function renderAsks() {
     const asks = state.asks;
     $("asks-section").classList.toggle("hidden", asks.length === 0);
@@ -291,7 +297,7 @@ function renderAsks() {
         const c = state.channels.find((x) => x.id === a.channelId);
         const where = c ? channelLabel(c) : "";
         return `<li data-id="${esc(a.id)}" title="${esc(a.text)}">${botIcon(a.agent)}<span class="ask-text">` +
-            `<b>@${esc(a.agent)}</b> <span class="ask-where">${esc(where)}</span><br>${esc(a.text)}</span>` +
+            `<b>@${esc(a.agent)}</b> <span class="ask-where">${esc(where)}</span><br>${esc(plainText(a.text))}</span>` +
             `<button class="icon-btn ask-done" title="Done (close without answering)">${icon("close")}</button></li>`;
     }).join("");
     renderSidebar();
