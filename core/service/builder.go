@@ -1,6 +1,11 @@
 package service
 
-import "github.com/aslamabdurrohim/gotong/core/agent"
+import (
+	"fmt"
+	"strings"
+
+	"github.com/aslamabdurrohim/gotong/core/agent"
+)
 
 // builderHint tells an agent with "Can build agents" that it has the
 // builder tools. The full guide is loaded on demand (agent_design_guide),
@@ -29,6 +34,7 @@ If the user already answered some of these, don't ask again. If they say "you de
 
 ## 2. Look before you write
 - list_agents: avoid a duplicate; maybe an existing agent should be updated instead.
+- Changing an agent: send only the fields that change (a model change needs only handle and model). To change its instructions, call list_agents with its handle first and edit the full text; the list without handle shows only the start.
 - list_tools: only use tools and skills that really exist.
 - list_models: pick from the live list. Never invent a model ID.
 - Copy model IDs, MCP tool names and skill names exactly as listed (character by character: "z-ai/glm-5.2" is not "z.ai/glm-5.2"). If a call is refused, use one of the names it suggests.
@@ -64,3 +70,20 @@ Don't paste the whole conversation into the instructions. Don't promise things t
 - If the user denies, ask what to change; don't send the same thing again.
 - After it is created, offer a test run: the user mentions the new agent with the example task in a channel, then checks the answer and the cost. Mentioning it in your own reply does not start it.
 `
+
+// MinInstructions is the shortest system prompt the builder may write. Weak
+// models tend to write one line ("Review Go code."), which makes a weak
+// agent; the refusal sends them back to the guide.
+const MinInstructions = 150
+
+// CheckInstructions refuses instructions that are too short to follow the
+// design guide.
+func CheckInstructions(text string) error {
+	if n := len([]rune(strings.TrimSpace(text))); n < MinInstructions {
+		return fmt.Errorf("the instructions are too short (%d characters, at least %d). "+
+			"Write them as the design guide says (section 3): role (\"You are @handle, ...\"), job with the example task, "+
+			"rules (must / must not), when to use its tools, when to ask the user (mention @you), and the answer format "+
+			"(length, language). Usually 10-30 lines", n, MinInstructions)
+	}
+	return nil
+}

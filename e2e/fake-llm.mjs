@@ -23,7 +23,7 @@ http.createServer((req, res) => {
     const text = String(last.content || "");
     if (last.role === "tool") return send(res, r.model, { content: "Done: " + text.slice(0, 200) }, "stop");
     if (text.includes("E2E create")) {
-      const args = { handle: "e2ebot", name: "E2E Bot", instructions: "You are @e2ebot. You test things.", model: "local/fake" };
+      const args = { handle: "e2ebot", name: "E2E Bot", instructions: "You are @e2ebot, a test agent for the user.\nJob: answer test messages from the UI tests.\nRules: keep answers to one short line; never call tools.\nAnswer format: plain English.", model: "local/fake" };
       return send(res, r.model, { tool_calls: [{ index: 0, id: "c1", type: "function",
         function: { name: "builtin__create_agent", arguments: JSON.stringify(args) } }] }, "tool_calls");
     }
