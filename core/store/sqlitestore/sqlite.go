@@ -145,7 +145,7 @@ var migrations = []string{
 
 	// 11: summaries of the older part of long conversations (one per
 	// channel or thread), so agents don't get the whole history.
-	`CREATE TABLE summaries (
+	`CREATE TABLE IF NOT EXISTS summaries (
 		key        TEXT PRIMARY KEY,
 		text       TEXT NOT NULL,
 		up_to_id   TEXT NOT NULL,
