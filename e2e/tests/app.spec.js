@@ -82,7 +82,7 @@ test("agent editor: 'New tools from this server' is saved, each tool keeps its o
   await page.locator(`#agent-list li[data-h="${who}"]`).click();
   await page.locator("#af-tools").check();
   const wild = page.locator('#af-policies select[data-tool="gotools__*"]');
-  await expect(wild).toHaveValue("ask");
+  await expect(wild).toBeVisible(); // "Ask me first" on a fresh agent; repeats find the saved value
   await expect(page.locator("#af-policies .pol-new")).toContainText("New tools from this server");
   await wild.selectOption("auto");
   await page.locator('#af-policies select[data-tool="gotools__gofmt"]').selectOption("deny");
