@@ -90,10 +90,15 @@ test("@you asks: Needs you shows plain text, and the DM link opens the agent's D
   await expect(page.locator("#chat-title")).toContainText("writer");
 });
 
+test.describe("update banner", () => {
+  // The app's service worker would fetch "/" itself, past page.route().
+  test.use({ serviceWorkers: "block" });
+
 test("update banner when the server has a newer web app", async ({ page }) => {
   // Make the app's check of "/" see another build (as after a server update).
   await page.route("**/", (route) =>
     route.request().isNavigationRequest() ? route.continue() : route.fulfill({ body: "<html>new build</html>" }));
   await page.goto("/");
   await expect(page.locator("#banner")).toContainText("Gotong was updated");
+});
 });
