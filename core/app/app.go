@@ -199,6 +199,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	a.Service, a.Info, a.pool, a.db, a.settings = svc, info, pool, db, settings
 	client.SetLocalURL(settings.LocalModelsURL)
 	svc.SetLimits(limitsFrom(settings))
+	svc.SetSummarizer(a.summarizeConversation)
 	svc.SetPrecheck(func(ctx context.Context, _ string, call llm.ToolCall) error {
 		return a.checkBuilderCall(ctx, func() *service.Service { return svc }, call)
 	})

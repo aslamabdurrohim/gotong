@@ -409,3 +409,25 @@ func TestMigration10_AssistantBuilds(t *testing.T) {
 		}
 	}
 }
+
+func TestSummaries(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.GetSummary(ctx, "main"); !errors.Is(err, store.ErrNotFound) {
+		t.Fatalf("missing summary: %v", err)
+	}
+	at := time.UnixMilli(1_700_000_000_000)
+	for _, text := range []string{"- first", "- second"} {
+		if err := db.SaveSummary(ctx, store.Summary{Key: "main", Text: text, UpToID: "m9", UpToAt: at, UpdatedAt: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := db.GetSummary(ctx, "main")
+	if err != nil || got.Text != "- second" || got.UpToID != "m9" || !got.UpToAt.Equal(at) {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+}

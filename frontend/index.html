@@ -385,7 +385,8 @@
             </div>
             <p id="ws-server" class="hint hidden">The search key lives on the server. Set it there with
                 <code>gotong-server set-tavily-key</code>, then restart the server.</p>
-            <label>Model for reading long pages <input id="ws-model" autocomplete="off" spellcheck="false" placeholder="openai/gpt-4o-mini"/></label>
+            <label>Helper model <small>(reads long web pages, and sums up the older part of long chats for the agents)</small>
+                <input id="ws-model" autocomplete="off" spellcheck="false" placeholder="openai/gpt-4o-mini"/></label>
             <div class="row"><span id="ws-msg" class="key-error"></span>
                 <button type="button" id="ws-remove" class="small">Remove key</button>
                 <button type="button" id="ws-test" class="small">Test search</button>

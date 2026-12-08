@@ -12,15 +12,78 @@ import (
 // MaxNotesInContext bounds how many saved notes go into the instructions.
 const MaxNotesInContext = 50
 
-// MaxContextMessages bounds how much channel history is sent to the model.
-// A thread is sent whole. A token budget can replace this later.
-const MaxContextMessages = 40
+// How much conversation an agent sees. The newest messages are sent; older
+// ones are replaced by a summary (summary.go). Analogy: a colleague who joins
+// a long meeting gets the minutes plus the last few minutes in full.
+const (
+	// MaxContextMessages: at most this many recent messages.
+	MaxContextMessages = 40
+	// ContextBudgetChars: and at most about this much text (about 6k tokens).
+	ContextBudgetChars = 24000
+	// RecentFull: the newest messages are always sent in full.
+	RecentFull = 6
+	// OlderMessageChars: older messages in the window are cut to this.
+	OlderMessageChars = 2000
+	// historyLoad: how many top-level channel messages are loaded to choose
+	// the window and find what the summary doesn't cover yet.
+	historyLoad = 200
+)
+
+// splitWindow splits a conversation into the part sent in full (window)
+// and the older part (older). Gotong's own notices are dropped. In a
+// thread, the root message (what the thread is about) stays in the window.
+func splitWindow(history []Message) (window, older []Message) {
+	var root *Message
+	thread := isThread(history)
+	msgs := make([]Message, 0, len(history))
+	for i, m := range history {
+		if thread && i == 0 {
+			r := m
+			root = &r
+			continue
+		}
+		if m.AuthorType == "system" {
+			continue
+		}
+		msgs = append(msgs, m)
+	}
+	used, n := 0, 0
+	if root != nil {
+		used, n = len(root.Text), 1
+	}
+	start := len(msgs)
+	for i := len(msgs) - 1; i >= 0; i-- {
+		size := len(msgs[i].Text)
+		recent := len(msgs)-i <= RecentFull
+		if !recent && size > OlderMessageChars {
+			size = OlderMessageChars
+		}
+		if n >= MaxContextMessages || (!recent && used+size > ContextBudgetChars) {
+			break
+		}
+		used += size
+		n++
+		start = i
+	}
+	window = msgs[start:]
+	older = msgs[:start]
+	if root != nil {
+		window = append([]Message{*root}, window...)
+	}
+	return window, older
+}
 
 // BuildContext turns the shared chat into the message list one agent sees.
 // The model API only knows user/assistant roles, so the agent's own past
 // replies become "assistant" and everything else (you and other agents)
 // becomes "user", prefixed with who said it.
 func BuildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store.Note, history []Message) []llm.Message {
+	return BuildContextWithSummary(a, otherHandles, isDM, notes, history, store.Summary{})
+}
+
+// BuildContextWithSummary is BuildContext for a long conversation: the
+// older part (before the window) is replaced by sum, the summary of it.
+func BuildContextWithSummary(a agent.Agent, otherHandles []string, isDM bool, notes []store.Note, history []Message, sum store.Summary) []llm.Message {
 	var sys strings.Builder
 	sys.WriteString(a.SystemPrompt)
 	fmt.Fprintf(&sys, "\n\nYou are @%s", a.Handle)
@@ -50,22 +113,35 @@ func BuildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store
 	}
 
 	msgs := []llm.Message{{Role: llm.RoleSystem, Content: sys.String()}}
-	if len(history) > MaxContextMessages {
-		if isThread(history) {
-			// Keep the message that started the thread: it says what the
-			// thread is about. Drop the oldest replies after it.
-			skipped := len(history) - MaxContextMessages
-			root := history[0]
-			history = history[len(history)-(MaxContextMessages-1):]
-			msgs = append(msgs, contextMessage(a, root),
-				llm.Message{Role: llm.RoleUser, Content: fmt.Sprintf("[@gotong]: (%d earlier replies in this thread are not shown)", skipped)})
-		} else {
-			history = history[len(history)-MaxContextMessages:]
-		}
+	window, older := splitWindow(history)
+	if isThread(history) && len(window) > 0 { // the root first: what the thread is about
+		msgs = append(msgs, contextMessage(a, window[0]))
+		window = window[1:]
 	}
-	for _, m := range history {
-		if m.AuthorType == "system" { // Gotong's own notes are for the user, not the model
-			continue
+	if len(older) > 0 {
+		// Older messages the summary doesn't cover yet (it is updated after
+		// replies) are only counted.
+		uncovered := 0
+		for _, m := range older {
+			if sum.Text == "" || m.CreatedAt.After(sum.UpToAt) {
+				uncovered++
+			}
+		}
+		var b strings.Builder
+		if sum.Text != "" {
+			b.WriteString("[@gotong]: Summary of the earlier conversation (those messages are not shown):\n")
+			b.WriteString(sum.Text)
+			if uncovered > 0 {
+				fmt.Fprintf(&b, "\n(%d later messages are not in this summary and not shown.)", uncovered)
+			}
+		} else {
+			fmt.Fprintf(&b, "[@gotong]: (%d earlier messages are not shown.)", uncovered)
+		}
+		msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: b.String()})
+	}
+	for i, m := range window {
+		if len(window)-i > RecentFull {
+			m.Text = truncate(m.Text, OlderMessageChars)
 		}
 		msgs = append(msgs, contextMessage(a, m))
 	}

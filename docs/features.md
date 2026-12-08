@@ -13,6 +13,10 @@ Everything Gotong does, in more detail than the [README](../README.md).
 - **Agents working together:** in a channel, an agent that mentions another hands over the
   work, with limits (3 hand-offs, $0.25 per chain; Settings → Agent teams). A DM stays
   one-to-one: an @mention there is a link to that agent's DM, not a call.
+- **Long chats stay cheap:** agents get the newest messages in full (about 6k tokens) and a
+  short summary of everything before, written by the helper model (Settings → Web) and
+  updated in the background after replies. The summaries' cost shows in the usage view
+  as `gotong`.
 - **@you:** agents mention @you when they need a decision, information or an action from
   you. Those replies get a yellow mark and are listed under "Needs you".
 - **Search** across all chats, and a **usage view** (cost today, last 7 and 30 days, per
