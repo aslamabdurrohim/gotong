@@ -75,4 +75,8 @@ async function start() {
   for (const a of (await rpc("Status")).agents) {
     await rpc("SaveAgent", { ...a, model: "local/fake", fallbacks: [] }, false);
   }
+  // An MCP server, for the tool settings in the agent editor.
+  const proj = path.join(data, "project");
+  fs.mkdirSync(proj);
+  await rpc("SaveMCPServer", "gotools", { command: bin, args: ["gotools", "-readonly", proj] }, true);
 }

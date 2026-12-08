@@ -73,6 +73,32 @@ test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => 
   await expect(page.locator(`.sidebar li[data-id="dm-${handle}"]`)).toHaveCount(1);
 });
 
+test("agent editor: 'New tools from this server' is saved, each tool keeps its own setting", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator('#agent-list li[data-h="writer"]').click();
+  await page.locator("#af-tools").check();
+  const wild = page.locator('#af-policies select[data-tool="gotools__*"]');
+  await expect(wild).toHaveValue("ask");
+  await expect(page.locator("#af-policies .pol-new")).toContainText("New tools from this server");
+  await wild.selectOption("auto");
+  await page.locator('#af-policies select[data-tool="gotools__gofmt"]').selectOption("deny");
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator("#af-error")).toHaveText("Saved.");
+  // Load it again: the server setting and the tool's own setting are both kept.
+  await page.locator('#agent-list li[data-h="assistant"]').click();
+  await expect(page.locator("#af-handle")).toHaveValue("assistant");
+  await page.locator('#agent-list li[data-h="writer"]').click();
+  await expect(page.locator("#af-handle")).toHaveValue("writer");
+  await expect(page.locator('#af-policies select[data-tool="gotools__*"]')).toHaveValue("auto");
+  await expect(page.locator('#af-policies select[data-tool="gotools__gofmt"]')).toHaveValue("deny");
+  await expect(page.locator('#af-policies select[data-tool="gotools__go_vet"]')).toHaveValue("auto");
+  // Read-only gotools has no tool that changes files.
+  await expect(page.locator('#af-policies select[data-tool="gotools__go_mod_tidy"]')).toHaveCount(0);
+});
+
 test("@you asks: Needs you shows plain text, and the DM link opens the agent's DM", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
