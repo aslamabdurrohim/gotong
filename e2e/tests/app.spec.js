@@ -115,12 +115,15 @@ test("@you asks: Needs you shows plain text, and the DM link opens the agent's D
   // In a DM, a mention is a link to that agent's DM (PR #48).
   await press(page.locator('.sidebar li[data-id="dm-assistant"]'), testInfo);
   await expect(page.locator("#chat-title")).toContainText("assistant");
-  const replies = await page.locator(".msg.agent").count();
-  await send(page, "Ask @writer about it");
+  const text = `Ask @writer about it ${Date.now()}`;
+  await send(page, text);
   // Wait for the answer: the message list is drawn again when it comes,
   // and a tap during that redraw can land on the old list.
-  await expect(page.locator(".msg.agent")).toHaveCount(replies + 1);
-  const mention = page.locator(".msg.user .mention", { hasText: "@writer" }).last();
+  const mine = page.locator(".msg.user", { hasText: text.slice(-6) });
+  await expect(mine).toHaveCount(1);
+  await expect(page.locator(".msg").last()).toHaveClass(/agent/);
+  await expect(page.locator(".msg").last()).toContainText("step(s)"); // the run has ended
+  const mention = mine.locator(".mention", { hasText: "@writer" });
   await press(mention, testInfo);
   await expect(page.locator("#chat-title")).toContainText("writer");
 });
