@@ -255,6 +255,11 @@ func (a *App) saveFromSpec(ctx context.Context, svc func() *service.Service, arg
 	if in.Instructions != nil {
 		ag.SystemPrompt = *in.Instructions
 	}
+	if isNew || in.Instructions != nil {
+		if err := service.CheckInstructions(ag.SystemPrompt); err != nil {
+			return "", err
+		}
+	}
 	if in.Model != nil {
 		ag.Model = strings.TrimSpace(*in.Model)
 	}
