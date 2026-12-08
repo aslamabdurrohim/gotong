@@ -1,0 +1,104 @@
+// Gotong web app: the flows people use most and the ones that broke before.
+// Runs twice: "iphone" (WebKit, touch, 390 px wide) and "desktop" (Chromium).
+import { test, expect, isPhone, openMenu, press, send } from "./helpers.js";
+import { test as plain } from "@playwright/test";
+
+plain("connect screen without a token; a wrong code shows an error", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#login")).toBeVisible();
+  await page.locator("#login-token").fill("ABCD-EFGH");
+  await page.locator("#login-form button[type=submit]").click();
+  await expect(page.locator("#login-error")).not.toBeEmpty();
+});
+
+test("loads #main and an agent answers a message", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#login")).toBeHidden();
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, "@assistant hello from the UI test");
+  await expect(page.locator(".msg.agent").last()).toContainText("Hello from the fake model.");
+});
+
+test("side menu: tools groups open in place and the menu stays open", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  const builtin = page.locator("#tools details", { hasText: "Built-in" });
+  await expect(builtin.locator(".tool-count")).toHaveText(/\d+/);
+  await expect(builtin).not.toHaveAttribute("open", "");
+  await press(builtin.locator("summary"), testInfo);
+  await expect(builtin).toHaveAttribute("open", "");
+  await expect(builtin.locator("ul li").first()).toBeVisible();
+  if (isPhone(testInfo)) {
+    await expect(page.locator("body")).toHaveClass(/nav-open/); // PR #54
+    await press(builtin.locator("ul li").first(), testInfo);
+    await expect(page.locator("body")).toHaveClass(/nav-open/);
+    // Picking a channel still closes the menu.
+    await press(page.locator('.sidebar li[data-id="main"]'), testInfo);
+    await expect(page.locator("body")).not.toHaveClass(/nav-open/);
+  }
+});
+
+test("create-agent card: readable preview, no Always allow, Open in editor fills the editor", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, "@assistant E2E create");
+  const card = page.locator(".approval").last();
+  await expect(card).toContainText("wants to create a new agent");
+  await expect(card.locator(".agent-preview")).toContainText("@e2ebot");
+  await expect(card.locator(".agent-preview")).toContainText("You are @e2ebot");
+  await expect(card.getByRole("button", { name: "Create" })).toBeVisible();
+  await expect(card.getByRole("button", { name: /Always/ })).toHaveCount(0);
+  await card.getByRole("button", { name: "Open in editor" }).click();
+  await expect(page.locator("#agent-modal")).toBeVisible();
+  await expect(page.locator("#af-handle")).toHaveValue("e2ebot");
+  await expect(page.locator("#af-model")).toHaveValue("local/fake");
+  await expect(page.locator("#af-error")).toContainText("Draft from @assistant");
+  await expect(card).toContainText("Opened in the agent editor");
+});
+
+test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => {
+  const handle = `ui${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await expect(page.locator("#agent-modal")).toBeVisible();
+  await page.locator('#agent-list li[data-h=""]').click();
+  await page.locator("#af-handle").fill(handle);
+  await page.locator("#af-name").fill("UI Test");
+  await page.locator("#af-model").fill("local/fake");
+  await page.locator("#af-prompt").fill("You are a test agent.");
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator(`.sidebar li[data-id="dm-${handle}"]`)).toHaveCount(1);
+});
+
+test("@you asks: Needs you shows plain text, and the DM link opens the agent's DM", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, "@assistant E2E ask");
+  await expect(page.locator(".msg.agent").last()).toContainText("should I use");
+  await openMenu(page, testInfo);
+  const ask = page.locator("#asks li").last();
+  await expect(ask).toContainText("should I use blue or green?"); // no ** markdown
+  // In a DM, a mention is a link to that agent's DM (PR #48).
+  await press(page.locator('.sidebar li[data-id="dm-assistant"]'), testInfo);
+  await expect(page.locator("#chat-title")).toContainText("assistant");
+  await send(page, "Ask @writer about it");
+  const mention = page.locator(".msg.user .mention", { hasText: "@writer" }).last();
+  await press(mention, testInfo);
+  await expect(page.locator("#chat-title")).toContainText("writer");
+});
+
+test.describe("update banner", () => {
+  // The app's service worker would fetch "/" itself, past page.route().
+  test.use({ serviceWorkers: "block" });
+
+test("update banner when the server has a newer web app", async ({ page }) => {
+  // Make the app's check of "/" see another build (as after a server update).
+  await page.route("**/", (route) =>
+    route.request().isNavigationRequest() ? route.continue() : route.fulfill({ body: "<html>new build</html>" }));
+  await page.goto("/");
+  await expect(page.locator("#banner")).toContainText("Gotong was updated");
+});
+});

@@ -1,0 +1,12 @@
+{
+  "name": "gotong-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Gotong UI tests: the web app on an iPhone-like browser (WebKit, touch) and on desktop (Chromium), against a throwaway gotong-server with a fake model.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}

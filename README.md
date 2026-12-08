@@ -134,6 +134,7 @@ You can also manage it in the app (sidebar → Tools). Agents without a model us
 ### Tests and contributing
 
 - Unit tests: `go test -race ./core/... ./cmd/...`
+- UI tests on an iPhone-like and a desktop browser: `scripts/e2e.sh` (Playwright)
 - End-to-end smoke test: `go run ./cmd/gotong-smoke` (real OpenRouter calls, under $0.01)
 - `scripts/server-check.sh` and the manual checklists in [docs/TESTING.md](docs/TESTING.md)
 - Run `bash scripts/install-hooks.sh` once after cloning: a pre-commit hook stops commits

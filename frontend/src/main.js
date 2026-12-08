@@ -117,7 +117,7 @@ async function initRemote() {
             wasDown = true;
             return showBanner(`Reconnecting to the server at ${conn.url}… (${st.error || "lost"})`);
         }
-        $("banner").classList.add("hidden");
+        hideBanner();
         reportViewing(true); // a restarted server has forgotten what's on screen
         if (wasDown && state.channels.length) {
             wasDown = false;
@@ -210,7 +210,7 @@ function showConnError(text) {
 
 function showReady(st) {
     loadSkills();
-    $("banner").classList.add("hidden");
+    hideBanner();
     state.agents = st.agents || [];
     state.tools = st.info.tools || [];
     state.channels = st.channels || [];
@@ -228,12 +228,24 @@ function showBanner(text) {
 }
 
 // The server has a newer web app (it was updated while this page was open).
-on("app:update", () => {
+// The notice stays until the page reloads: hiding other notices (after a
+// reconnect or when the app is ready) brings it back.
+let updateWaiting = false;
+function showUpdate() {
     showBanner("Gotong was updated. Tap here to reload.");
     const b = $("banner");
     b.classList.add("clickable");
     b.onclick = () => location.reload();
+}
+on("app:update", () => {
+    updateWaiting = true;
+    showUpdate();
 });
+
+function hideBanner() {
+    if (updateWaiting) return showUpdate();
+    $("banner").classList.add("hidden");
+}
 
 function errText(err) {
     return String(err?.message || err);

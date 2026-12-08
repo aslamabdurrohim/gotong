@@ -1,0 +1,78 @@
+// Builds gotong-server from this checkout and starts it with a fresh data
+// folder, a dummy OpenRouter key, a device token and the fake model.
+import { execFileSync, spawn } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { PORT } from "./playwright.config.js";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, "..");
+export const FAKE_PORT = 8799; // not 8796: the server's setup page uses its port + 1
+
+async function waitFor(url, tries = 80) {
+  for (let i = 0; i < tries; i++) {
+    try { if ((await fetch(url)).ok) return; } catch { /* not up yet */ }
+    await new Promise((r) => setTimeout(r, 250));
+  }
+  throw new Error(`${url} did not start`);
+}
+
+// A run that failed half-way may have left its server running.
+function stopLeftovers() {
+  const file = path.join(here, ".run", "state.json");
+  if (!fs.existsSync(file)) return;
+  for (const pid of JSON.parse(fs.readFileSync(file, "utf8")).pids || []) {
+    try { process.kill(pid); } catch { /* gone */ }
+  }
+}
+
+export default async function globalSetup() {
+  stopLeftovers();
+  try {
+    await start();
+  } catch (err) {
+    stopLeftovers();
+    throw err;
+  }
+}
+
+async function start() {
+  const bin = path.join(here, ".run", "gotong-server");
+  const data = fs.mkdtempSync(path.join(os.tmpdir(), "gotong-e2e-"));
+  fs.mkdirSync(path.dirname(bin), { recursive: true });
+  if (!process.env.E2E_SKIP_BUILD) {
+    execFileSync("bash", ["scripts/build-web.sh"], { cwd: root, stdio: "inherit" });
+    execFileSync("go", ["build", "-o", bin, "./cmd/gotong-server"], { cwd: root, stdio: "inherit" });
+  }
+  const env = { ...process.env, GOTONG_HOME: data };
+  execFileSync(bin, ["set-key"], { env, input: "sk-or-v1-dummy-e2e-key\n" });
+  const tokenOut = execFileSync(bin, ["token", "add", "e2e"], { env }).toString();
+  const token = tokenOut.match(/gts_[0-9a-f]+/)?.[0];
+  if (!token) throw new Error("no device token: " + tokenOut);
+
+  const fakeLog = fs.openSync(path.join(here, ".run", "fake-llm.log"), "w");
+  const fake = spawn(process.execPath, [path.join(here, "fake-llm.mjs"), String(FAKE_PORT)],
+    { stdio: ["ignore", fakeLog, fakeLog] });
+  const log = fs.openSync(path.join(here, ".run", "server.log"), "w");
+  const server = spawn(bin, ["-addr", `127.0.0.1:${PORT}`], { env, stdio: ["ignore", log, log] });
+  fs.writeFileSync(path.join(here, ".run", "state.json"),
+    JSON.stringify({ token, data, pids: [server.pid, fake.pid] }));
+  await waitFor(`http://127.0.0.1:${PORT}/healthz`);
+  await waitFor(`http://127.0.0.1:${FAKE_PORT}/v1/models`);
+
+  // All agents answer through the fake model.
+  const rpc = async (m, ...args) => {
+    const r = await fetch(`http://127.0.0.1:${PORT}/v1/rpc/${m}`, {
+      method: "POST", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify(args) });
+    const j = await r.json();
+    if (!r.ok) throw new Error(`${m}: ${JSON.stringify(j)}`);
+    return j?.result ?? j;
+  };
+  await rpc("SetLocalModels", `http://127.0.0.1:${FAKE_PORT}/v1`);
+  for (const a of (await rpc("Status")).agents) {
+    await rpc("SaveAgent", { ...a, model: "local/fake", fallbacks: [] }, false);
+  }
+}

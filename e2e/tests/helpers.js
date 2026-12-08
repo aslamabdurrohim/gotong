@@ -1,0 +1,38 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { test as base, expect } from "@playwright/test";
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const state = () => JSON.parse(fs.readFileSync(path.join(here, "..", ".run", "state.json"), "utf8"));
+
+// `page` is logged in (device token in localStorage before the app loads).
+export const test = base.extend({
+  page: async ({ page }, use) => {
+    const { token } = state();
+    await page.addInitScript((t) => localStorage.setItem("gotong.token", t), token);
+    await use(page);
+  },
+});
+export { expect };
+
+export const isPhone = (testInfo) => testInfo.project.name === "iphone";
+
+// On the phone the sidebar is a slide-out menu: open it first.
+export async function openMenu(page, testInfo) {
+  if (isPhone(testInfo)) {
+    await page.locator("#nav-btn").tap();
+    await expect(page.locator("body")).toHaveClass(/nav-open/);
+  }
+}
+
+// tap on the phone (touch), click on desktop.
+export async function press(locator, testInfo) {
+  return isPhone(testInfo) ? locator.tap() : locator.click();
+}
+
+export async function send(page, text) {
+  const box = page.locator("#composer textarea");
+  await box.fill(text);
+  await page.locator("#composer button[type=submit]").click();
+}
