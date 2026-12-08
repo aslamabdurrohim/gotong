@@ -34,6 +34,20 @@ An **OpenRouter key** for the smoke test, either:
 - set for the terminal session: `export OPENROUTER_API_KEY=sk-or-...`
   (PowerShell: `$env:OPENROUTER_API_KEY="sk-or-..."`).
 
+## UI tests (Playwright)
+
+`scripts/e2e.sh` runs the web app's main flows twice: as an **iPhone** (WebKit,
+touch, 390 px wide) and on a **desktop** (Chromium). It builds `gotong-server`,
+starts it on a fresh data folder with a fake model (`e2e/fake-llm.mjs`), and
+stops it afterwards. Tests are in `e2e/tests/`: the connect screen, sending a
+message, the side menu and tools groups on the phone, the create-agent card
+and "Open in editor", making an agent in the editor, @you asks and DM mention
+links, and the "Gotong was updated" banner. A failing test leaves a trace in
+`e2e/test-results/` (`npx playwright show-trace <file>`).
+
+Real-iPhone-only behaviour (Home Screen mode, notifications) still needs a
+check on a phone.
+
 ## 2. Running the checks
 
 ### macOS: one double-click
