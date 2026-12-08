@@ -19,7 +19,26 @@ async function waitFor(url, tries = 80) {
   throw new Error(`${url} did not start`);
 }
 
+// A run that failed half-way may have left its server running.
+function stopLeftovers() {
+  const file = path.join(here, ".run", "state.json");
+  if (!fs.existsSync(file)) return;
+  for (const pid of JSON.parse(fs.readFileSync(file, "utf8")).pids || []) {
+    try { process.kill(pid); } catch { /* gone */ }
+  }
+}
+
 export default async function globalSetup() {
+  stopLeftovers();
+  try {
+    await start();
+  } catch (err) {
+    stopLeftovers();
+    throw err;
+  }
+}
+
+async function start() {
   const bin = path.join(here, ".run", "gotong-server");
   const data = fs.mkdtempSync(path.join(os.tmpdir(), "gotong-e2e-"));
   fs.mkdirSync(path.dirname(bin), { recursive: true });
@@ -33,7 +52,9 @@ export default async function globalSetup() {
   const token = tokenOut.match(/gts_[0-9a-f]+/)?.[0];
   if (!token) throw new Error("no device token: " + tokenOut);
 
-  const fake = spawn("node", [path.join(here, "fake-llm.mjs"), String(FAKE_PORT)], { stdio: "ignore" });
+  const fakeLog = fs.openSync(path.join(here, ".run", "fake-llm.log"), "w");
+  const fake = spawn(process.execPath, [path.join(here, "fake-llm.mjs"), String(FAKE_PORT)],
+    { stdio: ["ignore", fakeLog, fakeLog] });
   const log = fs.openSync(path.join(here, ".run", "server.log"), "w");
   const server = spawn(bin, ["-addr", `127.0.0.1:${PORT}`], { env, stdio: ["ignore", log, log] });
   fs.writeFileSync(path.join(here, ".run", "state.json"),
