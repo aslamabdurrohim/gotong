@@ -254,7 +254,9 @@ func ServerWildcard(tool string) string {
 }
 
 // IsServerWildcard reports whether a policy key is a server wildcard.
-func IsServerWildcard(key string) bool { return strings.HasSuffix(key, "__*") && !strings.HasPrefix(key, "builtin__") }
+func IsServerWildcard(key string) bool {
+	return strings.HasSuffix(key, "__*") && !strings.HasPrefix(key, "builtin__")
+}
 
 // Chatter is the part of the LLM client the loop needs (lets tests fake it).
 type Chatter interface {
