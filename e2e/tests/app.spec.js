@@ -98,6 +98,8 @@ test("agent editor: 'New tools from this server' is saved, each tool keeps its o
   // Tools that exist now keep what they showed ("Ask me first"); the server
   // setting is for tools the server adds later.
   await expect(page.locator('#af-policies select[data-tool="gotools__go_vet"]')).toHaveValue("ask");
+  await page.locator("#af-policies .pol-new").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("tool-settings.png") }); // for a look by a person
   // Read-only gotools has no tool that changes files.
   await expect(page.locator('#af-policies select[data-tool="gotools__go_mod_tidy"]')).toHaveCount(0);
 });
