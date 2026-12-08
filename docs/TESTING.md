@@ -182,7 +182,7 @@ with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed
 - [ ] With no server running: the "Server not reachable" screen; Retry and Settings work
 
 **Tools and skills**
-- [ ] Sidebar → Tools: Built-in lists the built-in tools; "+ Add MCP server" → Remote server (URL),
+- [ ] Sidebar → Tools: one collapsed line per source ("Built-in" and each MCP server, with a count); tapping it shows the tools and it stays open after a refresh of the list; "+ Add MCP server" → Remote server (URL),
       name `deepwiki`, URL `https://mcp.deepwiki.com/mcp` → "Connected · 3 tools", tools appear
       in the sidebar under "Deepwiki"; Remove (click twice) takes them away
 - [ ] A program server (Command `npx`, Arguments `-y` / `@modelcontextprotocol/server-everything@2.4.0` / `stdio`) connects

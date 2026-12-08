@@ -346,10 +346,17 @@ function renderSidebar() {
     }
 }
 
+// The sidebar shows one line per tool source ("Built-in · 13"); tap it to
+// see the tools. Which ones are open is kept while the app runs.
+const openToolGroups = new Set();
 function renderTools(st) {
     $("tools").innerHTML = groupTools(st.info.tools || []).map(([source, ids]) =>
-        `<li class="tool-group"><span class="tool-source">${esc(source)}</span><ul>` +
-        ids.map((t) => `<li title="${esc(t)}">${esc(toolName(t))}</li>`).join("") + `</ul></li>`).join("");
+        `<li class="tool-group"><details data-src="${esc(source)}"${openToolGroups.has(source) ? " open" : ""}>` +
+        `<summary><span class="tool-source">${esc(source)}</span><span class="tool-count">${ids.length}</span></summary><ul>` +
+        ids.map((t) => `<li title="${esc(t)}">${esc(toolName(t))}</li>`).join("") + `</ul></details></li>`).join("");
+    for (const d of $("tools").querySelectorAll("details")) {
+        d.ontoggle = () => (d.open ? openToolGroups.add(d.dataset.src) : openToolGroups.delete(d.dataset.src));
+    }
     $("mcp-errors").innerHTML = Object.entries(st.info.mcpErrors || {})
         .map(([k, v]) => `<li title="${esc(v)}">${icon("warning")}<span>${esc(k)} could not start: ${esc(v)}</span></li>`).join("");
     $("config-dir").textContent = `Server: ${conn.url} · data: ${st.info.configDir}`;
