@@ -2,7 +2,7 @@
 // It streams one reply; "E2E create" makes the agent call create_agent.
 import http from "node:http";
 
-const port = Number(process.argv[2] || 8796);
+const port = Number(process.argv[2] || 8799);
 const send = (res, model, delta, finish) => {
   res.writeHead(200, { "Content-Type": "text/event-stream" });
   const chunk = { id: "x", model, choices: [{ delta, finish_reason: finish }],

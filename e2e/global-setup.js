@@ -9,7 +9,7 @@ import { PORT } from "./playwright.config.js";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
-export const FAKE_PORT = 8796;
+export const FAKE_PORT = 8799; // not 8796: the server's setup page uses its port + 1
 
 async function waitFor(url, tries = 80) {
   for (let i = 0; i < tries; i++) {
