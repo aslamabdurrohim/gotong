@@ -142,6 +142,16 @@ var migrations = []string{
 	// 10: @assistant may build agents (new installs get this from the
 	// default agents; existing ones once, here). Agents are JSON (see 2).
 	`UPDATE agents SET data = json_set(data, '$.canBuildAgents', json('true')) WHERE handle = 'assistant';`,
+
+	// 11: summaries of the older part of long conversations (one per
+	// channel or thread), so agents don't get the whole history.
+	`CREATE TABLE summaries (
+		key        TEXT PRIMARY KEY,
+		text       TEXT NOT NULL,
+		up_to_id   TEXT NOT NULL,
+		up_to_at   INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	);`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -486,6 +496,29 @@ func prefixed(alias, cols string) string {
 		parts[i] = alias + "." + strings.TrimSpace(p)
 	}
 	return strings.Join(parts, ", ")
+}
+
+func (s *DB) GetSummary(ctx context.Context, key string) (store.Summary, error) {
+	sum := store.Summary{Key: key}
+	var upTo, updated int64
+	err := s.db.QueryRowContext(ctx, `SELECT text, up_to_id, up_to_at, updated_at FROM summaries WHERE key = ?`, key).
+		Scan(&sum.Text, &sum.UpToID, &upTo, &updated)
+	if errors.Is(err, sql.ErrNoRows) {
+		return store.Summary{}, store.ErrNotFound
+	}
+	if err != nil {
+		return store.Summary{}, err
+	}
+	sum.UpToAt, sum.UpdatedAt = fromMS(upTo), fromMS(updated)
+	return sum, nil
+}
+
+func (s *DB) SaveSummary(ctx context.Context, sum store.Summary) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO summaries (key, text, up_to_id, up_to_at, updated_at) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(key) DO UPDATE SET text = excluded.text, up_to_id = excluded.up_to_id,
+		up_to_at = excluded.up_to_at, updated_at = excluded.updated_at`,
+		sum.Key, sum.Text, sum.UpToID, ms(sum.UpToAt), ms(sum.UpdatedAt))
+	return err
 }
 
 func (s *DB) ListNotes(ctx context.Context, agentHandle string) ([]store.Note, error) {

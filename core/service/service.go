@@ -132,6 +132,10 @@ type Service struct {
 	built    map[string][]string  // builder handle -> agents it created/changed in its current run
 	precheck func(ctx context.Context, by string, call llm.ToolCall) error
 
+	summarize   Summarizer      // long conversations (summary.go)
+	summarizing map[string]bool // conversation key -> a summary is being made
+	bg          sync.WaitGroup  // background work (summaries)
+
 	now       func() time.Time // for tests; nil means time.Now
 	schedOnce sync.Once
 	routineMu sync.Mutex // serialises routine saves, deletes and run bookkeeping
@@ -198,7 +202,9 @@ func New(runner *agent.Runner, st store.Store, seed []agent.Agent, defaultHandle
 		runs:    map[string]context.CancelFunc{},
 		pending: map[string]pendingApproval{},
 		built:   map[string][]string{},
-		limits:  DefaultLimits,
+
+		summarizing: map[string]bool{},
+		limits:      DefaultLimits,
 	}
 	for _, a := range agents {
 		h := normalizeHandle(a.Handle)
@@ -514,13 +520,8 @@ func (s *Service) route(ch Channel, text string) []string {
 // runAgent runs one agent turn. hop is 0 for agents you mentioned, and
 // counts up when agents pass work to each other.
 func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) RunEnd {
-	var history []Message
-	var err error
-	if threadRootID != "" {
-		history, err = s.st.ListThread(context.Background(), threadRootID)
-	} else {
-		history, err = s.st.ListMessages(context.Background(), ch.ID, MaxContextMessages)
-	}
+	history, err := s.conversation(ch.ID, threadRootID)
+	sum := s.summaryOf(convKey(ch.ID, threadRootID))
 
 	s.mu.Lock()
 	a := s.agents[handle]
@@ -573,7 +574,7 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	a.SystemPrompt += knowledgeHint(docs) + skillHint(a, s.skillsOf(a)) + builderHint(a)
 	started := time.Now()
 	var steps []store.ToolStep // kept with the reply (hooks run on this goroutine's run, one call at a time)
-	out, err := s.runner.Run(ctx, a, BuildContext(a, others, ch.Kind == store.KindDM, notes, history), agent.Hooks{
+	out, err := s.runner.Run(ctx, a, BuildContextWithSummary(a, others, ch.Kind == store.KindDM, notes, history, sum), agent.Hooks{
 		OnDelta: func(d llm.Delta) { batch.add(d.Content, d.Reasoning) },
 		OnToolCall: func(c llm.ToolCall) {
 			batch.flush() // keep text and tool cards in order
@@ -639,8 +640,12 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 		end.Message = &reply
 	}
 	s.emit.Emit(EvRunEnd, end)
+	s.maybeSummarize(ch.ID, threadRootID)
 	return end
 }
+
+// WaitBackground waits for background work (summaries) to finish.
+func (s *Service) WaitBackground() { s.bg.Wait() }
 
 func contains(list []string, v string) bool {
 	for _, x := range list {

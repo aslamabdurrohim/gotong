@@ -27,6 +27,27 @@ type Mem struct {
 	changes  []NoteChange // oldest first
 	docs     []Document
 	chunks   map[string][]string // document ID -> chunks
+	sums     map[string]Summary
+}
+
+func (s *Mem) GetSummary(_ context.Context, key string) (Summary, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	sum, ok := s.sums[key]
+	if !ok {
+		return Summary{}, ErrNotFound
+	}
+	return sum, nil
+}
+
+func (s *Mem) SaveSummary(_ context.Context, sum Summary) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.sums == nil {
+		s.sums = map[string]Summary{}
+	}
+	s.sums[sum.Key] = sum
+	return nil
 }
 
 // NewMem returns an empty in-memory store.

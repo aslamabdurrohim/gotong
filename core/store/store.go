@@ -88,6 +88,18 @@ type UsageRow struct {
 	CostUSD float64 `json:"costUsd"`
 }
 
+// Summary is a short summary of the older part of one conversation (a
+// channel's top level, or one thread), for the agents: messages up to and
+// including UpToID are in it. Kept so long channels don't send their whole
+// history to the model.
+type Summary struct {
+	Key       string    `json:"key"` // channel ID, or "thread:" + root message ID
+	Text      string    `json:"text"`
+	UpToID    string    `json:"upToId"`
+	UpToAt    time.Time `json:"upToAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
 // Note is something an agent saved with its remember tool (or you added).
 type Note struct {
 	ID        string    `json:"id"`
@@ -196,6 +208,11 @@ type Store interface {
 	// Search finds messages whose text matches all words of query
 	// (prefix match), newest first.
 	Search(ctx context.Context, query string, limit int) ([]Message, error)
+
+	// GetSummary returns a conversation's summary (ErrNotFound if none).
+	GetSummary(ctx context.Context, key string) (Summary, error)
+	// SaveSummary inserts or replaces a conversation's summary.
+	SaveSummary(ctx context.Context, sum Summary) error
 
 	// ListNotes returns an agent's saved notes, oldest first.
 	ListNotes(ctx context.Context, agent string) ([]Note, error)
