@@ -42,6 +42,10 @@ type Client struct {
 	localURL string // set by SetLocalURL; "" = local models are off
 }
 
+// ErrNoKey: an OpenRouter model was asked for while the server runs with
+// local models only (no OpenRouter key yet).
+var ErrNoKey = errors.New("no OpenRouter key: add one on the server's setup page, or give this agent a local model (local/…)")
+
 // LocalPrefix marks a model served by the local OpenAI-compatible server
 // (Ollama, LM Studio, llama.cpp …) set with SetLocalURL, for example
 // "local/llama3.2". Everything else goes to OpenRouter.
@@ -163,6 +167,9 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 		req.Model = strings.TrimPrefix(req.Model, LocalPrefix)
 		req.Models = nil // fallbacks are an OpenRouter feature
 	} else {
+		if c.apiKey() == "" {
+			return nil, ErrNoKey
+		}
 		// OpenRouter can't serve local fallbacks; keep the others.
 		var keep []string
 		for _, m := range req.Models {

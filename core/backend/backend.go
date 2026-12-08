@@ -131,6 +131,28 @@ func (c *Backend) SetOpenRouterKey(key string) (Status, error) {
 	return c.Status(), a.SetOpenRouterKey(key)
 }
 
+// SetLocalModelsURL sets the local model server (Ollama, LM Studio) from
+// the setup page. Without an OpenRouter key this starts the agents with
+// local models only. Not callable over the network.
+func (c *Backend) SetLocalModelsURL(raw string) (Status, error) {
+	if a, err := c.appCore(); err == nil {
+		_, err := a.SetLocalModels(context.Background(), raw)
+		return c.Status(), err
+	}
+	dir, err := config.Dir()
+	if err != nil {
+		return c.Status(), err
+	}
+	if _, err := app.SaveLocalURL(dir, raw); err != nil {
+		return c.Status(), err
+	}
+	c.mu.Lock()
+	emit := c.emit
+	c.mu.Unlock()
+	c.Start(context.Background(), emit)
+	return c.Status(), nil
+}
+
 // CreateChannel adds a channel. defaultAgent may be empty.
 func (c *Backend) CreateChannel(name, defaultAgent string) (service.Channel, error) {
 	s, err := c.svc()

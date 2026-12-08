@@ -116,6 +116,7 @@ installer takes from the machine (check with `gotong-server info`).
 | Webhook from a script | `curl -X POST http://127.0.0.1:8787/v1/message -H "Authorization: Bearer <device token>" -d '{"channel":"main","agent":"assistant","text":"hi"}'` |
 | Start one routine from a script | Routines → the routine → Make link, then `curl -X POST <link> -d 'any text or JSON'` (no device token; the link only starts that routine) |
 | Use local models | Settings → Local models, e.g. `http://127.0.0.1:11434/v1` for Ollama on the server machine |
+| Local models only, no OpenRouter key | setup page → Local models, or `gotong-server set-local-models http://127.0.0.1:11434/v1` and restart. Then give each agent a `local/…` model |
 | Limit monthly spending | Settings → Agent teams → Monthly limit |
 | Health check | `curl http://127.0.0.1:8787/healthz` |
 

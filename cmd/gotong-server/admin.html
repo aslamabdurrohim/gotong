@@ -60,6 +60,16 @@ footer { color: var(--muted); font-size: 12px; word-break: break-all; }
     <div id="or-msg" class="msg"></div>
   </div>
   <div class="key">
+    <b>Local models</b> <span class="hint">(optional; Ollama, LM Studio)</span> <span id="lm-state" class="hint"></span>
+    <div class="hint">The address of a model server on this computer or your network. With it the agents start even
+      without an OpenRouter key: give them models named <code>local/…</code>. Ollama: <code>http://127.0.0.1:11434/v1</code>.</div>
+    <div class="row">
+      <input id="lm-url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:11434/v1"/>
+      <button id="lm-save">Save</button>
+    </div>
+    <div id="lm-msg" class="msg"></div>
+  </div>
+  <div class="key">
     <b>Tavily</b> <span class="hint">(optional, web search)</span> <span id="tv-state" class="hint"></span>
     <div class="hint">Free plan: 1,000 searches a month, no card. Get a key at <code>app.tavily.com</code>.</div>
     <div class="row">
@@ -127,10 +137,12 @@ async function load() {
   const s = state;
   $("status").innerHTML = s.ready
     ? `<span class="dot on"></span>Running · ${s.agents} agents · ${s.tools} tools · ${esc(s.version)}`
-    : s.needsKey ? `<span class="dot warn"></span>Waiting for the OpenRouter key · ${esc(s.version)}`
+    : s.needsKey ? `<span class="dot warn"></span>Waiting for an OpenRouter key or a local models address · ${esc(s.version)}`
     : `<span class="dot off"></span>${esc(s.error || "Not running")}`;
 
   const k = s.keys;
+  $("lm-state").innerHTML = s.localModels ? `<span class="dot on"></span>${esc(s.localModels)}` : `<span class="dot off"></span>off`;
+  if (document.activeElement !== $("lm-url")) $("lm-url").value = s.localModels || "";
   $("or-state").innerHTML = k.openRouter ? `<span class="dot on"></span>set` + (k.openRouterFromEnv ? " (from OPENROUTER_API_KEY)" : "") : `<span class="dot off"></span>not set`;
   $("or-key").placeholder = k.openRouter ? "Paste a new key to replace it" : "sk-or-…";
   const w = s.web;
@@ -178,6 +190,14 @@ $("or-save").onclick = async () => {
     msg("or-msg", r.ready ? "Saved. Agents are ready." : "Saved.", true);
     load();
   } catch (e) { msg("or-msg", e.message); }
+};
+$("lm-save").onclick = async () => {
+  msg("lm-msg", "Saving…", true);
+  try {
+    const r = await api("local", {url: $("lm-url").value});
+    msg("lm-msg", $("lm-url").value.trim() ? (r.ready ? "Saved. Agents are ready (give them local/… models)." : "Saved.") : "Local models turned off.", true);
+    load();
+  } catch (e) { msg("lm-msg", e.message); }
 };
 $("tv-save").onclick = async () => {
   if (!$("tv-key").value.trim()) { msg("tv-msg", "Paste the key first."); return; }

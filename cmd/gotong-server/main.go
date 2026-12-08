@@ -51,6 +51,8 @@ Usage:
   gotong-server setup [-print]          open the setup page (keys, pairing, devices) on this computer
   gotong-server pair [device]           make a one-time pairing code for a new device (10 minutes)
   gotong-server set-key                 save the OpenRouter key (read from stdin)
+  gotong-server set-local-models <url>  use local models (Ollama, LM Studio) at this address;
+                                        works without an OpenRouter key
   gotong-server set-tavily-key          save the Tavily key for web search (read from stdin;
                                         an empty line removes it)
   gotong-server token add <device>      add a device and print its token (shown once)
@@ -97,6 +99,8 @@ func main() {
 		setKey()
 	case "set-tavily-key":
 		setTavilyKey()
+	case "set-local-models":
+		setLocalModels(dir, args)
 	case "setup":
 		setupCmd(dir, args)
 	case "pair":
@@ -207,7 +211,7 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 	}()
 	log.Printf("setup page: http://%s (open it with: gotong-server setup)", aln.Addr())
 	if st.NeedsKey {
-		log.Printf("waiting for the OpenRouter key: run 'gotong-server setup' (or 'gotong-server set-key')")
+		log.Printf("waiting for an OpenRouter key or a local models address: run 'gotong-server setup' (or 'gotong-server set-key' / 'set-local-models')")
 	}
 	if len(devices) == 0 {
 		log.Printf("no devices yet: make a pairing code on the setup page or with 'gotong-server pair'")
@@ -284,6 +288,23 @@ func setKey() {
 		fatal(err)
 	}
 	fmt.Println("Saved. Restart gotong-server if it is running.")
+}
+
+// setLocalModels saves the local model server address (Ollama, LM Studio).
+// With it, the server starts its agents even without an OpenRouter key.
+func setLocalModels(dir string, args []string) {
+	if len(args) != 1 {
+		fatal(errors.New("usage: gotong-server set-local-models <address, e.g. http://127.0.0.1:11434/v1, or \"\" for off>"))
+	}
+	raw, err := app.SaveLocalURL(dir, args[0])
+	if err != nil {
+		fatal(err)
+	}
+	if raw == "" {
+		fmt.Println("Local models turned off. Restart gotong-server if it is running.")
+		return
+	}
+	fmt.Println("Saved " + raw + ". Restart gotong-server if it is running (or set it on the setup page, which needs no restart).")
 }
 
 // setTavilyKey saves the web search key. The server reads it at start.

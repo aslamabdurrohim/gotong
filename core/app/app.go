@@ -5,11 +5,13 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"sort"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -136,7 +138,13 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	}
 	key, err := config.LoadAPIKey(dir, Keychain)
 	if err != nil {
-		return nil, err
+		// Without an OpenRouter key the agents can still use local models
+		// (Ollama, LM Studio) when their address is set.
+		s, _ := config.LoadSettings(dir)
+		if !errors.Is(err, config.ErrNoAPIKey) || strings.TrimSpace(s.LocalModelsURL) == "" {
+			return nil, err
+		}
+		key = ""
 	}
 	agentsFile, err := config.LoadAgents(dir)
 	if err != nil {

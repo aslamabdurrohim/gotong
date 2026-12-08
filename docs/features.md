@@ -50,6 +50,9 @@ Everything Gotong does, in more detail than the [README](../README.md).
 - Any [OpenRouter](https://openrouter.ai) model that supports tools.
 - **Local models** from an OpenAI-compatible server such as Ollama or LM Studio
   (Settings → Local models; listed as `local/<model>`, no API cost).
+- **No OpenRouter key needed** when you only use local models: set the local
+  models address on the server's setup page (or `gotong-server set-local-models
+  <url>`) and the agents start. Give them `local/…` models.
 
 ## Tools
 
