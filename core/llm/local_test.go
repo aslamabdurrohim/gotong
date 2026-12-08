@@ -80,3 +80,26 @@ func TestLocalModelGoesToLocalServer(t *testing.T) {
 		t.Fatalf("local models = %+v, %v", ms, err)
 	}
 }
+
+// Without an OpenRouter key, cloud models fail at once (no network call)
+// and local models still work.
+func TestNoKeyLocalOnly(t *testing.T) {
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, sse(`{"id":"l","model":"m","choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}`, "[DONE]"))
+	}))
+	defer local.Close()
+	or := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		t.Error("OpenRouter called without a key")
+	}))
+	defer or.Close()
+	c := &Client{BaseURL: or.URL}
+	c.SetLocalURL(local.URL + "/v1")
+	msgs := []Message{{Role: RoleUser, Content: "hi"}}
+	if _, err := c.StreamChat(context.Background(), Request{Model: "openai/x", Messages: msgs}, nil); !errors.Is(err, ErrNoKey) {
+		t.Fatalf("cloud model without key: err = %v", err)
+	}
+	res, err := c.StreamChat(context.Background(), Request{Model: "local/m", Messages: msgs}, nil)
+	if err != nil || res.Content != "ok" {
+		t.Fatalf("local model: %v %+v", err, res)
+	}
+}

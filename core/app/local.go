@@ -40,19 +40,16 @@ func (a *App) LocalModels(ctx context.Context) LocalModels {
 // SetLocalModels saves the local server's address ("" turns local models
 // off) and reports what the server offers.
 func (a *App) SetLocalModels(ctx context.Context, raw string) (LocalModels, error) {
-	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
-	if raw != "" {
-		u, err := url.Parse(raw)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
-			return a.LocalModels(ctx), errors.New("use an address like http://127.0.0.1:11434/v1")
-		}
+	raw, err := CheckLocalURL(raw)
+	if err != nil {
+		return a.LocalModels(ctx), err
 	}
 	a.settingsMu.Lock()
 	if fresh, err := config.LoadSettings(a.dir); err == nil {
 		a.settings = fresh
 	}
 	a.settings.LocalModelsURL = raw
-	err := config.SaveSettings(a.dir, a.settings)
+	err = config.SaveSettings(a.dir, a.settings)
 	a.settingsMu.Unlock()
 	if err != nil {
 		return a.LocalModels(ctx), err
@@ -78,4 +75,32 @@ func (a *App) localOptions(ctx context.Context) []ModelOption {
 		out = append(out, ModelOption{ID: m.ID, Name: strings.TrimPrefix(m.ID, llm.LocalPrefix) + " (local, free)", ContextLength: m.ContextLength})
 	}
 	return out
+}
+
+// CheckLocalURL tidies and checks a local model server address ("" is
+// allowed: local models off).
+func CheckLocalURL(raw string) (string, error) {
+	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
+	if raw != "" {
+		u, err := url.Parse(raw)
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil {
+			return "", errors.New("use an address like http://127.0.0.1:11434/v1")
+		}
+	}
+	return raw, nil
+}
+
+// SaveLocalURL stores the local model server address in the settings file
+// of dir, for a server that is not running its agents yet (no key).
+func SaveLocalURL(dir, raw string) (string, error) {
+	raw, err := CheckLocalURL(raw)
+	if err != nil {
+		return "", err
+	}
+	s, err := config.LoadSettings(dir)
+	if err != nil {
+		return "", err
+	}
+	s.LocalModelsURL = raw
+	return raw, config.SaveSettings(dir, s)
 }

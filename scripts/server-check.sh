@@ -28,7 +28,7 @@ H2="$TMP/home2"; mkdir -p "$H2"
 GOTONG_HOME="$H2" "$BIN" -addr 127.0.0.1:18797 -admin-addr 127.0.0.1:18798 >"$TMP/nokey.log" 2>&1 &
 PID=$!
 for i in $(seq 1 50); do curl -s http://127.0.0.1:18797/healthz >/dev/null && break; sleep 0.2; done
-curl -s http://127.0.0.1:18797/healthz | grep -q '"ready":false' && grep -q "waiting for the OpenRouter key" "$TMP/nokey.log" && ok "serve without key waits for it" || { bad "serve without key"; cat "$TMP/nokey.log"; }
+curl -s http://127.0.0.1:18797/healthz | grep -q '"ready":false' && grep -q "waiting for an OpenRouter key or a local models address" "$TMP/nokey.log" && ok "serve without key waits for it" || { bad "serve without key"; cat "$TMP/nokey.log"; }
 GOTONG_HOME="$H2" "$BIN" -addr 127.0.0.1:18799 -admin-addr 0.0.0.0:18800 >/dev/null 2>&1 && bad "setup page refuses a non-local address" || ok "setup page refuses a non-local address"
 ADM=$(cat "$H2/admin-token")
 [ "$(stat -f %Lp "$H2/admin-token" 2>/dev/null || stat -c %a "$H2/admin-token")" = "600" ] && ok "admin-token is mode 600" || bad "admin-token mode"

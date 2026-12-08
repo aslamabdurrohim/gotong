@@ -32,7 +32,7 @@ import (
 // webhook itself).
 var Hidden = map[string]bool{
 	"Start": true, "Close": true, "Svc": true, "App": true,
-	"SetAPIKey": true, "SetOpenRouterKey": true, "SetTavilyKey": true, "KeyStatus": true,
+	"SetAPIKey": true, "SetOpenRouterKey": true, "SetTavilyKey": true, "KeyStatus": true, "SetLocalModelsURL": true,
 	"Webhook": true, "SetWebhook": true, "RegenerateWebhookToken": true,
 }
 

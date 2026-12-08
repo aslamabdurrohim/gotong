@@ -52,7 +52,7 @@ Update by running the same command again. Details, backups and moving a server:
 | | |
 |---|---|
 | Server | macOS or Linux (a Mac, a mini PC or a small VPS; about 30 MB of memory idle, more with MCP servers) |
-| Models | OpenRouter: you pay per reply. The default model, `openai/gpt-4o-mini`, costs a fraction of a cent per short reply. Local models (Ollama, LM Studio) cost nothing. |
+| Models | OpenRouter: you pay per reply. The default model, `openai/gpt-4o-mini`, costs a fraction of a cent per short reply. Local models (Ollama, LM Studio) cost nothing, and with them you don't need an OpenRouter key. |
 | Web search | Optional: a free [Tavily](https://tavily.com) key (1,000 searches a month) |
 | Phone and other devices | [Tailscale](https://tailscale.com) (free for personal use). The server is never open to the internet. |
 

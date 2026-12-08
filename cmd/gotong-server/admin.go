@@ -105,6 +105,7 @@ func (a *adminServer) handler() http.Handler {
 	mux.HandleFunc("/api/state", a.authed(a.state))
 	mux.HandleFunc("/api/openrouter", a.authed(a.setOpenRouter))
 	mux.HandleFunc("/api/tavily", a.authed(a.setTavily))
+	mux.HandleFunc("/api/local", a.authed(a.setLocal))
 	mux.HandleFunc("/api/test-search", a.authed(a.testSearch))
 	mux.HandleFunc("/api/pair", a.authed(a.newPairCode))
 	mux.HandleFunc("/api/pair/cancel", a.authed(a.cancelPairCode))
@@ -219,26 +220,28 @@ type deviceView struct {
 }
 
 type adminState struct {
-	Version   string          `json:"version"`
-	DataDir   string          `json:"dataDir"`
-	Ready     bool            `json:"ready"`
-	NeedsKey  bool            `json:"needsKey"`
-	Error     string          `json:"error,omitempty"`
-	Agents    int             `json:"agents"`
-	Tools     int             `json:"tools"`
-	Keys      app.KeyStatus   `json:"keys"`
-	Web       *app.WebStatus  `json:"web,omitempty"`
-	Devices   []deviceView    `json:"devices"`
-	Codes     []api.PairCode  `json:"codes"`
-	Local     string          `json:"local"` // address on this computer
-	Tailscale tailscaleStatus `json:"tailscale"`
+	Version  string         `json:"version"`
+	DataDir  string         `json:"dataDir"`
+	Ready    bool           `json:"ready"`
+	NeedsKey bool           `json:"needsKey"`
+	Error    string         `json:"error,omitempty"`
+	Agents   int            `json:"agents"`
+	Tools    int            `json:"tools"`
+	Keys     app.KeyStatus  `json:"keys"`
+	Web      *app.WebStatus `json:"web,omitempty"`
+	Devices  []deviceView   `json:"devices"`
+	Codes    []api.PairCode `json:"codes"`
+	Local    string         `json:"local"` // address on this computer
+	// LocalModels is the local model server's address ("" when off).
+	LocalModels string          `json:"localModels"`
+	Tailscale   tailscaleStatus `json:"tailscale"`
 }
 
 func (a *adminServer) state(w http.ResponseWriter, r *http.Request) {
 	st := a.b.Status()
 	out := adminState{Version: Version, DataDir: a.dir, Ready: st.Ready, NeedsKey: st.NeedsKey, Error: st.Error,
 		Agents: len(st.Agents), Tools: len(st.Info.Tools), Keys: a.b.KeyStatus(), Codes: a.pairing.Open(),
-		Local: "http://" + a.apiAddr}
+		Local: "http://" + a.apiAddr, LocalModels: localModelsURL(a.dir)}
 	if ws, err := a.b.WebStatus(); err == nil {
 		out.Web = &ws
 	}
@@ -254,6 +257,30 @@ func (a *adminServer) state(w http.ResponseWriter, r *http.Request) {
 	defer cancel()
 	out.Tailscale = tailscaleState(ctx, a.apiAddr)
 	writeJSON(w, http.StatusOK, out)
+}
+
+// setLocal sets the local model server address. Without an OpenRouter
+// key this starts the agents with local models only.
+func (a *adminServer) setLocal(w http.ResponseWriter, r *http.Request) {
+	var in struct{ URL string }
+	if !reply(w, readJSON(r, &in)) {
+		return
+	}
+	st, err := a.b.SetLocalModelsURL(in.URL)
+	if err == nil && !st.Ready && st.Error != "" {
+		err = errors.New(st.Error)
+	}
+	if reply(w, err) {
+		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ready": st.Ready})
+	}
+}
+
+func localModelsURL(dir string) string {
+	s, err := config.LoadSettings(dir)
+	if err != nil {
+		return ""
+	}
+	return s.LocalModelsURL
 }
 
 func (a *adminServer) setOpenRouter(w http.ResponseWriter, r *http.Request) {
