@@ -34,6 +34,7 @@ If the user already answered some of these, don't ask again. If they say "you de
 
 ## 2. Look before you write
 - list_agents: avoid a duplicate; maybe an existing agent should be updated instead.
+- Changing an agent: send only the fields that change (a model change needs only handle and model). To change its instructions, call list_agents with its handle first and edit the full text; the list without handle shows only the start.
 - list_tools: only use tools and skills that really exist.
 - list_models: pick from the live list. Never invent a model ID.
 - Copy model IDs, MCP tool names and skill names exactly as listed (character by character: "z-ai/glm-5.2" is not "z.ai/glm-5.2"). If a call is refused, use one of the names it suggests.

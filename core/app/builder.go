@@ -105,13 +105,30 @@ func (a *App) addBuilderTools(h *tools.FuncHost, svc func() *service.Service) {
 	})
 	h.Add(tools.FuncTool{
 		Tool: tools.Tool{
-			Name:        "list_agents",
-			Description: "List the user's agents: handle, name, model, tools and the start of their instructions.",
+			Name: "list_agents",
+			Description: "List the user's agents: handle, name, model, tools and the start of their instructions. " +
+				"With handle: that agent's full instructions (get them before you change its instructions).",
+			InputSchema: json.RawMessage(`{"type":"object","properties":{
+				"handle": {"type":"string","description":"One agent's handle, for its full instructions"}}}`),
 		},
-		Fn: func(ctx context.Context, _ json.RawMessage) (string, error) {
+		Fn: func(ctx context.Context, args json.RawMessage) (string, error) {
 			s, _, err := builderCaller(ctx, svc)
 			if err != nil {
 				return "", err
+			}
+			var in struct {
+				Handle string `json:"handle"`
+			}
+			if len(args) > 0 {
+				_ = json.Unmarshal(args, &in)
+			}
+			if h := strings.TrimPrefix(strings.ToLower(strings.TrimSpace(in.Handle)), "@"); h != "" {
+				ag, ok := s.Agent(h)
+				if !ok {
+					return "", fmt.Errorf("@%s does not exist", h)
+				}
+				return fmt.Sprintf("@%s (%s) model=%s fallbacks=%s tools=%v\nFull instructions:\n%s", ag.Handle, ag.Name, ag.Model,
+					strings.Join(ag.Fallbacks, ","), ag.UseTools, ag.SystemPrompt), nil
 			}
 			var b strings.Builder
 			for _, ag := range s.Agents() {
@@ -254,6 +271,10 @@ func (a *App) saveFromSpec(ctx context.Context, svc func() *service.Service, arg
 	}
 	if in.Instructions != nil {
 		ag.SystemPrompt = *in.Instructions
+	}
+	if !isNew && in.Instructions != nil && strings.HasSuffix(strings.TrimSpace(*in.Instructions), "…") {
+		return "", fmt.Errorf("the instructions end with \"…\": that is the shortened text from list_agents. "+
+			"To keep the instructions, leave instructions out. To change them, call list_agents with handle %q for the full text", in.Handle)
 	}
 	if isNew || in.Instructions != nil {
 		if err := service.CheckInstructions(ag.SystemPrompt); err != nil {

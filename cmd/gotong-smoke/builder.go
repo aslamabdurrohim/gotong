@@ -33,6 +33,9 @@ var builderCases = []builderCase{
 	{name: "Update: shorter answers", want: "update", handle: "writer",
 		first:   "@assistant change @writer so it answers in short, simple sentences (max 3).",
 		replies: []string{"Yes, update it."}},
+	{name: "Update: add one rule to the instructions", want: "update", handle: "writer",
+		first:   "@assistant add one rule to the writer agent's instructions: always answer in Indonesian. Keep everything else.",
+		replies: []string{"Yes, update it."}},
 	{name: "Update: model change by name", want: "update", handle: "writer",
 		first:   "@assistant switch @writer to Claude Haiku, the cheapest Claude model.",
 		replies: []string{"Yes, do it."}},
@@ -130,6 +133,8 @@ func builderEval(svc *service.Service, rec *recorder) {
 			problem = fmt.Errorf("made agent looks wrong: %+v", made[0])
 		case c.want == "update" && !changed:
 			problem = fmt.Errorf("@%s was not changed (errors: %v)", c.handle, errs)
+		case c.want == "update" && strings.HasSuffix(strings.TrimSpace(agentByHandle(svc, c.handle).SystemPrompt), "…"):
+			problem = fmt.Errorf("@%s's instructions were cut off (copied from the short list)", c.handle)
 		case c.want == "ask" && (len(made) > 0 || cards > 0):
 			problem = fmt.Errorf("built without asking first")
 		}
@@ -157,4 +162,9 @@ func oneLine(s string, n int) string {
 		s = string([]rune(s)[:n]) + "…"
 	}
 	return s
+}
+
+func agentByHandle(svc *service.Service, h string) agent.Agent {
+	a, _ := svc.Agent(h)
+	return a
 }
