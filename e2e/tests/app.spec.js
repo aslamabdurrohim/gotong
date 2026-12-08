@@ -73,6 +73,37 @@ test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => 
   await expect(page.locator(`.sidebar li[data-id="dm-${handle}"]`)).toHaveCount(1);
 });
 
+test("agent editor: 'New tools from this server' is saved, each tool keeps its own setting", async ({ page }, testInfo) => {
+  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator(`#agent-list li[data-h="${who}"]`).click();
+  await page.locator("#af-tools").check();
+  const wild = page.locator('#af-policies select[data-tool="gotools__*"]');
+  await expect(wild).toBeVisible(); // "Ask me first" on a fresh agent; repeats find the saved value
+  await expect(page.locator("#af-policies .pol-new")).toContainText("New tools from this server");
+  await wild.selectOption("auto");
+  await page.locator('#af-policies select[data-tool="gotools__gofmt"]').selectOption("deny");
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator("#af-error")).toHaveText("Saved.");
+  // Load it again: the server setting and the tool's own setting are both kept.
+  await page.locator('#agent-list li[data-h=""]').click();
+  await expect(page.locator("#af-handle")).toHaveValue("");
+  await page.locator(`#agent-list li[data-h="${who}"]`).click();
+  await expect(page.locator("#af-handle")).toHaveValue(who);
+  await expect(page.locator('#af-policies select[data-tool="gotools__*"]')).toHaveValue("auto");
+  await expect(page.locator('#af-policies select[data-tool="gotools__gofmt"]')).toHaveValue("deny");
+  // Tools that exist now keep what they showed ("Ask me first"); the server
+  // setting is for tools the server adds later.
+  await expect(page.locator('#af-policies select[data-tool="gotools__go_vet"]')).toHaveValue("ask");
+  await page.locator("#af-policies .pol-new").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("tool-settings.png") }); // for a look by a person
+  // Read-only gotools has no tool that changes files.
+  await expect(page.locator('#af-policies select[data-tool="gotools__go_mod_tidy"]')).toHaveCount(0);
+});
+
 test("@you asks: Needs you shows plain text, and the DM link opens the agent's DM", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
@@ -84,8 +115,15 @@ test("@you asks: Needs you shows plain text, and the DM link opens the agent's D
   // In a DM, a mention is a link to that agent's DM (PR #48).
   await press(page.locator('.sidebar li[data-id="dm-assistant"]'), testInfo);
   await expect(page.locator("#chat-title")).toContainText("assistant");
-  await send(page, "Ask @writer about it");
-  const mention = page.locator(".msg.user .mention", { hasText: "@writer" }).last();
+  const text = `Ask @writer about it ${Date.now()}`;
+  await send(page, text);
+  // Wait for the answer: the message list is drawn again when it comes,
+  // and a tap during that redraw can land on the old list.
+  const mine = page.locator(".msg.user", { hasText: text.slice(-6) });
+  await expect(mine).toHaveCount(1);
+  await expect(page.locator(".msg").last()).toHaveClass(/agent/);
+  await expect(page.locator(".msg").last()).toContainText("step(s)"); // the run has ended
+  const mention = mine.locator(".mention", { hasText: "@writer" });
   await press(mention, testInfo);
   await expect(page.locator("#chat-title")).toContainText("writer");
 });

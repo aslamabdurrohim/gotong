@@ -160,6 +160,15 @@ MCP servers in Tools, both limited to that folder:
 `gofmt`: fixed commands only (no shell), in that folder, 3 minutes at most.
 Set file writes to *Ask* for the agents that should not change code.
 
+For reviewers, add a second server `gotools-ro` with the arguments
+`gotools`, `-readonly`, `<folder>`: it has no `go_mod_tidy`, and `gofmt` only
+lists files, so a reviewer can check the code but never change it. Give
+reviewers `gotools-ro` and set `gotools` to *Never* for them.
+
+New tools that a server adds later ask first for every agent. To let a
+trusted agent use them right away, set "New tools from this server" in the
+agent's tool list.
+
 **On a Mac, don't put the folder in Desktop, Documents or Downloads.** macOS
 asks before a background program may open those folders, and that question
 waits on the Mac's screen, so the agent's tool call just hangs until it times

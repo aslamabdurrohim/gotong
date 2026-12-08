@@ -2,12 +2,15 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestGoToolsRun(t *testing.T) {
@@ -70,5 +73,61 @@ func TestTestFilter(t *testing.T) {
 		if testFilter.MatchString(bad) {
 			t.Errorf("%q accepted", bad)
 		}
+	}
+}
+
+// The read-only server (for reviewers) has no tool that changes files.
+func TestGoToolsReadOnly(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go not installed")
+	}
+	dir := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module demo\n\ngo 1.21\n")
+	write("main.go", "package main\nfunc  main() {}\n") // unformatted, and a main package
+	ctx := context.Background()
+	for _, ro := range []bool{true, false} {
+		ct, st := mcp.NewInMemoryTransports()
+		srv := newGoToolsServer(&goTools{dir: dir, now: time.Now}, ro)
+		ss, err := srv.Connect(ctx, st, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(ctx, ct, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		lt, err := cs.ListTools(ctx, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var names []string
+		fixable := false
+		for _, tl := range lt.Tools {
+			names = append(names, tl.Name)
+			if tl.Name == "gofmt" {
+				b, _ := json.Marshal(tl.InputSchema)
+				fixable = strings.Contains(string(b), `"fix"`)
+			}
+		}
+		hasTidy := strings.Contains(strings.Join(names, ","), "go_mod_tidy")
+		if ro && (hasTidy || fixable) || !ro && (!hasTidy || !fixable) {
+			t.Errorf("readOnly=%v: tools %v, gofmt fix=%v", ro, names, fixable)
+		}
+		if _, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "go_build", Arguments: map[string]any{}}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(filepath.Join(dir, "demo")); err == nil {
+			t.Errorf("go_build wrote a binary into the project")
+		}
+		cs.Close()
+		ss.Close()
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "main.go")); !strings.Contains(string(b), "func  main") {
+		t.Error("a file was changed")
 	}
 }

@@ -648,7 +648,7 @@ function modelText(id) {
 }
 
 function agentRows(ag) {
-    const mcp = Object.entries(ag.toolPolicy || {}).filter(([t, p]) => !t.startsWith("builtin__") && p !== "deny")
+    const mcp = Object.entries(ag.toolPolicy || {}).filter(([t, p]) => !t.startsWith("builtin__") && !t.endsWith("__*") && p !== "deny")
         .map(([t, p]) => toolName(t) + (p === "auto" ? " (runs without asking)" : ""));
     return [
         ["Agent", `@${ag.handle || "?"}${ag.name ? " · " + ag.name : ""}`],
@@ -1119,14 +1119,23 @@ function renderColors(current) {
 function renderPolicies(policy) {
     const box = $("af-policies");
     box.classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
-    box.innerHTML = groupTools(state.tools.filter((t) => !BUILDER_TOOLS.includes(t))).map(([source, ids]) => `<div class="pol-source">${esc(source)}</div>` +
-        ids.map((t) => {
-            const def = t.startsWith("builtin__") ? "auto" : "ask";
-            const cur = policy[t] || def;
-            const opt = (v, label) => `<option value="${v}" ${cur === v ? "selected" : ""}>${label}</option>`;
-            return `<div class="pol"><span title="${esc(t)}">${esc(toolName(t))}</span><select data-tool="${esc(t)}" aria-label="${esc(toolName(t))}">
-                ${opt("auto", "Run without asking")}${opt("ask", "Ask me first")}${opt("deny", "Never")}</select></div>`;
-        }).join("")).join("");
+    const select = (key, cur, label, extra = "") => {
+        const opt = (v, text) => `<option value="${v}" ${cur === v ? "selected" : ""}>${text}</option>`;
+        return `<select data-tool="${esc(key)}" aria-label="${esc(label)}"${extra}>
+                ${opt("auto", "Run without asking")}${opt("ask", "Ask me first")}${opt("deny", "Never")}</select>`;
+    };
+    box.innerHTML = groupTools(state.tools.filter((t) => !BUILDER_TOOLS.includes(t))).map(([source, ids]) => {
+        const builtin = ids[0].startsWith("builtin__");
+        // "<server>__*": the setting for this server's tools without their
+        // own setting, also for tools the server adds later.
+        const wild = builtin ? "" : ids[0].slice(0, ids[0].indexOf("__")) + "__*";
+        const head = `<div class="pol-source">${esc(source)}</div>` + (wild
+            ? `<div class="pol pol-new"><span>New tools from this server</span>${select(wild, policy[wild] || "ask", "New tools from " + source, ' data-wild="1"')}</div>` : "");
+        return head + ids.map((t) => {
+            const cur = policy[t] || (wild && policy[wild]) || (builtin ? "auto" : "ask");
+            return `<div class="pol"><span title="${esc(t)}">${esc(toolName(t))}</span>${select(t, cur, toolName(t))}</div>`;
+        }).join("");
+    }).join("");
 }
 
 $("af-tools").onchange = () => $("af-policies").classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
@@ -1147,9 +1156,17 @@ $("agent-form").onsubmit = async (e) => {
     const isNew = editing === "";
     const old = state.agents.find((x) => x.handle === editing) || {};
     const policy = {};
-    for (const sel of $("af-policies").querySelectorAll("select")) {
-        const def = sel.dataset.tool.startsWith("builtin__") ? "auto" : "ask";
-        if (sel.value !== def) policy[sel.dataset.tool] = sel.value;
+    const wilds = {};
+    for (const sel of $("af-policies").querySelectorAll("select[data-wild]")) {
+        if (sel.value !== "ask") policy[sel.dataset.tool] = wilds[sel.dataset.tool] = sel.value;
+    }
+    for (const sel of $("af-policies").querySelectorAll("select:not([data-wild])")) {
+        const t = sel.dataset.tool;
+        const def = t.startsWith("builtin__") ? "auto" : "ask";
+        // With a server setting, each tool keeps its own value explicitly,
+        // so it doesn't follow the server's setting by accident.
+        const wild = t.startsWith("builtin__") ? "" : t.slice(0, t.indexOf("__")) + "__*";
+        if (sel.value !== def || wilds[wild]) policy[t] = sel.value;
     }
     const temp = $("af-temp").value;
     const agent = {

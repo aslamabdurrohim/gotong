@@ -66,7 +66,11 @@ Everything Gotong does, in more detail than the [README](../README.md).
   get `web_search`. Local, private and Tailscale addresses are refused; at most 5 searches
   and 5 pages per reply.
 - **`gotong-server gotools <folder>`:** a built-in MCP server so agents can build and test
-  Go code (fixed commands only, no shell, one folder).
+  Go code (fixed commands only, no shell, one folder). `gotools -readonly <folder>` is for
+  reviewers: no `go_mod_tidy`, and `gofmt` only lists files.
+- **Tool settings per agent:** each tool runs without asking, asks first, or never runs.
+  Tools from MCP servers ask first by default. Per server, "New tools from this server"
+  sets what tools the server adds later do for that agent.
 - **Skills:** reusable instructions with a "when to use it" description, given to chosen
   agents. Agents see only the descriptions and load a skill when a task matches. Import or
   copy them as `SKILL.md`. Skills are checked for signs of harm (download-and-run commands,
