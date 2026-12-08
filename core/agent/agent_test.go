@@ -270,3 +270,23 @@ func TestCompactOld(t *testing.T) {
 		t.Error("cut although under the keep count")
 	}
 }
+
+func TestServerWildcardPolicy(t *testing.T) {
+	a := Agent{ToolPolicy: map[string]string{"tasks__*": PolicyAuto, "tasks__delete_task": PolicyAsk, "files__*": PolicyDeny}}
+	cases := map[string]string{
+		"tasks__add_task":    PolicyAuto, // from the server's setting
+		"tasks__new_tool":    PolicyAuto, // a tool added later
+		"tasks__delete_task": PolicyAsk,  // its own setting wins
+		"files__write_file":  PolicyDeny,
+		"mail__send":         PolicyAsk, // no setting: default
+		"builtin__remember":  PolicyAuto,
+	}
+	for tool, want := range cases {
+		if got := a.PolicyFor(tool); got != want {
+			t.Errorf("%s: %s, want %s", tool, got, want)
+		}
+	}
+	if ServerWildcard("builtin__x") != "" || ServerWildcard("tasks__*") != "" || ServerWildcard("tasks__add") != "tasks__*" {
+		t.Error("ServerWildcard")
+	}
+}

@@ -1,6 +1,6 @@
 package main
 
-// gotong-server gotools <folder>: a small MCP server (stdio) that lets
+// gotong-server gotools [-readonly] <folder>: a small MCP server (stdio) that lets
 // agents build and test a Go project in one folder. It runs only fixed go
 // commands (no shell, no free-form commands), in that folder, with a time
 // limit, and returns the output. Add it in Gotong's Tools dialog as a
@@ -45,19 +45,44 @@ type fmtArgs struct {
 }
 
 func goToolsCmd(args []string) {
+	readOnly := len(args) > 0 && args[0] == "-readonly"
+	if readOnly {
+		args = args[1:]
+	}
 	if len(args) != 1 {
-		fatal(errors.New("usage: gotong-server gotools <project folder>"))
+		fatal(errors.New("usage: gotong-server gotools [-readonly] <project folder>"))
 	}
 	dir, err := checkProjectDir(args[0])
 	if err != nil {
 		fatal(err)
 	}
-	g := &goTools{dir: dir, now: time.Now}
-	s := mcp.NewServer(&mcp.Implementation{Name: "gotools", Version: Version}, nil)
-	in := " in " + dir
+	s := newGoToolsServer(&goTools{dir: dir, now: time.Now}, readOnly)
+	if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
+		fmt.Fprintln(os.Stderr, "gotools:", err)
+		os.Exit(1)
+	}
+}
+
+// newGoToolsServer makes the MCP server. readOnly (for reviewer agents)
+// leaves out everything that changes the project's files: go_mod_tidy and
+// gofmt's fix. go_build never writes into the folder (binaries go to a
+// temporary folder), and go builds don't change go.mod (-mod=readonly is
+// Go's default).
+func newGoToolsServer(g *goTools, readOnly bool) *mcp.Server {
+	name := "gotools"
+	if readOnly {
+		name = "gotools (read-only)"
+	}
+	s := mcp.NewServer(&mcp.Implementation{Name: name, Version: Version}, nil)
+	in := " in " + g.dir
 	mcp.AddTool(s, &mcp.Tool{Name: "go_build", Description: "Compile the Go project" + in + " (go build ./...). Returns the compiler output."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
-			return g.result(ctx, "go", "build", "./...")
+			out, err := os.MkdirTemp("", "gotools-build-*")
+			if err != nil {
+				return textResult(err.Error(), true), nil, nil
+			}
+			defer os.RemoveAll(out)
+			return g.result(ctx, "go", "build", "-o", out+string(filepath.Separator), "./...")
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "go_test", Description: "Run the Go tests" + in + " (go test -count=1 ./...). Returns the test output."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a testArgs) (*mcp.CallToolResult, any, error) {
@@ -74,6 +99,13 @@ func goToolsCmd(args []string) {
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
 			return g.result(ctx, "go", "vet", "./...")
 		})
+	if readOnly {
+		mcp.AddTool(s, &mcp.Tool{Name: "gofmt", Description: "List Go files" + in + " that are not gofmt-formatted (read-only: never changes files)."},
+			func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
+				return g.result(ctx, "gofmt", "-l", ".")
+			})
+		return s
+	}
 	mcp.AddTool(s, &mcp.Tool{Name: "go_mod_tidy", Description: "Download and tidy the module's dependencies" + in + " (go mod tidy). Run it after changing imports."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
 			return g.result(ctx, "go", "mod", "tidy")
@@ -85,10 +117,7 @@ func goToolsCmd(args []string) {
 			}
 			return g.result(ctx, "gofmt", "-l", ".")
 		})
-	if err := s.Run(context.Background(), &mcp.StdioTransport{}); err != nil {
-		fmt.Fprintln(os.Stderr, "gotools:", err)
-		os.Exit(1)
-	}
+	return s
 }
 
 // checkProjectDir wants an existing absolute folder.

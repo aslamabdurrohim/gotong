@@ -344,8 +344,8 @@ func mcpPolicy(all []tools.Tool, cur map[string]string, want []string) (map[stri
 	}
 	out := map[string]string{}
 	for k, v := range cur {
-		if strings.HasPrefix(k, "builtin__") {
-			out[k] = v
+		if strings.HasPrefix(k, "builtin__") || agent.IsServerWildcard(k) {
+			out[k] = v // the user's own choices
 		}
 	}
 	for _, t := range all {

@@ -300,6 +300,7 @@ body.logged-out .composer, body.logged-out .nav-btn { display: none; }
 .policies .pol { font-family: inherit; font-size: 12.5px; color: var(--text); }
 .policies .pol-source { font-size: 11px; color: var(--muted); margin: 8px 0 2px; }
 .policies .pol-source:first-child { margin-top: 0; }
+.policies .pol-new { font-style: italic; color: var(--muted); }
 .notes li button { display: inline-grid; place-items: center; padding: 2px; border-radius: 4px; }
 .notes li button:hover { color: var(--text); background: #26262c; }
 .notes li button .icon { width: 13px; height: 13px; }

@@ -34,7 +34,9 @@ type Agent struct {
 	// Fallbacks are tried in order when Model fails (OpenRouter routing).
 	Fallbacks []string `json:"fallbacks,omitempty"`
 	// ToolPolicy maps a tool name to PolicyAuto, PolicyAsk or PolicyDeny.
-	// Tools not listed use DefaultPolicy.
+	// A key "<server>__*" sets every tool of that MCP server that has no
+	// entry of its own, including tools the server adds later. Tools not
+	// covered use DefaultPolicy.
 	ToolPolicy map[string]string `json:"toolPolicy,omitempty"`
 
 	// Skills are the names of skills this agent may load (see use_skill).
@@ -230,8 +232,29 @@ func (a Agent) PolicyFor(tool string) string {
 	case PolicyAuto, PolicyAsk, PolicyDeny:
 		return p
 	}
+	if w := ServerWildcard(tool); w != "" {
+		switch p := a.ToolPolicy[w]; p {
+		case PolicyAuto, PolicyAsk, PolicyDeny:
+			return p
+		}
+	}
 	return DefaultPolicy(tool)
 }
+
+// ServerWildcard is the policy key for "every tool of this MCP server that
+// has no setting of its own" ("tasks__*" for "tasks__add_task"), so tools a
+// server adds later get the setting the user chose for that server. "" for
+// built-in tools and for keys that are wildcards already.
+func ServerWildcard(tool string) string {
+	i := strings.Index(tool, "__")
+	if i <= 0 || strings.HasPrefix(tool, "builtin__") || strings.HasSuffix(tool, "__*") {
+		return ""
+	}
+	return tool[:i] + "__*"
+}
+
+// IsServerWildcard reports whether a policy key is a server wildcard.
+func IsServerWildcard(key string) bool { return strings.HasSuffix(key, "__*") && !strings.HasPrefix(key, "builtin__") }
 
 // Chatter is the part of the LLM client the loop needs (lets tests fake it).
 type Chatter interface {
