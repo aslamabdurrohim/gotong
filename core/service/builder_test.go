@@ -355,3 +355,13 @@ func TestBuilder_PrecheckBeforeCard(t *testing.T) {
 		t.Errorf("tool result = %q", got)
 	}
 }
+
+func TestCheckInstructions(t *testing.T) {
+	if err := CheckInstructions("Review Go code for bugs and style."); err == nil || !strings.Contains(err.Error(), "too short") {
+		t.Fatalf("short instructions: %v", err)
+	}
+	long := "You are @reviewer, a Go code reviewer for the user.\nJob: read the code the user pastes and list bugs first, then style issues.\nRules: only comment; never change files.\nAnswer format: a short list in English."
+	if err := CheckInstructions(long); err != nil {
+		t.Fatal(err)
+	}
+}
