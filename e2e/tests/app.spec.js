@@ -74,11 +74,12 @@ test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => 
 });
 
 test("agent editor: 'New tools from this server' is saved, each tool keeps its own setting", async ({ page }, testInfo) => {
+  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   await press(page.locator("#agents-btn"), testInfo);
-  await page.locator('#agent-list li[data-h="writer"]').click();
+  await page.locator(`#agent-list li[data-h="${who}"]`).click();
   await page.locator("#af-tools").check();
   const wild = page.locator('#af-policies select[data-tool="gotools__*"]');
   await expect(wild).toHaveValue("ask");
@@ -88,13 +89,15 @@ test("agent editor: 'New tools from this server' is saved, each tool keeps its o
   await page.locator("#agent-modal button[type=submit]").click();
   await expect(page.locator("#af-error")).toHaveText("Saved.");
   // Load it again: the server setting and the tool's own setting are both kept.
-  await page.locator('#agent-list li[data-h="assistant"]').click();
-  await expect(page.locator("#af-handle")).toHaveValue("assistant");
-  await page.locator('#agent-list li[data-h="writer"]').click();
-  await expect(page.locator("#af-handle")).toHaveValue("writer");
+  await page.locator('#agent-list li[data-h=""]').click();
+  await expect(page.locator("#af-handle")).toHaveValue("");
+  await page.locator(`#agent-list li[data-h="${who}"]`).click();
+  await expect(page.locator("#af-handle")).toHaveValue(who);
   await expect(page.locator('#af-policies select[data-tool="gotools__*"]')).toHaveValue("auto");
   await expect(page.locator('#af-policies select[data-tool="gotools__gofmt"]')).toHaveValue("deny");
-  await expect(page.locator('#af-policies select[data-tool="gotools__go_vet"]')).toHaveValue("auto");
+  // Tools that exist now keep what they showed ("Ask me first"); the server
+  // setting is for tools the server adds later.
+  await expect(page.locator('#af-policies select[data-tool="gotools__go_vet"]')).toHaveValue("ask");
   // Read-only gotools has no tool that changes files.
   await expect(page.locator('#af-policies select[data-tool="gotools__go_mod_tidy"]')).toHaveCount(0);
 });
