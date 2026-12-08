@@ -208,30 +208,53 @@ func main() {
 		return nil
 	}())
 
-	// 3. One agent hands work to another.
+	// 3. One agent hands work to another. The model decides its own wording,
+	// so this checks the hand-off itself: when the planner's reply mentions
+	// @writer, @writer must run next (hop 1). A reply without the mention is
+	// tried again (up to 3 times) instead of failing the step.
 	check("agent to agent (@planner mentions @writer, who answers)", func() error {
 		_, err := svc.SaveAgent(agent.Agent{Handle: "planner", Model: config.DefaultModel(),
 			SystemPrompt: "You make short plans. Answer in one sentence. Always end your reply with exactly: @writer please polish this."}, true)
 		if err != nil {
 			return err
 		}
-		m := rec.mark()
-		if _, err := svc.Send(mainCh, "", "@planner plan a 30 minute team lunch"); err != nil {
-			return err
-		}
-		evs, err := rec.waitRunEnds(m, 2)
-		if err != nil {
-			return err
-		}
-		if err := failedRuns(evs); err != nil {
-			return err
-		}
-		for _, e := range evs {
-			if s, ok := e.data.(service.RunStart); ok && s.Agent == "writer" && s.Hop == 1 {
-				return nil
+		for try := 1; try <= 3; try++ {
+			m := rec.mark()
+			if _, err := svc.Send(mainCh, "", "@planner plan a 30 minute team lunch"); err != nil {
+				return err
 			}
+			evs, err := rec.waitRunEnds(m, 1)
+			if err != nil {
+				return err
+			}
+			var plan *service.Message
+			for _, e := range runEnds(evs) {
+				if e.Message != nil && e.Message.Author == "planner" {
+					plan = e.Message
+				}
+			}
+			if plan == nil {
+				return fmt.Errorf("no reply from @planner (%v)", failedRuns(evs))
+			}
+			if !strings.Contains(plan.Text, "@writer") {
+				fmt.Printf("      try %d: @planner did not mention @writer, trying again\n", try)
+				continue
+			}
+			// The reply mentions @writer: the hand-off must happen.
+			if evs, err = rec.waitRunEnds(m, 2); err != nil {
+				return fmt.Errorf("@planner mentioned @writer, but: %w", err)
+			}
+			if err := failedRuns(evs); err != nil {
+				return err
+			}
+			for _, e := range evs {
+				if s, ok := e.data.(service.RunStart); ok && s.Agent == "writer" && s.Hop == 1 {
+					return nil
+				}
+			}
+			return fmt.Errorf("@planner mentioned @writer, but @writer did not run as hop 1")
 		}
-		return fmt.Errorf("@writer did not run as hop 1")
+		return fmt.Errorf("@planner never mentioned @writer in 3 tries (model wording; the hand-off was not tested)")
 	}())
 
 	// 4. Hop limit stops a ping-pong.
