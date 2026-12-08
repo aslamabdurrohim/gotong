@@ -142,6 +142,17 @@ func main() {
 		os.Exit(1)
 	}
 	svc := a.Service
+	if len(os.Args) > 1 && os.Args[1] == "-builder" {
+		// go run ./cmd/gotong-smoke -builder: real conversations with the
+		// agent builder, printed for a person to read.
+		builderEval(svc, rec)
+		a.Close()
+		fmt.Printf("\nbuilder eval: %d problem(s)\n", failures)
+		if failures > 0 {
+			os.Exit(1)
+		}
+		return
+	}
 	mainCh := service.MainChannelID
 	var toolReply *service.Message
 
