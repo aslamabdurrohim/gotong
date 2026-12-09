@@ -108,8 +108,12 @@ test("approval card out of view: a bar says so, Show brings the card", async ({ 
   const card = run.locator(".approval");
   await expect(card).toBeVisible();
   const dock = page.locator("#approval-dock");
-  // Scroll to the end of the long reply: the card is out of view.
-  await page.locator("#messages").evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  // The card comes after the agent's text, so it is in view now. Scroll
+  // up to the start of the long reply: the card is out of view.
+  await expect(dock).toBeHidden();
+  await run.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.locator("#messages").evaluate((el) => { el.scrollTop -= 200; });
+  await expect(card).not.toBeInViewport();
   await expect(dock).toBeVisible();
   await expect(dock).toContainText(`@${handle} is waiting for your OK`);
   await page.screenshot({ path: testInfo.outputPath("dock.png") });
