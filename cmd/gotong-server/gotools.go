@@ -38,15 +38,25 @@ type noArgs struct{}
 
 type searchArgs struct {
 	Pattern string `json:"pattern" jsonschema:"text or Go regular expression to find in the files, e.g. builderHint or func.*Send"`
-	Files   string `json:"files,omitempty" jsonschema:"only files whose name matches this pattern, e.g. *.go or *_test.go (default: all text files)"`
+	Files   string `json:"files,omitempty" jsonschema:"only files whose name matches this pattern, e.g. *.go or *_test.go; a pattern with / matches against the file's path from the project folder, with ** for any folders (default: all text files)"`
 }
 
 type testArgs struct {
-	Run string `json:"run,omitempty" jsonschema:"only run tests matching this pattern (go test -run), e.g. TestAdd"`
+	Run      string `json:"run,omitempty" jsonschema:"only run tests matching this pattern (go test -run), e.g. TestAdd"`
+	Packages string `json:"packages,omitempty" jsonschema:"relative package pattern starting with ./, e.g. ./... or ./core/... (default: ./...)"`
 }
 
 type fmtArgs struct {
-	Fix bool `json:"fix,omitempty" jsonschema:"true rewrites the files (gofmt -w); false only lists unformatted files"`
+	Fix   bool     `json:"fix,omitempty" jsonschema:"true rewrites the files (gofmt -w); false only lists unformatted files"`
+	Paths []string `json:"paths,omitempty" jsonschema:"files or folders to format, relative to the project (only with fix=true)"`
+}
+
+type builderArgs struct {
+	Packages string `json:"packages,omitempty" jsonschema:"relative package pattern starting with ./, e.g. ./... or ./core/... (default: ./...)"`
+}
+
+type vetArgs struct {
+	Packages string `json:"packages,omitempty" jsonschema:"relative package pattern starting with ./, e.g. ./... or ./core/... (default: ./...)"`
 }
 
 func goToolsCmd(args []string) {
@@ -80,16 +90,20 @@ func newGoToolsServer(g *goTools, readOnly bool) *mcp.Server {
 	}
 	s := mcp.NewServer(&mcp.Implementation{Name: name, Version: Version}, nil)
 	in := " in " + g.dir
-	mcp.AddTool(s, &mcp.Tool{Name: "go_build", Description: "Compile the Go project" + in + " (go build ./...). Returns the compiler output."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
+	mcp.AddTool(s, &mcp.Tool{Name: "go_build", Description: "Compile the Go project" + in + " (go build, default ./...). Returns the compiler output."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a builderArgs) (*mcp.CallToolResult, any, error) {
+			pkgs, err := checkPackages(a.Packages)
+			if err != nil {
+				return textResult(err.Error(), true), nil, nil
+			}
 			out, err := os.MkdirTemp("", "gotools-build-*")
 			if err != nil {
 				return textResult(err.Error(), true), nil, nil
 			}
 			defer os.RemoveAll(out)
-			return g.result(ctx, "go", "build", "-o", out+string(filepath.Separator), "./...")
+			return g.result(ctx, "go", "build", "-o", out+string(filepath.Separator), pkgs)
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "go_test", Description: "Run the Go tests" + in + " (go test -count=1 ./...). Returns the test output."},
+	mcp.AddTool(s, &mcp.Tool{Name: "go_test", Description: "Run the Go tests" + in + " (go test -count=1, default ./...). Returns the test output."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a testArgs) (*mcp.CallToolResult, any, error) {
 			cmd := []string{"go", "test", "-count=1"}
 			if a.Run != "" {
@@ -98,7 +112,11 @@ func newGoToolsServer(g *goTools, readOnly bool) *mcp.Server {
 				}
 				cmd = append(cmd, "-run="+a.Run) // one argument: never read as another flag
 			}
-			return g.result(ctx, append(cmd, "./...")...)
+			pkgs, err := checkPackages(a.Packages)
+			if err != nil {
+				return textResult(err.Error(), true), nil, nil
+			}
+			return g.result(ctx, append(cmd, pkgs)...)
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "search_code", Description: "Find text in the files" + in + " (like grep -rn). Returns file:line: text for each match, at most " + fmt.Sprint(searchMax) + ". Read-only."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a searchArgs) (*mcp.CallToolResult, any, error) {
@@ -108,9 +126,13 @@ func newGoToolsServer(g *goTools, readOnly bool) *mcp.Server {
 			}
 			return textResult(out, false), nil, nil
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "go_vet", Description: "Check the Go code" + in + " for common mistakes (go vet ./...)."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
-			return g.result(ctx, "go", "vet", "./...")
+	mcp.AddTool(s, &mcp.Tool{Name: "go_vet", Description: "Check the Go code" + in + " for common mistakes (go vet, default ./...)."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a vetArgs) (*mcp.CallToolResult, any, error) {
+			pkgs, err := checkPackages(a.Packages)
+			if err != nil {
+				return textResult(err.Error(), true), nil, nil
+			}
+			return g.result(ctx, "go", "vet", pkgs)
 		})
 	if readOnly {
 		mcp.AddTool(s, &mcp.Tool{Name: "gofmt", Description: "List Go files" + in + " that are not gofmt-formatted (read-only: never changes files)."},
@@ -126,7 +148,18 @@ func newGoToolsServer(g *goTools, readOnly bool) *mcp.Server {
 	mcp.AddTool(s, &mcp.Tool{Name: "gofmt", Description: "List Go files" + in + " that are not gofmt-formatted, or format them with fix=true."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a fmtArgs) (*mcp.CallToolResult, any, error) {
 			if a.Fix {
-				return g.result(ctx, "gofmt", "-l", "-w", ".")
+				if len(a.Paths) == 0 {
+					return textResult("paths: give at least one file or folder to format", true), nil, nil
+				}
+				args := []string{"gofmt", "-l", "-w"}
+				for _, p := range a.Paths {
+					cp, err := checkPath(p)
+					if err != nil {
+						return textResult(err.Error(), true), nil, nil
+					}
+					args = append(args, cp)
+				}
+				return g.result(ctx, args...)
 			}
 			return g.result(ctx, "gofmt", "-l", ".")
 		})
@@ -196,6 +229,46 @@ func textResult(text string, isError bool) *mcp.CallToolResult {
 // searchMax is the most matches search_code returns.
 const searchMax = 100
 
+// checkPath validates a single path for gofmt: relative, inside the
+// project, not a flag. Returns the cleaned path.
+func checkPath(p string) (string, error) {
+	if p == "" {
+		return "", fmt.Errorf("paths: empty path")
+	}
+	if filepath.IsAbs(p) {
+		return "", fmt.Errorf("paths: %q is absolute; use a relative path", p)
+	}
+	if strings.HasPrefix(p, "-") {
+		return "", fmt.Errorf("paths: %q starts with -", p)
+	}
+	cleaned := filepath.Clean(p)
+	for _, seg := range strings.Split(cleaned, string(filepath.Separator)) {
+		if seg == ".." {
+			return "", fmt.Errorf("paths: .. is not allowed")
+		}
+	}
+	return cleaned, nil
+}
+
+// checkPackages validates and returns the packages pattern for go commands.
+func checkPackages(pkgs string) (string, error) {
+	if pkgs == "" {
+		return "./...", nil
+	}
+	if !strings.HasPrefix(pkgs, "./") {
+		return "", fmt.Errorf("packages: use a relative package pattern like ./... or ./core/...")
+	}
+	if strings.Contains(pkgs, " ") {
+		return "", fmt.Errorf("packages: no spaces allowed")
+	}
+	for _, p := range strings.Split(pkgs, "/") {
+		if p == ".." {
+			return "", fmt.Errorf("packages: .. is not allowed")
+		}
+	}
+	return pkgs, nil
+}
+
 // skipDirs are folders search_code never looks in (built, vendored or
 // git files).
 var skipDirs = map[string]bool{".git": true, "node_modules": true, "dist": true, "vendor": true, "test-results": true}
@@ -211,8 +284,17 @@ func (g *goTools) search(ctx context.Context, pattern, files string) (string, er
 		re = regexp.MustCompile(regexp.QuoteMeta(pattern)) // not a valid regexp: plain text
 	}
 	if files != "" {
-		if _, err := filepath.Match(files, "x"); err != nil {
-			return "", fmt.Errorf("files: %v (use a pattern like *.go)", err)
+		if strings.Contains(files, "/") {
+			if err := checkPathPattern(files); err != nil {
+				return "", err
+			}
+		} else {
+			if strings.Contains(files, "**") {
+				return "", fmt.Errorf("files: ** must be its own path element (like frontend/**/*.js)")
+			}
+			if _, err := filepath.Match(files, "x"); err != nil {
+				return "", fmt.Errorf("files: %v (use a pattern like *.go)", err)
+			}
 		}
 	}
 	var b strings.Builder
@@ -227,7 +309,8 @@ func (g *goTools) search(ctx context.Context, pattern, files string) (string, er
 			}
 			return nil
 		}
-		if !d.Type().IsRegular() || (files != "" && !matchName(files, d.Name())) {
+		rel, _ := filepath.Rel(g.dir, path)
+		if !d.Type().IsRegular() || (files != "" && !matchFile(files, d.Name(), rel)) {
 			return nil
 		}
 		info, err := d.Info()
@@ -238,7 +321,7 @@ func (g *goTools) search(ctx context.Context, pattern, files string) (string, er
 		if err != nil || bytes.IndexByte(data, 0) >= 0 { // unreadable or binary
 			return nil
 		}
-		rel, _ := filepath.Rel(g.dir, path)
+
 		for i, line := range strings.Split(string(data), "\n") {
 			if !re.MatchString(line) {
 				continue
@@ -267,5 +350,52 @@ var errStop = errors.New("stop")
 
 func matchName(pattern, name string) bool {
 	ok, _ := filepath.Match(pattern, name)
+	return ok
+}
+
+// checkPathPattern validates a path pattern (contains /).
+func checkPathPattern(p string) error {
+	if strings.Count(p, "**") > 1 {
+		return fmt.Errorf("files: ** may appear only once in the pattern")
+	}
+	if strings.Contains(p, "**") {
+		i := strings.Index(p, "**")
+		before, after := p[:i], p[i+2:]
+		if (before != "" && !strings.HasSuffix(before, "/")) || (after != "" && !strings.HasPrefix(after, "/")) {
+			return fmt.Errorf("files: ** must be its own path element (like frontend/**/*.js)")
+		}
+	}
+	return nil
+}
+
+// matchFile checks if a file's name or path matches the given pattern.
+// Patterns with / are matched against rel (the file's relative path from
+// the project folder, slash-separated). Patterns without / are matched
+// against name only (same as matchName).
+func matchFile(pattern, name, rel string) bool {
+	if !strings.Contains(pattern, "/") {
+		return matchName(pattern, name)
+	}
+	slashRel := filepath.ToSlash(rel)
+	if strings.Contains(pattern, "**") {
+		parts := strings.SplitN(pattern, "**", 2)
+		before := strings.TrimSuffix(parts[0], "/")
+		after := strings.TrimPrefix(parts[1], "/")
+		if before != "" && !strings.HasPrefix(slashRel, before+"/") {
+			return false
+		}
+		if after == "" {
+			return true
+		}
+		rest := strings.TrimPrefix(slashRel, before)
+		rest = strings.TrimPrefix(rest, "/")
+		// If after has no /, match against the filename.
+		if !strings.Contains(after, "/") {
+			return matchName(after, filepath.Base(rest))
+		}
+		ok, _ := filepath.Match(after, rest)
+		return ok
+	}
+	ok, _ := filepath.Match(pattern, slashRel)
 	return ok
 }
