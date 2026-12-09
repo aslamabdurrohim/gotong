@@ -238,14 +238,15 @@ func checkPath(p string) (string, error) {
 	if filepath.IsAbs(p) {
 		return "", fmt.Errorf("paths: %q is absolute; use a relative path", p)
 	}
-	if strings.HasPrefix(p, "-") {
-		return "", fmt.Errorf("paths: %q starts with -", p)
-	}
-	cleaned := filepath.Clean(p)
-	for _, seg := range strings.Split(cleaned, string(filepath.Separator)) {
+	for _, seg := range strings.Split(filepath.ToSlash(p), "/") {
 		if seg == ".." {
 			return "", fmt.Errorf("paths: .. is not allowed")
 		}
+	}
+	cleaned := filepath.Clean(p)
+	// Checked after Clean too: "./-r" becomes "-r", which gofmt reads as a flag.
+	if strings.HasPrefix(p, "-") || strings.HasPrefix(cleaned, "-") {
+		return "", fmt.Errorf("paths: %q starts with -", p)
 	}
 	return cleaned, nil
 }
