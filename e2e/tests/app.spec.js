@@ -236,6 +236,7 @@ test.describe("agents working when the app opens", () => {
     await expect(page.locator("#messages .msg").first()).toBeVisible();
     await expect(page.locator("#messages .load-bar")).toHaveCount(0);
     await expect(btn).not.toHaveClass(/busy/);
+    await expect(page.locator("#banner")).toBeHidden(); // no error
     expect(calls).toBe(2);
   });
 });
