@@ -72,6 +72,15 @@ func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
 			}
 		}
 		if end.Status == "cancelled" {
+			if len(queue) > 0 {
+				var next []string
+				for _, q := range queue {
+					next = append(next, "@"+q.handle)
+				}
+				s.notice(ch, threadRootID, fmt.Sprintf(
+					"@%s was stopped, so %s did not run. Mention them yourself to continue.",
+					j.handle, strings.Join(next, ", ")))
+			}
 			return
 		}
 		if end.Status != "done" || end.Message == nil || ch.Kind == store.KindDM {
@@ -113,7 +122,7 @@ func (s *Service) mentionedAgents(text string) []string {
 func (s *Service) mentionedLocked(text string) []string {
 	var out []string
 	seen := map[string]bool{}
-	for _, m := range mentionRE.FindAllStringSubmatch(text, -1) {
+	for _, m := range mentionRE.FindAllStringSubmatch(withoutCode(text), -1) {
 		h := strings.ToLower(m[1])
 		if _, ok := s.agents[h]; ok && !seen[h] {
 			seen[h] = true
