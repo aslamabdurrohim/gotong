@@ -98,7 +98,7 @@ core/llm          OpenRouter client: SSE streaming, tool calls, retries, idle ti
 core/tools        tool hosts, built-in tools, "server__tool" names
 core/web          web_search (Tavily) and read_page: safe fetcher, HTML → markdown
 core/mcphost      MCP client (official go-sdk): stdio + streamable HTTP, mcp.json
-core/agent        agent loop: model ↔ tools, step limit, tool rules, approvals
+core/agent        agent loop: model ↔ tools, limits per reply, tool rules, approvals
 core/service      the chat "kitchen": routing, threads, chains, routines, knowledge, events
 core/store        storage interface; sqlitestore (SQLite + FTS5) and an in-memory store
 core/app          wires everything (config, database, MCP, scheduler, builder tools, push)
