@@ -580,7 +580,7 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	})
 	notes, _ := s.st.ListNotes(context.Background(), a.Handle) // no notes is fine
 	docs, _ := s.st.ListDocuments(context.Background(), a.Handle)
-	a.SystemPrompt += knowledgeHint(docs) + skillHint(a, s.skillsOf(a)) + builderHint(a)
+	a.SystemPrompt += knowledgeHint(docs) + skillHint(a, s.skillsOf(a)) + builderHint(a, ch.Kind == store.KindDM)
 	started := time.Now()
 	var steps []store.ToolStep // kept with the reply (hooks run on this goroutine's run, one call at a time)
 	out, err := s.runner.Run(ctx, a, BuildContextWithSummary(a, others, ch.Kind == store.KindDM, notes, history, sum), agent.Hooks{

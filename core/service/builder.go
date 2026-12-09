@@ -9,13 +9,20 @@ import (
 
 // builderHint tells an agent with "Can build agents" that it has the
 // builder tools. The full guide is loaded on demand (agent_design_guide),
-// so ordinary messages don't pay for it.
-func builderHint(a agent.Agent) string {
+// so ordinary messages don't pay for it. In a channel, the agent is told
+// to recommend its DM first.
+func builderHint(a agent.Agent, isDM bool) string {
 	if !a.UseTools || a.PolicyFor(agent.ToolCreateAgent) == agent.PolicyDeny {
 		return ""
 	}
-	return "\n\nYou can build agents for the user: when they want a new agent, or want to change one, " +
-		"first load the agent_design_guide tool and follow it. Every create or update is shown to the user for approval."
+	hint := "\n\nYou can build agents for the user: when they want a new agent, or want to change one, " +
+		"first load the agent_design_guide tool and follow it."
+	if !isDM {
+		hint += " When you receive an agent-building request in a channel, first recommend in one short line " +
+			"to continue in your DM — agent changes are easier to follow there and keep the channel for the team's work. " +
+			"If the user insists (e.g. says 'do it here anyway'), proceed in the channel."
+	}
+	return hint + " Every create or update is shown to the user for approval."
 }
 
 // DesignGuide is what agent_design_guide returns: how to interview the

@@ -14,11 +14,12 @@ import (
 // Replies are sent one by one; a reply is used only while no create or
 // update card has been approved yet (the builder may ask questions first).
 type builderCase struct {
-	name    string
-	first   string
-	replies []string
-	want    string // "create", "update" or "ask" (should ask before building)
-	handle  string // the agent to update (want == "update")
+	name      string
+	first     string
+	replies   []string
+	want      string // "create", "update", "ask", or "recommend" (should tell user to go to DM)
+	handle    string // the agent to update (want == "update")
+	isChannel bool   // run in a channel (true) or DM (false)
 }
 
 var builderCases = []builderCase{
@@ -39,6 +40,11 @@ var builderCases = []builderCase{
 	{name: "Update: model change by name", want: "update", handle: "writer",
 		first:   "@assistant switch @writer to Claude Haiku, the cheapest Claude model.",
 		replies: []string{"Yes, do it."}},
+	{name: "Channel: recommend DM", want: "recommend", isChannel: true,
+		first: "@assistant make me an agent that writes haiku poems. Call it haiku."},
+	{name: "Channel: insist after recommend", want: "create", isChannel: true,
+		first:   "@assistant make me an agent that writes haiku poems. Call it haiku.",
+		replies: []string{"Do it here anyway.", "Use the first model. Yes, create it."}},
 }
 
 // builderEval talks to `@assistant` with a real model, approves every
@@ -57,10 +63,16 @@ func builderEval(svc *service.Service, rec *recorder) {
 		for _, a := range svc.Agents() {
 			before[a.Handle] = a
 		}
-		ch, err := svc.CreateChannel("eval-"+slug(c.name), "")
-		if err != nil {
-			check(c.name, err)
-			continue
+		var chID string
+		if c.isChannel {
+			ch, err := svc.CreateChannel("eval-"+slug(c.name), "")
+			if err != nil {
+				check("builder: "+c.name, err)
+				continue
+			}
+			chID = ch.ID
+		} else {
+			chID = "dm-assistant"
 		}
 		msgs := append([]string{c.first}, c.replies...)
 		var calls []string
@@ -75,7 +87,7 @@ func builderEval(svc *service.Service, rec *recorder) {
 			}
 			fmt.Printf("  YOU  %s\n", text)
 			m := rec.mark()
-			if _, err := svc.Send(ch.ID, "", text); err != nil {
+			if _, err := svc.Send(chID, "", text); err != nil {
 				errs = append(errs, err.Error())
 				break
 			}
@@ -137,6 +149,8 @@ func builderEval(svc *service.Service, rec *recorder) {
 			problem = fmt.Errorf("@%s's instructions were cut off (copied from the short list)", c.handle)
 		case c.want == "ask" && (len(made) > 0 || cards > 0):
 			problem = fmt.Errorf("built without asking first")
+		case c.want == "recommend" && (len(made) > 0 || cards > 0):
+			problem = fmt.Errorf("built in channel instead of recommending DM")
 		}
 		check("builder: "+c.name, problem)
 	}

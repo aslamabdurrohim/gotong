@@ -204,12 +204,35 @@ func TestBuilder_TeamFileDropsRight(t *testing.T) {
 	}
 }
 
-func TestBuilder_Hint(t *testing.T) {
-	if builderHint(agent.Agent{UseTools: true}) != "" {
+func TestBuilderHint_DM(t *testing.T) {
+	if builderHint(agent.Agent{UseTools: true}, true) != "" {
 		t.Error("hint for a plain agent")
 	}
-	if !strings.Contains(builderHint(agent.Agent{UseTools: true, CanBuildAgents: true}), "agent_design_guide") {
+	hint := builderHint(agent.Agent{UseTools: true, CanBuildAgents: true}, true)
+	if !strings.Contains(hint, "agent_design_guide") {
 		t.Error("no hint for a builder")
+	}
+	if strings.Contains(hint, "DM") || strings.Contains(hint, "direct message") {
+		t.Error("DM hint mentions DM advice")
+	}
+}
+
+func TestBuilderHint_Channel(t *testing.T) {
+	hint := builderHint(agent.Agent{UseTools: true, CanBuildAgents: true}, false)
+	if !strings.Contains(hint, "agent_design_guide") {
+		t.Error("no hint for a builder")
+	}
+	if !strings.Contains(hint, "DM") && !strings.Contains(hint, "direct message") {
+		t.Error("channel hint has no DM advice")
+	}
+}
+
+func TestBuilderHint_NonBuilder(t *testing.T) {
+	if builderHint(agent.Agent{UseTools: true}, true) != "" {
+		t.Error("non-builder DM hint not empty")
+	}
+	if builderHint(agent.Agent{UseTools: true}, false) != "" {
+		t.Error("non-builder channel hint not empty")
 	}
 }
 
