@@ -178,6 +178,34 @@ test("agent limits: set in the editor; a reply that stops at a limit offers Cont
   await expect(page.locator(`.msg.agent[data-author="${handle}"] button.continue:visible`)).toHaveCount(0);
 });
 
+test("read-only server is labelled; 'Set all tools' sets every tool of that server", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  // The test setup adds gotools -readonly as the server "gotools".
+  const group = page.locator('#tools details[data-src="Gotools"]');
+  await expect(group.locator(".ro-label")).toHaveText("read-only");
+  await page.screenshot({ path: testInfo.outputPath("sidebar.png") });
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator('#agent-list li[data-h=""]').click();
+  // The new-agent form is filled (and its tool list drawn) after the
+  // default model arrives: wait for it, or the list is drawn again later.
+  await expect(page.locator("#af-model")).not.toHaveValue("");
+  await page.locator("#af-tools").check();
+  await expect(page.locator("#af-policies .pol-source", { hasText: "Gotools" }).locator(".ro-label")).toHaveText("read-only");
+  const all = page.locator('#af-policies select[data-all="gotools__*"]');
+  await all.selectOption("deny");
+  const tools = page.locator('#af-policies select[data-tool^="gotools__"]:not([data-wild])');
+  const n = await tools.count();
+  expect(n).toBeGreaterThan(2);
+  for (let i = 0; i < n; i++) await expect(tools.nth(i)).toHaveValue("deny");
+  await expect(all).toHaveValue(""); // back to "Choose…"
+  await expect(page.locator('#af-policies select[data-tool="gotools__*"]')).toHaveValue("ask"); // not changed
+  await page.locator("#af-policies").screenshot({ path: testInfo.outputPath("set-all.png") });
+  await all.selectOption("auto");
+  for (let i = 0; i < n; i++) await expect(tools.nth(i)).toHaveValue("auto");
+});
+
 test("agent editor: 'New tools from this server' is saved, each tool keeps its own setting", async ({ page }, testInfo) => {
   const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
   await page.goto("/");

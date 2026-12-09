@@ -92,6 +92,24 @@ const state = {
     cost: 0,
 };
 
+// The MCP server a tool comes from: "repo-go-ro__go_vet" → "repo-go-ro".
+const serverOf = (tool) => tool.slice(0, tool.indexOf("__"));
+
+// Servers started with "-readonly" in their args (gotools -readonly),
+// loaded from go.mcpServers, so the tool lists can say "read-only".
+const readOnlyServers = new Set();
+let lastRenderSt = null;
+async function loadReadOnly() {
+    try {
+        const servers = await go.mcpServers() || [];
+        readOnlyServers.clear();
+        for (const s of servers) {
+            if ((s.config?.args || []).includes("-readonly")) readOnlyServers.add(s.name);
+        }
+    } catch { /* keep the old set */ }
+    if (lastRenderSt) renderTools(lastRenderSt);
+}
+
 // ---------- startup ----------
 
 async function init() {
@@ -197,6 +215,7 @@ function refreshAfterReconnect(st) {
     state.tools = st.info.tools || [];
     state.channels = st.channels || [];
     renderTools(st);
+    loadReadOnly();
     renderAgentSelect();
     renderSidebar();
     loadAsks();
@@ -234,6 +253,7 @@ function showReady(st) {
     state.tools = st.info.tools || [];
     state.channels = st.channels || [];
     renderTools(st);
+    loadReadOnly();
     renderAgentSelect();
     loadAsks();
     openChannel(state.channels.find((c) => c.kind === "channel")?.id || state.channels[0]?.id);
@@ -381,9 +401,10 @@ function renderSidebar() {
 // see the tools. Which ones are open is kept while the app runs.
 const openToolGroups = new Set();
 function renderTools(st) {
+    lastRenderSt = st;
     $("tools").innerHTML = groupTools(st.info.tools || []).map(([source, ids]) =>
         `<li class="tool-group"><details data-src="${esc(source)}"${openToolGroups.has(source) ? " open" : ""}>` +
-        `<summary><span class="tool-source">${esc(source)}</span><span class="tool-count">${ids.length}</span></summary><ul>` +
+        `<summary><span class="tool-source">${esc(source)}</span>${readOnlyServers.has(serverOf(ids[0])) ? `<span class="ro-label">read-only</span>` : ""}<span class="tool-count">${ids.length}</span></summary><ul>` +
         ids.map((t) => `<li title="${esc(t)}">${esc(toolName(t))}</li>`).join("") + `</ul></details></li>`).join("");
     for (const d of $("tools").querySelectorAll("details")) {
         d.ontoggle = () => (d.open ? openToolGroups.add(d.dataset.src) : openToolGroups.delete(d.dataset.src));
@@ -1322,13 +1343,27 @@ function renderPolicies(policy) {
         // "<server>__*": the setting for this server's tools without their
         // own setting, also for tools the server adds later.
         const wild = builtin ? "" : ids[0].slice(0, ids[0].indexOf("__")) + "__*";
-        const head = `<div class="pol-source">${esc(source)}</div>` + (wild
+        const ro = !builtin && readOnlyServers.has(serverOf(ids[0])) ? ' <span class="ro-label">read-only</span>' : "";
+        const setAll = wild ? `<div class="pol pol-all"><span>Set all tools</span><select data-all="${esc(wild)}"><option value="">Choose…</option><option value="auto">Run without asking</option><option value="ask">Ask me first</option><option value="deny">Never</option></select></div>` : "";
+        const head = `<div class="pol-source">${esc(source)}${ro}</div>` + setAll + (wild
             ? `<div class="pol pol-new"><span>New tools from this server</span>${select(wild, policy[wild] || "ask", "New tools from " + source, ' data-wild="1"')}</div>` : "");
         return head + ids.map((t) => {
             const cur = policy[t] || (wild && policy[wild]) || (builtin ? "auto" : "ask");
             return `<div class="pol"><span title="${esc(t)}">${esc(toolName(t))}</span>${select(t, cur, toolName(t))}</div>`;
         }).join("");
     }).join("");
+    // "Set all tools": sets every tool of that server (not "New tools from
+    // this server"), then shows "Choose…" again.
+    for (const all of box.querySelectorAll("select[data-all]")) {
+        all.onchange = () => {
+            if (!all.value) return;
+            const prefix = all.dataset.all.replace(/__\*$/, "__");
+            for (const sel of box.querySelectorAll("select[data-tool]:not([data-wild])")) {
+                if (sel.dataset.tool.startsWith(prefix)) sel.value = all.value;
+            }
+            all.value = "";
+        };
+    }
 }
 
 $("af-tools").onchange = () => $("af-policies").classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
@@ -1353,7 +1388,7 @@ $("agent-form").onsubmit = async (e) => {
     for (const sel of $("af-policies").querySelectorAll("select[data-wild]")) {
         if (sel.value !== "ask") policy[sel.dataset.tool] = wilds[sel.dataset.tool] = sel.value;
     }
-    for (const sel of $("af-policies").querySelectorAll("select:not([data-wild])")) {
+    for (const sel of $("af-policies").querySelectorAll("select[data-tool]:not([data-wild])")) {
         const t = sel.dataset.tool;
         const def = t.startsWith("builtin__") ? "auto" : "ask";
         // With a server setting, each tool keeps its own value explicitly,
@@ -2236,6 +2271,7 @@ on("chat:tools", (ev) => {
     const info = ev.data || {};
     state.tools = info.tools || [];
     renderTools({info: {...info, configDir: info.configDir}});
+    loadReadOnly(); // a server may have been added or changed
     if (!$("mcp-modal").classList.contains("hidden")) refreshMCP();
 });
 

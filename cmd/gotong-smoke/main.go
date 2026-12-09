@@ -361,29 +361,36 @@ func main() {
 		if err != nil {
 			return err
 		}
-		m := rec.mark()
-		if _, err := svc.Send(mainCh, "", "@worker what time is it?"); err != nil {
-			return err
+		// The model sometimes answers without the tool (then no limit is
+		// reached): try up to 3 times, as for the hand-off above.
+		var last error
+		for try := 0; try < 3; try++ {
+			m := rec.mark()
+			if _, err := svc.Send(mainCh, "", "@worker what time is it?"); err != nil {
+				return err
+			}
+			evs, err := rec.waitRunEnds(m, 1)
+			if err != nil {
+				return err
+			}
+			if err := failedRuns(evs); err != nil {
+				return err
+			}
+			ends := runEnds(evs)
+			msg := ends[len(ends)-1].Message
+			if msg == nil {
+				return fmt.Errorf("no reply")
+			}
+			if msg.Limit != agent.LimitSteps {
+				last = fmt.Errorf("limit = %q, reply %q (the model answered without the tool in 3 tries)", msg.Limit, msg.Text)
+				continue
+			}
+			if !strings.HasSuffix(msg.Text, "(Stopped at the step limit of 1.)") || agent.LooksLikeToolCallText(msg.Text) {
+				return fmt.Errorf("reply = %q", msg.Text)
+			}
+			return nil
 		}
-		evs, err := rec.waitRunEnds(m, 1)
-		if err != nil {
-			return err
-		}
-		if err := failedRuns(evs); err != nil {
-			return err
-		}
-		ends := runEnds(evs)
-		msg := ends[len(ends)-1].Message
-		if msg == nil {
-			return fmt.Errorf("no reply")
-		}
-		if msg.Limit != agent.LimitSteps {
-			return fmt.Errorf("limit = %q, reply %q (the model may have answered without the tool)", msg.Limit, msg.Text)
-		}
-		if !strings.HasSuffix(msg.Text, "(Stopped at the step limit of 1.)") || agent.LooksLikeToolCallText(msg.Text) {
-			return fmt.Errorf("reply = %q", msg.Text)
-		}
-		return nil
+		return last
 	}())
 
 	// 7. Usage is recorded with real costs.
