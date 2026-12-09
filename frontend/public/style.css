@@ -368,6 +368,13 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 #chat-title .bot { width: 22px; height: 22px; }
 
 .swatches { border: 0; padding: 0; margin: 0; }
+.msg .continue { margin-top: 6px; }
+.msg.limited:not(:last-child) .continue { display: none; }
+.limits { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 10px; margin: 0; }
+.limits legend { font-size: 12px; color: var(--muted); padding: 0 4px; }
+.limit-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px 12px; }
+.limit-grid input, .limit-grid select { width: 100%; box-sizing: border-box; min-width: 0; }
+.limit-help { display: block; margin-top: 8px; color: var(--muted); font-size: 12px; line-height: 1.4; }
 .swatches legend { font-size: 12px; color: var(--muted); padding: 0; margin-bottom: 6px; }
 .swatches #af-colors { display: flex; flex-wrap: wrap; gap: 6px; }
 .agent-form .swatch { display: block; position: relative; cursor: pointer; }

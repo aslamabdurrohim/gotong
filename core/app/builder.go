@@ -32,6 +32,9 @@ const builderSchemaAgent = `
 	"mcp_tools":    {"type":"array","items":{"type":"string"},"description":"Full names of MCP tools it needs, from list_tools (they always ask the user first). Other MCP tools are set to never."},
 	"skills":       {"type":"array","items":{"type":"string"},"description":"Skill names from list_tools"},
 	"max_steps":    {"type":"integer","description":"Model calls per reply, 1-50 (default 8)"},
+	"max_cost_usd": {"type":"number","description":"Cost limit for one reply in USD; 0 = no limit"},
+	"max_minutes":  {"type":"number","description":"Time limit for one reply in minutes; 0 = no limit"},
+	"repeat_limit": {"type":"integer","description":"Same tool call with the same result: a note after this many, stop after 2 more. 0 = default (3), -1 = off"},
 	"temperature":  {"type":"number","description":"0-2; leave out for the model's default"},
 	"color":        {"type":"string","description":"Bot icon color: blue, green, amber, pink, teal, orange, purple, red, sky or lime"}`
 
@@ -47,6 +50,9 @@ type agentSpec struct {
 	MCPTools     *[]string `json:"mcp_tools"`
 	Skills       *[]string `json:"skills"`
 	MaxSteps     *int      `json:"max_steps"`
+	MaxCostUSD   *float64  `json:"max_cost_usd"`
+	MaxMinutes   *float64  `json:"max_minutes"`
+	RepeatLimit  *int      `json:"repeat_limit"`
 	Temperature  *float64  `json:"temperature"`
 	Color        *string   `json:"color"`
 }
@@ -127,8 +133,9 @@ func (a *App) addBuilderTools(h *tools.FuncHost, svc func() *service.Service) {
 				if !ok {
 					return "", fmt.Errorf("@%s does not exist", h)
 				}
-				return fmt.Sprintf("@%s (%s) model=%s fallbacks=%s tools=%v\nFull instructions:\n%s", ag.Handle, ag.Name, ag.Model,
-					strings.Join(ag.Fallbacks, ","), ag.UseTools, ag.SystemPrompt), nil
+				return fmt.Sprintf("@%s (%s) model=%s fallbacks=%s tools=%v max_steps=%d max_cost_usd=%g max_minutes=%g repeat_limit=%d\nFull instructions:\n%s",
+					ag.Handle, ag.Name, ag.Model, strings.Join(ag.Fallbacks, ","), ag.UseTools,
+					ag.MaxSteps, ag.MaxCostUSD, ag.MaxMinutes, ag.RepeatLimit, ag.SystemPrompt), nil
 			}
 			var b strings.Builder
 			for _, ag := range s.Agents() {
@@ -292,6 +299,15 @@ func (a *App) saveFromSpec(ctx context.Context, svc func() *service.Service, arg
 	}
 	if in.MaxSteps != nil {
 		ag.MaxSteps = *in.MaxSteps
+	}
+	if in.MaxCostUSD != nil {
+		ag.MaxCostUSD = *in.MaxCostUSD
+	}
+	if in.MaxMinutes != nil {
+		ag.MaxMinutes = *in.MaxMinutes
+	}
+	if in.RepeatLimit != nil {
+		ag.RepeatLimit = *in.RepeatLimit
 	}
 	if in.Temperature != nil {
 		ag.Temperature = in.Temperature

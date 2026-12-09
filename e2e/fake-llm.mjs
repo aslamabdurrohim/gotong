@@ -1,6 +1,7 @@
 // A fake OpenAI-compatible model server (like Ollama) for the UI tests.
 // It streams one reply; "E2E create" makes the agent call create_agent;
-// "E2E slow" takes 5 seconds.
+// "E2E slow" takes 5 seconds; "E2E loop" calls a tool (after the tool
+// result it answers, so an agent with 1 step stops at its limit).
 import http from "node:http";
 
 const port = Number(process.argv[2] || 8799);
@@ -37,6 +38,10 @@ http.createServer((req, res) => {
         usage: finish ? { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, cost: 0.0001 } : undefined })}\n\n`;
       res.write(piece({ content: "Working on the slow job… " }, null));
       return setTimeout(() => res.end(piece({ content: "slow job finished." }, "stop") + "data: [DONE]\n\n"), 5000);
+    }
+    if (text.includes("E2E loop")) {
+      return send(res, r.model, { tool_calls: [{ index: 0, id: "t1", type: "function",
+        function: { name: "builtin__current_time", arguments: "{}" } }] }, "tool_calls");
     }
     if (text.includes("E2E ask")) return send(res, r.model, { content: "@you should I use **blue** or green?" }, "stop");
     return send(res, r.model, { content: "Hello from the fake model." }, "stop");
