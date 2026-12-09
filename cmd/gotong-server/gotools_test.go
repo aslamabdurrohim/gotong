@@ -131,3 +131,49 @@ func TestGoToolsReadOnly(t *testing.T) {
 		t.Error("a file was changed")
 	}
 }
+
+func TestGoToolsSearch(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("core/a.go", "package core\n\nfunc (s *Service) Send() {}\n// dm-assistant here\n")
+	write("core/a_test.go", "package core\n// Send in a test\n")
+	write(".git/config", "Send secret\n")
+	write("node_modules/x.js", "Send\n")
+	write("bin/tool", "Send\x00binary")
+	g := &goTools{dir: dir, now: time.Now}
+	ctx := context.Background()
+
+	out, err := g.search(ctx, "Send", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "core/a.go:3: func (s *Service) Send() {}") || !strings.Contains(out, "core/a_test.go:2:") {
+		t.Errorf("missing matches:\n%s", out)
+	}
+	for _, never := range []string{".git", "node_modules", "bin/tool"} {
+		if strings.Contains(out, never) {
+			t.Errorf("searched %s:\n%s", never, out)
+		}
+	}
+	if out, _ := g.search(ctx, "Send", "*_test.go"); strings.Contains(out, "core/a.go:") || !strings.Contains(out, "a_test.go") {
+		t.Errorf("files filter:\n%s", out)
+	}
+	// Not a valid regexp: searched as plain text.
+	if out, _ := g.search(ctx, "(s *Service", ""); !strings.Contains(out, "core/a.go:3") {
+		t.Errorf("plain text search:\n%s", out)
+	}
+	if out, _ := g.search(ctx, `"dm-`, ""); out != "No matches." {
+		t.Errorf("want no matches, got:\n%s", out)
+	}
+	if _, err := g.search(ctx, " ", ""); err == nil {
+		t.Error("empty pattern accepted")
+	}
+}
