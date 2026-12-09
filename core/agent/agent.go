@@ -395,6 +395,13 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 				continue
 			}
 			out.Final = res.Content
+			if out.Steps >= maxSteps && len(toolDefs) > 0 && out.Steps > 1 {
+				// It used its last step to say where it got to (it was
+				// warned): treat it as stopping at the limit, so the app
+				// offers Continue.
+				out.HitLimit, out.Limit = true, LimitSteps
+				out.Final = strings.TrimSpace(out.Final) + "\n\n" + a.StopNote(LimitSteps)
+			}
 			return out, nil
 		}
 

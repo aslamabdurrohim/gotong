@@ -46,6 +46,10 @@ http.createServer((req, res) => {
       return send(res, r.model, { content: long, tool_calls: [{ index: 0, id: "a1", type: "function",
         function: { name: "gotools__go_vet", arguments: "{}" } }] }, "tool_calls");
     }
+    if (text.includes("E2E steps")) {
+      return send(res, r.model, { content: "First I check the clock.", tool_calls: [{ index: 0, id: "s1", type: "function",
+        function: { name: "builtin__current_time", arguments: "{}" } }] }, "tool_calls");
+    }
     if (text.includes("E2E loop")) {
       return send(res, r.model, { tool_calls: [{ index: 0, id: "t1", type: "function",
         function: { name: "builtin__current_time", arguments: "{}" } }] }, "tool_calls");

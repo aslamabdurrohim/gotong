@@ -73,6 +73,25 @@ test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => 
   await expect(page.locator(`.sidebar li[data-id="dm-${handle}"]`)).toHaveCount(1);
 });
 
+test("a working agent shows text and tools in order, one step after the other", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const replies = page.locator('.msg.agent[data-author="assistant"]');
+  await expect(page.locator("#messages .msg").first()).toBeVisible();
+  const before = await replies.count();
+  await send(page, "@assistant E2E steps");
+  await expect(replies).toHaveCount(before + 1);
+  const run = replies.last();
+  await expect(run).toContainText("Done:", { timeout: 10_000 });
+  await expect(run).not.toHaveClass(/running/);
+  // Text of step 1, then the tool, then the answer; not one block of text.
+  const order = await run.evaluate((el) => [...el.children]
+    .filter((c) => c.matches(".body, details.tool"))
+    .map((c) => (c.matches("details.tool") ? "tool" : c.textContent.trim().slice(0, 25))));
+  expect(order).toEqual(["First I check the clock.", "tool", expect.stringMatching(/^Done:/)]);
+  await page.screenshot({ path: testInfo.outputPath("steps.png") });
+});
+
 test("approval card out of view: a bar says so, Show brings the card", async ({ page }, testInfo) => {
   const handle = `apr${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
   await page.goto("/");
@@ -93,8 +112,12 @@ test("approval card out of view: a bar says so, Show brings the card", async ({ 
   const card = run.locator(".approval");
   await expect(card).toBeVisible();
   const dock = page.locator("#approval-dock");
-  // Scroll to the end of the long reply: the card is out of view.
-  await page.locator("#messages").evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  // The card comes after the agent's text, so it is in view now. Scroll
+  // up to the start of the long reply: the card is out of view.
+  await expect(dock).toBeHidden();
+  await run.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await page.locator("#messages").evaluate((el) => { el.scrollTop -= 200; });
+  await expect(card).not.toBeInViewport();
   await expect(dock).toBeVisible();
   await expect(dock).toContainText(`@${handle} is waiting for your OK`);
   await page.screenshot({ path: testInfo.outputPath("dock.png") });
