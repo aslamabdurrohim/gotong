@@ -431,15 +431,40 @@ async function openChannel(id) {
 
     const list = $("messages");
     list.innerHTML = "";
-    list.dataset.empty = c.kind === "dm"
+    list.removeAttribute("data-empty");
+    // Show a thin loading bar while history loads.
+    const bar = document.createElement("div");
+    bar.className = "load-bar";
+    list.appendChild(bar);
+    // Remove any old error node.
+    const oldErr = list.querySelector(".messages-error");
+    if (oldErr) oldErr.remove();
+    const done = () => { bar.remove(); };
+
+    const emptyText = c.kind === "dm"
         ? `No messages yet.\nSay hi to @${c.dmAgent}.`
         : c.defaultAgent
             ? `No messages yet.\n@${c.defaultAgent} answers anything you write here. Type @ to ask another agent.`
             : "No messages yet.\nType @ to pick an agent, then write your message.";
+
     try {
-        for (const m of (await go.history(id)) || []) list.appendChild(messageEl(m, true));
+        const msgs = (await go.history(id)) || [];
+        // User switched away while we were loading: discard everything.
+        if (state.current !== id) { done(); return; }
+        done();
+        if (msgs.length > 0) {
+            for (const m of msgs) list.appendChild(messageEl(m, true));
+        } else {
+            list.dataset.empty = emptyText;
+        }
     } catch (err) {
-        showBanner(errText(err));
+        if (state.current !== id) { done(); return; }
+        done();
+        const div = document.createElement("div");
+        div.className = "messages-error";
+        div.innerHTML = `<p>Could not load messages.</p><p><button>Try again</button></p>`;
+        div.querySelector("button").onclick = () => openChannel(id);
+        list.appendChild(div);
     }
     // Re-attach agents that are still answering in this channel.
     for (const run of state.runs.values()) {

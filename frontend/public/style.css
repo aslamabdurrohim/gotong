@@ -62,8 +62,16 @@ html, body { margin: 0; height: 100%; }
 .chat-header { padding: 12px 20px; background: var(--bg); border-bottom: 1px solid var(--line); font-weight: 600; display: flex; justify-content: space-between; --wails-draggable: drag; }
 .cost { font-weight: 400; color: var(--muted); font-size: 12px; }
 .banner { margin: 12px 20px 0; padding: 10px; border-radius: 6px; background: #3b1d1d; color: var(--err); }
-.messages { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.messages { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; position: relative; }
 .messages:empty::before { content: attr(data-empty); margin: auto; max-width: 320px; text-align: center; color: var(--muted); line-height: 1.5; white-space: pre-line; }
+
+/* Thin loading bar shown while history is being fetched. */
+.load-bar { position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent); animation: load-bar 1.2s ease-in-out infinite; z-index: 2; }
+@keyframes load-bar { 0% { transform: translateX(-100%); } 50% { transform: translateX(0%); } 100% { transform: translateX(100%); } }
+
+/* Error inside the message list when history fails to load. */
+.messages-error { margin: auto; max-width: 320px; text-align: center; color: var(--muted); line-height: 1.5; }
+.messages-error button { margin-top: 10px; background: var(--accent); color: #111; border: 0; border-radius: 8px; padding: 6px 18px; font-weight: 600; cursor: pointer; }
 
 .msg { max-width: 820px; }
 .msg .meta { display: flex; gap: 10px; align-items: center; margin-bottom: 4px; }
