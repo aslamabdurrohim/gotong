@@ -177,6 +177,13 @@ pre code { background: none; padding: 0; }
 .approval button.allow { background: var(--ok); color: #111; }
 .approval button.deny { background: #3b1d1d; color: var(--err); }
 .approval.done { opacity: .7; }
+.approval.flash { animation: flash 1.2s ease-out; }
+@keyframes flash { from { box-shadow: 0 0 0 3px #e5b85c; } to { box-shadow: 0 0 0 3px transparent; } }
+@media (prefers-reduced-motion: reduce) { .approval.flash { animation: none; outline: 2px solid #e5b85c; } }
+.approval-dock { display: flex; align-items: center; gap: 8px; margin: 0 20px 8px; padding: 8px 10px; border: 1px solid #6b5b1f;
+    background: #2a2412; border-radius: 8px; font-size: 13px; }
+.approval-dock > span { flex: 1; min-width: 0; }
+.approval-dock .icon { width: 16px; height: 16px; color: #e5b85c; flex: none; }
 .agent-preview { margin: 8px 0; display: grid; grid-template-columns: max-content 1fr; gap: 4px 10px; }
 .agent-preview dt { color: var(--muted, #999); }
 .agent-preview dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
@@ -270,6 +277,7 @@ body.web .chat-header { --wails-draggable: no-drag; }
     .sidebar .nav li, .sidebar button { min-height: 36px; }
     .messages { padding: 10px 12px; }
     .composer { padding: 8px 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+    .approval-dock { margin: 0 10px 6px; }
     .composer textarea { font-size: 16px; } /* 16px stops iOS from zooming in */
     input, select, textarea { font-size: 16px !important; }
     .thread {
