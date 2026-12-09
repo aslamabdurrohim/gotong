@@ -197,6 +197,16 @@ func (c *Backend) Cancel(runID string) {
 	}
 }
 
+// ActiveRuns lists the agents working right now in a channel ("" = all
+// channels), so an app that opens or reconnects mid-run can show them.
+func (c *Backend) ActiveRuns(channelID string) ([]service.ActiveRun, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.ActiveRuns(channelID), nil
+}
+
 // SaveAgent creates (isNew) or updates an agent.
 func (c *Backend) SaveAgent(a agent.Agent, isNew bool) (agent.Agent, error) {
 	s, err := c.svc()

@@ -61,6 +61,10 @@ html, body { margin: 0; height: 100%; }
 .chat { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .chat-header { padding: 12px 20px; background: var(--bg); border-bottom: 1px solid var(--line); font-weight: 600; display: flex; justify-content: space-between; --wails-draggable: drag; }
 .cost { font-weight: 400; color: var(--muted); font-size: 12px; }
+.header-right { display: flex; align-items: center; gap: 8px; }
+#refresh-btn.busy .icon { animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { #refresh-btn.busy .icon { animation: none; opacity: 0.5; } }
 .banner { margin: 12px 20px 0; padding: 10px; border-radius: 6px; background: #3b1d1d; color: var(--err); }
 .messages { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; position: relative; }
 .messages:empty::before { content: attr(data-empty); margin: auto; max-width: 320px; text-align: center; color: var(--muted); line-height: 1.5; white-space: pre-line; }

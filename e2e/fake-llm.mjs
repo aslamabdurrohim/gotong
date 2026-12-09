@@ -1,5 +1,6 @@
 // A fake OpenAI-compatible model server (like Ollama) for the UI tests.
-// It streams one reply; "E2E create" makes the agent call create_agent.
+// It streams one reply; "E2E create" makes the agent call create_agent;
+// "E2E slow" takes 5 seconds.
 import http from "node:http";
 
 const port = Number(process.argv[2] || 8799);
@@ -26,6 +27,16 @@ http.createServer((req, res) => {
       const args = { handle: "e2ebot", name: "E2E Bot", instructions: "You are @e2ebot, a test agent for the user.\nJob: answer test messages from the UI tests.\nRules: keep answers to one short line; never call tools.\nAnswer format: plain English.", model: "local/fake" };
       return send(res, r.model, { tool_calls: [{ index: 0, id: "c1", type: "function",
         function: { name: "builtin__create_agent", arguments: JSON.stringify(args) } }] }, "tool_calls");
+    }
+    if (text.includes("E2E slow")) {
+      // Streams a first piece, then works for 5 s before it ends, so a
+      // page opened in between sees the agent still working.
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      const piece = (delta, finish) => `data: ${JSON.stringify({ id: "x", model: r.model,
+        choices: [{ delta, finish_reason: finish }],
+        usage: finish ? { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, cost: 0.0001 } : undefined })}\n\n`;
+      res.write(piece({ content: "Working on the slow job… " }, null));
+      return setTimeout(() => res.end(piece({ content: "slow job finished." }, "stop") + "data: [DONE]\n\n"), 5000);
     }
     if (text.includes("E2E ask")) return send(res, r.model, { content: "@you should I use **blue** or green?" }, "stop");
     return send(res, r.model, { content: "Hello from the fake model." }, "stop");
