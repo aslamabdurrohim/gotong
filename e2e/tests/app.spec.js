@@ -73,6 +73,21 @@ test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => 
   await expect(page.locator(`.sidebar li[data-id="dm-${handle}"]`)).toHaveCount(1);
 });
 
+test("a working agent shows text and tools in order, one step after the other", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, "@assistant E2E steps");
+  const run = page.locator('.msg.agent[data-author="assistant"]').last();
+  await expect(run).toContainText("Done:", { timeout: 10_000 });
+  await expect(run).not.toHaveClass(/running/);
+  // Text of step 1, then the tool, then the answer; not one block of text.
+  const order = await run.evaluate((el) => [...el.children]
+    .filter((c) => c.matches(".body, details.tool"))
+    .map((c) => (c.matches("details.tool") ? "tool" : c.textContent.trim().slice(0, 25))));
+  expect(order).toEqual(["First I check the clock.", "tool", expect.stringMatching(/^Done:/)]);
+  await page.screenshot({ path: testInfo.outputPath("steps.png") });
+});
+
 test("approval card out of view: a bar says so, Show brings the card", async ({ page }, testInfo) => {
   const handle = `apr${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
   await page.goto("/");
