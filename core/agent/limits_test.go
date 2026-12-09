@@ -258,3 +258,21 @@ func TestLimitHelpers(t *testing.T) {
 		t.Error("false positive")
 	}
 }
+
+func TestLimits_AnswerInLastStepCountsAsLimit(t *testing.T) {
+	loop := &llm.Result{ToolCalls: []llm.ToolCall{call("c", "echo", `{"text":"x"}`)}}
+	fake := &scripted{results: []*llm.Result{loop, {Content: "Done A. Left: B."}}}
+	out, err := (&Runner{LLM: fake, Tools: echoHost()}).Run(context.Background(), Agent{Model: "m", UseTools: true, MaxSteps: 2}, nil, Hooks{})
+	if err != nil || !out.HitLimit || out.Limit != LimitSteps || out.Final != "Done A. Left: B.\n\n(Stopped at the step limit of 2.)" {
+		t.Errorf("out=%+v err=%v", out, err)
+	}
+	if len(fake.reqs) != 2 {
+		t.Errorf("extra wrap-up call: %d requests", len(fake.reqs))
+	}
+	// An answer before the last step is a normal answer.
+	fake = &scripted{results: []*llm.Result{loop, {Content: "All done."}}}
+	out, _ = (&Runner{LLM: fake, Tools: echoHost()}).Run(context.Background(), Agent{Model: "m", UseTools: true, MaxSteps: 3}, nil, Hooks{})
+	if out.HitLimit || out.Final != "All done." {
+		t.Errorf("early answer: %+v", out)
+	}
+}
