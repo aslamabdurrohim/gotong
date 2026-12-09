@@ -20,7 +20,7 @@ var youRE = regexp.MustCompile(`(?i)(?:^|[^\w@])@you\b`)
 // youPrompt tells agents how to reach the user.
 const youPrompt = " When you need a decision, information or an action that only the user can give, mention @you in your reply and wait for the answer."
 
-func mentionsYou(text string) bool { return youRE.MatchString(text) }
+func mentionsYou(text string) bool { return youRE.MatchString(withoutCode(text)) }
 
 // NeedsYou returns the open asks, oldest first.
 func (s *Service) NeedsYou() ([]Ask, error) {

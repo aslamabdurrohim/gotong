@@ -485,6 +485,15 @@ func (s *Service) Cancel(runID string) {
 
 var mentionRE = regexp.MustCompile(`(?:^|[^\w@])@([a-zA-Z0-9_-]+)`)
 
+// codeRE finds code: fenced blocks (```…```) and inline spans (`…`).
+var codeRE = regexp.MustCompile("(?s)```.*?(```|$)|`[^`\n]*`")
+
+// withoutCode blanks out code, so "`@assistant`" written as an example
+// (in backticks) is not a mention that starts or asks someone.
+func withoutCode(text string) string {
+	return codeRE.ReplaceAllStringFunc(text, func(c string) string { return strings.Repeat(" ", len(c)) })
+}
+
 // route returns the agents to run, in mention order. Caller holds s.mu.
 func (s *Service) route(ch Channel, text string) []string {
 	if ch.Kind == store.KindDM {
@@ -497,7 +506,7 @@ func (s *Service) route(ch Channel, text string) []string {
 	}
 	var out []string
 	seen := map[string]bool{}
-	for _, m := range mentionRE.FindAllStringSubmatch(text, -1) {
+	for _, m := range mentionRE.FindAllStringSubmatch(withoutCode(text), -1) {
 		h := strings.ToLower(m[1])
 		if _, ok := s.agents[h]; ok && !seen[h] {
 			seen[h] = true
