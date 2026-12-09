@@ -71,6 +71,7 @@ Don't paste the whole conversation into the instructions. Don't promise things t
 - Give only the tools the job needs (mcp_tools). Other MCP tools are set to "never" for this agent.
 - MCP tools always ask the user before they run; only the user can change that.
 - You cannot change yourself, and you cannot give another agent the right to build agents.
+- Limits for one reply: max_steps (default 8), max_cost_usd and max_minutes (0 = no limit), repeat_limit (same tool call with the same result; default 3, -1 = off). Agents that work long (coding, research) need more steps, e.g. 20-30; if the user worries about cost, suggest a cost limit. The agent is told its limits and can be continued after one.
 
 ## 6. Create, then test
 - Call create_agent (or update_agent). The user sees a preview card and approves, edits or denies it.

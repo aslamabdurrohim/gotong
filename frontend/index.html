@@ -125,10 +125,23 @@
                     <textarea id="af-prompt" rows="6" placeholder="What is this agent's job? Give it one clear job."></textarea></label>
                 <div class="row help-row"><button type="button" id="af-help" class="small">Help me write this</button>
                     <small class="hint">Not sure what to write or which model to pick? An agent that can build agents asks you a few questions.</small></div>
-                <div class="row">
-                    <label>Max steps <input id="af-steps" type="number" min="0" max="30" placeholder="8"/></label>
-                    <label>Temperature <input id="af-temp" type="number" min="0" max="2" step="0.1" placeholder="model default"/></label>
-                </div>
+                <label>Temperature <input id="af-temp" type="number" min="0" max="2" step="0.1" placeholder="model default"/></label>
+                <fieldset class="limits" id="af-limits">
+                    <legend>Limits for one reply</legend>
+                    <div class="limit-grid">
+                        <label>Steps <input id="af-steps" type="number" min="0" max="50" inputmode="numeric" placeholder="8"/></label>
+                        <label>Cost (USD) <input id="af-cost" type="number" min="0" max="100" step="0.01" inputmode="decimal" placeholder="no limit"/></label>
+                        <label>Time (minutes) <input id="af-minutes" type="number" min="0" max="1440" step="0.5" inputmode="decimal" placeholder="no limit"/></label>
+                        <label>Same tool call <select id="af-repeat">
+                            <option value="0">Stop after 5 (default)</option>
+                            <option value="2">Stop after 4</option>
+                            <option value="5">Stop after 7</option>
+                            <option value="10">Stop after 12</option>
+                            <option value="-1">No limit</option>
+                        </select></label>
+                    </div>
+                    <small class="limit-help">A step is one model call. The agent is told its limits. At a limit it stops, says what is done and what is left, and you can tap Continue. "Same tool call" counts calls with the same input that give the same result.</small>
+                </fieldset>
                 <label>Fallback models <small>(comma separated; OpenRouter tries them if the main model fails)</small>
                     <input id="af-fallbacks" autocomplete="off" spellcheck="false" placeholder="anthropic/claude-haiku, google/gemini-flash"/></label>
                 <label class="check"><input id="af-tools" type="checkbox"/> Can use tools</label>

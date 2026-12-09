@@ -685,7 +685,7 @@ function agentFromSpec(spec, base, isNew) {
     const set = (key, field) => { if (spec[key] !== undefined) ag[field] = spec[key]; };
     set("name", "name"); set("instructions", "systemPrompt"); set("model", "model"); set("fallbacks", "fallbacks");
     set("use_tools", "useTools"); set("skills", "skills"); set("max_steps", "maxSteps"); set("temperature", "temperature");
-    set("color", "color");
+    set("color", "color"); set("max_cost_usd", "maxCostUsd"); set("max_minutes", "maxMinutes"); set("repeat_limit", "repeatLimit");
     if (spec.mcp_tools !== undefined || isNew) {
         const want = new Set(spec.mcp_tools || []);
         for (const t of state.tools) {
@@ -712,10 +712,30 @@ function agentRows(ag) {
         ["Backup models", (ag.fallbacks || []).join(", ") || "none"],
         ["Tools", !ag.useTools ? "no tools" : mcp.length ? "built-in, " + mcp.join(", ") + " (ask you first)" : "built-in only"],
         ["Skills", (ag.skills || []).join(", ") || "none"],
-        ["Max steps", ag.maxSteps ? String(ag.maxSteps) : "default (8)"],
+        ["Limits per reply", limitsText(ag)],
         ["Temperature", ag.temperature ?? "model default"],
         ["Instructions", ag.systemPrompt || ""],
     ];
+}
+
+// limitsText describes an agent's limits for one reply in a line.
+function limitsText(ag) {
+    const parts = [`${ag.maxSteps || 8} steps`];
+    if (ag.maxCostUsd > 0) parts.push(`$${ag.maxCostUsd}`);
+    if (ag.maxMinutes > 0) parts.push(`${ag.maxMinutes} min`);
+    const r = ag.repeatLimit || 0;
+    parts.push(r < 0 ? "no repeat limit" : `stops after ${(r || 3) + 2} same tool calls`);
+    return parts.join(", ");
+}
+
+function setLimitFields(ag) {
+    $("af-steps").value = ag.maxSteps || "";
+    $("af-cost").value = ag.maxCostUsd || "";
+    $("af-minutes").value = ag.maxMinutes || "";
+    const r = String(ag.repeatLimit || 0);
+    const sel = $("af-repeat");
+    if (![...sel.options].some((o) => o.value === r)) sel.add(new Option(`Stop after ${Number(r) + 2}`, r));
+    sel.value = r;
 }
 
 // A create/update card: a readable preview instead of raw JSON, with
@@ -781,7 +801,7 @@ async function openAgentDraft(ag, isNew, by) {
     renderColors(ag.color || "");
     $("af-model").value = ag.model || "";
     $("af-prompt").value = ag.systemPrompt || "";
-    $("af-steps").value = ag.maxSteps || "";
+    setLimitFields(ag);
     $("af-temp").value = ag.temperature ?? "";
     $("af-tools").checked = !!ag.useTools;
     $("af-fallbacks").value = (ag.fallbacks || []).join(", ");
@@ -934,6 +954,7 @@ on("run:end", (ev) => {
     run.body.innerHTML = render(e.message ? e.message.text : run.text);
     if (e.message && YOU_RE.test(e.message.text || "")) run.el.classList.add("asks-you");
     if (e.message) run.el.dataset.id = e.message.id;
+    if (e.message?.limit) addContinue(run.el, e.message);
     if (e.status !== "done") {
         run.el.classList.add(e.status);
         if (e.error) run.body.innerHTML += `<div class="error">${esc(e.error)}</div>`;
@@ -979,8 +1000,34 @@ function messageEl(m, topLevel) {
     el.innerHTML = `<div class="meta">${bot}<b class="who">${who}</b></div>` +
         (m.tools || []).map(toolLogCard).join("") +
         `<div class="body">${render(m.text || "")}</div>`;
+    if (m.authorType === "agent" && m.limit) addContinue(el, m);
     if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
     return el;
+}
+
+// addContinue puts a Continue button under a reply that stopped at a
+// limit. One tap asks the same agent to go on, with a fresh budget. CSS
+// shows it only while that reply is the last message.
+function addContinue(el, m) {
+    if (el.querySelector(".continue")) return;
+    el.classList.add("limited");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "continue small";
+    b.textContent = "Continue";
+    b.title = `Ask @${m.author} to continue where it stopped`;
+    b.onclick = async () => {
+        b.disabled = true;
+        try {
+            await go.send(m.channelId, m.threadRootId || "", `@${m.author} Continue where you stopped.`);
+            b.remove();
+        } catch (err) {
+            b.disabled = false;
+            showBanner(errText(err));
+        }
+    };
+    const links = el.querySelector(".thread-links");
+    if (links) el.insertBefore(b, links); else el.appendChild(b);
 }
 
 // A tool call saved with an agent's reply (shown after a reload; inputs and
@@ -1175,7 +1222,7 @@ async function editAgent(handle) {
     renderColors(a.color || "");
     $("af-model").value = a.model || "";
     $("af-prompt").value = a.systemPrompt || "";
-    $("af-steps").value = a.maxSteps || "";
+    setLimitFields(a);
     $("af-temp").value = a.temperature ?? "";
     $("af-tools").checked = !!a.useTools;
     $("af-build").checked = !!a.canBuildAgents;
@@ -1262,6 +1309,9 @@ $("agent-form").onsubmit = async (e) => {
         model: $("af-model").value.trim(),
         systemPrompt: $("af-prompt").value,
         maxSteps: Number($("af-steps").value || 0),
+        maxCostUsd: Number($("af-cost").value || 0),
+        maxMinutes: Number($("af-minutes").value || 0),
+        repeatLimit: Number($("af-repeat").value || 0),
         temperature: temp === "" ? null : Number(temp),
         useTools: $("af-tools").checked,
         canBuildAgents: $("af-build").checked,

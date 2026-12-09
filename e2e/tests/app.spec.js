@@ -73,6 +73,53 @@ test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => 
   await expect(page.locator(`.sidebar li[data-id="dm-${handle}"]`)).toHaveCount(1);
 });
 
+test("agent limits: set in the editor; a reply that stops at a limit offers Continue", async ({ page }, testInfo) => {
+  const handle = `lim${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator('#agent-list li[data-h=""]').click();
+  await page.locator("#af-handle").fill(handle);
+  await page.locator("#af-model").fill("local/fake");
+  await page.locator("#af-prompt").fill("You are a test agent for limits.");
+  await page.locator("#af-tools").check();
+  await expect(page.locator("#af-limits")).toContainText("Limits for one reply");
+  await page.locator("#af-steps").fill("1");
+  await page.locator("#af-cost").fill("0.5");
+  await page.locator("#af-minutes").fill("2");
+  await page.locator("#af-repeat").selectOption("-1");
+  await page.locator("#af-limits").screenshot({ path: testInfo.outputPath("limits.png") });
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator("#af-error")).toHaveText("Saved.");
+  // Load it again: the limits are kept.
+  await page.locator('#agent-list li[data-h=""]').click();
+  await page.locator(`#agent-list li[data-h="${handle}"]`).click();
+  await expect(page.locator("#af-steps")).toHaveValue("1");
+  await expect(page.locator("#af-cost")).toHaveValue("0.5");
+  await expect(page.locator("#af-minutes")).toHaveValue("2");
+  await expect(page.locator("#af-repeat")).toHaveValue("-1");
+  await press(page.locator("#agent-close"), testInfo);
+
+  // One step, then the tool result would need a second: it stops.
+  await send(page, `@${handle} E2E loop`);
+  const reply = page.locator(`.msg.agent[data-author="${handle}"]`).last();
+  await expect(reply).toContainText("(Stopped at the step limit of 1.)", { timeout: 10_000 });
+  const cont = reply.locator("button.continue");
+  await expect(cont).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("continue.png") });
+  // After a reload it is still offered.
+  await page.reload();
+  await expect(page.locator(`.msg.agent[data-author="${handle}"]`).last().locator("button.continue")).toBeVisible();
+
+  await press(page.locator(`.msg.agent[data-author="${handle}"]`).last().locator("button.continue"), testInfo);
+  await expect(page.locator(".msg.user").last()).toContainText("Continue where you stopped.");
+  const next = page.locator(`.msg.agent[data-author="${handle}"]`).last();
+  await expect(next).toContainText("Hello from the fake model.");
+  await expect(next).not.toContainText("Stopped at");
+  await expect(page.locator(`.msg.agent[data-author="${handle}"] button.continue:visible`)).toHaveCount(0);
+});
+
 test("agent editor: 'New tools from this server' is saved, each tool keeps its own setting", async ({ page }, testInfo) => {
   const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
   await page.goto("/");
