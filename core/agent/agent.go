@@ -344,7 +344,12 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 		toolDefs = toLLMTools(allowed)
 	}
 
-	msgs := withLimits(append([]llm.Message(nil), history...), a)
+	msgs := append([]llm.Message(nil), history...)
+	if len(toolDefs) > 0 {
+		// Limits matter for work in many steps; an agent without tools
+		// answers in one, so its prompt stays as it is.
+		msgs = withLimits(msgs, a)
+	}
 	limit := ""
 	textCallRetried := false
 	for limit == "" {

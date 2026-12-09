@@ -393,6 +393,10 @@ func TestMigration10_AssistantBuilds(t *testing.T) {
 		}
 	}
 	// Pretend the database is from before migration 10.
+	// Later migrations that add columns can't run twice: undo them first.
+	if _, err := db.db.Exec("ALTER TABLE messages DROP COLUMN stop_limit"); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := db.db.Exec("PRAGMA user_version = 9"); err != nil {
 		t.Fatal(err)
 	}

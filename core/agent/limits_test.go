@@ -24,10 +24,10 @@ func hasContent(msgs []llm.Message, sub string) bool {
 }
 
 func TestLimits_ToldInSystemPrompt(t *testing.T) {
-	fake := &scripted{results: []*llm.Result{{Content: "hi"}}}
-	r := &Runner{LLM: fake}
+	fake := &scripted{results: []*llm.Result{{Content: "hi"}, {Content: "hi"}}}
+	r := &Runner{LLM: fake, Tools: echoHost()}
 	hist := []llm.Message{{Role: llm.RoleSystem, Content: "You are dev."}, {Role: llm.RoleUser, Content: "go"}}
-	a := Agent{Model: "m", MaxSteps: 12, MaxCostUSD: 0.1, MaxMinutes: 5}
+	a := Agent{Model: "m", UseTools: true, MaxSteps: 12, MaxCostUSD: 0.1, MaxMinutes: 5}
 	if _, err := r.Run(context.Background(), a, hist, Hooks{}); err != nil {
 		t.Fatal(err)
 	}
@@ -38,6 +38,14 @@ func TestLimits_ToldInSystemPrompt(t *testing.T) {
 	}
 	if hist[0].Content != "You are dev." {
 		t.Errorf("caller's history changed: %q", hist[0].Content)
+	}
+	// Without tools (one step) the prompt is left alone.
+	a.UseTools = false
+	if _, err := r.Run(context.Background(), a, hist, Hooks{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := fake.reqs[1].Messages[0].Content; got != "You are dev." {
+		t.Errorf("no-tools system prompt = %q", got)
 	}
 	// Defaults only: steps.
 	if got := (Agent{}).LimitsText(); !strings.HasPrefix(got, "Limits for this reply: up to 8 steps (one step = one model call). Plan") {
