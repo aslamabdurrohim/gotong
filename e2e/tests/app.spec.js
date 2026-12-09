@@ -188,6 +188,9 @@ test("read-only server is labelled; 'Set all tools' sets every tool of that serv
   await page.screenshot({ path: testInfo.outputPath("sidebar.png") });
   await press(page.locator("#agents-btn"), testInfo);
   await page.locator('#agent-list li[data-h=""]').click();
+  // The new-agent form is filled (and its tool list drawn) after the
+  // default model arrives: wait for it, or the list is drawn again later.
+  await expect(page.locator("#af-model")).not.toHaveValue("");
   await page.locator("#af-tools").check();
   await expect(page.locator("#af-policies .pol-source", { hasText: "Gotools" }).locator(".ro-label")).toHaveText("read-only");
   const all = page.locator('#af-policies select[data-all="gotools__*"]');
