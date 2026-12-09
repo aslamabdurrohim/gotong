@@ -152,6 +152,9 @@ var migrations = []string{
 		up_to_at   INTEGER NOT NULL,
 		updated_at INTEGER NOT NULL
 	);`,
+
+	// 12: the limit an agent reply stopped at ('' when none)
+	`ALTER TABLE messages ADD COLUMN stop_limit TEXT NOT NULL DEFAULT '';`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -267,13 +270,13 @@ func (s *DB) SetDefaultAgent(ctx context.Context, id, handle string) error {
 	return nil
 }
 
-const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools`
+const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit`
 
 func scanMessage(row interface{ Scan(...any) error }, extra ...any) (store.Message, error) {
 	var m store.Message
 	var created int64
 	var tools string
-	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools}, extra...)
+	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools, &m.Limit}, extra...)
 	err := row.Scan(dest...)
 	m.CreatedAt = fromMS(created)
 	if err == nil && tools != "" {
@@ -292,8 +295,8 @@ func (s *DB) AddMessage(ctx context.Context, m store.Message) error {
 		tools = string(b)
 	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt), tools)
+		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt), tools, m.Limit)
 	return err
 }
 

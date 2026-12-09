@@ -43,6 +43,9 @@ type Message struct {
 	// Tools is what an agent did while writing this reply, so the work can
 	// still be seen after a reload (short: inputs and results are cut).
 	Tools []ToolStep `json:"tools,omitempty"`
+	// Limit is set when an agent reply stopped at one of its limits
+	// ("steps", "cost", "time" or "repeat"); the app then offers Continue.
+	Limit string `json:"limit,omitempty"`
 }
 
 // Ask is an agent reply that mentions @you: something only the user can

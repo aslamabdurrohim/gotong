@@ -40,8 +40,16 @@ func validateAgent(a agent.Agent) (agent.Agent, error) {
 		return a, fmt.Errorf("handle: @%s is reserved", a.Handle)
 	case a.Model == "":
 		return a, errors.New("model is required (an OpenRouter model ID such as openai/gpt-4o-mini)")
-	case a.MaxSteps < 0 || a.MaxSteps > 30:
-		return a, errors.New("max steps must be between 1 and 30 (0 uses the default of 8)")
+	case a.MaxSteps < 0 || a.MaxSteps > agent.MaxMaxSteps:
+		return a, fmt.Errorf("max steps must be between 1 and %d (0 uses the default of %d)", agent.MaxMaxSteps, agent.DefaultMaxSteps)
+	case a.MaxCostUSD < 0 || a.MaxCostUSD > 100:
+		return a, errors.New("cost limit per reply must be between $0 and $100 (0 = no limit)")
+	case a.MaxMinutes < 0 || a.MaxMinutes > 24*60:
+		return a, errors.New("time limit per reply must be between 0 and 1440 minutes (0 = no limit)")
+	case a.RepeatLimit < -1 || a.RepeatLimit > 20:
+		return a, errors.New("repeat limit must be between 2 and 20 (0 = default of 3, -1 = off)")
+	case a.RepeatLimit == 1:
+		return a, errors.New("repeat limit must be at least 2 (or -1 for off)")
 	case a.Temperature != nil && (*a.Temperature < 0 || *a.Temperature > 2):
 		return a, errors.New("temperature must be between 0 and 2")
 	}

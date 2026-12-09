@@ -31,7 +31,7 @@ const builderSchemaAgent = `
 	"use_tools":    {"type":"boolean","description":"Whether the agent may use tools at all (default true)"},
 	"mcp_tools":    {"type":"array","items":{"type":"string"},"description":"Full names of MCP tools it needs, from list_tools (they always ask the user first). Other MCP tools are set to never."},
 	"skills":       {"type":"array","items":{"type":"string"},"description":"Skill names from list_tools"},
-	"max_steps":    {"type":"integer","description":"Model calls per reply, 1-30 (default 8)"},
+	"max_steps":    {"type":"integer","description":"Model calls per reply, 1-50 (default 8)"},
 	"temperature":  {"type":"number","description":"0-2; leave out for the model's default"},
 	"color":        {"type":"string","description":"Bot icon color: blue, green, amber, pink, teal, orange, purple, red, sky or lime"}`
 

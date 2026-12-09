@@ -29,8 +29,16 @@ type Agent struct {
 	SystemPrompt string   `json:"systemPrompt"`
 	Model        string   `json:"model"` // OpenRouter model ID
 	Temperature  *float64 `json:"temperature,omitempty"`
-	MaxSteps     int      `json:"maxSteps,omitempty"` // model calls per turn; default 8
-	UseTools     bool     `json:"useTools"`
+	MaxSteps     int      `json:"maxSteps,omitempty"` // model calls per turn; default 8, at most 50
+	// MaxCostUSD and MaxMinutes limit one reply (0 = no limit). Time spent
+	// waiting for the user (approval cards) does not count.
+	MaxCostUSD float64 `json:"maxCostUsd,omitempty"`
+	MaxMinutes float64 `json:"maxMinutes,omitempty"`
+	// RepeatLimit: a tool call that gives the same result for the same
+	// input this many times gets a note; two more and the reply stops.
+	// 0 = 3, negative = off.
+	RepeatLimit int  `json:"repeatLimit,omitempty"`
+	UseTools    bool `json:"useTools"`
 	// Fallbacks are tried in order when Model fails (OpenRouter routing).
 	Fallbacks []string `json:"fallbacks,omitempty"`
 	// ToolPolicy maps a tool name to PolicyAuto, PolicyAsk or PolicyDeny.
@@ -286,7 +294,8 @@ type Outcome struct {
 	Messages []llm.Message // assistant + tool messages produced in this turn
 	Usage    llm.Usage     // summed over all model calls
 	Steps    int           // number of model calls
-	HitLimit bool          // stopped because MaxSteps was reached
+	HitLimit bool          // stopped at a limit (see Limit)
+	Limit    string        // which limit: LimitSteps, LimitCost, LimitTime or LimitRepeat
 	Model    string        // model that actually answered (may be a fallback)
 }
 
@@ -303,10 +312,19 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 	ctx = WithAgent(ctx, a.Handle)
 	ctx, turn := WithTurn(ctx)
 	defer func() { out.Usage = out.Usage.Add(turn.Usage()) }()
-	maxSteps := a.MaxSteps
-	if maxSteps <= 0 {
-		maxSteps = 8
+	maxSteps := a.maxSteps()
+	m := &meter{a: a, start: time.Now(), now: time.Now}
+	if h.Approve != nil {
+		// Waiting for the user is not the agent's time.
+		approve := h.Approve
+		h.Approve = func(ctx context.Context, call llm.ToolCall) (bool, error) {
+			t := time.Now()
+			defer func() { m.paused += time.Since(t) }()
+			return approve(ctx, call)
+		}
 	}
+	spent := func() float64 { return out.Usage.Cost + turn.Usage().Cost }
+	rep := &repeats{limit: a.repeatLimit()}
 
 	var toolDefs []llm.Tool
 	offered := map[string]bool{} // only these may run, whatever the model asks for
@@ -326,8 +344,17 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 		toolDefs = toLLMTools(allowed)
 	}
 
-	msgs := append([]llm.Message(nil), history...)
-	for out.Steps < maxSteps {
+	msgs := withLimits(append([]llm.Message(nil), history...), a)
+	limit := ""
+	textCallRetried := false
+	for limit == "" {
+		if out.Steps >= maxSteps {
+			limit = LimitSteps
+			break
+		}
+		if limit = m.over(spent()); limit != "" {
+			break
+		}
 		out.Steps++
 		// OpenRouter requires the tools list on every request, not only the first.
 		res, err := r.LLM.StreamChat(ctx, llm.Request{
@@ -355,14 +382,33 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 		out.Messages = append(out.Messages, assistant)
 
 		if len(res.ToolCalls) == 0 {
+			// A tool call written as text is not an answer. Say so once and
+			// let the model try again, if a step is left.
+			if len(toolDefs) > 0 && LooksLikeToolCallText(res.Content) && !textCallRetried && out.Steps < maxSteps {
+				textCallRetried = true
+				msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: textCallNote})
+				continue
+			}
 			out.Final = res.Content
 			return out, nil
 		}
 
+		// Out of money or time: don't start the tools the model asked for.
+		limit = m.over(spent())
 		for _, call := range res.ToolCalls {
-			result := r.runTool(ctx, call, offered, h)
-			if err := ctx.Err(); err != nil {
-				return out, err
+			var result tools.Result
+			if limit != "" {
+				result = tools.Result{Text: "Not run: the limit for this reply was reached.", IsError: true}
+			} else {
+				result = r.runTool(ctx, call, offered, h)
+				if err := ctx.Err(); err != nil {
+					return out, err
+				}
+				note, stop := rep.add(call, result.Text)
+				result.Text += note
+				if stop {
+					limit = LimitRepeat
+				}
 			}
 			toolMsg := llm.Message{Role: llm.RoleTool, ToolCallID: call.ID, Content: result.Text}
 			msgs = append(msgs, toolMsg)
@@ -375,18 +421,39 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 				out.Messages = append(out.Messages, steer)
 			}
 		}
+		if limit == "" {
+			if note := m.warning(out.Steps, spent()); note != "" {
+				// For the model only; not kept with the reply.
+				msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: note})
+			}
+		}
 	}
 
 	out.HitLimit = true
-	out.Final = fmt.Sprintf("(Stopped after %d steps without a final answer. Try a simpler request or raise the step limit.)", maxSteps)
+	out.Limit = limit
+	out.Final = "(I stopped before I had an answer.)"
 	// One more call without tools, so the agent says where it got to
 	// instead of leaving the work half done without a word.
-	if len(toolDefs) > 0 {
-		if summary := r.wrapUp(ctx, a, history, msgs, toolDefs, h, &out); summary != "" {
-			out.Final = summary + fmt.Sprintf("\n\n(Stopped at the step limit of %d.)", maxSteps)
-		}
+	if summary := r.wrapUp(ctx, a, history, msgs, toolDefs, h, &out); summary != "" {
+		out.Final = summary
+	} else if len(out.Messages) > 0 {
+		out.Final = toolSummary(out.Messages)
 	}
+	out.Final += "\n\n" + a.StopNote(limit)
 	return out, nil
+}
+
+// textCallNote is sent when a model wrote a tool call as text.
+const textCallNote = "[Gotong] Your last message contained a tool call written as text, so nothing ran. " +
+	"To use a tool, make a real tool call. Otherwise answer in plain sentences."
+
+// withLimits adds the agent's limits to the system prompt (the first
+// message; service.BuildContext always puts one there).
+func withLimits(msgs []llm.Message, a Agent) []llm.Message {
+	if len(msgs) > 0 && msgs[0].Role == llm.RoleSystem {
+		msgs[0].Content = strings.TrimRight(msgs[0].Content, "\n") + "\n\n" + a.LimitsText()
+	}
+	return msgs
 }
 
 // Within one run, only the newest keepToolResults tool results are sent in
@@ -450,27 +517,47 @@ func cutText(s string, n int) string {
 }
 
 // wrapUpPrompt is sent after the last allowed step.
-const wrapUpPrompt = "You have used all your steps for this message and cannot call tools now. " +
+const wrapUpPrompt = "You have reached a limit for this message and cannot call tools now. " +
 	"In a few lines, say what you finished, what is not done yet, and what should happen next " +
 	"(mention the teammate who should continue, if any)."
 
+// wrapUpRetryPrompt is sent when the first summary was a tool call.
+const wrapUpRetryPrompt = "Tools are off now: nothing you write as a tool call will run. " +
+	"Write only plain sentences: what is done, what is left, and who should continue."
+
+// wrapUp asks for a short summary without tools. It returns "" when the
+// model gave none it could use (an error, or a tool call twice).
 func (r *Runner) wrapUp(ctx context.Context, a Agent, history, msgs []llm.Message, toolDefs []llm.Tool, h Hooks, out *Outcome) string {
-	req := llm.Request{
-		Model:       a.Model,
-		Models:      a.models(),
-		Messages:    append(compactOld(msgs, len(history), keepToolResults, oldToolLimit), llm.Message{Role: llm.RoleUser, Content: wrapUpPrompt}),
-		Tools:       toolDefs, // some providers want the tools whenever tool messages are present
-		ToolChoice:  "none",
-		Temperature: a.Temperature,
+	ask := func(prompt string, onDelta func(llm.Delta)) string {
+		req := llm.Request{
+			Model:       a.Model,
+			Models:      a.models(),
+			Messages:    append(compactOld(msgs, len(history), keepToolResults, oldToolLimit), llm.Message{Role: llm.RoleUser, Content: prompt}),
+			Tools:       toolDefs, // some providers want the tools whenever tool messages are present
+			Temperature: a.Temperature,
+		}
+		if len(toolDefs) > 0 {
+			req.ToolChoice = "none"
+		}
+		res, err := r.LLM.StreamChat(ctx, req, onDelta)
+		if res != nil {
+			out.Usage = out.Usage.Add(res.Usage)
+		}
+		if err != nil || res == nil || len(res.ToolCalls) > 0 || LooksLikeToolCallText(res.Content) {
+			return ""
+		}
+		return strings.TrimSpace(res.Content)
 	}
-	res, err := r.LLM.StreamChat(ctx, req, h.OnDelta)
-	if res != nil {
-		out.Usage = out.Usage.Add(res.Usage)
-	}
-	if err != nil || res == nil {
+	if ctx.Err() != nil {
 		return ""
 	}
-	return strings.TrimSpace(res.Content)
+	if s := ask(wrapUpPrompt, h.OnDelta); s != "" {
+		return s
+	}
+	if ctx.Err() != nil {
+		return ""
+	}
+	return ask(wrapUpRetryPrompt, nil)
 }
 
 // runTool never returns a Go error: every problem becomes a tool result the

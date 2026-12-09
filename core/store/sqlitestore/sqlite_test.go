@@ -357,7 +357,7 @@ func TestMessageToolLog(t *testing.T) {
 	}
 	db.AddMessage(ctx, store.Message{ID: "u", ChannelID: "c", AuthorType: "user", Author: "you", Text: "go", Status: "done", CreatedAt: time.Now()})
 	if err := db.AddMessage(ctx, store.Message{ID: "a", ChannelID: "c", AuthorType: "agent", Author: "dev", Text: "done", Status: "done",
-		CreatedAt: time.Now().Add(time.Second), Tools: steps}); err != nil {
+		CreatedAt: time.Now().Add(time.Second), Tools: steps, Limit: "cost"}); err != nil {
 		t.Fatal(err)
 	}
 	msgs, err := db.ListMessages(ctx, "c", 10)
@@ -370,8 +370,11 @@ func TestMessageToolLog(t *testing.T) {
 	if len(msgs[1].Tools) != 2 || msgs[1].Tools[1] != steps[1] {
 		t.Errorf("agent tools = %+v", msgs[1].Tools)
 	}
-	if m, _ := db.GetMessage(ctx, "a"); len(m.Tools) != 2 {
-		t.Errorf("get: %+v", m.Tools)
+	if m, _ := db.GetMessage(ctx, "a"); len(m.Tools) != 2 || m.Limit != "cost" {
+		t.Errorf("get: %+v %q", m.Tools, m.Limit)
+	}
+	if msgs[1].Limit != "cost" || msgs[0].Limit != "" {
+		t.Errorf("limits = %q %q", msgs[0].Limit, msgs[1].Limit)
 	}
 }
 

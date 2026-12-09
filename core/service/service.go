@@ -642,7 +642,7 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 		reply := Message{
 			ID: s.newID("msg"), ChannelID: ch.ID, ThreadRootID: threadRootID,
 			AuthorType: "agent", Author: a.Handle, Text: text, Status: end.Status, CreatedAt: time.Now(),
-			Tools: steps,
+			Tools: steps, Limit: out.Limit,
 		}
 		if err := s.st.AddMessage(context.Background(), reply); err != nil {
 			end.Error = strings.TrimSpace(end.Error + " (reply not saved: " + err.Error() + ")")
