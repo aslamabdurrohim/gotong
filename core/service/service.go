@@ -117,6 +117,7 @@ type Service struct {
 	runner *agent.Runner
 	st     store.Store
 	emit   Emitter
+	active *runTracker // runs that have not ended, for ActiveRuns
 
 	mu       sync.Mutex
 	agents   map[string]agent.Agent // by handle
@@ -192,10 +193,12 @@ func New(runner *agent.Runner, st store.Store, seed []agent.Agent, defaultHandle
 	if emit == nil {
 		emit = EmitterFunc(func(string, any) {})
 	}
+	active := newRunTracker()
 	s := &Service{
 		runner:  runner,
 		st:      st,
-		emit:    emit,
+		emit:    active.wrap(emit),
+		active:  active,
 		agents:  map[string]agent.Agent{},
 		locks:   map[string]*sync.Mutex{},
 		steer:   map[string]*steerBox{},

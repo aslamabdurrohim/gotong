@@ -30,6 +30,7 @@ const go = {
     thread: (rootId) => call("Thread", rootId),
     send: (channelId, threadRootId, text) => call("Send", channelId, threadRootId, text),
     cancel: (runId) => call("Cancel", runId),
+    activeRuns: (channelId) => call("ActiveRuns", channelId),
     saveAgent: (agent, isNew) => call("SaveAgent", agent, isNew),
     deleteAgent: (handle) => call("DeleteAgent", handle),
     resolveApproval: (id, allow, always) => call("ResolveApproval", id, allow, always),
@@ -200,8 +201,26 @@ function refreshAfterReconnect(st) {
     renderSidebar();
     loadAsks();
     const thread = state.thread;
-    if (state.current) openChannel(state.current).then(() => thread && openThread(thread));
+    if (state.current) return openChannel(state.current).then(() => thread && openThread(thread));
 }
+
+// The refresh button reloads the channel list, the messages and the
+// agents working right now (an iPhone home-screen app has no pull to
+// refresh, and events can be missed while the phone sleeps).
+$("refresh-btn").onclick = async () => {
+    const b = $("refresh-btn");
+    if (b.disabled) return;
+    b.disabled = true;
+    b.classList.add("busy");
+    try {
+        await refreshAfterReconnect(await go.status());
+    } catch (err) {
+        showBanner(errText(err));
+    } finally {
+        b.disabled = false;
+        b.classList.remove("busy");
+    }
+};
 
 function showConnError(text) {
     $("conn-error-text").textContent = text;
@@ -447,8 +466,14 @@ async function openChannel(id) {
             ? `No messages yet.\n@${c.defaultAgent} answers anything you write here. Type @ to ask another agent.`
             : "No messages yet.\nType @ to pick an agent, then write your message.";
 
+    let active = null;
     try {
-        const msgs = (await go.history(id)) || [];
+        // Agents still working here: this app may have missed their start
+        // (opened or reconnected mid-run). An older server has no
+        // ActiveRuns; then only live events show them.
+        const [hist, runs] = await Promise.all([go.history(id), go.activeRuns(id).catch(() => null)]);
+        const msgs = hist || [];
+        active = runs;
         // User switched away while we were loading: discard everything.
         if (state.current !== id) { done(); return; }
         done();
@@ -466,6 +491,7 @@ async function openChannel(id) {
         div.querySelector("button").onclick = () => openChannel(id);
         list.appendChild(div);
     }
+    if (state.current === id && active) syncRuns(id, active);
     // Re-attach agents that are still answering in this channel.
     for (const run of state.runs.values()) {
         if (run.channelId === id && !run.threadRootId) list.appendChild(run.el);
@@ -597,13 +623,18 @@ on("chat:notice", (ev) => {
 });
 
 // A tool call waits for you: show a card inside the agent's reply.
+function addApprovalCard(run, a) {
+    if ($(`approval-${a.id}`)) return;
+    const card = AGENT_CHANGE_TOOLS.includes(a.tool) ? agentApprovalCard(a) : toolApprovalCard(a);
+    run.el.insertBefore(card, run.body);
+    scrollIfShown(run);
+}
+
 on("run:approval", (ev) => {
     const a = ev.data;
     const run = state.runs.get(a.runId);
-    const card = AGENT_CHANGE_TOOLS.includes(a.tool) ? agentApprovalCard(a) : toolApprovalCard(a);
     if (run) {
-        run.el.insertBefore(card, run.body);
-        scrollIfShown(run);
+        addApprovalCard(run, a);
     } else {
         showBanner(`@${a.agent} wants to run ${a.tool} in another channel.`);
     }
@@ -822,8 +853,9 @@ on("run:steer", (ev) => {
     }
 });
 
-on("run:start", (ev) => {
-    const r = ev.data;
+// startRun draws a working agent (from run:start, or from ActiveRuns
+// when this app missed the start).
+function startRun(r) {
     const el = messageEl({authorType: "agent", author: r.agent, text: "", status: "running"}, false);
     const stop = document.createElement("button");
     stop.className = "stop";
@@ -837,7 +869,31 @@ on("run:start", (ev) => {
         list.appendChild(el);
         scrollDown(list);
     }
-});
+    return run;
+}
+
+on("run:start", (ev) => { startRun(ev.data); });
+
+// syncRuns makes the working agents shown for channel id match the
+// server's list: it adds runs this app missed and drops runs whose end it
+// missed (their reply is in the history that was just loaded).
+function syncRuns(id, active) {
+    const live = new Set(active.map((r) => r.runId));
+    for (const [runId, run] of state.runs) {
+        if (run.channelId === id && !live.has(runId)) {
+            run.el.remove();
+            state.runs.delete(runId);
+        }
+    }
+    for (const r of active) {
+        if (state.runs.has(r.runId)) continue;
+        const run = startRun(r);
+        run.text = r.text || "";
+        if (run.text) run.body.innerHTML = render(run.text) + '<span class="cursor">▍</span>';
+        for (const t of r.tools || []) drawTool(run, t);
+        for (const a of r.approvals || []) addApprovalCard(run, a);
+    }
+}
 
 on("run:delta", (ev) => {
     const run = state.runs.get(ev.data.runId);
@@ -851,6 +907,10 @@ on("run:tool", (ev) => {
     const t = ev.data;
     const run = state.runs.get(t.runId);
     if (!run) return;
+    drawTool(run, t);
+});
+
+function drawTool(run, t) {
     let card = run.tools.get(t.callId);
     if (!card) {
         card = document.createElement("details");
@@ -862,7 +922,7 @@ on("run:tool", (ev) => {
     card.innerHTML = `<summary title="${esc(t.tool)}">${icon("tool")}<span>${esc(toolName(t.tool))}</span><span class="tool-state">${label}</span></summary>
         <pre>Input: ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}`;
     scrollIfShown(run);
-});
+}
 
 on("run:end", (ev) => {
     const e = ev.data;

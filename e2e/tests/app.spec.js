@@ -189,6 +189,58 @@ test("an empty channel shows No messages yet", async ({ page }, testInfo) => {
   await expect(page.locator(".messages-error")).toHaveCount(0);
 });
 
+test.describe("agents working when the app opens", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("a page opened mid-run shows the working agent; it then finishes", async ({ page }, testInfo) => {
+    await page.goto("/");
+    await expect(page.locator("#chat-title")).toContainText("main");
+    await send(page, "@assistant E2E slow");
+    await expect(page.locator(".msg.agent.running").last()).toContainText("Working on the slow job");
+
+    // A second page = the PWA opened (or woken up) while the agent works.
+    const late = await page.context().newPage();
+    await late.goto("/");
+    await expect(late.locator("#chat-title")).toContainText("main");
+    const working = late.locator(".msg.agent.running");
+    await expect(working).toHaveCount(1);
+    await expect(working).toContainText("@assistant");
+    await expect(working).toContainText("Working on the slow job");
+    await expect(working.locator("button.stop")).toBeVisible();
+    const finished = late.locator(".msg.agent", { hasText: "slow job finished." });
+    const before = await finished.count(); // from earlier runs of this test
+    await late.screenshot({ path: testInfo.outputPath("mid-run.png") });
+
+    // The live events carry on from there.
+    await expect(late.locator(".msg.agent").last()).toContainText("slow job finished.", { timeout: 10_000 });
+    await expect(late.locator(".msg.agent.running")).toHaveCount(0);
+    await expect(finished).toHaveCount(before + 1); // drawn once, not twice
+    await late.close();
+  });
+
+  test("the refresh button reloads the messages", async ({ page }, testInfo) => {
+    let calls = 0;
+    await page.route("**/v1/rpc/History", async (route) => {
+      calls++;
+      if (calls > 1) await new Promise((r) => setTimeout(r, 800));
+      await route.continue();
+    });
+    await page.goto("/");
+    await expect(page.locator("#messages .msg").first()).toBeVisible();
+    const btn = page.locator("#refresh-btn");
+    await expect(btn).toBeVisible();
+    await press(btn, testInfo);
+    await expect(page.locator("#messages .load-bar")).toBeVisible();
+    await expect(btn).toHaveClass(/busy/);
+    await page.screenshot({ path: testInfo.outputPath("refresh.png") });
+    await expect(page.locator("#messages .msg").first()).toBeVisible();
+    await expect(page.locator("#messages .load-bar")).toHaveCount(0);
+    await expect(btn).not.toHaveClass(/busy/);
+    await expect(page.locator("#banner")).toBeHidden(); // no error
+    expect(calls).toBe(2);
+  });
+});
+
 test.describe("update banner", () => {
   // The app's service worker would fetch "/" itself, past page.route().
   test.use({ serviceWorkers: "block" });
