@@ -45,6 +45,9 @@ and "Open in editor", making an agent in the editor, @you asks and DM mention
 links, and the "Gotong was updated" banner. A failing test leaves a trace in
 `e2e/test-results/` (`npx playwright show-trace <file>`).
 
+To find flaky tests, repeat them: `bash scripts/e2e.sh --repeat-each=6`
+(96 tests). Tests must work when run again on the same test server.
+
 Real-iPhone-only behaviour (Home Screen mode, notifications) still needs a
 check on a phone.
 
@@ -150,6 +153,13 @@ Notes:
 - Total cost so far: about $0.0006 for the first 8 runs and under $0.01
   for everything.
 
+### Builder eval
+
+`go run ./cmd/gotong-smoke -builder` runs 6 real conversations with the
+agent that can build agents (real OpenRouter model, about 1 cent). It
+accepts every card and prints the transcript with a few automatic checks.
+Code: `cmd/gotong-smoke/builder.go`.
+
 ## 4. Manual UI checklist
 
 Use the **installed** app, not `wails3 dev`. Tick each item.
@@ -235,6 +245,17 @@ with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed
 - [ ] While @dev runs a slow tool, send a message without a mention: it shows "Sent to @dev while it was
       working…", no new run starts, and @dev's answer follows the new message; a message to another agent
       waits for its turn as before
+
+**Local models (no OpenRouter key)**
+Run on the Mac with a throwaway server that has no key and a fake local model.
+The `gotong-server set-local-models` command saves the local models address
+(for example `http://127.0.0.1:11434/v1`). The fake model is a small test
+server.
+- [ ] Setup page refuses a bad address
+- [ ] Setup page saves a good address and starts the agents
+- [ ] An agent answers through the local model with no key sent
+- [ ] A cloud model fails at once with a clear message
+- [ ] `gotong-server set-local-models` works
 
 **Routine links, spending, local models**
 - [ ] Routines → a saved routine → Make link: the link is shown once with Copy; `curl -X POST <link> -d 'hello'`
