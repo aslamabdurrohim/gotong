@@ -177,3 +177,206 @@ func TestGoToolsSearch(t *testing.T) {
 		t.Error("empty pattern accepted")
 	}
 }
+
+// Test search_code path patterns (with /).
+func TestGoToolsSearchPath(t *testing.T) {
+	dir := t.TempDir()
+	write := func(name, body string) {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("core/a.go", "// Send here\n")
+	write("frontend/src/main.js", "// Send here\n")
+	write("frontend/lib/b.js", "// b\n")
+	write("frontendx/a.js", "// Send here too\n")
+	g := &goTools{dir: dir, now: time.Now}
+	ctx := context.Background()
+
+	// core/service/*.go: should not match core/a.go.
+	out, _ := g.search(ctx, "Send", "core/service/*.go")
+	if strings.Contains(out, "core/a.go") {
+		t.Errorf("core/service/*.go should not match core/a.go:\n%s", out)
+	}
+
+	out, _ = g.search(ctx, "Send", "core/*.go")
+	if !strings.Contains(out, "core/a.go:1") {
+		t.Errorf("core/*.go:\n%s", out)
+	}
+
+	// frontend/**/*.js: matches at any depth, but not frontendx.
+	out, _ = g.search(ctx, "Send", "frontend/**/*.js")
+	if !strings.Contains(out, "frontend/src/main.js:1") || strings.Contains(out, "frontend/lib/b.js") {
+		t.Errorf("frontend/**/*.js:\n%s", out)
+	}
+	if strings.Contains(out, "frontendx/") {
+		t.Errorf("frontend/**/*.js matched frontendx:\n%s", out)
+	}
+
+	// **/*_test.go: matches at any depth (none here).
+	out, _ = g.search(ctx, "Send", "**/*_test.go")
+	if out != "No matches." {
+		t.Errorf("**/*_test.go:\n%s", out)
+	}
+
+	// Invalid ** usage.
+	if _, err := g.search(ctx, "Send", "a**b"); err == nil {
+		t.Error("a**b accepted")
+	}
+	if _, err := g.search(ctx, "Send", "**a"); err == nil {
+		t.Error("**a accepted")
+	}
+}
+
+// Test checkPackages.
+func TestCheckPackages(t *testing.T) {
+	for _, ok := range []string{"", "./...", "./core/...", "./cmd/gotong-server/..."} {
+		p, err := checkPackages(ok)
+		if err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+		if ok != "" && p != ok {
+			t.Errorf("%q: got %q", ok, p)
+		}
+		if ok == "" && p != "./..." {
+			t.Errorf("empty: got %q", p)
+		}
+	}
+	for _, bad := range []string{"...", "core/...", "-v", "a b", "./a/../b", "../x"} {
+		if _, err := checkPackages(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+// Test checkPath.
+func TestCheckPath(t *testing.T) {
+	for _, ok := range []string{"a.go", "cmd/server/main.go", "frontend/src/"} {
+		p, err := checkPath(ok)
+		if err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+		if p != filepath.Clean(ok) {
+			t.Errorf("%q: got %q", ok, p)
+		}
+	}
+	for _, bad := range []string{"", "/etc/x", "../outside", "-r", "./-flag", "a/../outside"} {
+		if _, err := checkPath(bad); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+}
+
+// Test gofmt with paths.
+func TestGoToolsFmtPaths(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go not installed")
+	}
+	dir := t.TempDir()
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module demo\n\ngo 1.21\n")
+	write("a.go", "package demo\nfunc  Add(a,b int) int {return a+b}\n")
+	write("b.go", "package demo\nfunc  Sub(a,b int) int {return a-b}\n")
+	g := &goTools{dir: dir, now: time.Now}
+	ctx := context.Background()
+
+	// With paths: formats only that file.
+	out, failed := g.run(ctx, "gofmt", "-l", "-w", "a.go")
+	if failed {
+		t.Fatalf("gofmt -l -w a.go: %s", out)
+	}
+	// Only b.go should still show as unformatted.
+	out, _ = g.run(ctx, "gofmt", "-l", ".")
+	if !strings.Contains(out, "b.go") || strings.Contains(out, "a.go") {
+		t.Errorf("after fmt a.go only, b.go still shows:\n%s", out)
+	}
+
+	// fix with no paths: error.
+	ct, st := mcp.NewInMemoryTransports()
+	srv := newGoToolsServer(&goTools{dir: dir, now: time.Now}, false)
+	ss, err := srv.Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "gofmt", Arguments: map[string]any{"fix": true}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.IsError || !strings.Contains(res.Content[0].(*mcp.TextContent).Text, "paths:") {
+		t.Errorf("fix without paths: got isError=%v, text=%v", res.IsError, res.Content[0].(*mcp.TextContent).Text)
+	}
+	cs.Close()
+	ss.Close()
+}
+
+// Test go_build and go_test with packages.
+func TestGoToolsPackages(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("go not installed")
+	}
+	dir := t.TempDir()
+	write := func(name, body string) {
+		p := filepath.Join(dir, name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("go.mod", "module demo\n\ngo 1.21\n")
+	write("a/a.go", "package a\n\nfunc Add(a, b int) int { return a + b }\n")
+	write("a/a_test.go", "package a\n\nimport \"testing\"\n\nfunc TestAdd(t *testing.T) {\n\tif Add(1, 2) != 3 {\n\t\tt.Fatal(\"bad\")\n\t}\n}\n")
+	write("b/b.go", "package b\n\nfunc Sub(a, b int) int { return a - b }\n")
+	g := &goTools{dir: dir, now: time.Now}
+	ctx := context.Background()
+
+	// go_test with packages=./a/...
+	out, failed := g.run(ctx, "go", "test", "-count=1", "./a/...")
+	if failed || !strings.Contains(out, "ok") {
+		t.Fatalf("go test ./a/...: failed=%v\n%s", failed, out)
+	}
+	// go_test with packages=./... (default)
+	out, failed = g.run(ctx, "go", "test", "-count=1", "./...")
+	if failed || !strings.Contains(out, "ok") {
+		t.Fatalf("go test ./...: failed=%v\n%s", failed, out)
+	}
+	// go_build with packages=./a/...
+	out, failed = g.run(ctx, "go", "build", "-o", os.DevNull, "./a/...")
+	if failed {
+		t.Fatalf("go build ./a/...: %s", out)
+	}
+
+	// Invalid packages via tool.
+	ct, st := mcp.NewInMemoryTransports()
+	srv := newGoToolsServer(&goTools{dir: dir, now: time.Now}, false)
+	ss, err := srv.Connect(ctx, st, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: "go_test", Arguments: map[string]any{"packages": "../x"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !res.IsError || !strings.Contains(res.Content[0].(*mcp.TextContent).Text, "packages:") {
+		t.Errorf("bad packages: got isError=%v, text=%v", res.IsError, res.Content[0].(*mcp.TextContent).Text)
+	}
+	cs.Close()
+	ss.Close()
+}

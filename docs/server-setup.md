@@ -157,7 +157,8 @@ MCP servers in Tools, both limited to that folder:
 | gotools | `~/.gotong/lib/gotong-server` (full path) | `gotools`, `<folder>` |
 
 `gotools` gives agents `go_build`, `go_test`, `go_vet`, `go_mod_tidy`,
-`gofmt` and `search_code` (find text in the files, like `grep -rn`): fixed
+`gofmt` and `search_code` (find text in the files, with path patterns
+and `**` for any folders, like `grep -rn`): fixed
 commands only (no shell), in that folder, 3 minutes at most.
 Set file writes to *Ask* for the agents that should not change code.
 
