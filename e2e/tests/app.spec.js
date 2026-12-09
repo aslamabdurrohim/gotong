@@ -76,8 +76,12 @@ test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => 
 test("a working agent shows text and tools in order, one step after the other", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
+  const replies = page.locator('.msg.agent[data-author="assistant"]');
+  await expect(page.locator("#messages .msg").first()).toBeVisible();
+  const before = await replies.count();
   await send(page, "@assistant E2E steps");
-  const run = page.locator('.msg.agent[data-author="assistant"]').last();
+  await expect(replies).toHaveCount(before + 1);
+  const run = replies.last();
   await expect(run).toContainText("Done:", { timeout: 10_000 });
   await expect(run).not.toHaveClass(/running/);
   // Text of step 1, then the tool, then the answer; not one block of text.
