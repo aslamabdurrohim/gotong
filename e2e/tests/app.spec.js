@@ -128,6 +128,67 @@ test("@you asks: Needs you shows plain text, and the DM link opens the agent's D
   await expect(page.locator("#chat-title")).toContainText("writer");
 });
 
+test.describe("message list states", () => {
+  // Block service workers so page.route intercepts the fetch calls.
+  test.use({ serviceWorkers: "block" });
+
+  test("slow history shows a loading bar then messages", async ({ page }, testInfo) => {
+    // Delay all History requests by 1.5s so the loading bar is visible.
+    await page.route("**/v1/rpc/History", async (route) => {
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.continue();
+    });
+    await page.goto("/");
+    // The loading bar should appear while history loads.
+    await expect(page.locator("#messages .load-bar")).toBeVisible();
+    // Then messages load (the bar goes away).
+    await expect(page.locator("#messages .load-bar")).not.toBeVisible();
+    // The #main channel always has messages after the loading bar goes.
+    await expect(page.locator("#messages .msg").first()).toBeVisible();
+  });
+
+  test("a failed history request shows an error and Try again reloads", async ({ page }, testInfo) => {
+    // Fail the first History request, then let it through.
+    let tried = false;
+    await page.route("**/v1/rpc/History", async (route) => {
+      if (!tried) {
+        tried = true;
+        await route.fulfill({ status: 500, body: "server error" });
+        return;
+      }
+      await route.continue();
+    });
+    await page.goto("/");
+    // Error should show.
+    await expect(page.locator(".messages-error")).toBeVisible();
+    await expect(page.locator(".messages-error")).toContainText("Could not load messages");
+    // Click "Try again".
+    await page.locator(".messages-error button", { hasText: "Try again" }).click();
+    // This time it should load: wait for a message (the bar may go by too fast to see).
+    await expect(page.locator("#messages .msg").first()).toBeVisible();
+    await expect(page.locator("#messages .load-bar")).toHaveCount(0);
+    await expect(page.locator(".messages-error")).toHaveCount(0);
+  });
+});
+
+test("an empty channel shows No messages yet", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  // Create a new channel.
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `empty-${Date.now()}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  // Should auto-open the new channel.
+  await expect(page.locator("#chat-title")).toContainText(name);
+  // No messages, so the empty text should show.
+  await expect(page.locator("#messages")).toHaveAttribute("data-empty", /No messages yet/);
+  // No loading bar or error.
+  await expect(page.locator("#messages .load-bar")).toHaveCount(0);
+  await expect(page.locator(".messages-error")).toHaveCount(0);
+});
+
 test.describe("update banner", () => {
   // The app's service worker would fetch "/" itself, past page.route().
   test.use({ serviceWorkers: "block" });
