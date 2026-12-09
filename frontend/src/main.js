@@ -492,6 +492,7 @@ async function openChannel(id) {
         list.appendChild(div);
     }
     if (state.current === id && active) syncRuns(id, active);
+    updateDock();
     // Re-attach agents that are still answering in this channel.
     for (const run of state.runs.values()) {
         if (run.channelId === id && !run.threadRootId) list.appendChild(run.el);
@@ -626,8 +627,54 @@ on("chat:notice", (ev) => {
 function addApprovalCard(run, a) {
     if ($(`approval-${a.id}`)) return;
     const card = AGENT_CHANGE_TOOLS.includes(a.tool) ? agentApprovalCard(a) : toolApprovalCard(a);
+    card.dataset.agent = a.agent;
+    card.dataset.tool = a.tool;
     run.el.insertBefore(card, run.body);
-    scrollIfShown(run);
+    watchApproval(card);
+    // The card sits above the agent's text, which may be long: bring the
+    // card itself into view (scrolling to the bottom would hide it).
+    if (run.el.isConnected) card.scrollIntoView({block: "nearest"});
+}
+
+// ---------- approval dock ----------
+// An approval card can be out of view (above a long reply, or scrolled
+// away). While one is waiting and not on screen, a bar above the composer
+// says so; "Show" scrolls to the card.
+
+const offscreen = new Set(); // waiting cards that are not on screen
+const cardSeen = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+    for (const e of entries) {
+        if (e.isIntersecting) offscreen.delete(e.target); else offscreen.add(e.target);
+    }
+    updateDock();
+}) : null;
+
+function watchApproval(card) {
+    offscreen.add(card); // until the observer says otherwise
+    cardSeen?.observe(card);
+    updateDock();
+}
+
+function updateDock() {
+    const dock = $("approval-dock");
+    const waiting = [...offscreen].filter((c) => c.isConnected && !c.classList.contains("done"));
+    for (const c of offscreen) if (!c.isConnected || c.classList.contains("done")) { offscreen.delete(c); cardSeen?.unobserve(c); }
+    if (!waiting.length) {
+        dock.classList.add("hidden");
+        return;
+    }
+    const first = waiting[0];
+    const what = waiting.length === 1
+        ? `<b>@${esc(first.dataset.agent || "?")}</b> is waiting for your OK to use <b>${esc(toolName(first.dataset.tool || ""))}</b>`
+        : `<b>${waiting.length}</b> tool calls are waiting for your OK`;
+    dock.innerHTML = `${icon("approval")}<span>${what}</span><button type="button" class="small">Show</button>`;
+    dock.querySelector("button").onclick = () => {
+        first.scrollIntoView({block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+        first.classList.remove("flash");
+        void first.offsetWidth; // restart the animation
+        first.classList.add("flash");
+    };
+    dock.classList.remove("hidden");
 }
 
 on("run:approval", (ev) => {
@@ -846,6 +893,7 @@ on("run:approval-done", (ev) => {
     const label = card.dataset.edited && !d.allowed ? "Opened in the agent editor" : {user: d.allowed ? "Allowed" : "Denied", always: d.allowed ? "Always allowed" : "Always denied",
         timeout: "No answer in time: denied", cancelled: "Cancelled"}[d.reason] || "Answered";
     card.querySelector(".buttons").outerHTML = `<div>${label}</div>`;
+    updateDock();
 });
 
 on("chat:message", (ev) => {

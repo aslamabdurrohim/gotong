@@ -39,6 +39,13 @@ http.createServer((req, res) => {
       res.write(piece({ content: "Working on the slow job… " }, null));
       return setTimeout(() => res.end(piece({ content: "slow job finished." }, "stop") + "data: [DONE]\n\n"), 5000);
     }
+    if (text.includes("E2E approve")) {
+      // A long reply, then a tool that asks first: the card ends up above
+      // a lot of text.
+      const long = Array.from({ length: 60 }, (_, i) => `Line ${i + 1} of a long explanation.`).join("\n\n");
+      return send(res, r.model, { content: long, tool_calls: [{ index: 0, id: "a1", type: "function",
+        function: { name: "gotools__go_vet", arguments: "{}" } }] }, "tool_calls");
+    }
     if (text.includes("E2E loop")) {
       return send(res, r.model, { tool_calls: [{ index: 0, id: "t1", type: "function",
         function: { name: "builtin__current_time", arguments: "{}" } }] }, "tool_calls");

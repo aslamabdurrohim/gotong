@@ -73,6 +73,41 @@ test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => 
   await expect(page.locator(`.sidebar li[data-id="dm-${handle}"]`)).toHaveCount(1);
 });
 
+test("approval card out of view: a bar says so, Show brings the card", async ({ page }, testInfo) => {
+  const handle = `apr${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator('#agent-list li[data-h=""]').click();
+  await page.locator("#af-handle").fill(handle);
+  await page.locator("#af-model").fill("local/fake");
+  await page.locator("#af-prompt").fill("You are a test agent for approvals.");
+  await page.locator("#af-tools").check();
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator("#af-error")).toHaveText("Saved.");
+  await press(page.locator("#agent-close"), testInfo);
+
+  await send(page, `@${handle} E2E approve`);
+  const run = page.locator(`.msg.agent[data-author="${handle}"]`).last();
+  const card = run.locator(".approval");
+  await expect(card).toBeVisible();
+  const dock = page.locator("#approval-dock");
+  // Scroll to the end of the long reply: the card is out of view.
+  await page.locator("#messages").evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await expect(dock).toBeVisible();
+  await expect(dock).toContainText(`@${handle} is waiting for your OK`);
+  await page.screenshot({ path: testInfo.outputPath("dock.png") });
+  await press(dock.getByRole("button", { name: "Show" }), testInfo);
+  await expect(card).toBeInViewport();
+  await expect(dock).toBeHidden();
+  await press(card.getByRole("button", { name: "Deny", exact: true }), testInfo);
+  await expect(card).toContainText("Denied");
+  await page.locator("#messages").evaluate((el) => { el.scrollTop = el.scrollHeight; });
+  await expect(dock).toBeHidden();
+  await expect(run).not.toHaveClass(/running/, { timeout: 10_000 });
+});
+
 test("agent limits: set in the editor; a reply that stops at a limit offers Continue", async ({ page }, testInfo) => {
   const handle = `lim${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
   await page.goto("/");
