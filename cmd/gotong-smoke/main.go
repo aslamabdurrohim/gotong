@@ -353,6 +353,39 @@ func main() {
 		return nil
 	}())
 
+	// 6b. Step limit: the agent stops and says where it got to, in plain
+	// words (no tool call written as text), and the reply keeps the limit.
+	check("step limit (stops with a plain summary)", func() error {
+		_, err := svc.SaveAgent(agent.Agent{Handle: "worker", Model: config.DefaultModel(), UseTools: true, MaxSteps: 2,
+			SystemPrompt: "You check the clock. Call the current_time tool four times, one call per step, before you answer."}, true)
+		if err != nil {
+			return err
+		}
+		m := rec.mark()
+		if _, err := svc.Send(mainCh, "", "@worker go"); err != nil {
+			return err
+		}
+		evs, err := rec.waitRunEnds(m, 1)
+		if err != nil {
+			return err
+		}
+		if err := failedRuns(evs); err != nil {
+			return err
+		}
+		ends := runEnds(evs)
+		msg := ends[len(ends)-1].Message
+		if msg == nil {
+			return fmt.Errorf("no reply")
+		}
+		if msg.Limit != agent.LimitSteps {
+			return fmt.Errorf("limit = %q, reply %q (the model may have answered early)", msg.Limit, msg.Text)
+		}
+		if !strings.HasSuffix(msg.Text, "(Stopped at the step limit of 2.)") || agent.LooksLikeToolCallText(msg.Text) {
+			return fmt.Errorf("reply = %q", msg.Text)
+		}
+		return nil
+	}())
+
 	// 7. Usage is recorded with real costs.
 	check("usage (runs and cost recorded)", func() error {
 		u, err := svc.Usage(time.Now())
