@@ -36,6 +36,11 @@ type goTools struct {
 
 type noArgs struct{}
 
+type searchArgs struct {
+	Pattern string `json:"pattern" jsonschema:"text or Go regular expression to find in the files, e.g. builderHint or func.*Send"`
+	Files   string `json:"files,omitempty" jsonschema:"only files whose name matches this pattern, e.g. *.go or *_test.go (default: all text files)"`
+}
+
 type testArgs struct {
 	Run string `json:"run,omitempty" jsonschema:"only run tests matching this pattern (go test -run), e.g. TestAdd"`
 }
@@ -94,6 +99,14 @@ func newGoToolsServer(g *goTools, readOnly bool) *mcp.Server {
 				cmd = append(cmd, "-run="+a.Run) // one argument: never read as another flag
 			}
 			return g.result(ctx, append(cmd, "./...")...)
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "search_code", Description: "Find text in the files" + in + " (like grep -rn). Returns file:line: text for each match, at most " + fmt.Sprint(searchMax) + ". Read-only."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a searchArgs) (*mcp.CallToolResult, any, error) {
+			out, err := g.search(ctx, a.Pattern, a.Files)
+			if err != nil {
+				return textResult(err.Error(), true), nil, nil
+			}
+			return textResult(out, false), nil, nil
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "go_vet", Description: "Check the Go code" + in + " for common mistakes (go vet ./...)."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
@@ -178,4 +191,81 @@ func (g *goTools) run(ctx context.Context, argv ...string) (text string, failed 
 
 func textResult(text string, isError bool) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}, IsError: isError}
+}
+
+// searchMax is the most matches search_code returns.
+const searchMax = 100
+
+// skipDirs are folders search_code never looks in (built, vendored or
+// git files).
+var skipDirs = map[string]bool{".git": true, "node_modules": true, "dist": true, "vendor": true, "test-results": true}
+
+// search finds pattern (a regular expression; plain text works too) in the
+// text files under g.dir, like grep -rn. It only reads files.
+func (g *goTools) search(ctx context.Context, pattern, files string) (string, error) {
+	if strings.TrimSpace(pattern) == "" || len(pattern) > 300 {
+		return "", errors.New("pattern: give the text to find (at most 300 characters)")
+	}
+	re, err := regexp.Compile(pattern)
+	if err != nil {
+		re = regexp.MustCompile(regexp.QuoteMeta(pattern)) // not a valid regexp: plain text
+	}
+	if files != "" {
+		if _, err := filepath.Match(files, "x"); err != nil {
+			return "", fmt.Errorf("files: %v (use a pattern like *.go)", err)
+		}
+	}
+	var b strings.Builder
+	n := 0
+	walkErr := filepath.WalkDir(g.dir, func(path string, d os.DirEntry, err error) error {
+		if err != nil || ctx.Err() != nil {
+			return nil
+		}
+		if d.IsDir() {
+			if path != g.dir && (skipDirs[d.Name()] || strings.HasPrefix(d.Name(), ".")) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !d.Type().IsRegular() || (files != "" && !matchName(files, d.Name())) {
+			return nil
+		}
+		info, err := d.Info()
+		if err != nil || info.Size() > 2<<20 {
+			return nil
+		}
+		data, err := os.ReadFile(path)
+		if err != nil || bytes.IndexByte(data, 0) >= 0 { // unreadable or binary
+			return nil
+		}
+		rel, _ := filepath.Rel(g.dir, path)
+		for i, line := range strings.Split(string(data), "\n") {
+			if !re.MatchString(line) {
+				continue
+			}
+			if n == searchMax {
+				return errStop
+			}
+			n++
+			if len(line) > 200 {
+				line = line[:200] + "…"
+			}
+			fmt.Fprintf(&b, "%s:%d: %s\n", filepath.ToSlash(rel), i+1, strings.TrimSpace(line))
+		}
+		return nil
+	})
+	switch {
+	case walkErr == errStop:
+		fmt.Fprintf(&b, "(stopped at %d matches; use a more exact pattern or files)\n", searchMax)
+	case n == 0:
+		return "No matches.", nil
+	}
+	return b.String(), nil
+}
+
+var errStop = errors.New("stop")
+
+func matchName(pattern, name string) bool {
+	ok, _ := filepath.Match(pattern, name)
+	return ok
 }
