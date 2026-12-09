@@ -466,12 +466,14 @@ async function openChannel(id) {
             ? `No messages yet.\n@${c.defaultAgent} answers anything you write here. Type @ to ask another agent.`
             : "No messages yet.\nType @ to pick an agent, then write your message.";
 
+    let active = null;
     try {
         // Agents still working here: this app may have missed their start
         // (opened or reconnected mid-run). An older server has no
         // ActiveRuns; then only live events show them.
-        const [hist, active] = await Promise.all([go.history(id), go.activeRuns(id).catch(() => null)]);
+        const [hist, runs] = await Promise.all([go.history(id), go.activeRuns(id).catch(() => null)]);
         const msgs = hist || [];
+        active = runs;
         // User switched away while we were loading: discard everything.
         if (state.current !== id) { done(); return; }
         done();
