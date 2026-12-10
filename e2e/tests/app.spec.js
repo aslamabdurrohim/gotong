@@ -623,6 +623,10 @@ test("settings: the server's version is shown", async ({ page }, testInfo) => {
   expect(field.x + field.width).toBeLessThanOrEqual(box.x + box.width);
   expect(button.y).toBeGreaterThanOrEqual(field.y + field.height + 4);
   await page.screenshot({ path: testInfo.outputPath("settings-search.png") });
+  // The window's content scrolls inside it and stays inside it.
+  const win = await page.locator("#settings-modal .modal-box").boundingBox();
+  const body = await page.locator("#settings-modal .json-body").boundingBox();
+  expect(body.y + body.height).toBeLessThanOrEqual(win.y + win.height + 1);
   await press(page.locator("#settings-close"), testInfo);
 });
 
