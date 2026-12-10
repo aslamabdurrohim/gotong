@@ -134,6 +134,8 @@ type Service struct {
 	precheck func(ctx context.Context, by string, call llm.ToolCall) error
 	// imageCheck reports whether a model can see images (SetImageCheck).
 	imageCheck func(model string) bool
+	// filesCleaned is when unsent files were last removed (files.go).
+	filesCleaned time.Time
 
 	summarize   Summarizer      // long conversations (summary.go)
 	summarizing map[string]bool // conversation key -> a summary is being made

@@ -1,9 +1,11 @@
 package service
 
 import (
+	"context"
 	"encoding/base64"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/llm"
@@ -142,5 +144,28 @@ func TestCleanFileName(t *testing.T) {
 	long := strings.Repeat("é", 300) + ".pdf"
 	if got := cleanFileName(long); !strings.HasSuffix(got, ".pdf") || len([]rune(got)) != 120 {
 		t.Errorf("long name: %d runes %q", len([]rune(got)), got[len(got)-8:])
+	}
+}
+
+func TestUnsentFilesAreRemoved(t *testing.T) {
+	svc, rec := newSvc(t)
+	old := time.Now().Add(-UnsentFileAge - time.Hour)
+	ctx := context.Background()
+	unsent := store.File{FileRef: store.FileRef{ID: "file_old", Name: "a.png", Type: "image/png", Size: 1}, Data: []byte{1}, CreatedAt: old}
+	sent := store.File{FileRef: store.FileRef{ID: "file_sent", Name: "b.png", Type: "image/png", Size: 1}, Data: []byte{1}, CreatedAt: old}
+	svc.st.AddFile(ctx, unsent)
+	svc.st.AddFile(ctx, sent)
+	if _, err := svc.SendFiles(MainChannelID, "", "here", []string{"file_sent"}); err != nil {
+		t.Fatal(err)
+	}
+	wait(t, rec)
+	if _, err := svc.UploadFile("new.txt", b64([]byte("new"))); err != nil { // cleans up, at most once an hour
+		t.Fatal(err)
+	}
+	if _, err := svc.GetFile("file_old"); err == nil {
+		t.Error("an old unsent file is still there")
+	}
+	if _, err := svc.GetFile("file_sent"); err != nil {
+		t.Errorf("a sent file was removed: %v", err)
 	}
 }

@@ -112,7 +112,25 @@ func (s *Service) UploadFile(name, dataBase64 string) (store.FileRef, error) {
 	if err := s.st.AddFile(context.Background(), f); err != nil {
 		return store.FileRef{}, err
 	}
+	s.cleanUnsentFiles()
 	return f.FileRef, nil
+}
+
+// UnsentFileAge: a file uploaded but not sent in a message for this long is
+// removed (the paperclip was used, then the message was never sent).
+const UnsentFileAge = 24 * time.Hour
+
+// cleanUnsentFiles removes old files no message has, at most once an hour.
+func (s *Service) cleanUnsentFiles() {
+	s.mu.Lock()
+	due := time.Since(s.filesCleaned) > time.Hour
+	if due {
+		s.filesCleaned = time.Now()
+	}
+	s.mu.Unlock()
+	if due {
+		_, _ = s.st.DeleteUnsentFiles(context.Background(), time.Now().Add(-UnsentFileAge))
+	}
 }
 
 // GetFile returns a stored file with its data.

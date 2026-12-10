@@ -542,3 +542,22 @@ func (s *Mem) DeleteMessage(_ context.Context, id string) error {
 	}
 	return ErrNotFound
 }
+
+func (s *Mem) DeleteUnsentFiles(_ context.Context, before time.Time) (int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	used := map[string]bool{}
+	for _, m := range s.messages {
+		for _, f := range m.Files {
+			used[f.ID] = true
+		}
+	}
+	n := 0
+	for id, f := range s.files {
+		if !used[id] && f.CreatedAt.Before(before) {
+			delete(s.files, id)
+			n++
+		}
+	}
+	return n, nil
+}

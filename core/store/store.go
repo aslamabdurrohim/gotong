@@ -283,6 +283,9 @@ type Store interface {
 	GetFile(ctx context.Context, id string) (File, error)
 	// DeleteFile removes a file's data (no error if it is gone already).
 	DeleteFile(ctx context.Context, id string) error
+	// DeleteUnsentFiles removes files created before 'before' that no
+	// message has (uploaded, then never sent). It returns how many.
+	DeleteUnsentFiles(ctx context.Context, before time.Time) (int, error)
 
 	// EditMessage changes a message's text and sets EditedAt.
 	EditMessage(ctx context.Context, id, text string, at time.Time) error
