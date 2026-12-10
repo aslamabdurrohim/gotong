@@ -111,6 +111,14 @@ server decides a file's type from its content, not its name: only PNG, JPEG,
 GIF and WebP are shown as pictures, PDFs and text files as files to save;
 anything else is refused. Files go to the agent's model provider when the
 agent reads that message (OpenRouter reads PDFs with its free reader).
+Saving a file always downloads it; it never opens as a page inside the app.
+A file you add but never send is deleted after 24 hours.
+
+## Checking dependencies
+
+Before a release, run `go run golang.org/x/vuln/cmd/govulncheck@latest ./...`
+and `npm audit --omit=dev` in `frontend`. The v1.0 review (December 2026)
+found no known vulnerabilities in either.
 
 ## Local models
 
