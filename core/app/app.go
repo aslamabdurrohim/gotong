@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
 
@@ -144,7 +143,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 		// Without an OpenRouter key the agents can still use local models
 		// (Ollama, LM Studio) when their address is set.
 		s, _ := config.LoadSettings(dir)
-		if !errors.Is(err, config.ErrNoAPIKey) || strings.TrimSpace(s.LocalModelsURL) == "" {
+		if !errors.Is(err, config.ErrNoAPIKey) || !s.AnyLocal() {
 			return nil, err
 		}
 		key = ""
@@ -209,7 +208,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 		info.MCPErrors["(settings)"] = err.Error()
 	}
 	a.Service, a.Info, a.pool, a.db, a.settings = svc, info, pool, db, settings
-	client.SetLocalURL(settings.LocalModelsURL)
+	client.SetLocalServers(toLLMServers(settings.Locals()))
 	svc.SetLimits(limitsFrom(settings))
 	svc.SetImageCheck(a.seesImages)
 	svc.SetSummarizer(a.summarizeConversation)

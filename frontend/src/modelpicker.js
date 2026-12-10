@@ -10,7 +10,7 @@
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
-const isLocal = (m) => m.id.startsWith("local/");
+const isLocal = (m) => /^local(\/|@[^/]+\/)./.test(m.id);
 const isFree = (m) => isLocal(m) || (m.promptPerM === 0 && m.completionPerM === 0);
 const CHEAP = 1; // USD per million input tokens
 

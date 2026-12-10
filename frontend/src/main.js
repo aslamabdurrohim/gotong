@@ -66,6 +66,7 @@ const go = {
     removeRoutineLink: (id) => call("RemoveRoutineLink", id),
     localModels: () => call("LocalModels"),
     setLocalModels: (url) => call("SetLocalModels", url),
+    setLocalServers: (servers) => call("SetLocalServers", servers),
     documents: (handle) => call("Documents", handle),
     addDocument: (handle, name, text) => call("AddDocument", handle, name, text),
     deleteDocument: (id) => call("DeleteDocument", id),
@@ -947,7 +948,7 @@ function modelText(id) {
     const m = (state.models || []).find((x) => x.id === id);
     if (!id) return "";
     if (!m) return id;
-    return id.startsWith("local/") ? `${id} (local)` : `${id} · $${m.promptPerM.toFixed(2)} in / $${m.completionPerM.toFixed(2)} out per million tokens`;
+    return isLocalID(id) ? `${id} (local)` : `${id} · $${m.promptPerM.toFixed(2)} in / $${m.completionPerM.toFixed(2)} out per million tokens`;
 }
 
 function agentRows(ag) {
@@ -2045,10 +2046,10 @@ $("af-model").oninput = showModelInfo;
 function showModelInfo() {
     const m = (state.models || []).find((x) => x.id === $("af-model").value.trim());
     const id = $("af-model").value.trim();
-    $("af-model-info").textContent = m && id.startsWith("local/")
+    $("af-model-info").textContent = m && isLocalID(id)
         ? `${m.name} · runs on your local model server; check that it supports tools if this agent uses them`
         : m ? `${m.name} · $${m.promptPerM.toFixed(2)} in / $${m.completionPerM.toFixed(2)} out per million tokens · supports tools`
-        : id.startsWith("local/") ? "(a local model; set the address in Settings → Local models)"
+        : isLocalID(id) ? "(a local model; set its server in Settings → Local models)"
         : (modelsLoaded && id ? "(not in OpenRouter's list of tool-capable models)" : "");
 }
 
@@ -2759,19 +2760,50 @@ $("tl-save").onclick = async () => {
 
 // ---------- settings: local models ----------
 
-function showLocalModels(l) {
-    $("lm-url").value = l.url || "";
-    const ctx = l.contexts || {};
+// isLocalID: local/model on the main local server, local@name/model on another.
+const isLocalID = (id) => /^local(\/|@[^/]+\/)./.test(String(id || ""));
+
+// One block per server: the main one (local/…) first, then named ones
+// (local@name/…), each with its address and what it offers.
+function localStatusHTML(st) {
+    const ctx = st.contexts || {};
     const tokens = (n) => n.toLocaleString("en-US");
     const model = (m) => `<code>${esc(m)}</code>` + (ctx[m] ? ` <span class="hint">(running, ${tokens(ctx[m])} tokens of context)</span>` : "");
-    const small = (l.smallContext || []).map((m) =>
+    const small = (st.smallContext || []).map((m) =>
         `<p class="key-error lm-small">${esc(m)} runs with only ${tokens(ctx[m])} tokens of context. Agents with tools need about 16,000; ` +
         `with less, Ollama drops the start of the conversation without telling. Start Ollama with ` +
         `<code>OLLAMA_CONTEXT_LENGTH=16384</code> (or set the context length in the Ollama app's settings), then restart it.</p>`).join("");
-    $("lm-status").innerHTML = !l.url ? `<span class="hint">Off.</span>`
-        : l.error ? `<span class="key-error">Can't reach it: ${esc(l.error)}</span>`
-        : l.models.length ? `<span>${l.models.length} model(s): ${l.models.map(model).join(" ")}</span>${small}`
+    return !st.url ? `<span class="hint">Off.</span>`
+        : st.error ? `<span class="key-error">Can't reach it: ${esc(st.error)}</span>`
+        : st.models.length ? `<span>${st.models.length} model(s): ${st.models.map(model).join(" ")}</span>${small}`
         : `<span class="hint">Reached, but it has no models yet (for Ollama: <code>ollama pull qwen3:8b</code>).</span>`;
+}
+
+function localServerEl(st, first) {
+    const el = document.createElement("div");
+    el.className = "lm-server";
+    el.innerHTML = first
+        ? `<div class="lm-head"><b>Main server</b> <span class="hint">models: <code>local/…</code></span></div>`
+        : `<div class="lm-head"><label>Name <input class="lm-name" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. pc2" maxlength="24"/></label>
+            <button type="button" class="icon-btn lm-remove" title="Remove this server" aria-label="Remove this server">${icon("close")}</button></div>`;
+    el.insertAdjacentHTML("beforeend", `<label>Address <input class="lm-url" autocomplete="off" spellcheck="false"
+        placeholder="${first ? "http://127.0.0.1:11434/v1 (empty = off)" : "http://192.168.1.20:11434/v1"}"/></label>
+        <div class="lm-status wh-info"${first ? ' id="lm-status"' : ""}></div>`);
+    el.querySelector(".lm-url").value = st?.url || "";
+    if (!first) {
+        el.querySelector(".lm-name").value = st?.name || "";
+        el.querySelector(".lm-remove").onclick = () => el.remove();
+    }
+    el.querySelector(".lm-status").innerHTML = st ? localStatusHTML(st) : `<span class="hint">New: press Save and check.</span>`;
+    return el;
+}
+
+function showLocalModels(l) {
+    // An older server sends only the first server's fields.
+    const servers = l.servers?.length ? l.servers : [l];
+    const box = $("lm-servers");
+    box.innerHTML = "";
+    servers.forEach((st, i) => box.appendChild(localServerEl(st, i === 0)));
 }
 
 async function loadLocalModels() {
@@ -2783,15 +2815,37 @@ async function loadLocalModels() {
     }
 }
 
+$("lm-add").onclick = () => {
+    const box = $("lm-servers");
+    if (!box.children.length) box.appendChild(localServerEl(null, true));
+    const el = localServerEl(null, false);
+    box.appendChild(el);
+    el.querySelector(".lm-name").focus();
+};
+
 $("lm-save").onclick = async () => {
     const msg = $("lm-msg");
     msg.classList.remove("ok");
     msg.textContent = "Checking…";
+    const servers = [...$("lm-servers").querySelectorAll(".lm-server")].map((el) => ({
+        name: el.querySelector(".lm-name")?.value.trim().toLowerCase() || "",
+        url: el.querySelector(".lm-url").value.trim(),
+    })).filter((s, i) => i === 0 || s.name || s.url);
     try {
-        const l = await go.setLocalModels($("lm-url").value);
+        // An older server has only one address.
+        const l = servers.length > 1 || go.hasLocalServers !== false
+            ? await go.setLocalServers(servers).catch((err) => {
+                if (servers.length > 1 || !/unknown method|not found/i.test(errText(err))) throw err;
+                go.hasLocalServers = false;
+                return go.setLocalModels(servers[0]?.url || "");
+            })
+            : await go.setLocalModels(servers[0]?.url || "");
         showLocalModels(l);
-        msg.textContent = !l.url ? "Local models are off." : l.error ? "Saved, but the server didn't answer (see above)." : "Saved.";
-        if (l.url && !l.error) msg.classList.add("ok");
+        const list = l.servers?.length ? l.servers : [l];
+        const on = list.filter((s) => s.url);
+        const down = on.filter((s) => s.error);
+        msg.textContent = !on.length ? "Local models are off." : down.length ? "Saved, but a server didn't answer (see above)." : "Saved.";
+        if (on.length && !down.length) msg.classList.add("ok");
         forgetModels(); // the pickers list the local models next time
     } catch (err) {
         msg.textContent = errText(err);

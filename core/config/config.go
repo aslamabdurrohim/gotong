@@ -190,6 +190,54 @@ type Settings struct {
 	// (Ollama, LM Studio, llama.cpp), e.g. http://127.0.0.1:11434/v1.
 	// Its models are named local/<model>. Empty = off.
 	LocalModelsURL string `json:"localModelsUrl,omitempty"`
+
+	// LocalServers are all local model servers, the first one first (its
+	// URL is also kept in LocalModelsURL, for older versions). The others
+	// have a short name; their models are local@<name>/<model>. Empty =
+	// only LocalModelsURL.
+	LocalServers []LocalServer `json:"localServers,omitempty"`
+}
+
+// LocalServer is one local model server (Name is "" for the first one).
+type LocalServer struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+// Locals returns the local model servers, the first one first, also from
+// a settings file that only has LocalModelsURL. Nil when none are set.
+func (s Settings) Locals() []LocalServer {
+	if len(s.LocalServers) > 0 {
+		out := append([]LocalServer(nil), s.LocalServers...)
+		out[0] = LocalServer{URL: s.LocalModelsURL} // the first one is always LocalModelsURL
+		return out
+	}
+	if s.LocalModelsURL != "" {
+		return []LocalServer{{URL: s.LocalModelsURL}}
+	}
+	return nil
+}
+
+// SetLocals stores the local model servers (see Locals).
+func (s *Settings) SetLocals(ss []LocalServer) {
+	s.LocalModelsURL, s.LocalServers = "", nil
+	if len(ss) == 0 {
+		return
+	}
+	s.LocalModelsURL = ss[0].URL
+	if len(ss) > 1 {
+		s.LocalServers = append([]LocalServer{{URL: ss[0].URL}}, ss[1:]...)
+	}
+}
+
+// AnyLocal reports whether a local model server address is set.
+func (s Settings) AnyLocal() bool {
+	for _, l := range s.Locals() {
+		if strings.TrimSpace(l.URL) != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // DefaultWebReadModel reads long web pages for agents: cheap and fast.

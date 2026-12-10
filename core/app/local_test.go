@@ -54,3 +54,73 @@ func TestLocalModelsSetting(t *testing.T) {
 		t.Errorf("turning off: %+v %v", l, err)
 	}
 }
+
+func TestSeveralLocalServersSetting(t *testing.T) {
+	serve := func(model string) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			fmt.Fprintf(w, `{"data":[{"id":%q}]}`, model)
+		}))
+	}
+	first, pc2 := serve("qwen3:4b"), serve("llama3.1:8b")
+	defer first.Close()
+	defer pc2.Close()
+	dir := t.TempDir()
+	a := &App{dir: dir, LLM: &llm.Client{}}
+	ctx := context.Background()
+
+	for name, bad := range map[string][]config.LocalServer{
+		"no name":   {{URL: first.URL + "/v1"}, {URL: pc2.URL + "/v1"}},
+		"bad name":  {{}, {Name: "PC 2!", URL: pc2.URL + "/v1"}},
+		"same name": {{}, {Name: "pc2", URL: pc2.URL + "/v1"}, {Name: "pc2", URL: first.URL + "/v1"}},
+		"no url":    {{}, {Name: "pc2"}},
+		"bad url":   {{}, {Name: "pc2", URL: "ftp://x"}},
+	} {
+		if _, err := a.SetLocalServers(ctx, bad); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+	l, err := a.SetLocalServers(ctx, []config.LocalServer{{Name: "ignored", URL: first.URL + "/v1"}, {Name: " PC2 ", URL: pc2.URL + "/v1/"}})
+	if err != nil || len(l.Servers) != 2 {
+		t.Fatalf("set: %+v, %v", l, err)
+	}
+	if l.Servers[0].Name != "" || l.Servers[1].Name != "pc2" || l.Servers[1].Models[0] != "local@pc2/llama3.1:8b" || l.Models[0] != "local/qwen3:4b" {
+		t.Errorf("status: %+v", l)
+	}
+	// Saved for the next start (first server also in the old field).
+	s, _ := config.LoadSettings(dir)
+	if s.LocalModelsURL != first.URL+"/v1" || len(s.Locals()) != 2 || s.Locals()[1].Name != "pc2" {
+		t.Errorf("saved %+v", s)
+	}
+	opts := a.localOptions(ctx)
+	if len(opts) != 2 || opts[1].ID != "local@pc2/llama3.1:8b" || opts[1].Name != "llama3.1:8b (on pc2, free)" {
+		t.Errorf("picker: %+v", opts)
+	}
+	// The setup page changes only the first server.
+	if _, err := a.SetLocalModels(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	if ss := a.LLM.LocalServers(); len(ss) != 2 || ss[0].URL != "" || ss[1].Name != "pc2" {
+		t.Errorf("after turning the first off: %+v", ss)
+	}
+	// A server that is down doesn't hide the others.
+	pc2.Close()
+	if l := a.LocalModels(ctx); l.Servers[1].Error == "" {
+		t.Error("no error for a stopped server")
+	}
+}
+
+func TestLocalsFromOldSettings(t *testing.T) {
+	s := config.Settings{LocalModelsURL: "http://127.0.0.1:11434/v1"}
+	if l := s.Locals(); len(l) != 1 || l[0].URL != s.LocalModelsURL || l[0].Name != "" {
+		t.Errorf("old file: %+v", l)
+	}
+	s.SetLocals([]config.LocalServer{{URL: "http://a/v1"}, {Name: "pc2", URL: "http://b/v1"}})
+	// An older version that changes only localModelsUrl still moves the first server.
+	s.LocalModelsURL = "http://c/v1"
+	if l := s.Locals(); len(l) != 2 || l[0].URL != "http://c/v1" || l[1].URL != "http://b/v1" {
+		t.Errorf("mixed: %+v", l)
+	}
+	if !s.AnyLocal() || (config.Settings{}).AnyLocal() {
+		t.Error("AnyLocal")
+	}
+}

@@ -623,6 +623,10 @@ test("settings: the server's version is shown", async ({ page }, testInfo) => {
   expect(field.x + field.width).toBeLessThanOrEqual(box.x + box.width);
   expect(button.y).toBeGreaterThanOrEqual(field.y + field.height + 4);
   await page.screenshot({ path: testInfo.outputPath("settings-search.png") });
+  // The window's content scrolls inside it and stays inside it.
+  const win = await page.locator("#settings-modal .modal-box").boundingBox();
+  const body = await page.locator("#settings-modal .json-body").boundingBox();
+  expect(body.y + body.height).toBeLessThanOrEqual(win.y + win.height + 1);
   await press(page.locator("#settings-close"), testInfo);
 });
 
@@ -795,4 +799,39 @@ test("an agent can create a skill and a routine, after you approve a readable ca
   await press(rcard.getByRole("button", { name: "Create" }), testInfo);
   await openMenu(page, testInfo);
   await expect(page.locator("#routines-side li", { hasText: `standup-${tag}` })).toBeVisible();
+});
+
+test("local models: add a second server with a name; its models are local@name/…", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await expect(page.locator("#lm-status")).toContainText("local/fake");
+  const mainURL = await page.locator(".lm-server").first().locator(".lm-url").inputValue();
+  const name = `pc-${testInfo.project.name}`;
+
+  await press(page.locator("#lm-add"), testInfo);
+  const row = page.locator(".lm-server").last();
+  await row.locator(".lm-name").fill(name);
+  await row.locator(".lm-url").fill(mainURL); // the fake model server again, under another name
+  await press(page.locator("#lm-save"), testInfo);
+  await expect(page.locator("#lm-msg")).toHaveText("Saved.");
+  await expect(page.locator(".lm-server").filter({ hasText: `local@${name}/fake` })).toHaveCount(1);
+  await page.locator("#lm-servers").screenshot({ path: testInfo.outputPath("local-servers.png") });
+
+  // A name with spaces is refused, with a reason.
+  await press(page.locator("#lm-add"), testInfo);
+  await page.locator(".lm-server").last().locator(".lm-name").fill("PC 2!");
+  await page.locator(".lm-server").last().locator(".lm-url").fill(mainURL);
+  await press(page.locator("#lm-save"), testInfo);
+  await expect(page.locator("#lm-msg")).toContainText("lowercase letters");
+
+  // Remove both again.
+  for (const el of (await page.locator(".lm-server").all()).reverse()) { // from the end: removing doesn't move the rest
+    const n = el.locator(".lm-name");
+    if (await n.count() && [name, "PC 2!"].includes(await n.inputValue())) await press(el.locator(".lm-remove"), testInfo);
+  }
+  await press(page.locator("#lm-save"), testInfo);
+  await expect(page.locator("#lm-msg")).toHaveText("Saved.");
+  await expect(page.locator(".lm-server").filter({ hasText: `local@${name}/` })).toHaveCount(0);
 });

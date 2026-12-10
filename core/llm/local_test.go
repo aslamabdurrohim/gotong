@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 )
 
@@ -178,5 +179,71 @@ func TestPDFPluginOnlyForOpenRouter(t *testing.T) {
 	}
 	if len(got.Plugins) != 0 {
 		t.Errorf("plugins without a PDF: %+v", got.Plugins)
+	}
+}
+
+func TestSplitLocal(t *testing.T) {
+	for id, want := range map[string][3]string{
+		"local/qwen3:4b":             {"", "qwen3:4b", "true"},
+		"local/hf.co/user/model":     {"", "hf.co/user/model", "true"},
+		"local@pc2/llama3.1:8b":      {"pc2", "llama3.1:8b", "true"},
+		"local@pc2/hf.co/user/model": {"pc2", "hf.co/user/model", "true"},
+		"local@/x":                   {"", "", "false"},
+		"local@pc2":                  {"", "", "false"},
+		"openai/gpt-4o-mini":         {"", "", "false"},
+		"localish/model":             {"", "", "false"},
+	} {
+		s, n, ok := SplitLocal(id)
+		if got := [3]string{s, n, fmt.Sprint(ok)}; got != want {
+			t.Errorf("%s: %v, want %v", id, got, want)
+		}
+		if ok && LocalModelPrefix(s)+n != id {
+			t.Errorf("%s: does not round-trip", id)
+		}
+	}
+}
+
+func TestSeveralLocalServers(t *testing.T) {
+	serve := func(tag string) *httptest.Server {
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/v1/models":
+				fmt.Fprintf(w, `{"object":"list","data":[{"id":"%s-model","object":"model"}]}`, tag)
+			case "/v1/chat/completions":
+				var req Request
+				_ = json.NewDecoder(r.Body).Decode(&req)
+				fmt.Fprint(w, sse(fmt.Sprintf(`{"id":"g","model":%q,"choices":[{"delta":{"content":"from %s"},"finish_reason":"stop"}]}`, req.Model, tag), "[DONE]"))
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+	}
+	a, b := serve("a"), serve("b")
+	defer a.Close()
+	defer b.Close()
+	c := &Client{}
+	c.SetLocalServers([]LocalServer{{URL: a.URL + "/v1/"}, {Name: "pc2", URL: b.URL + "/v1"}})
+
+	ms, err := c.ListLocalModelsOn(context.Background(), "pc2")
+	if err != nil || len(ms) != 1 || ms[0].ID != "local@pc2/b-model" {
+		t.Fatalf("pc2 models = %+v, %v", ms, err)
+	}
+	for model, want := range map[string]string{"local/a-model": "from a", "local@pc2/b-model": "from b"} {
+		var text string
+		res, err := c.StreamChat(context.Background(), Request{Model: model, Messages: []Message{{Role: "user", Content: "hi"}}}, func(d Delta) { text += d.Content })
+		if err != nil || text != want || res.Model != model {
+			t.Errorf("%s: %q, model %q, %v", model, text, res.Model, err)
+		}
+	}
+	if _, err := c.StreamChat(context.Background(), Request{Model: "local@nope/x"}, func(Delta) {}); err == nil || !strings.Contains(err.Error(), "nope") {
+		t.Errorf("unknown server: %v", err)
+	}
+	// SetLocalURL changes the first server and keeps the others.
+	c.SetLocalURL("")
+	if ss := c.LocalServers(); len(ss) != 2 || ss[0].URL != "" || ss[1].Name != "pc2" {
+		t.Errorf("servers = %+v", ss)
+	}
+	if _, err := c.StreamChat(context.Background(), Request{Model: "local/a-model"}, func(Delta) {}); !errors.Is(err, ErrNoLocal) {
+		t.Errorf("first server off: %v", err)
 	}
 }
