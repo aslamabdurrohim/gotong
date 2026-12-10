@@ -481,8 +481,11 @@ function addChannel(c) {
 
 // ---------- channel view ----------
 
+let openSeq = 0; // only the newest openChannel draws its messages
+
 async function openChannel(id) {
     if (!id) return;
+    const seq = ++openSeq;
     state.current = id;
     state.unread.delete(id);
     closeThread();
@@ -528,7 +531,7 @@ async function openChannel(id) {
         const msgs = hist || [];
         active = runs;
         // User switched away while we were loading: discard everything.
-        if (state.current !== id) { done(); return; }
+        if (state.current !== id || seq !== openSeq) { done(); return; }
         done();
         // A deleted message stays only as the root of its thread.
         const shown = msgs.filter((m) => m.status !== "deleted" || m.replyCount > 0);
@@ -538,7 +541,7 @@ async function openChannel(id) {
             list.dataset.empty = emptyText;
         }
     } catch (err) {
-        if (state.current !== id) { done(); return; }
+        if (state.current !== id || seq !== openSeq) { done(); return; }
         done();
         const div = document.createElement("div");
         div.className = "messages-error";
@@ -664,10 +667,11 @@ function showChannelState(c) {
 
 function setChannel(c) {
     const i = state.channels.findIndex((x) => x.id === c.id);
+    const changed = i < 0 || !!state.channels[i].archived !== !!c.archived;
     if (i >= 0) state.channels[i] = {...state.channels[i], ...c};
     else state.channels.push(c);
     renderSidebar();
-    if (c.id === state.current) {
+    if (changed && c.id === state.current) {
         // Own messages lose (or get back) their edit and delete buttons.
         openChannel(c.id);
     }
