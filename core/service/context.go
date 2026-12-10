@@ -84,6 +84,13 @@ func BuildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store
 // BuildContextWithSummary is BuildContext for a long conversation: the
 // older part (before the window) is replaced by sum, the summary of it.
 func BuildContextWithSummary(a agent.Agent, otherHandles []string, isDM bool, notes []store.Note, history []Message, sum store.Summary) []llm.Message {
+	return buildContext(a, otherHandles, isDM, notes, history, sum, nil)
+}
+
+// buildContext is BuildContextWithSummary; attach (if set) gives the files
+// of the newest FilesFullMessages messages with files, as content parts.
+// Older messages only name their files.
+func buildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store.Note, history []Message, sum store.Summary, attach func(Message) []llm.ContentPart) []llm.Message {
 	var sys strings.Builder
 	sys.WriteString(a.SystemPrompt)
 	fmt.Fprintf(&sys, "\n\nYou are @%s", a.Handle)
@@ -139,11 +146,23 @@ func BuildContextWithSummary(a agent.Agent, otherHandles []string, isDM bool, no
 		}
 		msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: b.String()})
 	}
+	full := map[string]bool{} // messages whose files are sent
+	if attach != nil {
+		for i := len(window) - 1; i >= 0 && len(full) < FilesFullMessages; i-- {
+			if len(window[i].Files) > 0 && !(window[i].AuthorType == "agent" && window[i].Author == a.Handle) {
+				full[window[i].ID] = true
+			}
+		}
+	}
 	for i, m := range window {
 		if len(window)-i > RecentFull {
 			m.Text = truncate(m.Text, OlderMessageChars)
 		}
-		msgs = append(msgs, contextMessage(a, m))
+		lm := contextMessage(a, m)
+		if full[m.ID] {
+			lm.Parts = attach(m)
+		}
+		msgs = append(msgs, lm)
 	}
 	return msgs
 }
@@ -156,6 +175,9 @@ func isThread(history []Message) bool {
 
 // contextMessage is how agent a sees message m.
 func contextMessage(a agent.Agent, m Message) llm.Message {
+	if note := filesNote(m.Files); note != "" {
+		m.Text = strings.TrimSpace(m.Text + "\n" + note)
+	}
 	if m.AuthorType == "agent" && m.Author == a.Handle {
 		return llm.Message{Role: llm.RoleAssistant, Content: m.Text}
 	}

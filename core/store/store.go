@@ -46,6 +46,24 @@ type Message struct {
 	// Limit is set when an agent reply stopped at one of its limits
 	// ("steps", "cost", "time" or "repeat"); the app then offers Continue.
 	Limit string `json:"limit,omitempty"`
+	// Files sent with the message (images, PDFs, text files); the data is
+	// in the files table (GetFile).
+	Files []FileRef `json:"files,omitempty"`
+}
+
+// FileRef describes a file sent in a message.
+type FileRef struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+	Type string `json:"type"` // MIME type, e.g. image/png
+	Size int64  `json:"size"` // bytes
+}
+
+// File is a stored file with its data.
+type File struct {
+	FileRef
+	Data      []byte    `json:"-"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 // Ask is an agent reply that mentions @you: something only the user can
@@ -252,6 +270,11 @@ type Store interface {
 	// SearchDocuments finds chunks of an agent's files matching any of the
 	// words, best matches first.
 	SearchDocuments(ctx context.Context, agent, query string, limit int) ([]DocumentHit, error)
+
+	// AddFile stores a file sent in a message; GetFile returns it with its
+	// data (ErrNotFound if none).
+	AddFile(ctx context.Context, f File) error
+	GetFile(ctx context.Context, id string) (File, error)
 
 	Close() error
 }

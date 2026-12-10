@@ -7,6 +7,13 @@ Everything Gotong does, in more detail than the [README](../README.md).
 - **Like Slack:** channels, one DM per agent, threads. `@mention` picks who
   answers; several mentions answer one after another. Replies stream live, with a
   Stop button, token count and cost.
+- **Files in messages:** the paperclip, paste or drag sends images (PNG, JPEG, GIF, WebP),
+  PDFs and text files, up to 10 MB each and 10 per message. Images show in the chat (tap
+  for a big view); other files are chips you can save. Agents get them: images go to
+  models that can see images (others are told they can't), PDFs are read by OpenRouter's
+  free PDF reader (not with local models), text files go in as text (30,000 characters).
+  Only the files of the newest 3 messages with files are sent again; older ones show by
+  name. Files are kept in the database, so backups have them.
 - **Talk to a working agent:** a message you send while an agent is working in the same
   channel or thread (without @mentioning another agent) goes to that agent, which reads it
   before its next step and can change course.

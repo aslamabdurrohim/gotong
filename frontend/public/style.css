@@ -103,7 +103,39 @@ pre code { background: none; padding: 0; }
 .tool summary { cursor: pointer; }
 
 /* ---- composer ---- */
-.composer { position: relative; display: flex; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--line); }
+.composer { position: relative; display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 20px 16px; border-top: 1px solid var(--line); }
+.composer.drop { outline: 2px dashed var(--accent); outline-offset: -4px; }
+.composer .attach-btn { align-self: center; padding: 6px; background: none; color: var(--muted); font-weight: normal; }
+.composer .attach-btn:hover { color: var(--text); background: #26262c; }
+.composer .attach-btn .icon { width: 20px; height: 20px; }
+.attachments { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.att-chip { display: inline-flex; align-items: center; gap: 6px; max-width: min(260px, 100%); min-width: 0; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 4px 4px 4px 6px; font-size: 12px; }
+.att-chip img { width: 28px; height: 28px; object-fit: cover; border-radius: 4px; }
+.att-chip .icon { width: 16px; height: 16px; flex: none; color: var(--muted); }
+.att-chip.error { border-color: var(--err); }
+.att-chip.error .att-size { color: var(--err); }
+.att-chip.uploading { opacity: 0.7; }
+.att-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.att-size { color: var(--muted); white-space: nowrap; flex: none; }
+.att-chip .att-remove { flex: none; }
+.composer .att-remove { background: none; color: var(--muted); padding: 2px; border-radius: 4px; display: inline-grid; place-items: center; font-weight: normal; }
+.composer .att-remove:hover { color: var(--text); background: #26262c; }
+.att-remove .icon { width: 14px; height: 14px; }
+.msg-files { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.att-img { padding: 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); cursor: zoom-in; overflow: hidden;
+  min-width: 80px; min-height: 60px; max-width: min(320px, 100%); }
+.att-img img { display: block; max-width: 100%; max-height: 240px; object-fit: contain; }
+.att-img .att-loading { display: block; padding: 20px 12px; font-size: 12px; color: var(--muted); }
+.att-file { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; background: var(--panel); color: var(--text);
+  border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; cursor: pointer; font: inherit; font-size: 13px; }
+.att-file:hover { border-color: var(--accent); }
+.att-file .icon { width: 18px; height: 18px; flex: none; color: var(--muted); }
+.viewer { position: fixed; inset: 0; z-index: 100; background: rgba(12, 12, 14, 0.97); display: flex; flex-direction: column; }
+.viewer-bar { display: flex; align-items: center; gap: 6px; padding: 10px 12px; padding-top: max(10px, env(safe-area-inset-top)); color: var(--text); }
+.viewer-bar span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+.viewer-bar .icon { width: 20px; height: 20px; }
+.viewer img { flex: 1; min-height: 0; object-fit: contain; max-width: 100%; margin: auto; padding: 0 8px 12px; }
 .composer textarea { flex: 1; resize: none; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; outline: none; }
 .composer textarea:focus { border-color: var(--accent); }
 .composer button { background: var(--accent); color: #111; border: 0; border-radius: 8px; padding: 0 16px; font-weight: 600; cursor: pointer; }

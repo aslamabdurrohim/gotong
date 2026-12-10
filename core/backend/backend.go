@@ -5,6 +5,7 @@ package backend
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"sync"
 	"time"
@@ -188,6 +189,45 @@ func (c *Backend) Send(channelID, threadRootID, text string) (service.SendResult
 		return service.SendResult{}, err
 	}
 	return s.Send(channelID, threadRootID, text)
+}
+
+// SendFiles is Send with files uploaded with UploadFile (the text may be
+// empty then).
+func (c *Backend) SendFiles(channelID, threadRootID, text string, fileIDs []string) (service.SendResult, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.SendResult{}, err
+	}
+	return s.SendFiles(channelID, threadRootID, text, fileIDs)
+}
+
+// UploadFile stores a file (standard base64) for a message you are about
+// to send with SendFiles: images, PDFs and text files, up to 10 MB.
+func (c *Backend) UploadFile(name, dataBase64 string) (store.FileRef, error) {
+	s, err := c.svc()
+	if err != nil {
+		return store.FileRef{}, err
+	}
+	return s.UploadFile(name, dataBase64)
+}
+
+// FileContent is a file with its data in standard base64.
+type FileContent struct {
+	store.FileRef
+	Data string `json:"data"`
+}
+
+// GetFile returns a file sent in a message, to show or save it.
+func (c *Backend) GetFile(id string) (FileContent, error) {
+	s, err := c.svc()
+	if err != nil {
+		return FileContent{}, err
+	}
+	f, err := s.GetFile(id)
+	if err != nil {
+		return FileContent{}, err
+	}
+	return FileContent{FileRef: f.FileRef, Data: base64.StdEncoding.EncodeToString(f.Data)}, nil
 }
 
 // Cancel stops a running agent.

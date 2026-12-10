@@ -153,6 +153,16 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "-files" {
+		// go run ./cmd/gotong-smoke -files: a picture and a PDF to a real model.
+		check("files: a picture and a PDF reach the model", filesCheck(svc, rec))
+		a.Close()
+		if failures > 0 {
+			os.Exit(1)
+		}
+		fmt.Println("files check: OK")
+		return
+	}
 	mainCh := service.MainChannelID
 	var toolReply *service.Message
 
@@ -434,15 +444,31 @@ func main() {
 		if err := svc.RunRoutine(r.ID); err != nil {
 			return err
 		}
-		evs, err := rec.waitRunEnds(m, 1)
-		if err != nil {
-			return err
-		}
-		if err := failedRuns(evs); err != nil {
-			return err
-		}
-		if got := runEnds(evs)[0].Message.Author; got != "writer" {
-			return fmt.Errorf("answered by @%s", got)
+		// A late reply from an earlier step may end first: look for @writer's.
+		var by []string
+		for tries := 1; ; tries++ {
+			evs, err := rec.waitRunEnds(m, tries)
+			if err != nil {
+				return fmt.Errorf("%v (answers by %v)", err, by)
+			}
+			if err := failedRuns(evs); err != nil {
+				return err
+			}
+			ends := runEnds(evs)
+			by = by[:0]
+			found := false
+			for _, e := range ends {
+				if e.Message != nil {
+					by = append(by, e.Message.Author)
+					found = found || e.Message.Author == "writer"
+				}
+			}
+			if found {
+				break
+			}
+			if tries == 3 {
+				return fmt.Errorf("@writer did not answer (answers by %v)", by)
+			}
 		}
 		h, _ := svc.History(mainCh)
 		for _, msg := range h {

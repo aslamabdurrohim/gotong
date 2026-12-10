@@ -155,6 +155,17 @@ var migrations = []string{
 
 	// 12: the limit an agent reply stopped at ('' when none)
 	`ALTER TABLE messages ADD COLUMN stop_limit TEXT NOT NULL DEFAULT '';`,
+
+	// 13: files sent in messages (the message keeps a JSON list of them)
+	`ALTER TABLE messages ADD COLUMN files TEXT NOT NULL DEFAULT '';
+	CREATE TABLE files (
+		id         TEXT PRIMARY KEY,
+		name       TEXT NOT NULL,
+		type       TEXT NOT NULL,
+		size       INTEGER NOT NULL,
+		data       BLOB NOT NULL,
+		created_at INTEGER NOT NULL
+	);`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -270,17 +281,20 @@ func (s *DB) SetDefaultAgent(ctx context.Context, id, handle string) error {
 	return nil
 }
 
-const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit`
+const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit, files`
 
 func scanMessage(row interface{ Scan(...any) error }, extra ...any) (store.Message, error) {
 	var m store.Message
 	var created int64
-	var tools string
-	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools, &m.Limit}, extra...)
+	var tools, files string
+	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools, &m.Limit, &files}, extra...)
 	err := row.Scan(dest...)
 	m.CreatedAt = fromMS(created)
 	if err == nil && tools != "" {
 		_ = json.Unmarshal([]byte(tools), &m.Tools) // a bad list only hides the tool log
+	}
+	if err == nil && files != "" {
+		_ = json.Unmarshal([]byte(files), &m.Files)
 	}
 	return m, err
 }
@@ -294,10 +308,36 @@ func (s *DB) AddMessage(ctx context.Context, m store.Message) error {
 		}
 		tools = string(b)
 	}
+	files := ""
+	if len(m.Files) > 0 {
+		b, err := json.Marshal(m.Files)
+		if err != nil {
+			return err
+		}
+		files = string(b)
+	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt), tools, m.Limit)
+		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt), tools, m.Limit, files)
 	return err
+}
+
+func (s *DB) AddFile(ctx context.Context, f store.File) error {
+	_, err := s.db.ExecContext(ctx, `INSERT INTO files (id, name, type, size, data, created_at) VALUES (?, ?, ?, ?, ?, ?)`,
+		f.ID, f.Name, f.Type, f.Size, f.Data, ms(f.CreatedAt))
+	return err
+}
+
+func (s *DB) GetFile(ctx context.Context, id string) (store.File, error) {
+	var f store.File
+	var created int64
+	err := s.db.QueryRowContext(ctx, `SELECT id, name, type, size, data, created_at FROM files WHERE id = ?`, id).
+		Scan(&f.ID, &f.Name, &f.Type, &f.Size, &f.Data, &created)
+	if errors.Is(err, sql.ErrNoRows) {
+		return f, store.ErrNotFound
+	}
+	f.CreatedAt = fromMS(created)
+	return f, err
 }
 
 func (s *DB) GetMessage(ctx context.Context, id string) (store.Message, error) {

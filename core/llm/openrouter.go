@@ -171,6 +171,9 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 		if c.apiKey() == "" {
 			return nil, ErrNoKey
 		}
+		if HasFileParts(req.Messages) && len(req.Plugins) == 0 {
+			req.Plugins = []Plugin{{ID: "file-parser", PDF: &PDFPlugin{Engine: FreePDFEngine}}}
+		}
 		// OpenRouter can't serve local fallbacks; keep the others.
 		var keep []string
 		for _, m := range req.Models {
@@ -471,10 +474,23 @@ type Model struct {
 	Name                string   `json:"name"`
 	ContextLength       int      `json:"context_length"`
 	SupportedParameters []string `json:"supported_parameters"`
-	Pricing             struct {
+	Architecture        struct {
+		InputModalities []string `json:"input_modalities"`
+	} `json:"architecture"`
+	Pricing struct {
 		Prompt     string `json:"prompt"`     // USD per token, as a string
 		Completion string `json:"completion"` // USD per token, as a string
 	} `json:"pricing"`
+}
+
+// SupportsImages reports whether the model can see images.
+func (m Model) SupportsImages() bool {
+	for _, x := range m.Architecture.InputModalities {
+		if x == "image" {
+			return true
+		}
+	}
+	return false
 }
 
 // SupportsTools reports whether the model accepts the tools parameter.

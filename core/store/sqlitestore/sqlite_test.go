@@ -394,8 +394,10 @@ func TestMigration10_AssistantBuilds(t *testing.T) {
 	}
 	// Pretend the database is from before migration 10.
 	// Later migrations that add columns can't run twice: undo them first.
-	if _, err := db.db.Exec("ALTER TABLE messages DROP COLUMN stop_limit"); err != nil {
-		t.Fatal(err)
+	for _, q := range []string{"ALTER TABLE messages DROP COLUMN stop_limit", "ALTER TABLE messages DROP COLUMN files", "DROP TABLE files"} {
+		if _, err := db.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if _, err := db.db.Exec("PRAGMA user_version = 9"); err != nil {
 		t.Fatal(err)
@@ -436,5 +438,39 @@ func TestSummaries(t *testing.T) {
 	got, err := db.GetSummary(ctx, "main")
 	if err != nil || got.Text != "- second" || got.UpToID != "m9" || !got.UpToAt.Equal(at) {
 		t.Fatalf("got %+v, %v", got, err)
+	}
+}
+
+func TestMessageFiles(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	f := store.File{FileRef: store.FileRef{ID: "file_1", Name: "photo.png", Type: "image/png", Size: 3}, Data: []byte{1, 0, 2}, CreatedAt: time.Now()}
+	if err := db.AddFile(ctx, f); err != nil {
+		t.Fatal(err)
+	}
+	got, err := db.GetFile(ctx, "file_1")
+	if err != nil || got.Name != "photo.png" || string(got.Data) != string(f.Data) || got.Size != 3 {
+		t.Fatalf("GetFile = %+v, %v", got, err)
+	}
+	if _, err := db.GetFile(ctx, "nope"); err != store.ErrNotFound {
+		t.Errorf("missing file: %v", err)
+	}
+	if err := db.AddMessage(ctx, store.Message{ID: "m", ChannelID: "c", AuthorType: "user", Author: "you", Status: "done",
+		CreatedAt: time.Now(), Files: []store.FileRef{f.FileRef}}); err != nil {
+		t.Fatal(err)
+	}
+	msgs, _ := db.ListMessages(ctx, "c", 10)
+	if len(msgs) != 1 || len(msgs[0].Files) != 1 || msgs[0].Files[0] != f.FileRef || msgs[0].Text != "" {
+		t.Errorf("list = %+v", msgs)
+	}
+	if m, _ := db.GetMessage(ctx, "m"); len(m.Files) != 1 {
+		t.Errorf("get = %+v", m.Files)
 	}
 }
