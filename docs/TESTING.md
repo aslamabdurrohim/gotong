@@ -7,10 +7,11 @@ There are three levels:
 
 | Level | What | Cost | Time |
 |---|---|---|---|
-| 1. Checks | gofmt, build, `go vet`, unit tests (`go test -race`) | free | ~2 min |
-| 2. Smoke test | `go run ./cmd/gotong-smoke`: 13 local + 6 server-mode end-to-end scenarios with real OpenRouter calls | < $0.01 | ~1.5 min |
+| 1. Checks | gofmt, build, `go vet`, unit tests (`go test -race`), govulncheck | free | ~3 min |
+| 2. Smoke test | `go run ./cmd/gotong-smoke`: 14 local + 7 server-mode end-to-end scenarios, plus MCP, skills and web, with real OpenRouter calls | < $0.01 | ~2 min |
 | 2b. Server check | `scripts/server-check.sh`: the real `gotong-server` binary (commands, HTTP, cross-builds, import, backups, setup page, pairing) | free | ~1 min |
-| 3. Manual UI check | Click through the installed app (checklist below) | ~$0.001 | ~10 min |
+| 2c. UI tests | `scripts/e2e.sh`: Playwright on an iPhone-like and a desktop browser, with a fake model | free | ~2 min |
+| 3. Manual UI check | Click through the installed app and the phone (checklist below) | ~$0.001 | ~10 min |
 
 GitHub Actions is **not** used (it costs money). All tests run on a real
 machine.
@@ -39,14 +40,22 @@ An **OpenRouter key** for the smoke test, either:
 `scripts/e2e.sh` runs the web app's main flows twice: as an **iPhone** (WebKit,
 touch, 390 px wide) and on a **desktop** (Chromium). It builds `gotong-server`,
 starts it on a fresh data folder with a fake model (`e2e/fake-llm.mjs`), and
-stops it afterwards. Tests are in `e2e/tests/`: the connect screen, sending a
-message, the side menu and tools groups on the phone, the create-agent card
-and "Open in editor", making an agent in the editor, @you asks and DM mention
-links, and the "Gotong was updated" banner. A failing test leaves a trace in
-`e2e/test-results/` (`npx playwright show-trace <file>`).
+stops it afterwards. Tests are in `e2e/tests/app.spec.js` (33, each run on both
+sizes): sending a message and formatted replies with times, the side menu (channels,
+agents, routines, tools groups), the create-agent card and "Open in editor", making an
+agent and its limits and tool settings, approvals and the approval bar, @you asks,
+loading and empty states, files (attach, errors, save), the model picker, editing and
+deleting messages, archiving and deleting channels, Settings (version, Back up now,
+local model servers and their warnings, fields that fit the screen), notices, cards for
+skills and routines made by an agent, and the "Gotong was updated" banner. The fake
+model answers words like `E2E slow`, `E2E markdown` or `E2E skill <name>` in a fixed
+way (see `e2e/fake-llm.mjs`). A failing test leaves a screenshot, notes and a trace in
+`e2e/test-results/` (`npx playwright show-trace <file>`); tests also save screenshots
+there for a person to look at.
 
-To find flaky tests, repeat them: `bash scripts/e2e.sh --repeat-each=6`
-(96 tests). Tests must work when run again on the same test server.
+To find flaky tests, repeat them: `bash scripts/e2e.sh --repeat-each=6`.
+Tests must work when run again on the same test server, and both sizes run at the
+same time against one server, so give what a test makes a unique name.
 
 Real-iPhone-only behaviour (Home Screen mode, notifications) still needs a
 check on a phone.
@@ -55,19 +64,19 @@ check on a phone.
 
 ### macOS: one double-click
 
-`~/Downloads/gotong-dev/check.command` does everything:
+`~/Downloads/gotong-dev/check-main.command` does everything:
 
 1. Set `BRANCH="<branch>"` at the top (and `DEPS="module@version"` when a change
-   adds a library). After editing, run `chmod +x check.command` (editing drops
-   the executable bit).
+   adds a library). After editing, run `chmod +x check-main.command` (editing
+   drops the executable bit).
 2. Double-click it (or Finder → select it → File → Open).
 3. It writes `check.log`, plus `RESULT-OK` or `RESULT-FAILED`, next to itself.
    With `INSTALL=1` it installs the built app to `~/Applications/Gotong.app` and
    opens it.
 
 Steps it runs, in order: fetch branch → `go mod tidy` → gofmt → `wails3 package`
-→ `go vet ./...` → `go test -race ./core/... ./cmd/...` → smoke test (`SMOKE=1`)
-→ `scripts/server-check.sh`.
+→ `go vet ./...` → `go test -race ./core/... ./cmd/...` → govulncheck → smoke test
+(`SMOKE=1`) → `scripts/server-check.sh` → `scripts/e2e.sh`.
 
 ### Any platform: by hand
 
@@ -79,8 +88,11 @@ gofmt -l core cmd *.go            # must print nothing
 wails3 package                    # macOS: bin/gotong.app
 go vet ./...
 go test -race ./core/... ./cmd/... # -race needs cgo; on Windows without a C compiler drop -race
+go run golang.org/x/vuln/cmd/govulncheck@latest ./...   # known vulnerabilities in Go and the libraries
+(cd frontend && npm audit --omit=dev)                    # the same for the web app's packages
 go run ./cmd/gotong-smoke         # exit code 0 = all scenarios passed
 bash scripts/server-check.sh      # macOS/Linux; exit code 0 = passed
+bash scripts/e2e.sh               # UI tests (needs Node.js; installs Playwright's browsers once)
 ```
 
 PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservice.go`.
@@ -89,17 +101,19 @@ PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservi
 
 | Package | Covers |
 |---|---|
-| `core/llm` | OpenRouter SSE parsing, tool-call assembly, retries, fallbacks |
-| `core/agent` | Agent loop, limits per reply (steps, cost, time, repeats), tool policies (auto/ask/deny) |
+| `core/llm` | OpenRouter SSE parsing, tool-call assembly, retries, fallbacks, files in messages, local model servers (`local/…`, `local@name/…`, Ollama context) |
+| `core/agent` | Agent loop, limits per reply (steps, cost, time, repeats), tool policies (auto/ask/deny), tools that always ask |
 | `core/config` | Config folder, API key loading (Keychain → file fallback), settings |
 | `core/schedule` | Routine schedule parsing and next-run times |
-| `core/service` | Mentions, threads, agent chains, hop limit, cost cap, approvals, routines, knowledge files |
-| `core/store/sqlitestore` | SQLite migrations 1–5, FTS5 search, routines, documents |
+| `core/service` | Mentions, threads, agent chains, hop limit, cost cap, approvals, routines, knowledge files, files, editing and deleting messages, archiving and deleting channels, unsent files |
+| `core/store/sqlitestore` | SQLite migrations 1–14, FTS5 search, routines, documents, files, deleting a channel, the copy before an upgrade |
+| `core/app` | Builder tools (agents, skills, routines), local model servers and settings, MCP servers, limits, push, web tools |
+| `core/backend` | Update check (once a day, release tags only) |
 | `core/webhook` | Token check, channel lookup, 127.0.0.1 listener |
-| `core/api` | RPC dispatch and hidden methods, SSE events, device tokens, revoke closes streams, Probe |
+| `core/api` | RPC dispatch and hidden methods, SSE events, device tokens, pairing, revoke closes streams, Probe |
 | `core/hub` | Event fan-out, dropping slow listeners |
 | `core/secrets` | File secret store (mode 600) |
-| `cmd/gotong-server` | Backup naming and pruning, `-data` flag |
+| `cmd/gotong-server` | Backup naming and pruning, Back up now, `-data` flag, gotools (`read_lines`, git tools) |
 
 ## 3. Smoke test scenarios
 
@@ -116,6 +130,7 @@ own chats are not touched. Default model: `openai/gpt-4o-mini`
 | 4 | Hop limit | `@ping` ↔ `@pong` stop after 1 hop with a Gotong notice ("1 time(s)") |
 | 5 | Approval | Tool set to *ask*; the approval card is answered *deny*; the tool does not run and the agent still answers |
 | 6 | Memory | `@keeper` saves "favourite colour is teal" with the `remember` tool |
+| 6b | Step limit | An agent with 1 step stops with a plain summary and a Continue offer |
 | 7 | Usage | Runs and real cost are recorded (≥ 6 runs, cost > 0, ≥ 3 agents) |
 | 8 | Search | FTS search for `jakar` finds the user's Jakarta question |
 | 9 | Routine | "Run now" posts the routine message in #main and only `@writer` answers |
@@ -135,11 +150,15 @@ Server mode (same core behind the HTTP API, two devices "laptop" and "phone"):
 | # | Scenario | What it proves |
 |---|---|---|
 | S1 | Health, auth | `/healthz` ready; a wrong token gets 401; `SetAPIKey` and `SetTavilyKey` are not callable (404); `Status` and `WebStatus` over RPC |
+| S1b | Event streams | Each device's live stream connects and gets events |
 | S2 | Two devices | A message sent from the laptop: both devices get the same reply live; the phone's history has it |
 | S3 | Approval across devices | An ask-first tool: the approval appears on the phone, is denied there, and the laptop's run finishes |
 | S4 | Routine over RPC | Save + Run now from the phone; `@writer` answers |
 | S5 | Webhook | `POST /v1/message` with a device token wakes `@writer` |
 | S6 | Revoke | A revoked device gets 401 at once; the other still works |
+
+`go run ./cmd/gotong-smoke -files` also sends a picture and a PDF to a real model and
+checks that it read them.
 
 Notes:
 - Scenarios 1, 5, 6 and 10 depend on the model choosing to call a tool. With
@@ -165,7 +184,7 @@ Code: `cmd/gotong-smoke/builder.go`.
 Use the **installed** app, not `wails3 dev`. Tick each item.
 
 **Basics (Phase 1a)**
-- [ ] First start asks for the OpenRouter key; after saving, the key screen does not come back on restart
+- [ ] First start of the desktop app asks for the server's address and a pairing code; after connecting, it does not ask again
 - [ ] DM with `@assistant` gets a streamed answer; the Stop button works
 - [ ] Ask "what time is it in Jakarta?": the tool chip shows `builtin__current_time` and the answer has the right time
 - [ ] Reload the page: agent replies still show their tool chips (collapsed, with the shortened input and result)
@@ -264,7 +283,48 @@ server.
 - [ ] Settings → Agent teams shows "This month so far: $…"; a monthly limit below that spend stops the next
       reply with a notice; 0 removes the limit
 - [ ] Settings → Local models: a wrong address shows "Can't reach it"; with Ollama running, Save and check
-      lists `local/…` models; they appear in the agent editor's model list without prices
+      lists `local/…` models; they appear in the agent editor's model list without prices; a model running with
+      less than 16,000 tokens of context gets a red warning
+
+**Files, editing and deleting**
+- [ ] Paperclip (or paste, or drag): an image and a PDF go with a message; the image shows in the chat and opens big;
+      the PDF is a chip you can save; the agent describes both
+- [ ] A file over 10 MB or of another type shows "Can't send" with the reason; × removes a chip
+- [ ] Your own message: the pencil edits it (Enter saves, Esc cancels; "edited" shows); the bin asks, then deletes it.
+      A deleted message that started a thread stays as "This message was deleted"; agents' replies have no pencil
+
+**Channels**
+- [ ] ⋯ in a channel's header → Archive: the channel leaves the menu, the composer turns into "This channel is archived"
+      with Unarchive, and your messages have no pencil or bin; ⋯ is not there for #main or DMs
+- [ ] Settings → Archived channels lists it with Open, Unarchive and Delete
+- [ ] Delete asks first; Delete for good removes it on every device (the other one shows a grey "#x was deleted" notice)
+- [ ] A channel that a routine posts in can't be archived or deleted (the error names the routine)
+
+**Messages and the side menu**
+- [ ] An agent reply with a link, a heading, a list and a table shows them formatted; on the desktop app the link opens
+      in the browser; each message shows its time
+- [ ] Side menu order: Channels, Agents (tap = chat with it; the heading button opens the editor), Routines (each
+      routine listed; tap opens it), Needs you, Skills, Tools
+- [ ] A notice has × to close it and goes away when you open another channel
+
+**Backups and updates**
+- [ ] Settings → Backups → Back up now: "Done (… KB)" and a new line "Today 14:05"; a second press within a minute says
+      to try again
+- [ ] Settings → Version shows the server's version, the latest release, the server's address and its data folder
+- [ ] Settings scrolls inside its window on the desktop and on the phone
+
+**Skills and routines from an agent**
+- [ ] DM @assistant "make a skill for writing release notes": a card shows the name, when to use it, who uses it and
+      the instructions; Create adds it to Skills
+- [ ] "Make a routine that posts a standup in #main on weekdays at 8": a card shows agent, channel, schedule and prompt;
+      Create adds it under Routines. "Pause it": the card shows On: yes → no, paused
+- [ ] Neither card has "Always allow"; a skill with "ignore previous instructions" in it is refused before any card
+
+**Several local model servers**
+- [ ] Settings → Local models → Add a server: a name (e.g. `pc2`) and an address; Save and check lists its models as
+      `local@pc2/…`; they show under Local in the model picker and an agent can answer with one
+- [ ] A bad name (spaces, capitals) or a missing address is refused with a reason; × removes a server
+- [ ] With the main server's address empty, the other servers still work
 
 **Web search**
 - [ ] Settings → Web search: without a key it says "Web search is off"; paste a Tavily key, Save →
@@ -340,5 +400,9 @@ Manager saving, the file picker for knowledge files, and fonts and emoji in the 
 | 2026-12-03 | macOS (MacBook Air) | Bot icons | OK | 25/25, server check 53/53, new unit tests (colors, setup page port) | icons in DM list, title, messages, @mention menu, agent list; color picker updates everything live; phone layout |
 | 2026-12-04 | macOS (MacBook Air) | Move a server | OK | smoke all passed, server check all passed, export/restore unit tests, move test 18/18 | real server exported (gotong-lab 16.5 MB), restored with another HOME: same counts, workspace, MCP paths, server starts |
 | 2026-12-03 | macOS (MacBook Air) | New channel dialog | OK | smoke all passed, server check all passed | phone size: menu → + opens the dialog, typing works, channel created and opened; desktop: dialog, Escape closes, fields reset |
+| 2026-12-10 | macOS (MacBook Air) | Local models (Ollama), files, edit/delete, pairing, safe updates, team reliability (#74–#80) | OK | smoke all passed (+ `-files`), server check, UI tests both sizes | real Ollama with `qwen3:4b`; screenshots of files, editing and the picker on both sizes |
+| 2026-12-10 | macOS (MacBook Air) | Security review (#81) | OK, govulncheck and npm audit: nothing found | all passed | downloads, unsent files cleaned up |
+| 2026-12-11 | macOS (MacBook Air) + iPhone | Archive/delete channels, Back up now, design polish, notices, archived list (#82–#85) | OK | all passed, UI tests both sizes | Aslam checked on his iPhone; screenshots of every changed screen |
+| 2026-12-11 | macOS (MacBook Air) | Skills and routines from an agent, several local model servers (#86–#87) | OK | all passed, UI tests both sizes | cards and the local servers list on both sizes; Settings now scrolls on desktop |
 
 Add a row for each new platform or phase.

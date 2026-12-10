@@ -7,6 +7,14 @@ Everything Gotong does, in more detail than the [README](../README.md).
 - **Like Slack:** channels, one DM per agent, threads. `@mention` picks who
   answers; several mentions answer one after another. Replies stream live, with a
   Stop button, token count and cost.
+- **Formatted replies:** agents' Markdown shows as links, headings, numbered and bullet
+  lists, tables, quotes, bold, italics and code. Long bare links are shortened; on the
+  desktop app links open in your browser. Every message shows its time (`14:05`,
+  `Yesterday 14:05`, `10 Dec, 14:05`; the full date on hover).
+- **Edit and delete your own messages** (pencil and bin next to them). Agents that
+  already answered are not asked again; from then on they read the new text. A deleted
+  message that started a thread stays as "This message was deleted", so the thread
+  keeps its start. Agents' replies can't be edited.
 - **Files in messages:** the paperclip, paste or drag sends images (PNG, JPEG, GIF, WebP),
   PDFs and text files, up to 10 MB each and 10 per message. Images show in the chat (tap
   for a big view); other files are chips you can save. Agents get them: images go to
@@ -26,9 +34,24 @@ Everything Gotong does, in more detail than the [README](../README.md).
   as `gotong`.
 - **@you:** agents mention @you when they need a decision, information or an action from
   you. Those replies get a yellow mark and are listed under "Needs you".
+- **Archive or delete a channel:** the **⋯** button in a channel's header. Archived
+  channels leave the menu and become read-only (no new messages, edits or routines);
+  their messages stay and search still finds them. Settings → Archived channels lists
+  them, with Open, Unarchive and Delete. Delete removes the channel with its messages,
+  threads and files for good, after you confirm (backups made before keep them).
+  `#main` and DMs can't be archived or deleted; a channel that a routine posts in, or
+  where an agent is still working, can't either.
+- **Notices** above the messages (errors, "#x was deleted", a new release) have a close
+  button and go away when you open another channel; plain notices hide by themselves.
 - **Search** across all chats, and a **usage view** (cost today, last 7 and 30 days, per
   agent and model). An optional **monthly limit** stops all agent replies once the month's
   cost reaches it.
+
+## The side menu
+
+Channels, then **Agents** (tap one to chat with it; the button on the heading opens the
+agent editor), then **Routines** (tap one to open it), then **Needs you** (when an agent
+waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
 
 ## Agents
 
@@ -106,6 +129,8 @@ Everything Gotong does, in more detail than the [README](../README.md).
 
 - **Routines:** run an agent on a schedule (`weekdays 08:00`, `every 30m`, …). A routine
   whose previous run is still going skips the next one (with a notice).
+- Agents with **Can build agents** can create and change routines too; you approve each
+  one on a card (see Agents).
 - **Trigger links:** a routine can get a secret link (`POST …/v1/hook/<token>`) so a script,
   cron job or phone shortcut starts it; what it sends reaches the agent as data.
 - **Webhook:** scripts with a device token can post a message and wake an agent.
@@ -113,13 +138,16 @@ Everything Gotong does, in more detail than the [README](../README.md).
 ## Server and devices
 
 - **Gotong Server** runs agents, routines, tools and chats in the background on a Mac or
-  Linux machine (launchd / systemd), with daily backups. Keys are set only on its local
+  Linux machine (launchd / systemd), with daily backups (the newest 14 are kept).
+  **Settings → Backups → Back up now** makes one at once from any device (it stays on the
+  server; at most one a minute) and lists the newest. Keys are set only on its local
   setup page; devices join with a one-time pairing code; access is private through
   Tailscale. See [server-setup.md](server-setup.md).
 - **Safe updates:** before a new version changes the database, it copies it to
   `backups/before-upgrade-…db` (the newest 3 kept), so an update can be undone; an
   older server refuses a newer database. Settings → Version shows the server's version
-  and the latest release, and the app says once when a newer one is out.
+  and the latest release, and the app says once when a newer one is out. It also shows
+  the server's address and its data folder.
 - **Clients:** the web app (phones, browsers; add it to the Home Screen) and the desktop
   app (macOS, Windows) only show what the server has. Every client sees the same chats.
 - **Phone notifications:** in the web app, Settings → Notifications turns on push

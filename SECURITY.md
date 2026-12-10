@@ -45,7 +45,11 @@ issue. Include what you found and how to reproduce it.
   backups.
 - **The web app** in the browser keeps its device token in local storage. It
   is served with a strict Content-Security-Policy (no inline or outside
-  scripts), and all message text is HTML-escaped before it is shown.
+  scripts), and all message text is HTML-escaped before it is formatted
+  (links are made only for `http`, `https` and `mailto` addresses).
+- **A paired device can delete.** Deleting a channel removes its messages,
+  threads and files for good (the app asks first). Backups made before still
+  have them.
 
 ## What agents can do
 
@@ -84,6 +88,10 @@ An agent can only use the tools you give it.
   your MCP servers, plus any tokens you typed into MCP server settings. Keep
   it private. It does not contain your OpenRouter or Tavily keys or your paired
   devices.
+- The daily backups and "Back up now" (Settings → Backups) are copies of the
+  database kept on the server, in `<data>/backups`, readable only by the
+  server's user. A paired device can make one and see the list, but can't
+  download, restore or delete them.
 - **Restore only backup files you made yourself.** A backup includes the MCP
   server settings, which are programs the server will start. Restore checks
   every file path, refuses files outside their workspace, and only puts
@@ -126,9 +134,13 @@ found no known vulnerabilities in either.
 
 ## Local models
 
-Models named `local/…` go to the address set in Settings → Local models,
-without your OpenRouter key. That address is chosen by you (any paired
-device can change it), so point it only at a model server you run.
+Models named `local/…` go to the main address set in Settings → Local models,
+and `local@name/…` to the server with that name, without your OpenRouter key.
+These addresses are chosen by you (any paired device can change them), so point
+them only at model servers you run. Ollama has no password: when it listens on
+your network (`OLLAMA_HOST=0.0.0.0`, for a server on another computer), anyone on
+that network can use it, so do that only on a network you trust (a home network or
+your Tailscale network), never on a public one.
 
 ## Spending
 

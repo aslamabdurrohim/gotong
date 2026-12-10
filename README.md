@@ -12,16 +12,20 @@ The name comes from *gotong royong*, the Indonesian idea of working together.
 
 ## What it does
 
-- **Chat like Slack:** channels, DMs, threads, `@mentions`. Replies stream live, with cost.
+- **Chat like Slack:** channels, DMs, threads, `@mentions`, files (images, PDFs, text). Replies
+  stream live, formatted, with cost. Edit or delete your own messages; archive or delete channels.
 - **Agents that help each other:** one agent hands work to another; agents ask **@you** when
   they need a decision.
 - **An agent that builds agents:** tell @assistant what you need; it writes the instructions,
-  picks a model with real prices, and you approve the result.
+  picks a model with real prices, and you approve the result. It can also write skills and
+  routines for you, again only after you approve each one.
 - **Tools:** MCP servers, web search and page reading, skills, knowledge files and memory.
   Tools that act on the world ask you first.
 - **Routines:** run agents on a schedule or from a link (a script, a phone shortcut).
+- **Local models:** use Ollama or LM Studio for free, on the server or on other computers
+  in your network, with or without OpenRouter.
 - **Everywhere:** one server, the same chats on your phone (with notifications), browser
-  and desktop.
+  and desktop. Daily backups, "Back up now", and updates that can be undone.
 
 All features: [docs/features.md](docs/features.md).
 
@@ -60,7 +64,8 @@ You can set a cost limit per message and per month (Settings → Agent teams).
 
 ## Status
 
-Gotong is a personal project, at version 0.8. It is used every day on macOS. The Linux
+Gotong is a personal project; the latest release is 0.11, and 1.0 is close. It is used
+every day on macOS and on an iPhone (web app on the Home Screen). The Linux
 server, the Windows desktop app and Android are written but not yet tested on real
 machines. There is no ready-made desktop app download yet: build it from source (below)
 or use the web app, which does everything the desktop app does.
@@ -99,12 +104,15 @@ core/tools        tool hosts, built-in tools, "server__tool" names
 core/web          web_search (Tavily) and read_page: safe fetcher, HTML → markdown
 core/mcphost      MCP client (official go-sdk): stdio + streamable HTTP, mcp.json
 core/agent        agent loop: model ↔ tools, limits per reply, tool rules, approvals
-core/service      the chat "kitchen": routing, threads, chains, routines, knowledge, events
+core/service      the chat "kitchen": routing, threads, chains, routines, files, knowledge, events
+core/schedule     routine schedules ("weekdays 08:00", "every 30m")
 core/store        storage interface; sqlitestore (SQLite + FTS5) and an in-memory store
 core/app          wires everything (config, database, MCP, scheduler, builder tools, push)
 core/backend      the API the apps use
 core/api, hub     the server's HTTP API (RPC + Server-Sent Events), device tokens
 core/push         Web Push (notifications to phones and browsers)
+core/webhook      the local webhook listener
+core/config, secrets   data folder, settings.json, keys (keychain or secrets.json)
 core/webui        the web app, embedded in gotong-server
 cmd/gotong-server the server; cmd/gotong-cli terminal client; cmd/gotong-smoke end-to-end tests
 main.go, chatservice.go, frontend/   the Wails desktop app (frontend also builds the web app)
@@ -116,8 +124,9 @@ scripts/          build, release, check and git hook scripts
 
 `~/Library/Application Support/Gotong Server` on macOS, `/var/lib/gotong` on Linux
 (override with `GOTONG_HOME`). It holds `gotong.db` (chats, agents, routines, knowledge),
-`settings.json`, `mcp.json`, `secrets.json` (keys, readable only by the server's user),
-device tokens and daily backups. `mcp.json` has the same shape as other MCP apps:
+`settings.json` (limits, web search and local model servers), `mcp.json`, `secrets.json`
+(keys, readable only by the server's user), device tokens, daily backups and the copies made
+before an upgrade. `mcp.json` has the same shape as other MCP apps:
 
 ```json
 {
@@ -134,7 +143,10 @@ You can also manage it in the app (sidebar → Tools). Agents without a model us
 ### Tests and contributing
 
 - Unit tests: `go test -race ./core/... ./cmd/...`
-- UI tests on an iPhone-like and a desktop browser: `scripts/e2e.sh` (Playwright)
+- Known vulnerabilities: `go run golang.org/x/vuln/cmd/govulncheck@latest ./...` and
+  `npm audit --omit=dev` in `frontend`
+- UI tests on an iPhone-like and a desktop browser: `scripts/e2e.sh` (Playwright, a fake
+  model, 33 tests on each)
 - End-to-end smoke test: `go run ./cmd/gotong-smoke` (real OpenRouter calls, under $0.01)
 - `scripts/server-check.sh` and the manual checklists in [docs/TESTING.md](docs/TESTING.md)
 - Run `bash scripts/install-hooks.sh` once after cloning: a pre-commit hook stops commits
