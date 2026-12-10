@@ -179,6 +179,7 @@ pre code { background: none; padding: 0; }
 .thread-links a { color: var(--accent); cursor: pointer; }
 .thread-links .reply { color: var(--muted); visibility: hidden; }
 .msg:hover .thread-links .reply { visibility: visible; }
+@media (hover: none) { .thread-links .reply { visibility: visible; } } /* a phone has no hover */
 
 /* ---- Phase 1b: agent editor, approvals, notices ---- */
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 10; }
