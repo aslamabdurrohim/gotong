@@ -396,7 +396,7 @@ test("local models: Settings shows a small Ollama context with a warning", async
   await expect(status).toContainText("local/fake");
   await expect(status).toContainText("running, 4,096 tokens of context");
   await expect(status.locator(".lm-small")).toContainText("OLLAMA_CONTEXT_LENGTH=16384");
-  await status.scrollIntoViewIfNeeded();
+  await page.locator("#lm-save").scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("local-models.png") }); // for a look by a person
 });
 
