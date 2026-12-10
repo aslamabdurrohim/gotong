@@ -596,3 +596,9 @@ p.hint { margin: 0; }
 .routines-side li span { overflow: hidden; text-overflow: ellipsis; }
 .routines-side li .icon { width: 14px; height: 14px; flex: none; color: var(--muted); }
 .routines-side li .hint { margin-left: auto; }
+
+#backup-section .row { margin-top: 6px; }
+.archived-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.archived-list li { display: flex; align-items: center; gap: 6px; font-size: 13px; }
+.archived-list li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; color: var(--muted); }
+.archived-list button.small { min-height: 30px; }

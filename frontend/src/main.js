@@ -410,27 +410,13 @@ function renderSidebar() {
         const bot = c.kind === "dm" ? botIcon(c.dmAgent) : "";
         return `<li class="${cls}" data-id="${esc(c.id)}">${bot}${esc(channelLabel(c))}</li>`;
     };
-    const chans = state.channels.filter((c) => c.kind === "channel");
-    const archived = chans.filter((c) => c.archived);
-    // The archived list stays open while you look at an archived channel.
-    const showArchived = state.showArchived || archived.some((c) => c.id === state.current);
-    let html = chans.filter((c) => !c.archived).map(item).join("");
-    if (archived.length) {
-        html += `<li class="archived-toggle" role="button" aria-expanded="${showArchived}">${icon("archive")}` +
-            `${showArchived ? "Hide archived" : `Archived (${archived.length})`}</li>`;
-        if (showArchived) html += archived.map((c) => item(c).replace("<li class=\"", "<li class=\"archived ")).join("");
-    }
-    $("channels").innerHTML = html;
+    // Archived channels are listed in Settings, not here.
+    $("channels").innerHTML = state.channels.filter((c) => c.kind === "channel" && !c.archived).map(item).join("");
     const live = new Set(state.agents.map((a) => a.handle));
     $("dms").innerHTML = state.channels.filter((c) => c.kind === "dm" && live.has(c.dmAgent)).map(item).join("");
     for (const li of document.querySelectorAll(".nav li[data-id]")) {
         li.onclick = () => openChannel(li.dataset.id);
     }
-    const toggle = $("channels").querySelector(".archived-toggle");
-    if (toggle) toggle.onclick = () => {
-        state.showArchived = !showArchived;
-        renderSidebar();
-    };
 }
 
 // The sidebar shows one line per tool source ("Built-in · 13"); tap it to
@@ -685,7 +671,10 @@ function setChannel(c) {
     if (!$("channel-opts-modal").classList.contains("hidden") && coChannel?.id === c.id) fillChannelOpts(c);
 }
 
-on("chat:channel-update", (ev) => setChannel(ev.data));
+on("chat:channel-update", (ev) => {
+    setChannel(ev.data);
+    if (!$("settings-modal").classList.contains("hidden")) renderArchived();
+});
 
 on("chat:channel-delete", (ev) => {
     const {id, name} = ev.data;
@@ -2553,6 +2542,40 @@ async function loadVersion() {
     }
 }
 
+// ---------- archived channels (Settings) ----------
+
+function renderArchived() {
+    const list = state.channels.filter((c) => c.kind === "channel" && c.archived);
+    $("archived-section").classList.toggle("hidden", !list.length);
+    $("archived-list").innerHTML = list.map((c) => `<li data-id="${esc(c.id)}"><span>${esc(channelLabel(c))}</span>` +
+        `<button type="button" class="small" data-act="open">Open</button>` +
+        `<button type="button" class="small" data-act="unarchive">Unarchive</button>` +
+        `<button type="button" class="small danger" data-act="delete">Delete</button></li>`).join("");
+    $("archived-msg").textContent = "";
+}
+
+$("archived-list").onclick = async (e) => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    const c = state.channels.find((x) => x.id === b.closest("li").dataset.id);
+    if (!c) return;
+    if (b.dataset.act === "open") {
+        $("settings-modal").classList.add("hidden");
+        openChannel(c.id);
+    } else if (b.dataset.act === "unarchive") {
+        b.disabled = true;
+        if (await setArchived(c, false, $("archived-msg"))) renderArchived();
+        else b.disabled = false;
+    } else if (b.dataset.act === "delete") {
+        // The channel options ask before deleting for good.
+        $("settings-modal").classList.add("hidden");
+        openChannel(c.id);
+        fillChannelOpts(c);
+        $("channel-opts-modal").classList.remove("hidden");
+        $("co-delete").click();
+    }
+};
+
 // ---------- backups (they stay on the server computer) ----------
 
 function showBackups(b) {
@@ -2614,6 +2637,7 @@ async function openSettings() {
     loadLocalModels();
     loadVersion();
     loadBackups();
+    renderArchived();
     $("server-where").innerHTML = `<div>Address: <code>${esc(conn.url || "")}</code></div>` +
         (state.configDir ? `<div>Data folder on the server: <code>${esc(state.configDir)}</code></div>` : "");
     $("wh-remote").innerHTML = `Scripts can post a message: <code>POST ${esc(conn.url)}/v1/message</code> with a
