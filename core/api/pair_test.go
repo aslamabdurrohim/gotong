@@ -4,10 +4,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -112,5 +114,85 @@ func TestPairDeviceClient(t *testing.T) {
 	}
 	if _, err := PairDevice(ctx, ts.URL, pc.Code, "x"); err == nil {
 		t.Error("a pairing code worked twice")
+	}
+}
+
+// A failed save (here: the folder is missing) does not use up the code:
+// it works once the problem is fixed.
+func TestPairSaveFailureKeepsCode(t *testing.T) {
+	dir := t.TempDir()
+	tok := &Tokens{Path: filepath.Join(dir, "missing", "devices.json")}
+	p := &Pairing{Tokens: tok}
+	pc, _ := p.New("phone")
+	if _, _, err := p.Pair(pc.Code, ""); err == nil {
+		t.Fatal("pairing worked without a folder to save into")
+	}
+	if len(p.Open()) != 1 {
+		t.Fatalf("the code was used up by a failed save: open = %+v", p.Open())
+	}
+	tok.Path = filepath.Join(dir, "devices.json")
+	name, token, err := p.Pair(pc.Code, "")
+	if err != nil || name != "phone" || !strings.HasPrefix(token, "gts_") {
+		t.Fatalf("second try: %q %q %v", name, token, err)
+	}
+	if _, _, err := p.Pair(pc.Code, ""); !errors.Is(err, ErrPairCode) {
+		t.Errorf("a used code worked again: %v", err)
+	}
+	// A code cancelled while its device is being saved does not come back
+	// when the save fails: Pair only returns a code still marked in use.
+	tok.Path = filepath.Join(dir, "missing", "devices.json")
+	pc2, _ := p.New("tablet")
+	p.mu.Lock()
+	code2 := normalizeCode(pc2.Code)
+	p.inUse[code2] = p.codes[code2] // as Pair does before saving
+	delete(p.codes, code2)
+	p.mu.Unlock()
+	p.Cancel(pc2.Code)
+	p.mu.Lock()
+	_, still := p.inUse[code2]
+	p.mu.Unlock()
+	if still {
+		t.Error("Cancel left the code in use")
+	}
+}
+
+// Many devices with the same name pairing at once get different names and
+// no errors.
+func TestPairSameNameAtOnce(t *testing.T) {
+	tok := &Tokens{Path: filepath.Join(t.TempDir(), "devices.json")}
+	p := &Pairing{Tokens: tok}
+	const n = 12
+	codes := make([]string, n)
+	for i := range codes {
+		pc, _ := p.New("")
+		codes[i] = pc.Code
+	}
+	var wg sync.WaitGroup
+	names := make([]string, n)
+	errs := make([]error, n)
+	for i := 0; i < n; i++ {
+		wg.Add(1)
+		go func(i int) {
+			defer wg.Done()
+			names[i], _, errs[i] = p.Pair(codes[i], "iphone")
+		}(i)
+	}
+	wg.Wait()
+	seen := map[string]bool{}
+	for i := range names {
+		if errs[i] != nil {
+			t.Errorf("pair %d: %v", i, errs[i])
+		}
+		if seen[names[i]] {
+			t.Errorf("name %q given twice", names[i])
+		}
+		seen[names[i]] = true
+	}
+	ds, _ := tok.List()
+	if len(ds) != n || !seen["iphone"] || !seen["iphone-12"] {
+		t.Errorf("devices = %d, names = %v", len(ds), names)
+	}
+	if len(p.Open()) != 0 {
+		t.Errorf("codes left: %v", p.Open())
 	}
 }

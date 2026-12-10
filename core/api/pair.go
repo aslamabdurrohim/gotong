@@ -5,7 +5,6 @@ import (
 	"crypto/subtle"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"math/big"
 	"net/http"
 	"regexp"
@@ -44,6 +43,7 @@ type Pairing struct {
 
 	mu       sync.Mutex
 	codes    map[string]PairCode // by code without the dash
+	inUse    map[string]PairCode // codes being used right now (their device is being saved)
 	failures int
 }
 
@@ -116,6 +116,7 @@ func (p *Pairing) Open() []PairCode {
 func (p *Pairing) Cancel(code string) {
 	p.mu.Lock()
 	delete(p.codes, normalizeCode(code))
+	delete(p.inUse, normalizeCode(code))
 	p.mu.Unlock()
 }
 
@@ -146,32 +147,35 @@ func (p *Pairing) Pair(code, device string) (name, token string, err error) {
 	if !ok {
 		p.failures++
 		if p.failures >= maxPairFailures { // someone is guessing: close all doors
-			p.codes, p.failures = map[string]PairCode{}, 0
+			p.codes, p.inUse, p.failures = map[string]PairCode{}, map[string]PairCode{}, 0
 		}
 		p.mu.Unlock()
 		return "", "", ErrPairCode
 	}
-	delete(p.codes, code) // one use only
+	// One use only: the code leaves the open list now, so a second request
+	// with it fails, but it is only used up once the device is saved. If
+	// saving fails (a disk error), it goes back and can be tried again.
+	delete(p.codes, code)
+	if p.inUse == nil {
+		p.inUse = map[string]PairCode{}
+	}
+	p.inUse[code] = found
 	p.mu.Unlock()
 
 	base := found.Device
 	if base == "" {
 		base = strings.TrimSpace(device)
 	}
-	base = cleanDeviceName(base)
-	existing, err := p.Tokens.List()
-	if err != nil {
-		return "", "", err
+	name, token, err = p.Tokens.AddUnique(cleanDeviceName(base))
+
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, still := p.inUse[code]; still {
+		delete(p.inUse, code)
+		if err != nil && p.now().Before(found.ExpiresAt) { // not cancelled meanwhile: usable again
+			p.codes[code] = found
+		}
 	}
-	taken := map[string]bool{}
-	for _, d := range existing {
-		taken[d.Name] = true
-	}
-	name = base
-	for i := 2; taken[name]; i++ {
-		name = fmt.Sprintf("%s-%d", base, i)
-	}
-	token, err = p.Tokens.Add(name)
 	return name, token, err
 }
 
