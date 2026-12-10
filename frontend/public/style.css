@@ -539,6 +539,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 button.small.danger { background: #3b1d1d; color: var(--err); }
 button.small.danger:hover { background: #4a2222; }
 .bk-about { margin: 0; display: block; }
+.bk-about code { word-break: break-all; }
 .bk-list { list-style: none; margin: 0; padding: 0; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
 .bk-list li { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
 .bk-list li b { color: var(--text); font-weight: 500; }
