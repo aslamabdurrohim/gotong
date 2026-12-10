@@ -106,6 +106,10 @@ Everything Gotong does, in more detail than the [README](../README.md).
   Linux machine (launchd / systemd), with daily backups. Keys are set only on its local
   setup page; devices join with a one-time pairing code; access is private through
   Tailscale. See [server-setup.md](server-setup.md).
+- **Safe updates:** before a new version changes the database, it copies it to
+  `backups/before-upgrade-…db` (the newest 3 kept), so an update can be undone; an
+  older server refuses a newer database. Settings → Version shows the server's version
+  and the latest release, and the app says once when a newer one is out.
 - **Clients:** the web app (phones, browsers; add it to the Home Screen) and the desktop
   app (macOS, Windows) only show what the server has. Every client sees the same chats.
 - **Phone notifications:** in the web app, Settings → Notifications turns on push

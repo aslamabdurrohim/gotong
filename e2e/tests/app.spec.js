@@ -602,3 +602,15 @@ test("deleting a message that started a thread keeps the thread", async ({ page 
   await expect(gone.locator(".msg-actions")).toHaveCount(0);
   await expect(page.locator("#messages .msg", { hasText: `thread start ${tag}` })).toHaveCount(0);
 });
+
+test("settings: the server's version is shown", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  const v = page.locator("#version-info");
+  await expect(v).toContainText("Server: dev");
+  await expect(v).toContainText("a build from main, not a release");
+  await expect(v).toContainText("Update checks are off on the server.");
+  await press(page.locator("#settings-close"), testInfo);
+});

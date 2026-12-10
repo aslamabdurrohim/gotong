@@ -23,6 +23,10 @@ import (
 // Lifecycle methods (Start, Close, Svc, App) are hidden from the network by
 // api.Hidden.
 type Backend struct {
+	// Version is this build's version (gotong-server sets it).
+	Version string
+	update  updateCache
+
 	mu       sync.Mutex
 	emit     service.Emitter
 	core     *app.App
