@@ -2560,7 +2560,7 @@ function showBackups(b) {
     $("bk-about").innerHTML = `${keep} They stay on the server computer, in <code>${esc(b.folder)}</code>.`;
     const list = b.list || [];
     $("bk-list").innerHTML = list.length
-        ? list.slice(0, 5).map((x) => `<li><b>${esc(new Date(x.at).toLocaleString())}</b><span>${sizeText(x.size)}</span></li>`).join("") +
+        ? list.slice(0, 5).map((x) => `<li><b title="${esc(new Date(x.at).toLocaleString())}">${esc(friendlyWhen(new Date(x.at)))}</b><span>${sizeText(x.size)}</span></li>`).join("") +
             (list.length > 5 ? `<li>and ${list.length - 5} older</li>` : "")
         : `<li>No backups yet.</li>`;
 }
