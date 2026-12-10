@@ -651,17 +651,18 @@ test("channel options: archive makes it read-only, unarchive, then delete for go
   await expect(mine).toHaveCount(1); // messages stay
   await expect(mine.locator(".msg-actions")).toHaveCount(0); // read-only
   await page.screenshot({ path: testInfo.outputPath("archived.png") });
+  // It leaves the menu; Settings lists it, and Open shows it.
   await openMenu(page, testInfo);
   const side = page.locator("#channels");
-  await expect(side.locator("li.archived", { hasText: name })).toBeVisible();
-  // Leave it: the archived list folds away, with a count.
-  await press(side.locator("li", { hasText: /^# main$/ }), testInfo);
-  await openMenu(page, testInfo);
   await expect(side.locator("li", { hasText: name })).toHaveCount(0);
-  await expect(side.locator(".archived-toggle")).toContainText("Archived (");
-  await page.screenshot({ path: testInfo.outputPath("sidebar-archived.png") });
-  await press(side.locator(".archived-toggle"), testInfo);
-  await press(side.locator("li.archived", { hasText: name }), testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  const row = page.locator("#archived-list li", { hasText: name });
+  await expect(row).toBeVisible();
+  await page.locator("#archived-section").screenshot({ path: testInfo.outputPath("settings-archived.png") });
+  await press(row.getByRole("button", { name: "Open" }), testInfo);
+  await expect(page.locator("#settings-modal")).toBeHidden();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await expect(page.locator("#archived-bar")).toBeVisible();
 
   // Unarchive from the bar.
   await press(page.locator("#archived-unarchive"), testInfo);
