@@ -65,7 +65,12 @@ html, body { margin: 0; height: 100%; }
 #refresh-btn.busy .icon { animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { #refresh-btn.busy .icon { animation: none; opacity: 0.5; } }
-.banner { margin: 12px 20px 0; padding: 10px; border-radius: 6px; background: #3b1d1d; color: var(--err); }
+.banner { margin: 12px 20px 0; padding: 8px 6px 8px 12px; border-radius: 6px; background: #3b1d1d; color: var(--err);
+    display: flex; align-items: center; gap: 8px; }
+.banner .banner-text { flex: 1; min-width: 0; }
+.banner .banner-close { flex: none; color: inherit; opacity: .8; }
+.banner .banner-close:hover { opacity: 1; }
+.banner.info { background: var(--panel); color: var(--text); border: 1px solid var(--line); }
 .messages { flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; position: relative; }
 .messages:empty::before { content: attr(data-empty); margin: auto; max-width: 320px; text-align: center; color: var(--muted); line-height: 1.5; white-space: pre-line; }
 
