@@ -58,6 +58,12 @@ type fmtArgs struct {
 	Paths []string `json:"paths,omitempty" jsonschema:"files or folders to format, relative to the project (only with fix=true)"`
 }
 
+type gitLogArgs struct {
+	Ref   string `json:"ref,omitempty" jsonschema:"branch or commit, e.g. origin/main, main or HEAD~5 (default: HEAD, the current branch)"`
+	Count int    `json:"count,omitempty" jsonschema:"how many commits (default 15, at most 50)"`
+	Fetch bool   `json:"fetch,omitempty" jsonschema:"true fetches origin first (needs the network), so origin/main is up to date"`
+}
+
 type builderArgs struct {
 	Packages string `json:"packages,omitempty" jsonschema:"relative package pattern starting with ./, e.g. ./... or ./core/... (default: ./...)"`
 }
@@ -123,7 +129,29 @@ func newGoToolsServer(g *goTools, readOnly bool) *mcp.Server {
 			if err != nil {
 				return textResult(err.Error(), true), nil, nil
 			}
-			return g.result(ctx, append(cmd, pkgs)...)
+			text, failed := g.run(ctx, append(cmd, pkgs)...)
+			return textResult(text+partialTestNote(pkgs, a.Run), failed), nil, nil
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "git_status", Description: "Show the git branch" + in + " and which files are changed (git status --short --branch). Read-only."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
+			return g.result(ctx, "git", "status", "--short", "--branch")
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "git_log", Description: "List recent commits" + in + " (git log --oneline). With fetch=true it first fetches origin, so ref origin/main shows what was merged on GitHub: check it before you start a task, it may be done already. Read-only for your files."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a gitLogArgs) (*mcp.CallToolResult, any, error) {
+			ref, n, err := checkGitLog(a)
+			if err != nil {
+				return textResult(err.Error(), true), nil, nil
+			}
+			prefix := ""
+			if a.Fetch {
+				text, failed := g.run(ctx, "git", "fetch", "--quiet", "origin")
+				if failed {
+					return textResult(text, true), nil, nil
+				}
+				prefix = "(fetched origin)\n"
+			}
+			text, failed := g.run(ctx, "git", "log", "--oneline", "--decorate", "-n", fmt.Sprint(n), ref, "--")
+			return textResult(prefix+text, failed), nil, nil
 		})
 	mcp.AddTool(s, &mcp.Tool{Name: "search_code", Description: "Find text in the files" + in + " (like grep -rn). Returns file:line: text for each match, at most " + fmt.Sprint(searchMax) + "; then read_lines shows the code around a line. Read-only."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a searchArgs) (*mcp.CallToolResult, any, error) {
@@ -512,4 +540,38 @@ func matchFile(pattern, name, rel string) bool {
 	}
 	ok, _ := filepath.Match(pattern, slashRel)
 	return ok
+}
+
+// gitRef is a branch, tag or commit like origin/main or HEAD~3 (never an
+// option: it can't start with -).
+var gitRef = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/~^-]{0,100}$`)
+
+func checkGitLog(a gitLogArgs) (ref string, n int, err error) {
+	ref, n = a.Ref, a.Count
+	if ref == "" {
+		ref = "HEAD"
+	}
+	if !gitRef.MatchString(ref) || strings.Contains(ref, "..") {
+		return "", 0, fmt.Errorf("ref: use a branch or commit like origin/main, main or HEAD~5")
+	}
+	switch {
+	case n <= 0:
+		n = 15
+	case n > 50:
+		n = 50
+	}
+	return ref, n, nil
+}
+
+// partialTestNote is added to go_test's output when only some tests ran, so
+// an agent doesn't report "all tests pass" after a part of them.
+func partialTestNote(pkgs, run string) string {
+	if pkgs == "./..." && run == "" {
+		return ""
+	}
+	what := "only " + pkgs
+	if run != "" {
+		what += " (tests matching " + run + ")"
+	}
+	return "\n\nNote: this ran " + what + ". Before you say the tests pass, run go_test with no packages and no run filter (all tests)."
 }

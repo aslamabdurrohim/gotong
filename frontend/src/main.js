@@ -1567,11 +1567,15 @@ function renderAgentList() {
     for (const li of $("agent-list").querySelectorAll("li")) li.onclick = () => editAgent(li.dataset.h);
 }
 
+// A new agent starts with a cost limit for one reply (you can clear it).
+const NEW_AGENT_COST = 0.5;
+
 async function editAgent(handle) {
     editing = handle;
     renderAgentList();
     const a = state.agents.find((x) => x.handle === handle) ||
-        {handle: "", name: "", model: await go.defaultModel(), systemPrompt: "", useTools: true, toolPolicy: {}};
+        {handle: "", name: "", model: await go.defaultModel(), systemPrompt: "", useTools: true, toolPolicy: {},
+            maxCostUsd: NEW_AGENT_COST};
     $("af-handle").value = a.handle;
     $("af-handle").disabled = handle !== "";
     $("af-name").value = a.name || "";
