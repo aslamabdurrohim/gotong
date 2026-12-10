@@ -444,3 +444,73 @@ func TestReadLines(t *testing.T) {
 		t.Error("to before from allowed")
 	}
 }
+
+func TestGitTools(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	dir := t.TempDir()
+	git := func(args ...string) {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		cmd.Env = append(os.Environ(), "GIT_AUTHOR_NAME=t", "GIT_AUTHOR_EMAIL=t@example.com", "GIT_COMMITTER_NAME=t", "GIT_COMMITTER_EMAIL=t@example.com")
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	git("init", "-q", "-b", "main")
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("one\n"), 0o644)
+	git("add", ".")
+	git("commit", "-q", "-m", "First commit")
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("two\n"), 0o644)
+
+	ctx := context.Background()
+	ct, st := mcp.NewInMemoryTransports()
+	srv := newGoToolsServer(&goTools{dir: dir, now: time.Now}, true) // read-only has them too
+	ss, _ := srv.Connect(ctx, st, nil)
+	defer ss.Close()
+	cs, err := mcp.NewClient(&mcp.Implementation{Name: "test"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer cs.Close()
+	call := func(name string, args map[string]any) (string, bool) {
+		res, err := cs.CallTool(ctx, &mcp.CallToolParams{Name: name, Arguments: args})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return res.Content[0].(*mcp.TextContent).Text, res.IsError
+	}
+	if out, bad := call("git_status", map[string]any{}); bad || !strings.Contains(out, "## main") || !strings.Contains(out, "M a.txt") {
+		t.Errorf("git_status: %v\n%s", bad, out)
+	}
+	if out, bad := call("git_log", map[string]any{}); bad || !strings.Contains(out, "First commit") {
+		t.Errorf("git_log: %v\n%s", bad, out)
+	}
+	for _, ref := range []string{"--output=/tmp/x", "-p", "main..evil", "a b", "$(id)"} {
+		if out, bad := call("git_log", map[string]any{"ref": ref}); !bad || !strings.Contains(out, "ref:") {
+			t.Errorf("ref %q allowed: %s", ref, out)
+		}
+	}
+	if out, bad := call("git_log", map[string]any{"fetch": true}); !bad || out == "" {
+		t.Errorf("fetch without an origin should fail: %s", out)
+	}
+}
+
+func TestPartialTestNote(t *testing.T) {
+	if partialTestNote("./...", "") != "" {
+		t.Error("note for a full run")
+	}
+	if n := partialTestNote("./core/...", ""); !strings.Contains(n, "only ./core/...") || !strings.Contains(n, "all tests") {
+		t.Errorf("note = %q", n)
+	}
+	if n := partialTestNote("./...", "TestAdd"); !strings.Contains(n, "matching TestAdd") {
+		t.Errorf("note = %q", n)
+	}
+	if _, n, _ := checkGitLog(gitLogArgs{Count: 500}); n != 50 {
+		t.Errorf("count = %d", n)
+	}
+	if r, n, err := checkGitLog(gitLogArgs{Ref: "origin/main"}); err != nil || r != "origin/main" || n != 15 {
+		t.Errorf("origin/main: %q %d %v", r, n, err)
+	}
+}

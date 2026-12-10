@@ -32,8 +32,9 @@ Everything Gotong does, in more detail than the [README](../README.md).
 
 ## Agents
 
-- **Editor:** instructions, model (searchable picker with prices), temperature, step
-  limit, backup models, and per-tool rules: *run without asking*, *ask me first*
+- **Editor:** instructions, model (searchable picker with prices), temperature, limits
+  for one reply (steps, cost, time, repeated tool calls; a new agent starts with a $0.50
+  cost limit), backup models, and per-tool rules: *run without asking*, *ask me first*
   (approval card), or *never*.
 - **Agents that build agents:** not sure how to write instructions or which model to pick?
   Ask @assistant (or press **Help me write this** in the agent editor). It asks a few
@@ -79,7 +80,8 @@ Everything Gotong does, in more detail than the [README](../README.md).
   and 5 pages per reply.
 - **`gotong-server gotools <folder>`:** a built-in MCP server so agents can build and test
   Go code (fixed commands only, no shell, one folder), `gofmt -w` with explicit paths,
-  `search_code` to find text in the project's files (with `**` for any folders), and
+  `search_code` to find text in the project's files (with `**` for any folders),
+  `git_status` and `git_log` (with `fetch`, to see what was merged on `origin/main`), and
   `read_lines` to read part of a file with line numbers (up to 400 lines; hidden files and links
   out of the folder are refused). `gotools -readonly <folder>` is for
   reviewers: no `go_mod_tidy`, and `gofmt` only lists files.

@@ -65,6 +65,7 @@ test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => 
   await press(page.locator("#agents-btn"), testInfo);
   await expect(page.locator("#agent-modal")).toBeVisible();
   await page.locator('#agent-list li[data-h=""]').click();
+  await expect(page.locator("#af-cost")).toHaveValue("0.5"); // a new agent starts with a cost limit
   await page.locator("#af-handle").fill(handle);
   await page.locator("#af-name").fill("UI Test");
   await page.locator("#af-model").fill("local/fake");
