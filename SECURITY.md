@@ -56,6 +56,10 @@ An agent can only use the tools you give it.
   reader only opens public internet addresses: it refuses localhost, private
   networks, Tailscale addresses and cloud metadata addresses, also after
   redirects and DNS lookups.
+- **Agents that can build agents** (on for @assistant only; only you can turn
+  it on) can also create and change agents, skills and routines. Each of
+  those changes shows you a card every time, and a skill with risky text is
+  refused before the card.
 - **MCP tools ask first** by default: you see an approval card with the exact
   input and choose Allow once, Always allow, or Deny. "Always allow" is saved
   per agent and per tool. Change it any time in the agent's tool settings.

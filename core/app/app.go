@@ -169,6 +169,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	addKnowledgeTool(builtin, func() *service.Service { return svc })
 	addSkillTool(builtin, func() *service.Service { return svc })
 	a.addBuilderTools(builtin, func() *service.Service { return svc })
+	a.addSkillRoutineTools(builtin, func() *service.Service { return svc })
 	a.addWebTools()
 	host.Add("builtin", builtin)
 	pool := mcphost.Start(ctx, mcpCfg, 20*time.Second)

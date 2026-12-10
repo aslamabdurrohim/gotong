@@ -822,7 +822,8 @@ on("chat:notice", (ev) => {
 // A tool call waits for you: show a card inside the agent's reply.
 function addApprovalCard(run, a) {
     if ($(`approval-${a.id}`)) return;
-    const card = AGENT_CHANGE_TOOLS.includes(a.tool) ? agentApprovalCard(a) : toolApprovalCard(a);
+    const card = AGENT_CHANGE_TOOLS.includes(a.tool) ? agentApprovalCard(a)
+        : SKILL_ROUTINE_TOOLS.includes(a.tool) ? specApprovalCard(a) : toolApprovalCard(a);
     card.dataset.agent = a.agent;
     card.dataset.tool = a.tool;
     run.el.insertBefore(card, run.body);
@@ -916,7 +917,10 @@ function toolApprovalCard(a) {
 // Tools only agents with "Can build agents" get; they are not listed in
 // the per-tool settings (the "Can build agents" switch controls them).
 const BUILDER_TOOLS = ["builtin__agent_design_guide", "builtin__list_models", "builtin__list_agents",
-    "builtin__list_tools", "builtin__create_agent", "builtin__update_agent"];
+    "builtin__list_tools", "builtin__create_agent", "builtin__update_agent",
+    "builtin__list_skills", "builtin__create_skill", "builtin__update_skill",
+    "builtin__list_routines", "builtin__create_routine", "builtin__update_routine"];
+const SKILL_ROUTINE_TOOLS = ["builtin__create_skill", "builtin__update_skill", "builtin__create_routine", "builtin__update_routine"];
 const AGENT_CHANGE_TOOLS = ["builtin__create_agent", "builtin__update_agent"];
 
 // agentFromSpec turns create_agent / update_agent arguments into an agent
@@ -1025,6 +1029,67 @@ function agentApprovalCard(a) {
                 await go.resolveApproval(a.id, b.dataset.act === "allow", false);
                 if (b.dataset.act === "edit") await openAgentDraft(ag, isNew, a.agent);
             } catch (err) {
+                showBanner(errText(err));
+            }
+        };
+    }
+    return card;
+}
+
+// A create/update card for a skill or a routine: what will be saved, as
+// labelled rows (for an update: only what changes, old → new). The server
+// checked the call before this card, and saves it only after Allow.
+function specApprovalCard(a) {
+    let spec = {};
+    try { spec = JSON.parse(a.args || "{}"); } catch { /* raw text below */ }
+    const isSkill = a.tool.includes("_skill");
+    const isNew = a.tool.includes("__create_");
+    const what = isSkill ? "skill" : "routine";
+    const target = isSkill ? spec.name : spec.routine;
+    const handles = (xs) => (xs || []).map((h) => "@" + String(h).replace(/^@/, "")).join(", ") || "no agent";
+    const rows = isSkill ? [
+        ["Name", spec.new_name ?? (isNew ? spec.name : undefined)],
+        ["When to use", spec.description],
+        ["Used by", spec.agents === undefined ? undefined : handles(spec.agents)],
+        ["Instructions", spec.instructions],
+    ] : [
+        ["Name", spec.name],
+        ["Agent", spec.agent === undefined ? undefined : "@" + String(spec.agent).replace(/^@/, "")],
+        ["Posts in", spec.channel === undefined ? (isNew ? "#main" : undefined) : "#" + String(spec.channel).replace(/^#/, "")],
+        ["Runs", spec.schedule],
+        ["On", spec.enabled === undefined ? (isNew ? "yes" : undefined) : spec.enabled ? "yes" : "no, paused"],
+        ["Prompt", spec.prompt],
+    ];
+    const long = ["Instructions", "Prompt"];
+    const shown = rows.filter(([, v]) => v !== undefined && v !== null);
+    // For a change: the value it had, when this app knows it.
+    const cur = isNew ? null : isSkill ? skills.find((k) => k.name === String(target || "").toLowerCase())
+        : routines.find((r) => r.id === target || r.name.toLowerCase() === String(target || "").toLowerCase());
+    const before = !cur ? {} : isSkill ? {"Name": cur.name, "When to use": cur.description, "Used by": handles(cur.agents), "Instructions": cur.instructions}
+        : {"Name": cur.name, "Agent": "@" + cur.agent, "Runs": cur.schedule, "On": cur.enabled ? "yes" : "no, paused", "Prompt": cur.prompt,
+            "Posts in": channelLabel(state.channels.find((c) => c.id === cur.channelId) || {kind: "channel", name: cur.channelId}).replace("# ", "#")};
+    const oldOf = (k, v) => before[k] === undefined || String(before[k]) === String(v) ? ""
+        : long.includes(k) ? `<pre class="old">${esc(String(before[k]))}</pre>` : `<span class="old">${esc(String(before[k]))}</span> → `;
+    const card = document.createElement("div");
+    card.className = "approval";
+    card.id = `approval-${a.id}`;
+    const head = isNew ? `create a ${what}` : `change the ${what} <b>${esc(target || "?")}</b>`;
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to ${head}</span></div>
+        <dl class="agent-preview">${shown.map(([k, v]) =>
+            `<dt>${esc(k)}</dt><dd>${oldOf(k, v)}${long.includes(k) ? `<pre>${esc(String(v))}</pre>` : esc(String(v))}</dd>`).join("") ||
+            "<dt></dt><dd>No changes.</dd>"}</dl>
+        ${a.args && !Object.keys(spec).length ? `<pre>${esc(a.args)}</pre>` : ""}
+        <div class="buttons">
+            <button class="allow" data-act="allow">${isNew ? "Create" : "Save changes"}</button>
+            <button class="deny" data-act="deny">Deny</button>
+        </div>`;
+    for (const b of card.querySelectorAll("button")) {
+        b.onclick = async () => {
+            card.querySelectorAll("button").forEach((x) => (x.disabled = true));
+            try {
+                await go.resolveApproval(a.id, b.dataset.act === "allow", false);
+            } catch (err) {
+                card.querySelectorAll("button").forEach((x) => (x.disabled = false));
                 showBanner(errText(err));
             }
         };
@@ -2370,7 +2435,8 @@ $("routines-btn").onclick = openRoutines;
 $("routine-close").onclick = () => $("routine-modal").classList.add("hidden");
 async function loadRoutineCount() {
     try {
-        renderRoutinesSide((await go.routines()) || []);
+        routines = (await go.routines()) || [];
+        renderRoutinesSide(routines);
     } catch { /* an older server */ }
 }
 

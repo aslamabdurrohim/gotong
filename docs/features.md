@@ -45,6 +45,12 @@ Everything Gotong does, in more detail than the [README](../README.md).
   before you see a card, and an agent can't change itself or give that right to others.
   An agent that @assistant just created or changed is not started by @assistant's own
   reply; you start it with a task.
+- **Skills and routines from an agent:** the same agents can also write skills
+  (`create_skill`, `update_skill`) and routines (`create_routine`, `update_routine`), and
+  look them up (`list_skills`, `list_routines`). Every create or change shows you a card
+  first (old → new for changes); there is no "Always allow". A wrong schedule, agent or
+  channel goes back to the agent, and a skill with risky text (hidden commands, "ignore
+  previous instructions", secret files) is refused before you see it.
 - **Memory:** agents save short notes with `remember` and remove them with `forget_note`.
   Every change is kept in the agent's History, newest first, with Undo.
 - **Knowledge files:** give an agent text, Markdown, CSV or JSON files; it searches them.
