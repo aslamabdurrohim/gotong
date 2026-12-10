@@ -454,7 +454,10 @@ test("files: a file that can't be sent shows an error; a chip can be removed", a
   ]);
   await expect(page.locator("#composer .att-chip.error")).toContainText("only images");
   await expect(page.locator("#composer .att-chip.ready")).toHaveCount(1);
-  for (const b of await page.locator("#composer .att-remove").all()) await b.click();
+  // Each removal redraws the chips: remove the first one, twice.
+  await page.locator("#composer .att-remove").first().click();
+  await expect(page.locator("#composer .att-chip")).toHaveCount(1);
+  await page.locator("#composer .att-remove").first().click();
   await expect(page.locator("#composer .att-chip")).toHaveCount(0);
   await expect(page.locator("#composer .attachments")).toBeHidden();
 });
