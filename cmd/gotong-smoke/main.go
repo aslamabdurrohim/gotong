@@ -153,6 +153,16 @@ func main() {
 		}
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "-files" {
+		// go run ./cmd/gotong-smoke -files: a picture and a PDF to a real model.
+		check("files: a picture and a PDF reach the model", filesCheck(svc, rec))
+		a.Close()
+		if failures > 0 {
+			os.Exit(1)
+		}
+		fmt.Println("files check: OK")
+		return
+	}
 	mainCh := service.MainChannelID
 	var toolReply *service.Message
 
