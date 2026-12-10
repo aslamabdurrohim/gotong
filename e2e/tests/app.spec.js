@@ -823,7 +823,7 @@ test("local models: add a second server with a name; its models are local@name/â
   await expect(page.locator("#lm-msg")).toContainText("lowercase letters");
 
   // Remove both again.
-  for (const el of await page.locator(".lm-server").all()) {
+  for (const el of (await page.locator(".lm-server").all()).reverse()) { // from the end: removing doesn't move the rest
     const n = el.locator(".lm-name");
     if (await n.count() && [name, "PC 2!"].includes(await n.inputValue())) await press(el.locator(".lm-remove"), testInfo);
   }
