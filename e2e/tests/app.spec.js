@@ -737,3 +737,36 @@ test("sidebar: Agents lists the agents (tap = chat with it); Routines lists rout
   await press(page.locator("#dms li", { hasText: "@assistant" }), testInfo);
   await expect(page.locator("#chat-title")).toContainText("@assistant");
 });
+
+test("a notice has a close button, and goes away when you open another channel", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const name = `gone-${testInfo.project.name}-${Date.now()}`;
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+
+  // Another device deletes the channel this page shows.
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await expect(other.locator("#chat-title")).toContainText("main");
+  const id = await other.evaluate(async (n) => {
+    const st = await (await fetch("/v1/rpc/Status", {method: "POST", headers: {"Authorization": "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json"}, body: "[]"})).json();
+    return (st.result || st).channels.find((c) => c.name === n)?.id;
+  }, name);
+  expect(id).toBeTruthy();
+  await other.evaluate(async (cid) => {
+    await fetch("/v1/rpc/DeleteChannel", {method: "POST", headers: {"Authorization": "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json"}, body: JSON.stringify([cid])});
+  }, id);
+  await other.close();
+
+  const banner = page.locator("#banner");
+  await expect(banner).toContainText(`#${name} was deleted.`);
+  await expect(banner).toHaveClass(/info/);
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await page.screenshot({ path: testInfo.outputPath("banner.png") });
+  await press(banner.locator(".banner-close"), testInfo);
+  await expect(banner).toBeHidden();
+});

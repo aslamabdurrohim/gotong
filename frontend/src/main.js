@@ -277,11 +277,25 @@ function showReady(st) {
     openChannel(state.channels.find((c) => c.kind === "channel")?.id || state.channels[0]?.id);
 }
 
-function showBanner(text) {
+// showBanner shows a notice above the messages. It has a close button and
+// goes away when you open another channel. info: a plain notice (not an
+// error), which also hides by itself after a few seconds.
+let bannerTimer = null;
+function showBanner(text, {info = false} = {}) {
     const b = $("banner");
-    b.textContent = text;
+    clearTimeout(bannerTimer);
+    b.innerHTML = `<span class="banner-text"></span>` +
+        `<button type="button" class="icon-btn banner-close" title="Close" aria-label="Close">${icon("close")}</button>`;
+    b.querySelector(".banner-text").textContent = text;
+    b.querySelector(".banner-close").onclick = (e) => {
+        e.stopPropagation();
+        updateWaiting = false; // closing the update notice means "not now"
+        hideBanner();
+    };
     b.onclick = null;
     b.classList.remove("hidden", "clickable");
+    b.classList.toggle("info", info);
+    if (info) bannerTimer = setTimeout(hideBanner, 6000);
 }
 
 // The server has a newer web app (it was updated while this page was open).
@@ -300,6 +314,7 @@ on("app:update", () => {
 });
 
 function hideBanner() {
+    clearTimeout(bannerTimer);
     if (updateWaiting) return showUpdate();
     $("banner").classList.add("hidden");
 }
@@ -477,6 +492,7 @@ let openSeq = 0; // only the newest openChannel draws its messages
 async function openChannel(id) {
     if (!id) return;
     const seq = ++openSeq;
+    if (id !== state.current) hideBanner(); // a notice belongs to the channel it came up in
     state.current = id;
     state.unread.delete(id);
     closeThread();
@@ -683,7 +699,7 @@ on("chat:channel-delete", (ev) => {
     if (coChannel?.id === id) closeChannelOpts();
     if (state.current === id) {
         openChannel("main");
-        showBanner(`#${name} was deleted.`);
+        showBanner(`#${name} was deleted.`, {info: true});
     } else {
         renderSidebar();
     }
@@ -2617,7 +2633,7 @@ $("bk-now").onclick = async () => {
 async function noteUpdate() {
     try {
         const v = await go.updateInfo();
-        if (v.newer) showBanner(`Gotong ${v.latest} is out. Settings → Version says how to update.`);
+        if (v.newer) showBanner(`Gotong ${v.latest} is out. Settings → Version says how to update.`, {info: true});
     } catch { /* an older server: nothing to say */ }
 }
 
