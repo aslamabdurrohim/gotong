@@ -24,6 +24,11 @@ const go = {
     status: () => call("Status"),
     setViewing: (viewer, channelId, threadRootId) => call("SetViewing", viewer, channelId, threadRootId),
     createChannel: (name, agent) => call("CreateChannel", name, agent),
+    archiveChannel: (id) => call("ArchiveChannel", id),
+    unarchiveChannel: (id) => call("UnarchiveChannel", id),
+    deleteChannel: (id) => call("DeleteChannel", id),
+    backupNow: () => call("BackupNow"),
+    listBackups: () => call("ListBackups"),
     history: (channelId) => call("History", channelId),
     needsYou: () => call("NeedsYou"),
     dismissAsk: (id) => call("DismissAsk", id),
@@ -400,12 +405,27 @@ function renderSidebar() {
         const bot = c.kind === "dm" ? botIcon(c.dmAgent) : "";
         return `<li class="${cls}" data-id="${esc(c.id)}">${bot}${esc(channelLabel(c))}</li>`;
     };
-    $("channels").innerHTML = state.channels.filter((c) => c.kind === "channel").map(item).join("");
+    const chans = state.channels.filter((c) => c.kind === "channel");
+    const archived = chans.filter((c) => c.archived);
+    // The archived list stays open while you look at an archived channel.
+    const showArchived = state.showArchived || archived.some((c) => c.id === state.current);
+    let html = chans.filter((c) => !c.archived).map(item).join("");
+    if (archived.length) {
+        html += `<li class="archived-toggle" role="button" aria-expanded="${showArchived}">${icon("archive")}` +
+            `${showArchived ? "Hide archived" : `Archived (${archived.length})`}</li>`;
+        if (showArchived) html += archived.map((c) => item(c).replace("<li class=\"", "<li class=\"archived ")).join("");
+    }
+    $("channels").innerHTML = html;
     const live = new Set(state.agents.map((a) => a.handle));
     $("dms").innerHTML = state.channels.filter((c) => c.kind === "dm" && live.has(c.dmAgent)).map(item).join("");
-    for (const li of document.querySelectorAll(".nav li")) {
+    for (const li of document.querySelectorAll(".nav li[data-id]")) {
         li.onclick = () => openChannel(li.dataset.id);
     }
+    const toggle = $("channels").querySelector(".archived-toggle");
+    if (toggle) toggle.onclick = () => {
+        state.showArchived = !showArchived;
+        renderSidebar();
+    };
 }
 
 // The sidebar shows one line per tool source ("Built-in · 13"); tap it to
@@ -461,8 +481,11 @@ function addChannel(c) {
 
 // ---------- channel view ----------
 
+let openSeq = 0; // only the newest openChannel draws its messages
+
 async function openChannel(id) {
     if (!id) return;
+    const seq = ++openSeq;
     state.current = id;
     state.unread.delete(id);
     closeThread();
@@ -471,6 +494,7 @@ async function openChannel(id) {
     const c = state.channels.find((x) => x.id === id);
     $("chat-title").innerHTML = (c.kind === "dm" ? botIcon(c.dmAgent) : "") + esc(channelLabel(c));
     document.body.classList.toggle("in-dm", c.kind === "dm");
+    showChannelState(c);
     reportViewing();
     $("chat-hint").textContent = c.kind === "dm"
         ? "direct chat · @mentions here open that agent's DM"
@@ -507,7 +531,7 @@ async function openChannel(id) {
         const msgs = hist || [];
         active = runs;
         // User switched away while we were loading: discard everything.
-        if (state.current !== id) { done(); return; }
+        if (state.current !== id || seq !== openSeq) { done(); return; }
         done();
         // A deleted message stays only as the root of its thread.
         const shown = msgs.filter((m) => m.status !== "deleted" || m.replyCount > 0);
@@ -517,7 +541,7 @@ async function openChannel(id) {
             list.dataset.empty = emptyText;
         }
     } catch (err) {
-        if (state.current !== id) { done(); return; }
+        if (state.current !== id || seq !== openSeq) { done(); return; }
         done();
         const div = document.createElement("div");
         div.className = "messages-error";
@@ -625,6 +649,134 @@ function markUnread(channelId) {
 // ---------- events from Go ----------
 
 on("chat:channel", (ev) => addChannel(ev.data));
+
+// ---------- archive and delete channels ----------
+
+const isArchived = (id) => !!state.channels.find((c) => c.id === id)?.archived;
+
+// showChannelState fits the screen to the open channel: the options button
+// (not for #main or DMs), and no composer in an archived channel.
+function showChannelState(c) {
+    const archived = !!c?.archived;
+    $("channel-opts-btn").classList.toggle("hidden", !c || c.kind !== "channel" || c.id === "main");
+    $("composer").classList.toggle("hidden", archived);
+    $("thread-composer").classList.toggle("hidden", archived);
+    $("archived-bar").classList.toggle("hidden", !archived);
+    $("chat-hint").classList.toggle("hidden", archived);
+}
+
+function setChannel(c) {
+    const i = state.channels.findIndex((x) => x.id === c.id);
+    const changed = i < 0 || !!state.channels[i].archived !== !!c.archived;
+    // The server leaves "archived" out when it is false.
+    c = {...c, archived: !!c.archived};
+    if (i >= 0) state.channels[i] = {...state.channels[i], ...c};
+    else state.channels.push(c);
+    renderSidebar();
+    if (changed && c.id === state.current) {
+        // Own messages lose (or get back) their edit and delete buttons.
+        openChannel(c.id);
+    }
+    if (!$("channel-opts-modal").classList.contains("hidden") && coChannel?.id === c.id) fillChannelOpts(c);
+}
+
+on("chat:channel-update", (ev) => setChannel(ev.data));
+
+on("chat:channel-delete", (ev) => {
+    const {id, name} = ev.data;
+    state.channels = state.channels.filter((c) => c.id !== id);
+    state.unread.delete(id);
+    if (coChannel?.id === id) closeChannelOpts();
+    if (state.current === id) {
+        openChannel("main");
+        showBanner(`#${name} was deleted.`);
+    } else {
+        renderSidebar();
+    }
+    loadAsks();
+});
+
+let coChannel = null;
+const closeChannelOpts = () => {
+    coChannel = null;
+    $("channel-opts-modal").classList.add("hidden");
+};
+
+function fillChannelOpts(c) {
+    coChannel = c;
+    $("co-title").textContent = `#${c.name}`;
+    $("co-archive-title").textContent = c.archived ? "Unarchive channel" : "Archive channel";
+    $("co-archive-hint").textContent = c.archived
+        ? "Shows the channel in the list again, so you and agents can write in it."
+        : "Hides the channel from the list and makes it read-only. Messages stay and search still finds them. You can unarchive it any time.";
+    $("co-archive").textContent = c.archived ? "Unarchive" : "Archive";
+    $("co-confirm").classList.add("hidden");
+    $("co-msg").textContent = "";
+    for (const b of $("channel-opts-modal").querySelectorAll("button")) b.disabled = false;
+}
+
+$("channel-opts-btn").onclick = () => {
+    const c = state.channels.find((x) => x.id === state.current);
+    if (!c) return;
+    fillChannelOpts(c);
+    $("channel-opts-modal").classList.remove("hidden");
+};
+$("co-close").onclick = closeChannelOpts;
+
+async function setArchived(c, archived, msgEl) {
+    try {
+        const ch = await (archived ? go.archiveChannel(c.id) : go.unarchiveChannel(c.id));
+        setChannel(ch);
+        return true;
+    } catch (err) {
+        if (msgEl) msgEl.textContent = errText(err);
+        else showBanner(errText(err));
+        return false;
+    }
+}
+
+$("co-archive").onclick = async () => {
+    const c = coChannel;
+    if (!c) return;
+    $("co-archive").disabled = true;
+    if (await setArchived(c, !c.archived, $("co-msg"))) closeChannelOpts();
+    else $("co-archive").disabled = false;
+};
+
+$("co-delete").onclick = () => {
+    const c = coChannel;
+    if (!c) return;
+    $("co-msg").textContent = "";
+    $("co-confirm-text").textContent = `Delete #${c.name} and everything in it? This can't be undone.`;
+    $("co-confirm").classList.remove("hidden");
+};
+$("co-confirm-cancel").onclick = () => $("co-confirm").classList.add("hidden");
+$("co-confirm-delete").onclick = async () => {
+    const c = coChannel;
+    if (!c) return;
+    const btns = $("co-confirm").querySelectorAll("button");
+    btns.forEach((b) => (b.disabled = true));
+    try {
+        await go.deleteChannel(c.id);
+        // The delete event updates the list (and this device may miss it
+        // while reconnecting), so do it here too.
+        state.channels = state.channels.filter((x) => x.id !== c.id);
+        closeChannelOpts();
+        if (state.current === c.id) openChannel("main");
+        else renderSidebar();
+    } catch (err) {
+        btns.forEach((b) => (b.disabled = false));
+        $("co-msg").textContent = errText(err);
+    }
+};
+
+$("archived-unarchive").onclick = async () => {
+    const c = state.channels.find((x) => x.id === state.current);
+    if (!c) return;
+    $("archived-unarchive").disabled = true;
+    await setArchived(c, false);
+    $("archived-unarchive").disabled = false;
+};
 
 on("chat:agents", async (ev) => {
     state.agents = ev.data || [];
@@ -1101,7 +1253,7 @@ function messageEl(m, topLevel) {
         el.querySelector(".meta").insertAdjacentHTML("beforeend",
             `<span class="edited" title="Edited ${esc(new Date(m.editedAt).toLocaleString())}">edited</span>`);
     }
-    if (m.authorType === "user" && m.id && m.status !== "deleted") addOwnActions(el, m);
+    if (m.authorType === "user" && m.id && m.status !== "deleted" && !isArchived(m.channelId)) addOwnActions(el, m);
     if (m.authorType === "agent" && m.limit) addContinue(el, m);
     if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
     return el;
@@ -1952,6 +2104,7 @@ $("search-form").onsubmit = async (e) => {
     closeThread();
     state.current = null; // leaving the channel view
     renderSidebar();
+    showChannelState(null);
     $("chat-title").textContent = `Search: ${q}`;
     $("chat-hint").textContent = "";
     const list = $("messages");
@@ -2212,6 +2365,43 @@ async function loadVersion() {
     }
 }
 
+// ---------- backups (they stay on the server computer) ----------
+
+function showBackups(b) {
+    const keep = b.keep ? `The server makes one every day and keeps the newest ${b.keep}.` : "Daily backups are off; backups you make here are all kept.";
+    $("bk-about").innerHTML = `${keep} They stay on the server computer, in <code>${esc(b.folder)}</code>.`;
+    const list = b.list || [];
+    $("bk-list").innerHTML = list.length
+        ? list.slice(0, 5).map((x) => `<li><b>${esc(new Date(x.at).toLocaleString())}</b><span>${sizeText(x.size)}</span></li>`).join("") +
+            (list.length > 5 ? `<li>and ${list.length - 5} older</li>` : "")
+        : `<li>No backups yet.</li>`;
+}
+
+async function loadBackups() {
+    $("bk-msg").textContent = "";
+    $("bk-now").disabled = false;
+    try {
+        showBackups(await go.listBackups());
+        $("backup-section").classList.remove("hidden");
+    } catch {
+        $("backup-section").classList.add("hidden"); // an older server
+    }
+}
+
+$("bk-now").onclick = async () => {
+    const msg = $("bk-msg");
+    $("bk-now").disabled = true;
+    msg.textContent = "Backing up…";
+    try {
+        const b = await go.backupNow();
+        showBackups(await go.listBackups());
+        msg.textContent = `Done (${sizeText(b.size)}).`;
+    } catch (err) {
+        msg.textContent = errText(err);
+    }
+    $("bk-now").disabled = false;
+};
+
 // Once per app start: say so when a newer release is out.
 async function noteUpdate() {
     try {
@@ -2235,6 +2425,7 @@ async function openSettings() {
     loadTeamLimits();
     loadLocalModels();
     loadVersion();
+    loadBackups();
     $("wh-remote").innerHTML = `Scripts can post a message: <code>POST ${esc(conn.url)}/v1/message</code> with a
         device token (<code>Authorization: Bearer gts_…</code>); JSON fields: text, channel, agent, thread, from.
         To start one routine without a device token, give it a trigger link (Routines).`;
@@ -2573,8 +2764,8 @@ const closeNav = () => document.body.classList.remove("nav-open");
 $("nav-btn").onclick = () => document.body.classList.toggle("nav-open");
 $("nav-scrim").onclick = closeNav;
 document.querySelector(".sidebar").addEventListener("click", (e) => {
-    // The tool lists only open and close in place: keep the menu open.
-    if (e.target.closest("#tools, #mcp-errors")) return;
+    // The tool lists and the archived fold open and close in place: keep the menu open.
+    if (e.target.closest("#tools, #mcp-errors, .archived-toggle")) return;
     if (e.target.closest("li, .nav a, .brand button, h2 button")) closeNav();
 });
 

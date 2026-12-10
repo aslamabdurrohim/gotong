@@ -61,7 +61,7 @@
     <main class="chat">
         <header class="chat-header">
             <span><button id="nav-btn" class="icon-btn nav-btn" title="Open menu" data-icon="menu"></button><span id="chat-title"></span> <small id="chat-hint" class="hint"></small></span>
-            <span class="header-right"><span id="cost" class="cost"></span><button id="refresh-btn" class="icon-btn" title="Refresh messages" aria-label="Refresh messages" data-icon="refresh"></button></span>
+            <span class="header-right"><span id="cost" class="cost"></span><button id="channel-opts-btn" class="icon-btn hidden" title="Archive or delete this channel" aria-label="Channel options" data-icon="more"></button><button id="refresh-btn" class="icon-btn" title="Refresh messages" aria-label="Refresh messages" data-icon="refresh"></button></span>
         </header>
         <div id="banner" class="banner hidden"></div>
         <div id="login" class="key-setup hidden">
@@ -87,6 +87,10 @@
             <textarea rows="1" placeholder="Message" autocomplete="off"></textarea>
             <button type="submit">Send</button>
         </form>
+        <div id="archived-bar" class="archived-bar hidden">
+            <span>This channel is archived, so it is read-only.</span>
+            <button type="button" id="archived-unarchive" class="small">Unarchive</button>
+        </div>
     </main>
 
     <aside id="thread" class="thread hidden">
@@ -177,6 +181,32 @@
                     <button type="button" id="af-delete" class="danger">Delete</button>
                 </div>
             </form>
+        </div>
+    </div>
+</div>
+
+<div id="channel-opts-modal" class="modal hidden">
+    <div class="modal-box small-box">
+        <header class="modal-head"><b id="co-title">Channel</b>
+            <button id="co-close" class="icon-btn" title="Close" data-icon="close"></button></header>
+        <div class="json-body channel-opts">
+            <div class="co-item">
+                <div><b id="co-archive-title">Archive channel</b>
+                    <p id="co-archive-hint" class="hint"></p></div>
+                <button type="button" id="co-archive" class="small">Archive</button>
+            </div>
+            <hr/>
+            <div class="co-item">
+                <div><b>Delete channel</b>
+                    <p class="hint">Deletes the channel with all its messages, threads and files. This can't be undone. Backups made before keep them.</p></div>
+                <button type="button" id="co-delete" class="small danger">Delete</button>
+            </div>
+            <div id="co-confirm" class="confirm-delete hidden">
+                <span id="co-confirm-text"></span>
+                <button type="button" id="co-confirm-cancel" class="small secondary-btn">Cancel</button>
+                <button type="button" id="co-confirm-delete" class="small danger">Delete for good</button>
+            </div>
+            <div id="co-msg" class="key-error"></div>
         </div>
     </div>
 </div>
@@ -334,6 +364,14 @@
             <div id="version-section">
                 <b>Version</b>
                 <div id="version-info" class="wh-info"><span class="hint">Checking…</span></div>
+                <hr/>
+            </div>
+            <div id="backup-section">
+                <b>Backups</b>
+                <p id="bk-about" class="hint bk-about"></p>
+                <div class="row"><button type="button" id="bk-now" class="small">Back up now</button>
+                    <span id="bk-msg" class="hint"></span></div>
+                <ul id="bk-list" class="bk-list"></ul>
                 <hr/>
             </div>
             <div id="web-section" class="hidden">

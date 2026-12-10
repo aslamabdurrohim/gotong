@@ -90,6 +90,54 @@ func (s *Mem) SetDefaultAgent(_ context.Context, id, handle string) error {
 	return nil
 }
 
+func (s *Mem) SetChannelArchived(_ context.Context, id string, archived bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.channels[id]
+	if !ok {
+		return ErrNotFound
+	}
+	c.Archived = archived
+	s.channels[id] = c
+	return nil
+}
+
+func (s *Mem) DeleteChannel(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.channels[id]; !ok {
+		return ErrNotFound
+	}
+	delete(s.channels, id)
+	for i, x := range s.order {
+		if x == id {
+			s.order = append(s.order[:i:i], s.order[i+1:]...)
+			break
+		}
+	}
+	delete(s.sums, id)
+	kept := s.messages[:0]
+	for _, m := range s.messages {
+		if m.ChannelID != id {
+			kept = append(kept, m)
+			continue
+		}
+		for _, f := range m.Files {
+			delete(s.files, f.ID)
+		}
+		delete(s.sums, "thread:"+m.ID)
+	}
+	s.messages = kept
+	asks := s.asks[:0]
+	for _, a := range s.asks {
+		if a.ChannelID != id {
+			asks = append(asks, a)
+		}
+	}
+	s.asks = asks
+	return nil
+}
+
 func (s *Mem) CreateChannel(_ context.Context, c Channel) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -178,7 +178,7 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 	}
 
 	h := &hub.Hub{}
-	b := &backend.Backend{Version: Version}
+	b := &backend.Backend{Version: Version, Backups: newServerBackups(dir, *backupDir, *keep)}
 	b.Start(context.Background(), h)
 	st := b.Status()
 	if !st.Ready && !st.NeedsKey {

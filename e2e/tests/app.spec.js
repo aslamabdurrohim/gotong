@@ -615,3 +615,75 @@ test("settings: the server's version is shown", async ({ page }, testInfo) => {
   await expect(v).toContainText("Update checks are off on the server.");
   await press(page.locator("#settings-close"), testInfo);
 });
+
+test("channel options: archive makes it read-only, unarchive, then delete for good", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await expect(page.locator("#channel-opts-btn")).toBeHidden(); // never for #main
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `old-${testInfo.project.name}-${Date.now()}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await send(page, "keep this note");
+  const mine = page.locator("#messages .msg", { hasText: "keep this note" });
+  await expect(mine).toHaveCount(1);
+
+  // Archive.
+  await press(page.locator("#channel-opts-btn"), testInfo);
+  await expect(page.locator("#co-title")).toHaveText(`#${name}`);
+  await page.screenshot({ path: testInfo.outputPath("channel-options.png") });
+  await press(page.locator("#co-archive"), testInfo);
+  await expect(page.locator("#channel-opts-modal")).toBeHidden();
+  await expect(page.locator("#archived-bar")).toBeVisible();
+  await expect(page.locator("#composer")).toBeHidden();
+  await expect(mine).toHaveCount(1); // messages stay
+  await expect(mine.locator(".msg-actions")).toHaveCount(0); // read-only
+  await page.screenshot({ path: testInfo.outputPath("archived.png") });
+  await openMenu(page, testInfo);
+  const side = page.locator("#channels");
+  await expect(side.locator("li.archived", { hasText: name })).toBeVisible();
+  // Leave it: the archived list folds away, with a count.
+  await press(side.locator("li", { hasText: /^# main$/ }), testInfo);
+  await openMenu(page, testInfo);
+  await expect(side.locator("li", { hasText: name })).toHaveCount(0);
+  await expect(side.locator(".archived-toggle")).toContainText("Archived (");
+  await page.screenshot({ path: testInfo.outputPath("sidebar-archived.png") });
+  await press(side.locator(".archived-toggle"), testInfo);
+  await press(side.locator("li.archived", { hasText: name }), testInfo);
+
+  // Unarchive from the bar.
+  await press(page.locator("#archived-unarchive"), testInfo);
+  await expect(page.locator("#composer")).toBeVisible();
+  await expect(page.locator("#archived-bar")).toBeHidden();
+  await expect(mine.locator(".msg-actions")).toHaveCount(1);
+
+  // Delete: asks first; Cancel keeps it.
+  await press(page.locator("#channel-opts-btn"), testInfo);
+  await press(page.locator("#co-delete"), testInfo);
+  await expect(page.locator("#co-confirm")).toContainText(`Delete #${name}`);
+  await page.screenshot({ path: testInfo.outputPath("delete-confirm.png") });
+  await press(page.locator("#co-confirm-cancel"), testInfo);
+  await expect(page.locator("#co-confirm")).toBeHidden();
+  await press(page.locator("#co-delete"), testInfo);
+  await press(page.locator("#co-confirm-delete"), testInfo);
+  await expect(page.locator("#channel-opts-modal")).toBeHidden();
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await expect(side.locator("li", { hasText: name })).toHaveCount(0);
+});
+
+test("settings: Back up now makes a backup on the server", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await expect(page.locator("#bk-about")).toContainText("They stay on the server computer");
+  await press(page.locator("#bk-now"), testInfo);
+  // Both screen sizes share one server: a second backup within a minute is refused.
+  await expect(page.locator("#bk-msg")).toHaveText(/^Done \(|try again in a minute/);
+  await expect(page.locator("#bk-list li").first()).not.toHaveText("No backups yet.");
+  await page.locator("#backup-section").screenshot({ path: testInfo.outputPath("backups.png") });
+  await press(page.locator("#settings-close"), testInfo);
+});

@@ -621,3 +621,79 @@ func TestDeleteUnsentFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestDeleteChannel(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Now()
+	for _, id := range []string{"gone", "kept"} {
+		if err := db.CreateChannel(ctx, store.Channel{ID: id, Kind: store.KindChannel, Name: id, CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	file := func(id string) store.FileRef {
+		f := store.File{FileRef: store.FileRef{ID: id, Name: id + ".txt", Type: "text/plain", Size: 1}, Data: []byte("x"), CreatedAt: now}
+		if err := db.AddFile(ctx, f); err != nil {
+			t.Fatal(err)
+		}
+		return f.FileRef
+	}
+	msg := func(id, ch, root string, files ...store.FileRef) {
+		m := store.Message{ID: id, ChannelID: ch, ThreadRootID: root, AuthorType: "user", Author: "you", Text: "word " + id,
+			Status: "done", CreatedAt: now, Files: files}
+		if err := db.AddMessage(ctx, m); err != nil {
+			t.Fatal(err)
+		}
+	}
+	msg("m1", "gone", "", file("file_a"), file("file_b"))
+	msg("m2", "gone", "m1")
+	msg("m3", "kept", "", file("file_c"))
+	for _, k := range []string{"gone", "thread:m1", "kept"} {
+		if err := db.SaveSummary(ctx, store.Summary{Key: k, Text: "s", UpToID: "m1", UpToAt: now, UpdatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	db.AddAsk(ctx, store.Ask{ID: "m2", ChannelID: "gone", Agent: "a", Text: "?", CreatedAt: now})
+	db.AddAsk(ctx, store.Ask{ID: "m3", ChannelID: "kept", Agent: "a", Text: "?", CreatedAt: now})
+
+	if err := db.SetChannelArchived(ctx, "gone", true); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := db.GetChannel(ctx, "gone"); !c.Archived {
+		t.Error("not archived")
+	}
+	if err := db.DeleteChannel(ctx, "gone"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.GetChannel(ctx, "gone"); err != store.ErrNotFound {
+		t.Errorf("channel: %v", err)
+	}
+	for id, want := range map[string]bool{"m1": false, "m2": false, "m3": true} {
+		if _, err := db.GetMessage(ctx, id); (err == nil) != want {
+			t.Errorf("message %s kept = %v", id, err == nil)
+		}
+	}
+	for id, want := range map[string]bool{"file_a": false, "file_b": false, "file_c": true} {
+		if _, err := db.GetFile(ctx, id); (err == nil) != want {
+			t.Errorf("%s kept = %v", id, err == nil)
+		}
+	}
+	for k, want := range map[string]bool{"gone": false, "thread:m1": false, "kept": true} {
+		if _, err := db.GetSummary(ctx, k); (err == nil) != want {
+			t.Errorf("summary %s kept = %v", k, err == nil)
+		}
+	}
+	if asks, _ := db.ListAsks(ctx); len(asks) != 1 || asks[0].ChannelID != "kept" {
+		t.Errorf("asks = %+v", asks)
+	}
+	if found, _ := db.Search(ctx, "word", 10); len(found) != 1 {
+		t.Errorf("search finds %d messages, want 1", len(found))
+	}
+	if err := db.DeleteChannel(ctx, "gone"); err != store.ErrNotFound {
+		t.Errorf("second delete: %v", err)
+	}
+}

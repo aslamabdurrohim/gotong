@@ -211,6 +211,11 @@ type Store interface {
 	// SetDefaultAgent changes which agent answers in a channel when nobody
 	// is @mentioned ("" for none).
 	SetDefaultAgent(ctx context.Context, channelID, handle string) error
+	// SetChannelArchived archives (hides, read-only) or unarchives a channel.
+	SetChannelArchived(ctx context.Context, channelID string, archived bool) error
+	// DeleteChannel removes a channel for good, with its messages, their
+	// files, its summaries and its open questions (asks).
+	DeleteChannel(ctx context.Context, channelID string) error
 
 	AddMessage(ctx context.Context, m Message) error
 	GetMessage(ctx context.Context, id string) (Message, error)

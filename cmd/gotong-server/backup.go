@@ -9,8 +9,10 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/aslamabdurrohim/gotong/core/backend"
 	"github.com/aslamabdurrohim/gotong/core/config"
 	"github.com/aslamabdurrohim/gotong/core/store/sqlitestore"
 )
@@ -109,4 +111,66 @@ func backupCmd(dataDir string, args []string) {
 		fatal(err)
 	}
 	fmt.Println("Backup written:", path)
+}
+
+// serverBackups lets the app make a backup ("Back up now" in Settings) and
+// list them. Backups stay on this computer, in the daily backups' folder.
+type serverBackups struct {
+	dataDir, dir string
+	keep         int // 0 = keep all
+	mu           sync.Mutex
+	last         time.Time
+}
+
+func newServerBackups(dataDir, dir string, keep int) *serverBackups {
+	if dir == "" {
+		dir = filepath.Join(dataDir, "backups")
+	}
+	return &serverBackups{dataDir: dataDir, dir: dir, keep: keep}
+}
+
+// backupGap: "Back up now" twice within this time makes only one copy, so
+// quick taps don't push the older daily backups out.
+const backupGap = time.Minute
+
+func (s *serverBackups) Now() (backend.Backup, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if since := time.Since(s.last); since < backupGap {
+		return backend.Backup{}, fmt.Errorf("a backup was made %d seconds ago; try again in a minute", int(since.Seconds()))
+	}
+	path, err := backupNow(s.dataDir, s.dir, s.keep)
+	if err != nil {
+		log.Printf("backup failed: %v", err)
+		return backend.Backup{}, err
+	}
+	s.last = time.Now()
+	log.Printf("backup (from the app): %s", path)
+	return backupInfo(s.dir, filepath.Base(path))
+}
+
+func (s *serverBackups) List() (backend.Backups, error) {
+	out := backend.Backups{Folder: s.dir, Keep: s.keep}
+	names, err := listBackups(s.dir)
+	if err != nil && !os.IsNotExist(err) {
+		return out, err
+	}
+	for i := len(names) - 1; i >= 0; i-- {
+		if b, err := backupInfo(s.dir, names[i]); err == nil {
+			out.List = append(out.List, b)
+		}
+	}
+	return out, nil
+}
+
+func backupInfo(dir, name string) (backend.Backup, error) {
+	fi, err := os.Stat(filepath.Join(dir, name))
+	if err != nil {
+		return backend.Backup{}, err
+	}
+	at, err := time.ParseInLocation(backupStamp, strings.TrimSuffix(strings.TrimPrefix(name, backupPrefix), ".db"), time.Local)
+	if err != nil {
+		at = fi.ModTime()
+	}
+	return backend.Backup{Name: name, Size: fi.Size(), At: at}, nil
 }
