@@ -233,8 +233,11 @@ export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
         if (row) pick(shown[Number(row.dataset.i)]);
     });
 
+    // A press outside closes the list. Use the event's path, not
+    // panel.contains(target): tapping a filter redraws the panel, so by now
+    // the tapped button may be gone from the page.
     document.addEventListener("mousedown", (e) => {
-        if (open === api && e.target !== input && !panel.contains(e.target)) hide();
+        if (open === api && e.target !== input && !e.composedPath().includes(panel)) hide();
     });
     window.addEventListener("resize", () => open === api && place());
     window.visualViewport?.addEventListener("resize", () => open === api && place());
