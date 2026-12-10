@@ -43,6 +43,15 @@ http.createServer((req, res) => {
       return send(res, r.model, { tool_calls: [{ index: 0, id: "c1", type: "function",
         function: { name: "builtin__create_agent", arguments: JSON.stringify(args) } }] }, "tool_calls");
     }
+    // "E2E skill <name>" / "E2E routine <name>": create one (unique names per run).
+    const mk = text.match(/E2E (skill|routine) ([a-z0-9-]+)/);
+    if (mk) {
+      const [, kind, name] = mk;
+      const call = kind === "skill"
+        ? { name: "builtin__create_skill", arguments: JSON.stringify({ name, description: "Use when writing release notes", instructions: "1. List the changes.\n2. Group them.", agents: ["assistant"] }) }
+        : { name: "builtin__create_routine", arguments: JSON.stringify({ name, agent: "assistant", channel: "main", schedule: "weekdays 08:00", prompt: "Post a short standup.", enabled: false }) };
+      return send(res, r.model, { tool_calls: [{ index: 0, id: "c1", type: "function", function: call }] }, "tool_calls");
+    }
     if (text.includes("E2E slow")) {
       // Streams a first piece, then works for 5 s before it ends, so a
       // page opened in between sees the agent still working.

@@ -77,10 +77,18 @@ const (
 	ToolListTools   = "builtin__list_tools"
 	ToolCreateAgent = "builtin__create_agent"
 	ToolUpdateAgent = "builtin__update_agent"
+
+	ToolListSkills    = "builtin__list_skills"
+	ToolCreateSkill   = "builtin__create_skill"
+	ToolUpdateSkill   = "builtin__update_skill"
+	ToolListRoutines  = "builtin__list_routines"
+	ToolCreateRoutine = "builtin__create_routine"
+	ToolUpdateRoutine = "builtin__update_routine"
 )
 
 // BuilderTools are the tools that need CanBuildAgents.
-var BuilderTools = []string{ToolDesignGuide, ToolListModels, ToolListAgents, ToolListTools, ToolCreateAgent, ToolUpdateAgent}
+var BuilderTools = []string{ToolDesignGuide, ToolListModels, ToolListAgents, ToolListTools, ToolCreateAgent, ToolUpdateAgent,
+	ToolListSkills, ToolCreateSkill, ToolUpdateSkill, ToolListRoutines, ToolCreateRoutine, ToolUpdateRoutine}
 
 // IsBuilderTool reports whether tool is one of BuilderTools.
 func IsBuilderTool(tool string) bool {
@@ -94,9 +102,13 @@ func IsBuilderTool(tool string) bool {
 
 // AlwaysAsk reports whether a tool asks the user every time, whatever the
 // agent's tool policy says ("Always allow" is not saved for it): tools
-// that change agents.
+// that change agents, skills or routines.
 func AlwaysAsk(tool string) bool {
-	return tool == ToolCreateAgent || tool == ToolUpdateAgent
+	switch tool {
+	case ToolCreateAgent, ToolUpdateAgent, ToolCreateSkill, ToolUpdateSkill, ToolCreateRoutine, ToolUpdateRoutine:
+		return true
+	}
+	return false
 }
 
 // Colors are the bot icon colors, in the order new agents get them.

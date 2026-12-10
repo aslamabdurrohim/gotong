@@ -770,3 +770,29 @@ test("a notice has a close button, and goes away when you open another channel",
   await press(banner.locator(".banner-close"), testInfo);
   await expect(banner).toBeHidden();
 });
+
+test("an agent can create a skill and a routine, after you approve a readable card", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const tag = `${testInfo.project.name}-${Date.now()}`;
+
+  await send(page, `@assistant E2E skill notes-${tag}`);
+  const card = page.locator(".approval", { hasText: "wants to create a skill" }).last();
+  await expect(card.locator(".agent-preview")).toContainText(`notes-${tag}`);
+  await expect(card.locator(".agent-preview")).toContainText("Use when writing release notes");
+  await expect(card.getByRole("button", { name: /Always/ })).toHaveCount(0);
+  await card.screenshot({ path: testInfo.outputPath("skill-card.png") });
+  await press(card.getByRole("button", { name: "Create" }), testInfo);
+  await openMenu(page, testInfo);
+  await expect(page.locator("#skills-side li", { hasText: `notes-${tag}` })).toBeVisible();
+  if (testInfo.project.name === "iphone") await page.locator("#nav-scrim").click({ force: true });
+
+  await send(page, `@assistant E2E routine standup-${tag}`);
+  const rcard = page.locator(".approval", { hasText: "wants to create a routine" }).last();
+  await expect(rcard.locator(".agent-preview")).toContainText("weekdays 08:00");
+  await expect(rcard.locator(".agent-preview")).toContainText("no, paused");
+  await rcard.screenshot({ path: testInfo.outputPath("routine-card.png") });
+  await press(rcard.getByRole("button", { name: "Create" }), testInfo);
+  await openMenu(page, testInfo);
+  await expect(page.locator("#routines-side li", { hasText: `standup-${tag}` })).toBeVisible();
+});

@@ -28,8 +28,15 @@ func (s *Service) Routines() ([]Routine, error) {
 	return rs, err
 }
 
-// SaveRoutine creates (empty ID) or updates a routine and plans its next run.
-func (s *Service) SaveRoutine(r Routine) (Routine, error) {
+// CheckRoutine checks a routine as SaveRoutine would, without saving it.
+func (s *Service) CheckRoutine(r Routine) error {
+	_, err := s.cleanRoutine(&r)
+	return err
+}
+
+// cleanRoutine trims a routine and checks its name, prompt, schedule, agent
+// and channel.
+func (s *Service) cleanRoutine(r *Routine) (schedule.Schedule, error) {
 	ctx := context.Background()
 	r.Name = strings.TrimSpace(r.Name)
 	r.Prompt = strings.TrimSpace(r.Prompt)
@@ -37,29 +44,39 @@ func (s *Service) SaveRoutine(r Routine) (Routine, error) {
 	sch, err := schedule.Parse(r.Schedule)
 	switch {
 	case r.Name == "":
-		return r, errors.New("give the routine a name")
+		return sch, errors.New("give the routine a name")
 	case r.Prompt == "":
-		return r, errors.New("the prompt is empty")
+		return sch, errors.New("the prompt is empty")
 	case err != nil:
-		return r, fmt.Errorf("schedule: %w", err)
+		return sch, fmt.Errorf("schedule: %w", err)
 	}
 	r.Schedule = sch.String()
-	s.routineMu.Lock()
-	defer s.routineMu.Unlock()
 	s.mu.Lock()
 	_, ok := s.agents[r.Agent]
 	s.mu.Unlock()
 	if !ok {
-		return r, fmt.Errorf("unknown agent @%s", r.Agent)
+		return sch, fmt.Errorf("unknown agent @%s", r.Agent)
 	}
 	if r.ChannelID == "" {
 		r.ChannelID = MainChannelID
 	}
 	if ch, err := s.st.GetChannel(ctx, r.ChannelID); err != nil {
-		return r, fmt.Errorf("channel: %w", err)
+		return sch, fmt.Errorf("channel: %w", err)
 	} else if ch.Archived {
-		return r, fmt.Errorf("#%s is archived: pick another channel", ch.Name)
+		return sch, fmt.Errorf("#%s is archived: pick another channel", ch.Name)
 	}
+	return sch, nil
+}
+
+// SaveRoutine creates (empty ID) or updates a routine and plans its next run.
+func (s *Service) SaveRoutine(r Routine) (Routine, error) {
+	ctx := context.Background()
+	sch, err := s.cleanRoutine(&r)
+	if err != nil {
+		return r, err
+	}
+	s.routineMu.Lock()
+	defer s.routineMu.Unlock()
 	r.HookHash, r.HasLink = "", false // only NewRoutineLink sets a link
 	if r.ID == "" {
 		r.ID = s.newID("routine")

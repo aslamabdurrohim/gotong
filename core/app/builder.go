@@ -239,7 +239,7 @@ func (a *App) mcpTools(ctx context.Context) []tools.Tool {
 	return out
 }
 
-// checkBuilderCall checks a create_agent / update_agent call before the
+// checkBuilderCall checks a create/update call (agents, skills, routines) before the
 // approval card is shown (Service.SetPrecheck), so a wrong model ID or tool
 // name goes back to the agent with suggestions instead of to the user.
 func (a *App) checkBuilderCall(ctx context.Context, svc func() *service.Service, call llm.ToolCall) error {
@@ -247,7 +247,15 @@ func (a *App) checkBuilderCall(ctx context.Context, svc func() *service.Service,
 	if len(args) == 0 {
 		args = json.RawMessage(`{}`)
 	}
-	_, err := a.saveFromSpec(ctx, svc, args, call.Function.Name == agent.ToolCreateAgent, true)
+	var err error
+	switch name := call.Function.Name; name {
+	case agent.ToolCreateSkill, agent.ToolUpdateSkill:
+		_, err = a.saveSkillSpec(ctx, svc, args, name == agent.ToolCreateSkill, true)
+	case agent.ToolCreateRoutine, agent.ToolUpdateRoutine:
+		_, err = a.saveRoutineSpec(ctx, svc, args, name == agent.ToolCreateRoutine, true)
+	default:
+		_, err = a.saveFromSpec(ctx, svc, args, name == agent.ToolCreateAgent, true)
+	}
 	return err
 }
 

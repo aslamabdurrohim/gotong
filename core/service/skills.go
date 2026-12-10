@@ -59,41 +59,69 @@ func (s *Service) Skills() ([]SkillView, error) {
 	return out, nil
 }
 
-// SaveSkill adds (isNew) or changes a skill and sets which agents may use it.
-func (s *Service) SaveSkill(sk Skill, isNew bool, agents []string) (SkillView, error) {
+// cleanSkill trims a skill, removes hidden characters and checks its fields.
+func cleanSkill(sk *Skill) error {
 	sk.Name, _ = removeHidden(strings.ToLower(strings.TrimSpace(sk.Name)))
 	sk.Description, _ = removeHidden(strings.TrimSpace(sk.Description))
 	sk.Instructions, _ = removeHidden(strings.TrimSpace(sk.Instructions))
 	switch {
 	case !skillNameRE.MatchString(sk.Name):
-		return SkillView{}, errors.New("name: use lowercase letters, digits and - (for example meeting-notes)")
+		return errors.New("name: use lowercase letters, digits and - (for example meeting-notes)")
 	case sk.Description == "":
-		return SkillView{}, errors.New("say when to use this skill: agents decide from this description")
+		return errors.New("say when to use this skill: agents decide from this description")
 	case len(sk.Description) > MaxSkillDescription:
-		return SkillView{}, fmt.Errorf("the description is too long (at most %d characters)", MaxSkillDescription)
+		return fmt.Errorf("the description is too long (at most %d characters)", MaxSkillDescription)
 	case sk.Instructions == "":
-		return SkillView{}, errors.New("write the instructions the agent should follow")
+		return errors.New("write the instructions the agent should follow")
 	case len(sk.Instructions) > MaxSkillInstructions:
-		return SkillView{}, fmt.Errorf("the instructions are too long (at most %d characters); put reference material in knowledge files", MaxSkillInstructions)
+		return fmt.Errorf("the instructions are too long (at most %d characters); put reference material in knowledge files", MaxSkillInstructions)
 	}
-	ctx := context.Background()
-	all, err := s.st.ListSkills(ctx)
+	return nil
+}
+
+// existingSkill returns the stored skill that sk replaces (nil when new),
+// and refuses a name another skill already has.
+func (s *Service) existingSkill(sk Skill, isNew bool) (*Skill, error) {
+	all, err := s.st.ListSkills(context.Background())
 	if err != nil {
-		return SkillView{}, err
+		return nil, err
 	}
 	var old *Skill
 	for i := range all {
 		if all[i].ID == sk.ID && !isNew {
 			old = &all[i]
 		} else if all[i].Name == sk.Name {
-			return SkillView{}, fmt.Errorf("a skill named %q already exists", sk.Name)
+			return nil, fmt.Errorf("a skill named %q already exists", sk.Name)
 		}
+	}
+	if !isNew && old == nil {
+		return nil, store.ErrNotFound
+	}
+	return old, nil
+}
+
+// CheckSkill checks a skill as SaveSkill would, without saving it.
+func (s *Service) CheckSkill(sk Skill, isNew bool) error {
+	if err := cleanSkill(&sk); err != nil {
+		return err
+	}
+	_, err := s.existingSkill(sk, isNew)
+	return err
+}
+
+// SaveSkill adds (isNew) or changes a skill and sets which agents may use it.
+func (s *Service) SaveSkill(sk Skill, isNew bool, agents []string) (SkillView, error) {
+	if err := cleanSkill(&sk); err != nil {
+		return SkillView{}, err
+	}
+	ctx := context.Background()
+	old, err := s.existingSkill(sk, isNew)
+	if err != nil {
+		return SkillView{}, err
 	}
 	now := s.clock()
 	if isNew {
 		sk.ID, sk.CreatedAt = s.newID("skill"), now
-	} else if old == nil {
-		return SkillView{}, store.ErrNotFound
 	} else {
 		sk.CreatedAt = old.CreatedAt
 	}
