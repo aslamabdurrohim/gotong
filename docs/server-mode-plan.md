@@ -1,5 +1,9 @@
 # Phase 4 plan: server mode
 
+> This is the plan as it was written for Phase 4, kept for history. Since then the desktop app
+> became a client only (no Local mode): agents, routines and chats always live on Gotong
+> Server. For how things work now, see [features.md](features.md) and [server-setup.md](server-setup.md).
+
 Status: **built in Phase 4** (PRs #7 Phase 4a, #8 Phase 4b, Phase 4c). Setup guide: [server-setup.md](server-setup.md).
 Changes from the draft: live events use Server-Sent Events instead of WebSocket (plain HTTP, no extra
 library), and in the desktop app the requests go through Go instead of the web page (no web-view
