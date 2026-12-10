@@ -32,6 +32,8 @@ const go = {
     sendFiles: (channelId, threadRootId, text, fileIds) => call("SendFiles", channelId, threadRootId, text, fileIds),
     uploadFile: (name, dataBase64) => call("UploadFile", name, dataBase64),
     getFile: (id) => call("GetFile", id),
+    editMessage: (id, text) => call("EditMessage", id, text),
+    deleteMessage: (id) => call("DeleteMessage", id),
     cancel: (runId) => call("Cancel", runId),
     activeRuns: (channelId) => call("ActiveRuns", channelId),
     saveAgent: (agent, isNew) => call("SaveAgent", agent, isNew),
@@ -501,8 +503,10 @@ async function openChannel(id) {
         // User switched away while we were loading: discard everything.
         if (state.current !== id) { done(); return; }
         done();
-        if (msgs.length > 0) {
-            for (const m of msgs) list.appendChild(messageEl(m, true));
+        // A deleted message stays only as the root of its thread.
+        const shown = msgs.filter((m) => m.status !== "deleted" || m.replyCount > 0);
+        if (shown.length > 0) {
+            for (const m of shown) list.appendChild(messageEl(m, true));
         } else {
             list.dataset.empty = emptyText;
         }
@@ -1084,12 +1088,105 @@ function messageEl(m, topLevel) {
     if (m.authorType === "agent" && YOU_RE.test(m.text || "")) el.classList.add("asks-you");
     el.innerHTML = `<div class="meta">${bot}<b class="who">${who}</b></div>` +
         (m.tools || []).map(toolLogCard).join("") +
-        `<div class="body">${render(m.text || "")}</div>` + filesHTML(m.files);
+        (m.status === "deleted" ? `<div class="body">This message was deleted.</div>`
+            : `<div class="body">${render(m.text || "")}</div>` + filesHTML(m.files));
     wireFiles(el);
+    if (m.editedAt && m.status !== "deleted") {
+        el.querySelector(".meta").insertAdjacentHTML("beforeend",
+            `<span class="edited" title="Edited ${esc(new Date(m.editedAt).toLocaleString())}">edited</span>`);
+    }
+    if (m.authorType === "user" && m.id && m.status !== "deleted") addOwnActions(el, m);
     if (m.authorType === "agent" && m.limit) addContinue(el, m);
     if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
     return el;
 }
+
+// addOwnActions gives your own message Edit and Delete buttons.
+function addOwnActions(el, m) {
+    const meta = el.querySelector(".meta");
+    meta.insertAdjacentHTML("beforeend", `<span class="msg-actions">` +
+        `<button type="button" class="icon-btn" data-act="edit" title="Edit message" aria-label="Edit message">${icon("edit")}</button>` +
+        `<button type="button" class="icon-btn" data-act="delete" title="Delete message" aria-label="Delete message">${icon("trash")}</button></span>`);
+    meta.querySelector('[data-act="edit"]').onclick = () => startEdit(el, m);
+    meta.querySelector('[data-act="delete"]').onclick = () => confirmDelete(el, m);
+}
+
+function startEdit(el, m) {
+    if (el.querySelector(".edit-box")) return;
+    el.querySelector(".confirm-delete")?.remove();
+    const body = el.querySelector(".body");
+    const box = document.createElement("div");
+    box.className = "edit-box";
+    box.innerHTML = `<textarea rows="2" aria-label="Edit message"></textarea>` +
+        `<div class="row"><span class="hint">Enter saves · Esc cancels. Agents that already answered are not asked again.</span>` +
+        `<button type="button" class="small secondary-btn" data-cancel>Cancel</button><button type="button" class="small" data-save>Save</button></div>`;
+    const input = box.querySelector("textarea");
+    input.value = m.text || "";
+    body.classList.add("hidden");
+    body.after(box);
+    const grow = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 300) + "px"; };
+    input.addEventListener("input", grow);
+    grow();
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    const cancel = () => { box.remove(); body.classList.remove("hidden"); };
+    const save = async () => {
+        const text = input.value.trim();
+        if (text === (m.text || "").trim()) return cancel();
+        box.querySelectorAll("button").forEach((b) => (b.disabled = true));
+        try {
+            replaceMessage(await go.editMessage(m.id, text));
+        } catch (err) {
+            box.querySelectorAll("button").forEach((b) => (b.disabled = false));
+            showBanner(errText(err));
+        }
+    };
+    box.querySelector("[data-cancel]").onclick = cancel;
+    box.querySelector("[data-save]").onclick = save;
+    input.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); }
+        else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); save(); }
+    });
+}
+
+function confirmDelete(el, m) {
+    if (el.querySelector(".confirm-delete")) return;
+    const box = document.createElement("div");
+    box.className = "confirm-delete";
+    box.innerHTML = `<span>Delete this message${m.files?.length ? " and its files" : ""}? This can't be undone.</span>` +
+        `<button type="button" class="small secondary-btn" data-cancel>Cancel</button><button type="button" class="small danger" data-delete>Delete</button>`;
+    (el.querySelector(".msg-files") || el.querySelector(".body")).after(box);
+    box.querySelector("[data-cancel]").onclick = () => box.remove();
+    box.querySelector("[data-delete]").onclick = async () => {
+        box.querySelectorAll("button").forEach((b) => (b.disabled = true));
+        try {
+            await go.deleteMessage(m.id);
+            replaceMessage({...m, text: "", files: [], status: "deleted"});
+        } catch (err) {
+            box.querySelectorAll("button").forEach((b) => (b.disabled = false));
+            showBanner(errText(err));
+        }
+    };
+}
+
+// replaceMessage redraws an edited or deleted message wherever it is shown.
+// A deleted message disappears, unless it started a thread with replies.
+function replaceMessage(m) {
+    for (const box of [$("messages"), $("thread-messages")]) {
+        const old = box.querySelector(`.msg[data-id="${CSS.escape(m.id)}"]`);
+        if (!old) continue;
+        const replies = Number(old.dataset.replies || 0);
+        const isRoot = box.id === "thread-messages" && old === box.querySelector(".msg");
+        if (m.status === "deleted" && !replies && !isRoot) {
+            old.remove();
+            continue;
+        }
+        const topLevel = box.id === "messages" && !m.threadRootId;
+        old.replaceWith(messageEl({...m, replyCount: replies}, topLevel));
+    }
+}
+
+on("chat:message-update", (ev) => replaceMessage(ev.data));
 
 // addContinue puts a Continue button under a reply that stopped at a
 // limit. One tap asks the same agent to go on, with a fresh budget. CSS

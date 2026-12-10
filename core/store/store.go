@@ -49,7 +49,13 @@ type Message struct {
 	// Files sent with the message (images, PDFs, text files); the data is
 	// in the files table (GetFile).
 	Files []FileRef `json:"files,omitempty"`
+	// EditedAt is set when you changed the text after sending.
+	EditedAt *time.Time `json:"editedAt,omitempty"`
 }
+
+// StatusDeleted marks a message you deleted: its text and files are gone;
+// it stays only so a thread it started keeps its root.
+const StatusDeleted = "deleted"
 
 // FileRef describes a file sent in a message.
 type FileRef struct {
@@ -275,6 +281,13 @@ type Store interface {
 	// data (ErrNotFound if none).
 	AddFile(ctx context.Context, f File) error
 	GetFile(ctx context.Context, id string) (File, error)
+	// DeleteFile removes a file's data (no error if it is gone already).
+	DeleteFile(ctx context.Context, id string) error
+
+	// EditMessage changes a message's text and sets EditedAt.
+	EditMessage(ctx context.Context, id, text string, at time.Time) error
+	// DeleteMessage empties a message (text, files) and marks it deleted.
+	DeleteMessage(ctx context.Context, id string) error
 
 	Close() error
 }
