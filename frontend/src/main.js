@@ -668,6 +668,8 @@ function showChannelState(c) {
 function setChannel(c) {
     const i = state.channels.findIndex((x) => x.id === c.id);
     const changed = i < 0 || !!state.channels[i].archived !== !!c.archived;
+    // The server leaves "archived" out when it is false.
+    c = {...c, archived: !!c.archived};
     if (i >= 0) state.channels[i] = {...state.channels[i], ...c};
     else state.channels.push(c);
     renderSidebar();
