@@ -46,7 +46,7 @@ async function start() {
     execFileSync("bash", ["scripts/build-web.sh"], { cwd: root, stdio: "inherit" });
     execFileSync("go", ["build", "-o", bin, "./cmd/gotong-server"], { cwd: root, stdio: "inherit" });
   }
-  const env = { ...process.env, GOTONG_HOME: data };
+  const env = { ...process.env, GOTONG_HOME: data, GOTONG_NO_UPDATE_CHECK: "1" }; // no GitHub calls in tests
   execFileSync(bin, ["set-key"], { env, input: "sk-or-v1-dummy-e2e-key\n" });
   const tokenOut = execFileSync(bin, ["token", "add", "e2e"], { env }).toString();
   const token = tokenOut.match(/gts_[0-9a-f]+/)?.[0];

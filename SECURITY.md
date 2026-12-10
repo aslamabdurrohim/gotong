@@ -97,6 +97,13 @@ skill is imported or saved. An imported skill with warnings is given to no
 agent until you tick one. The check can't prove a skill is safe: read skills
 from others before you use them.
 
+## Update check
+
+Once a day the server asks GitHub's public API for the latest Gotong release
+(`api.github.com/repos/aslamabdurrohim/gotong/releases/latest`), so the app can
+say when a newer one is out. It sends nothing about you or your data, and it
+never installs anything by itself. `GOTONG_NO_UPDATE_CHECK=1` turns it off.
+
 ## Files in messages
 
 Files you send are stored in the server's database (and in its backups). The

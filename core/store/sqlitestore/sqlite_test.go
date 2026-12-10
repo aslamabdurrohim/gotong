@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -519,5 +520,72 @@ func TestEditAndDeleteMessage(t *testing.T) {
 	}
 	if hits, _ := db.Search(ctx, "mango", 10); len(hits) != 0 {
 		t.Errorf("search finds a deleted message: %+v", hits)
+	}
+}
+
+// An update that changes the database copies it first; an older Gotong
+// refuses a newer database.
+func TestUpgradeBackupAndNewerDatabase(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	path := filepath.Join(dir, "gotong.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if entries, _ := os.ReadDir(filepath.Join(dir, "backups")); len(entries) != 0 {
+		t.Errorf("a new database was backed up: %d files", len(entries))
+	}
+	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: time.Now()})
+	db.AddMessage(ctx, store.Message{ID: "m", ChannelID: "c", AuthorType: "user", Author: "you", Text: "keep me", Status: "done", CreatedAt: time.Now()})
+	// Pretend it is from before migration 14, five times: each upgrade
+	// makes a copy, and only the newest KeepUpgradeBackups stay.
+	for i := 0; i < KeepUpgradeBackups+2; i++ {
+		if _, err := db.db.Exec("ALTER TABLE messages DROP COLUMN edited_at"); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(migrations)-1)); err != nil {
+			t.Fatal(err)
+		}
+		db.Close()
+		time.Sleep(5 * time.Millisecond) // different modification times
+		if db, err = Open(path); err != nil {
+			t.Fatal(err)
+		}
+	}
+	entries, _ := os.ReadDir(filepath.Join(dir, "backups"))
+	if len(entries) != KeepUpgradeBackups {
+		t.Fatalf("backups = %d, want %d", len(entries), KeepUpgradeBackups)
+	}
+	name := entries[0].Name()
+	want := fmt.Sprintf("before-upgrade-%d-to-%d-", len(migrations)-1, len(migrations))
+	if !strings.HasPrefix(name, want) {
+		t.Errorf("backup name %q, want prefix %q", name, want)
+	}
+	// The copy is the database before the upgrade, with the data.
+	if v, _ := SchemaVersion(filepath.Join(dir, "backups", name)); v != len(migrations)-1 {
+		t.Errorf("backup version = %d", v)
+	}
+	old, err := Open(filepath.Join(dir, "backups", name)) // (opening it upgrades this copy; that's fine here)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m, err := old.GetMessage(ctx, "m"); err != nil || m.Text != "keep me" {
+		t.Errorf("backup data: %+v %v", m, err)
+	}
+	old.Close()
+
+	// A database from a newer Gotong is refused, unchanged.
+	if _, err := db.db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(migrations)+1)); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	_, err = Open(path)
+	var newer *NewerDatabaseError
+	if !errors.As(err, &newer) || newer.Have != len(migrations)+1 {
+		t.Fatalf("newer database: %v", err)
+	}
+	if v, _ := SchemaVersion(path); v != len(migrations)+1 {
+		t.Errorf("version changed to %d", v)
 	}
 }

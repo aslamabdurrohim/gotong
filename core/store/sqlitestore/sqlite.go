@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 	"unicode"
@@ -22,7 +24,8 @@ import (
 
 // DB is a SQLite-backed store.
 type DB struct {
-	db *sql.DB
+	db   *sql.DB
+	path string
 }
 
 var _ store.Store = (*DB)(nil)
@@ -184,7 +187,7 @@ func Open(path string) (*DB, error) {
 	// One connection: SQLite allows one writer anyway, and it keeps
 	// the pragmas above in effect for every query.
 	db.SetMaxOpenConns(1)
-	s := &DB{db: db}
+	s := &DB{db: db, path: path}
 	if err := s.migrate(context.Background()); err != nil {
 		db.Close()
 		return nil, err
@@ -196,6 +199,16 @@ func (s *DB) migrate(ctx context.Context) error {
 	var version int
 	if err := s.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 		return fmt.Errorf("read schema version: %w", err)
+	}
+	if version > len(migrations) {
+		return &NewerDatabaseError{Path: s.path, Have: version, Know: len(migrations)}
+	}
+	if version > 0 && version < len(migrations) {
+		// An update is about to change the database: copy it first, so a
+		// bad upgrade can be undone. No copy, no upgrade.
+		if _, err := s.backupBeforeUpgrade(version, len(migrations)); err != nil {
+			return fmt.Errorf("back up the database before upgrading it (nothing was changed; free some disk space and start again): %w", err)
+		}
 	}
 	for i := version; i < len(migrations); i++ {
 		tx, err := s.db.BeginTx(ctx, nil)
@@ -895,6 +908,62 @@ func (s *DB) SearchDocuments(ctx context.Context, agentHandle, query string, lim
 		out = append(out, h)
 	}
 	return out, rows.Err()
+}
+
+// NewerDatabaseError: the database was made by a newer Gotong. An older
+// one must not use it (it doesn't know the newer tables and columns).
+type NewerDatabaseError struct {
+	Path       string
+	Have, Know int
+}
+
+func (e *NewerDatabaseError) Error() string {
+	return fmt.Sprintf("%s is from a newer Gotong (database version %d; this one knows up to %d): update gotong-server, or restore a backup made by this version", e.Path, e.Have, e.Know)
+}
+
+// Before-upgrade copies go to the backups folder next to the database.
+const (
+	upgradePrefix = "before-upgrade-"
+	// KeepUpgradeBackups: the newest copies made before upgrades are kept.
+	KeepUpgradeBackups = 3
+)
+
+// backupBeforeUpgrade copies the database (still at version from) to
+// backups/before-upgrade-<from>-to-<to>-<time>.db and keeps the newest
+// KeepUpgradeBackups such copies. It returns the copy's path.
+func (s *DB) backupBeforeUpgrade(from, to int) (string, error) {
+	dir := filepath.Join(filepath.Dir(s.path), "backups")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return "", err
+	}
+	dst := filepath.Join(dir, fmt.Sprintf("%s%d-to-%d-%s.db", upgradePrefix, from, to, time.Now().Format("20060102-150405.000")))
+	if _, err := s.db.Exec("VACUUM INTO ?", dst); err != nil {
+		os.Remove(dst)
+		return "", err
+	}
+	os.Chmod(dst, 0o600)
+	entries, err := os.ReadDir(dir)
+	if err == nil {
+		var old []os.DirEntry
+		for _, e := range entries {
+			if strings.HasPrefix(e.Name(), upgradePrefix) && strings.HasSuffix(e.Name(), ".db") && !e.IsDir() {
+				old = append(old, e)
+			}
+		}
+		sort.Slice(old, func(i, j int) bool {
+			a, _ := old[i].Info()
+			b, _ := old[j].Info()
+			if a == nil || b == nil {
+				return old[i].Name() < old[j].Name()
+			}
+			return a.ModTime().Before(b.ModTime())
+		})
+		for len(old) > KeepUpgradeBackups {
+			os.Remove(filepath.Join(dir, old[0].Name()))
+			old = old[1:]
+		}
+	}
+	return dst, nil
 }
 
 // BackupTo writes a consistent copy of the open database to dst, which must

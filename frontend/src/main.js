@@ -33,6 +33,7 @@ const go = {
     uploadFile: (name, dataBase64) => call("UploadFile", name, dataBase64),
     getFile: (id) => call("GetFile", id),
     editMessage: (id, text) => call("EditMessage", id, text),
+    updateInfo: () => call("UpdateInfo"),
     deleteMessage: (id) => call("DeleteMessage", id),
     cancel: (runId) => call("Cancel", runId),
     activeRuns: (channelId) => call("ActiveRuns", channelId),
@@ -251,9 +252,14 @@ function showConnError(text) {
     $("conn-error").classList.remove("hidden");
 }
 
+let updateNoted = false;
 function showReady(st) {
     loadSkills();
     hideBanner();
+    if (!updateNoted) {
+        updateNoted = true;
+        setTimeout(noteUpdate, 3000);
+    }
     state.agents = st.agents || [];
     state.tools = st.info.tools || [];
     state.channels = st.channels || [];
@@ -2175,6 +2181,39 @@ $("rf-delete").onclick = async () => {
 $("settings-btn").onclick = openSettings;
 $("settings-close").onclick = () => $("settings-modal").classList.add("hidden");
 
+// ---------- settings: version ----------
+
+const UPDATE_CMD = "curl -fsSL https://github.com/aslamabdurrohim/gotong/releases/latest/download/install.sh | bash";
+
+function versionHTML(v) {
+    const latest = v.latest ? (v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.latest)}</a>` : esc(v.latest)) : "";
+    let html = `<div>Server: <code>${esc(v.current)}</code>${v.release ? "" : ` <span class="hint">(a build from main, not a release)</span>`}</div>`;
+    if (v.off) return html + `<div class="hint">Update checks are off on the server.</div>`;
+    if (v.error) return html + `<div class="hint">${esc(v.error)}</div>`;
+    if (v.newer) {
+        return html + `<div class="update-new">${latest} is out. To update, run this on the server's computer:</div>` +
+            `<pre class="update-cmd">${esc(UPDATE_CMD)}</pre><div class="hint">When the new server starts, it copies your database to <code>backups/</code> before upgrading it.</div>`;
+    }
+    return html + (latest ? `<div class="hint">Latest release: ${latest}${v.release ? " — you have it." : ""}</div>` : "");
+}
+
+async function loadVersion() {
+    const box = $("version-info");
+    try {
+        box.innerHTML = versionHTML(await go.updateInfo());
+    } catch (err) {
+        box.innerHTML = `<span class="hint">${esc(errText(err))}</span>`; // an older server has no UpdateInfo
+    }
+}
+
+// Once per app start: say so when a newer release is out.
+async function noteUpdate() {
+    try {
+        const v = await go.updateInfo();
+        if (v.newer) showBanner(`Gotong ${v.latest} is out. Settings → Version says how to update.`);
+    } catch { /* an older server: nothing to say */ }
+}
+
 async function openSettings() {
     $("settings-modal").classList.remove("hidden");
     $("cn-msg").textContent = conn.error || "";
@@ -2189,6 +2228,7 @@ async function openSettings() {
     loadWebSearch();
     loadTeamLimits();
     loadLocalModels();
+    loadVersion();
     $("wh-remote").innerHTML = `Scripts can post a message: <code>POST ${esc(conn.url)}/v1/message</code> with a
         device token (<code>Authorization: Bearer gts_…</code>); JSON fields: text, channel, agent, thread, from.
         To start one routine without a device token, give it a trigger link (Routines).`;

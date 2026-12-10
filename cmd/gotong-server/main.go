@@ -178,7 +178,7 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 	}
 
 	h := &hub.Hub{}
-	b := &backend.Backend{}
+	b := &backend.Backend{Version: Version}
 	b.Start(context.Background(), h)
 	st := b.Status()
 	if !st.Ready && !st.NeedsKey {

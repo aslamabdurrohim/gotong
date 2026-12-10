@@ -50,6 +50,18 @@ Where things go:
 Run `bash install.sh` again to **update**, `bash install.sh status` to check it,
 and `bash install.sh uninstall` to remove it (your data folder is kept).
 
+**Updates are safe to undo.** When a new version needs to change the database, it
+first copies it to `<data>/backups/before-upgrade-<old>-to-<new>-<time>.db` (the
+newest 3 are kept); if the copy can't be made (a full disk), it doesn't start and
+changes nothing. To go back: stop the server, put the old `gotong-server` back,
+and copy that file over `<data>/gotong.db`. An older server refuses a database made
+by a newer one, with a message, instead of running on it.
+
+**Is there a new version?** Settings → Version shows this server's version and the
+latest release; the app also says so once when a newer release is out. The server
+asks GitHub for the latest release once a day. Start it with
+`GOTONG_NO_UPDATE_CHECK=1` to turn that off.
+
 ## 2. Setup page: keys
 
 ```bash
@@ -191,6 +203,10 @@ out. Use a folder such as `~/gotong-lab/<project>`.
   the program's full path.
 - **An agent's file tool hangs, then "Tool timed out":** on a Mac, the folder
   is probably in Desktop, Documents or Downloads (see above).
+- **"… is from a newer Gotong (database version …)":** this server is older than
+  the database. Update gotong-server, or restore a backup made by this version.
+- **"back up the database before upgrading it":** the copy before an upgrade
+  failed, usually a full disk. Nothing was changed: free some space and start again.
 - **"Something else is already using port 8787":** another Gotong server (for
   example an old test one) is running. Stop it, or install with `--port`.
 
