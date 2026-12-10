@@ -1400,7 +1400,9 @@ async function saveFile(id) {
     try {
         const f = await getFileCached(id);
         const bytes = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0));
-        const url = URL.createObjectURL(new Blob([bytes], {type: f.type}));
+        // Always a plain download: a file saved with its own type (text/html)
+        // could open as a page inside the app on some browsers.
+        const url = URL.createObjectURL(new Blob([bytes], {type: "application/octet-stream"}));
         const a = Object.assign(document.createElement("a"), {href: url, download: f.name});
         document.body.appendChild(a);
         a.click();

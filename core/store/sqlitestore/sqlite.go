@@ -360,6 +360,17 @@ func (s *DB) DeleteMessage(ctx context.Context, id string) error {
 	return mustAffect(res, err)
 }
 
+func (s *DB) DeleteUnsentFiles(ctx context.Context, before time.Time) (int, error) {
+	// A message lists its files as JSON: {"id":"file_…",…}.
+	res, err := s.db.ExecContext(ctx, `DELETE FROM files WHERE created_at < ? AND NOT EXISTS (
+		SELECT 1 FROM messages m WHERE m.files != '' AND instr(m.files, '"id":"' || files.id || '"') > 0)`, ms(before))
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return int(n), nil
+}
+
 func (s *DB) DeleteFile(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM files WHERE id = ?`, id)
 	return err

@@ -589,3 +589,35 @@ func TestUpgradeBackupAndNewerDatabase(t *testing.T) {
 		t.Errorf("version changed to %d", v)
 	}
 }
+
+func TestDeleteUnsentFiles(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: time.Now()})
+	old := time.Now().Add(-48 * time.Hour)
+	add := func(id string, at time.Time) store.FileRef {
+		f := store.File{FileRef: store.FileRef{ID: id, Name: id + ".txt", Type: "text/plain", Size: 1}, Data: []byte("x"), CreatedAt: at}
+		if err := db.AddFile(ctx, f); err != nil {
+			t.Fatal(err)
+		}
+		return f.FileRef
+	}
+	sent := add("file_sent", old)
+	add("file_old", old)
+	add("file_new", time.Now())
+	add("file_sen", old) // a prefix of another file's id: still unsent
+	db.AddMessage(ctx, store.Message{ID: "m", ChannelID: "c", AuthorType: "user", Author: "you", Status: "done", CreatedAt: time.Now(), Files: []store.FileRef{sent}})
+	n, err := db.DeleteUnsentFiles(ctx, time.Now().Add(-24*time.Hour))
+	if err != nil || n != 2 {
+		t.Fatalf("deleted %d, %v", n, err)
+	}
+	for id, want := range map[string]bool{"file_sent": true, "file_new": true, "file_old": false, "file_sen": false} {
+		if _, err := db.GetFile(ctx, id); (err == nil) != want {
+			t.Errorf("%s kept = %v, want %v", id, err == nil, want)
+		}
+	}
+}
