@@ -81,13 +81,52 @@ func (t *Tokens) Add(name string) (string, error) {
 			return "", fmt.Errorf("device %q already exists (revoke it first)", name)
 		}
 	}
+	token, err := newToken()
+	if err != nil {
+		return "", err
+	}
+	ds = append(ds, Device{Name: name, Hash: hashToken(token), CreatedAt: time.Now().UTC()})
+	return token, t.save(ds)
+}
+
+func newToken() (string, error) {
 	b := make([]byte, 24)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
 	}
-	token := "gts_" + hex.EncodeToString(b)
+	return "gts_" + hex.EncodeToString(b), nil
+}
+
+// AddUnique creates a device named base, or base-2, base-3… when that name
+// is taken. Choosing the name and saving happen under one lock, so two
+// devices pairing at once never get the same name.
+func (t *Tokens) AddUnique(base string) (name, token string, err error) {
+	base = strings.TrimSpace(base)
+	if base == "" || strings.ContainsAny(base, " \t\n") {
+		return "", "", errors.New("device name must be one word, e.g. macbook or phone")
+	}
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	ds, err := t.load()
+	if err != nil {
+		return "", "", err
+	}
+	taken := map[string]bool{}
+	for _, d := range ds {
+		taken[d.Name] = true
+	}
+	name = base
+	for i := 2; taken[name]; i++ {
+		name = fmt.Sprintf("%s-%d", base, i)
+	}
+	if token, err = newToken(); err != nil {
+		return "", "", err
+	}
 	ds = append(ds, Device{Name: name, Hash: hashToken(token), CreatedAt: time.Now().UTC()})
-	return token, t.save(ds)
+	if err := t.save(ds); err != nil {
+		return "", "", err
+	}
+	return name, token, nil
 }
 
 // List returns the devices sorted by name.
