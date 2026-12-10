@@ -485,3 +485,27 @@ test("files: a message with only a file is sent, and the file can be saved", asy
   // The default agent answers a message with only a file; let it finish.
   await expect(agents).toHaveCount(agentsBefore + 1);
 });
+
+test("model picker: tapping a filter keeps the list open", async ({ page }, testInfo) => {
+  const who = isPhone(testInfo) ? "writer" : "assistant";
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator(`#agent-list li[data-h="${who}"]`).click();
+  await expect(page.locator("#af-model")).not.toHaveValue("");
+  await press(page.locator("#af-model"), testInfo);
+  const panel = page.locator(".mp-panel:not(.hidden)");
+  await expect(panel).toHaveCount(1);
+  for (const name of ["Local", "Free", "All"]) {
+    await press(panel.locator(".mp-chip", { hasText: name }), testInfo);
+    await expect(panel).toHaveCount(1); // still open
+    await expect(panel.locator(".mp-chip.on")).toHaveText(name);
+  }
+  await press(panel.locator(".mp-chip", { hasText: "Local" }), testInfo);
+  await page.screenshot({ path: testInfo.outputPath("picker-filter.png") });
+  await press(panel.locator(".mp-row", { hasText: "local/fake" }).first(), testInfo);
+  await expect(page.locator(".mp-panel:not(.hidden)")).toHaveCount(0); // picking closes it
+  await expect(page.locator("#af-model")).toHaveValue("local/fake");
+  await press(page.locator("#agent-close"), testInfo);
+});

@@ -371,12 +371,17 @@ func main() {
 		if err != nil {
 			return err
 		}
-		// The model sometimes answers without the tool (then no limit is
-		// reached): try up to 3 times, as for the hand-off above.
+		// Each try in a new channel: in #main the time is already in an
+		// earlier reply, and the model may repeat it instead of calling the
+		// tool. A model can still skip the tool: up to 3 tries.
 		var last error
 		for try := 0; try < 3; try++ {
+			ch, err := svc.CreateChannel(fmt.Sprintf("smoke-steps-%d", try+1), "")
+			if err != nil {
+				return err
+			}
 			m := rec.mark()
-			if _, err := svc.Send(mainCh, "", "@worker what time is it?"); err != nil {
+			if _, err := svc.Send(ch.ID, "", "@worker what time is it?"); err != nil {
 				return err
 			}
 			evs, err := rec.waitRunEnds(m, 1)
