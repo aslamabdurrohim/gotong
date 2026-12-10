@@ -436,11 +436,12 @@
             <b>Local models</b>
             <p class="hint">Use models running on this computer or your network for free, with an OpenAI-compatible
                 server such as Ollama (<code>http://127.0.0.1:11434/v1</code>) or LM Studio
-                (<code>http://127.0.0.1:1234/v1</code>). They appear in the model list as <code>local/…</code>.
-                Pick one that supports tools for agents that use tools.</p>
-            <label>Address <input id="lm-url" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:11434/v1 (empty = off)"/></label>
-            <div id="lm-status" class="wh-info"></div>
-            <div class="row"><span id="lm-msg" class="key-error"></span>
+                (<code>http://127.0.0.1:1234/v1</code>). The main server's models appear in the model list as
+                <code>local/…</code>; add more servers (another computer on your network) with a short name, and their
+                models appear as <code>local@name/…</code>. Pick one that supports tools for agents that use tools.</p>
+            <div id="lm-servers" class="lm-servers"></div>
+            <div class="row"><button type="button" id="lm-add" class="small">Add a server</button>
+                <span id="lm-msg" class="key-error"></span>
                 <button type="button" id="lm-save" class="small">Save and check</button></div>
             <hr/>
             </div>

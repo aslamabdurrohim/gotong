@@ -37,44 +37,117 @@ type Client struct {
 	// silence means a stuck connection). Default DefaultIdleTimeout.
 	IdleTimeout time.Duration
 
-	keyMu    sync.RWMutex
-	newKey   string // set by SetAPIKey while requests may be running
-	localURL string // set by SetLocalURL; "" = local models are off
+	keyMu  sync.RWMutex
+	newKey string        // set by SetAPIKey while requests may be running
+	locals []LocalServer // set by SetLocalServers; none = local models are off
 }
 
 // ErrNoKey: an OpenRouter model was asked for while the server runs with
 // local models only (no OpenRouter key yet).
 var ErrNoKey = errors.New("no OpenRouter key: add one on the server's setup page, or give this agent a local model (local/…)")
 
-// LocalPrefix marks a model served by the local OpenAI-compatible server
-// (Ollama, LM Studio, llama.cpp …) set with SetLocalURL, for example
-// "local/llama3.2". Everything else goes to OpenRouter.
+// LocalPrefix marks a model served by the first local OpenAI-compatible
+// server (Ollama, LM Studio, llama.cpp …), for example "local/llama3.2".
+// Models on another local server are "local@<name>/<model>", for example
+// "local@pc2/qwen3:8b". Everything else goes to OpenRouter.
 const LocalPrefix = "local/"
+
+// localAt starts the model IDs of the other local servers.
+const localAt = "local@"
+
+// LocalServer is one local model server. The first one has no name (its
+// models are local/…); the others have a short name (local@name/…).
+type LocalServer struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+// LocalModelPrefix is the start of the model IDs of the server named name.
+func LocalModelPrefix(name string) string {
+	if name == "" {
+		return LocalPrefix
+	}
+	return localAt + name + "/"
+}
+
+// SplitLocal splits a local model ID into its server's name ("" for the
+// first server) and the model's own name on that server.
+func SplitLocal(model string) (server, name string, ok bool) {
+	if strings.HasPrefix(model, LocalPrefix) {
+		return "", model[len(LocalPrefix):], true
+	}
+	if rest, found := strings.CutPrefix(model, localAt); found {
+		if server, name, found = strings.Cut(rest, "/"); found && server != "" && name != "" {
+			return server, name, true
+		}
+	}
+	return "", "", false
+}
 
 // LocalIdleTimeout replaces IdleTimeout for local models: loading a large
 // model can take minutes before the first word, without any keep-alive.
 const LocalIdleTimeout = 10 * time.Minute
 
-// IsLocal reports whether model is served by the local server.
-func IsLocal(model string) bool { return strings.HasPrefix(model, LocalPrefix) }
+// IsLocal reports whether model is served by a local server.
+func IsLocal(model string) bool { _, _, ok := SplitLocal(model); return ok }
 
 // ErrNoLocal means a local model was asked for but no address is set.
 var ErrNoLocal = errors.New("local models are off: set the local models address in Settings")
 
-// SetLocalURL sets the base URL of the local OpenAI-compatible server
-// (for example http://127.0.0.1:11434/v1). "" turns local models off.
-// Safe while requests run.
-func (c *Client) SetLocalURL(u string) {
+// SetLocalServers sets the local model servers; the first one serves
+// local/… (an empty URL there: those are off). Safe while requests run.
+func (c *Client) SetLocalServers(ss []LocalServer) {
+	out := make([]LocalServer, 0, len(ss))
+	for _, s := range ss {
+		out = append(out, LocalServer{Name: s.Name, URL: strings.TrimRight(strings.TrimSpace(s.URL), "/")})
+	}
 	c.keyMu.Lock()
-	c.localURL = strings.TrimRight(strings.TrimSpace(u), "/")
+	c.locals = out
 	c.keyMu.Unlock()
 }
 
-// LocalURL returns the local server's base URL ("" = off).
+// LocalServers returns the local model servers.
+func (c *Client) LocalServers() []LocalServer {
+	c.keyMu.RLock()
+	defer c.keyMu.RUnlock()
+	return append([]LocalServer(nil), c.locals...)
+}
+
+// SetLocalURL sets the first local server's base URL (for example
+// http://127.0.0.1:11434/v1) and keeps the others. "" turns it off.
+func (c *Client) SetLocalURL(u string) {
+	ss := c.LocalServers()
+	if len(ss) == 0 {
+		ss = []LocalServer{{}}
+	}
+	ss[0] = LocalServer{URL: u}
+	c.SetLocalServers(ss)
+}
+
+// LocalURL returns the first local server's base URL ("" = off).
 func (c *Client) LocalURL() string {
 	c.keyMu.RLock()
 	defer c.keyMu.RUnlock()
-	return c.localURL
+	if len(c.locals) == 0 {
+		return ""
+	}
+	return c.locals[0].URL
+}
+
+// localBase returns the URL of the local server named name.
+func (c *Client) localBase(name string) (string, error) {
+	for _, s := range c.LocalServers() {
+		if s.Name == name {
+			if s.URL == "" {
+				break
+			}
+			return s.URL, nil
+		}
+	}
+	if name == "" {
+		return "", ErrNoLocal
+	}
+	return "", fmt.Errorf("no local model server named %q: add it in Settings → Local models", name)
 }
 
 // SetAPIKey replaces the key for the next requests. Safe while requests run.
@@ -157,14 +230,14 @@ func (c *Client) newRequest(ctx context.Context, method string, ep endpoint, pat
 func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta)) (*Result, error) {
 	req.Stream = true
 	ep := c.openRouter()
-	local := IsLocal(req.Model)
+	server, localName, local := SplitLocal(req.Model)
 	if local {
-		base := c.LocalURL()
-		if base == "" {
-			return nil, ErrNoLocal
+		base, err := c.localBase(server)
+		if err != nil {
+			return nil, err
 		}
 		ep = endpoint{base: base, local: true}
-		req.Model = strings.TrimPrefix(req.Model, LocalPrefix)
+		req.Model = localName
 		req.Models = nil // fallbacks are an OpenRouter feature
 		req.StreamOptions = &StreamOptions{IncludeUsage: true}
 	} else {
@@ -203,7 +276,7 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 		res, retry, err := c.streamOnce(ctx, ep, body, idle, onDelta)
 		if !retry {
 			if local && res != nil && res.Model != "" && !IsLocal(res.Model) {
-				res.Model = LocalPrefix + res.Model // so usage shows it was local
+				res.Model = LocalModelPrefix(server) + res.Model // so usage shows it was local
 			}
 			return res, err
 		}
@@ -513,19 +586,25 @@ func (c *Client) ListModels(ctx context.Context, toolsOnly bool) ([]Model, error
 	return c.listModels(ctx, c.openRouter(), path)
 }
 
-// ListLocalModels returns the models of the local server, with IDs
+// ListLocalModels returns the models of the first local server, with IDs
 // prefixed by LocalPrefix. The server decides which support tools.
 func (c *Client) ListLocalModels(ctx context.Context) ([]Model, error) {
-	base := c.LocalURL()
-	if base == "" {
-		return nil, ErrNoLocal
+	return c.ListLocalModelsOn(ctx, "")
+}
+
+// ListLocalModelsOn returns the models of the local server named name,
+// with IDs prefixed by LocalModelPrefix(name).
+func (c *Client) ListLocalModelsOn(ctx context.Context, name string) ([]Model, error) {
+	base, err := c.localBase(name)
+	if err != nil {
+		return nil, err
 	}
 	ms, err := c.listModels(ctx, endpoint{base: base, local: true}, "/models")
 	if err != nil {
 		return nil, err
 	}
 	for i := range ms {
-		ms[i].ID = LocalPrefix + ms[i].ID
+		ms[i].ID = LocalModelPrefix(name) + ms[i].ID
 		if ms[i].Name == "" {
 			ms[i].Name = ms[i].ID
 		}
@@ -533,13 +612,19 @@ func (c *Client) ListLocalModels(ctx context.Context) ([]Model, error) {
 	return ms, nil
 }
 
-// LocalContexts asks an Ollama server which models are loaded and with how
-// many tokens of context (Ollama's own /api/ps, next to its /v1 API). Other
-// local servers don't have it: then the map is empty and err is set.
+// LocalContexts asks the first local server which models are loaded and
+// with how many tokens of context; see LocalContextsOn.
 func (c *Client) LocalContexts(ctx context.Context) (map[string]int, error) {
-	base := c.LocalURL()
-	if base == "" {
-		return nil, ErrNoLocal
+	return c.LocalContextsOn(ctx, "")
+}
+
+// LocalContextsOn asks an Ollama server which models are loaded and with
+// how many tokens of context (Ollama's own /api/ps, next to its /v1 API).
+// Other local servers don't have it: then the map is empty and err is set.
+func (c *Client) LocalContextsOn(ctx context.Context, name string) (map[string]int, error) {
+	base, err := c.localBase(name)
+	if err != nil {
+		return nil, err
 	}
 	base = strings.TrimSuffix(base, "/v1")
 	req, err := c.newRequest(ctx, http.MethodGet, endpoint{base: base, local: true}, "/api/ps", nil)
@@ -566,7 +651,7 @@ func (c *Client) LocalContexts(ctx context.Context) (map[string]int, error) {
 	m := map[string]int{}
 	for _, x := range out.Models {
 		if x.ContextLength > 0 {
-			m[LocalPrefix+x.Name] = x.ContextLength
+			m[LocalModelPrefix(name)+x.Name] = x.ContextLength
 		}
 	}
 	return m, nil

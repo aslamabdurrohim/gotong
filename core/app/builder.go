@@ -455,7 +455,7 @@ func filterModels(ms []ModelOption, query string, maxPrice *float64, minContext 
 	// (they are often rate-limited, HTTP 429, so they make poor defaults).
 	rank := func(m ModelOption) int {
 		switch {
-		case strings.HasPrefix(m.ID, llm.LocalPrefix):
+		case llm.IsLocal(m.ID):
 			return 1
 		case isFree(m):
 			return 2
@@ -473,7 +473,7 @@ func filterModels(ms []ModelOption, query string, maxPrice *float64, minContext 
 
 // isFree: an OpenRouter model with no price (often ending in ":free").
 func isFree(m ModelOption) bool {
-	return !strings.HasPrefix(m.ID, llm.LocalPrefix) &&
+	return !llm.IsLocal(m.ID) &&
 		(strings.HasSuffix(m.ID, ":free") || (m.PromptPerM == 0 && m.CompletionPerM == 0))
 }
 
@@ -498,7 +498,7 @@ func formatModels(ms []ModelOption, limit int) string {
 			break
 		}
 		price := fmt.Sprintf("$%.2f / $%.2f", m.PromptPerM, m.CompletionPerM)
-		if strings.HasPrefix(m.ID, llm.LocalPrefix) {
+		if llm.IsLocal(m.ID) {
 			price = "local (no API cost)"
 		} else if isFree(m) {
 			price = "free (often rate-limited: HTTP 429; avoid unless the user asks)"

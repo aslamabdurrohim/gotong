@@ -699,6 +699,16 @@ func (c *Backend) SetLocalModels(url string) (app.LocalModels, error) {
 	return a.SetLocalModels(context.Background(), url)
 }
 
+// SetLocalServers sets all local model servers: the first one (no name;
+// its models are local/…) and others with a short name (local@name/…).
+func (c *Backend) SetLocalServers(servers []config.LocalServer) (app.LocalModels, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.LocalModels{}, err
+	}
+	return a.SetLocalServers(context.Background(), servers)
+}
+
 // ---- MCP servers ----
 
 // MCPServers lists the MCP servers in mcp.json with their status and tools.

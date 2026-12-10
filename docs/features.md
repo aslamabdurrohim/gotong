@@ -63,7 +63,9 @@ Everything Gotong does, in more detail than the [README](../README.md).
 
 - Any [OpenRouter](https://openrouter.ai) model that supports tools.
 - **Local models** from an OpenAI-compatible server such as Ollama or LM Studio
-  (Settings → Local models; listed as `local/<model>`, no API cost). With Ollama,
+  (Settings → Local models; listed as `local/<model>`, no API cost). Add more servers,
+  for example another computer on your network, with a short name: their models are
+  `local@<name>/<model>` (up to 8 servers). With Ollama,
   Settings shows each running model's context and warns when it is under 16,000
   tokens (Ollama's default on most Macs is 4,096, and it drops the start of a longer
   conversation without telling): start Ollama with `OLLAMA_CONTEXT_LENGTH=16384`.

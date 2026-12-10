@@ -607,3 +607,10 @@ p.hint { margin: 0; }
 .archived-list li { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .archived-list li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-style: italic; color: var(--muted); }
 .archived-list button.small { min-height: 30px; }
+
+/* Local model servers */
+.lm-servers { display: flex; flex-direction: column; gap: 10px; }
+.lm-server { display: flex; flex-direction: column; gap: 6px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.lm-server .lm-head { display: flex; align-items: flex-end; gap: 8px; }
+.lm-server .lm-head label { flex: 1; }
+.lm-server .lm-head .hint code { font-size: 11px; }
