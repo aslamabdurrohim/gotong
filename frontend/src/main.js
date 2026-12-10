@@ -421,7 +421,6 @@ function renderSidebar() {
         if (showArchived) html += archived.map((c) => item(c).replace("<li class=\"", "<li class=\"archived ")).join("");
     }
     $("channels").innerHTML = html;
-    $("agents-count").textContent = state.agents.length || "";
     $("routines-count").textContent = state.routineCount || "";
     const live = new Set(state.agents.map((a) => a.handle));
     $("dms").innerHTML = state.channels.filter((c) => c.kind === "dm" && live.has(c.dmAgent)).map(item).join("");
