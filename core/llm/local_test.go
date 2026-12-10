@@ -130,3 +130,53 @@ func TestLocalContexts(t *testing.T) {
 		t.Error("no /api/ps should be an error")
 	}
 }
+
+func TestMessagePartsJSON(t *testing.T) {
+	m := Message{Role: RoleUser, Content: "look", Parts: []ContentPart{
+		{Type: "image_url", ImageURL: &ImageURL{URL: "data:image/png;base64,AA=="}},
+		{Type: "file", File: &FileData{Filename: "a.pdf", FileData: "data:application/pdf;base64,AA=="}},
+	}}
+	b, err := json.Marshal(m)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := `{"role":"user","content":[{"type":"text","text":"look"},{"type":"image_url","image_url":{"url":"data:image/png;base64,AA=="}},{"type":"file","file":{"filename":"a.pdf","file_data":"data:application/pdf;base64,AA=="}}]}`
+	if string(b) != want {
+		t.Errorf("got  %s\nwant %s", b, want)
+	}
+	var back Message
+	if err := json.Unmarshal(b, &back); err != nil || back.Content != "look" || len(back.Parts) != 2 || back.Parts[1].File.Filename != "a.pdf" {
+		t.Errorf("round trip: %+v %v", back, err)
+	}
+	b, _ = json.Marshal(Message{Role: RoleUser, Content: "plain"})
+	if string(b) != `{"role":"user","content":"plain"}` {
+		t.Errorf("plain: %s", b)
+	}
+	if !HasFileParts([]Message{back}) || HasFileParts([]Message{{Content: "x"}}) {
+		t.Error("HasFileParts")
+	}
+}
+
+func TestPDFPluginOnlyForOpenRouter(t *testing.T) {
+	var got Request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		fmt.Fprint(w, sse(`{"id":"g","model":"x","choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}`, "[DONE]"))
+	}))
+	defer srv.Close()
+	c := &Client{BaseURL: srv.URL, APIKey: "k"}
+	pdf := []Message{{Role: RoleUser, Content: "read", Parts: []ContentPart{{Type: "file", File: &FileData{Filename: "a.pdf", FileData: "data:application/pdf;base64,AA=="}}}}}
+	if _, err := c.StreamChat(context.Background(), Request{Model: "openai/x", Messages: pdf}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Plugins) != 1 || got.Plugins[0].ID != "file-parser" || got.Plugins[0].PDF.Engine != FreePDFEngine {
+		t.Errorf("plugins = %+v", got.Plugins)
+	}
+	got = Request{}
+	if _, err := c.StreamChat(context.Background(), Request{Model: "openai/x", Messages: []Message{{Role: RoleUser, Content: "hi"}}}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Plugins) != 0 {
+		t.Errorf("plugins without a PDF: %+v", got.Plugins)
+	}
+}

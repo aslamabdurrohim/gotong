@@ -71,6 +71,8 @@ type ModelOption struct {
 	// Prices in USD per million tokens, for display.
 	PromptPerM     float64 `json:"promptPerM"`
 	CompletionPerM float64 `json:"completionPerM"`
+	// Images: the model can see images sent in chat.
+	Images bool `json:"images,omitempty"`
 }
 
 // Models lists OpenRouter models that support tool calling (cached for an
@@ -101,6 +103,7 @@ func (a *App) remoteModels(ctx context.Context) ([]ModelOption, error) {
 		out = append(out, ModelOption{
 			ID: m.ID, Name: m.Name, ContextLength: m.ContextLength,
 			PromptPerM: perMillion(m.Pricing.Prompt), CompletionPerM: perMillion(m.Pricing.Completion),
+			Images: m.SupportsImages(),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
@@ -207,6 +210,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	a.Service, a.Info, a.pool, a.db, a.settings = svc, info, pool, db, settings
 	client.SetLocalURL(settings.LocalModelsURL)
 	svc.SetLimits(limitsFrom(settings))
+	svc.SetImageCheck(a.seesImages)
 	svc.SetSummarizer(a.summarizeConversation)
 	svc.SetPrecheck(func(ctx context.Context, _ string, call llm.ToolCall) error {
 		return a.checkBuilderCall(ctx, func() *service.Service { return svc }, call)
@@ -233,4 +237,25 @@ func (a *App) Close() {
 	if a.db != nil {
 		a.db.Close()
 	}
+}
+
+// seesImages reports whether an OpenRouter model can see images (from the
+// cached model list). Local models are not sent images: most can't see
+// them, and the local server doesn't say which can.
+func (a *App) seesImages(model string) bool {
+	if llm.IsLocal(model) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ms, err := a.remoteModels(ctx)
+	if err != nil {
+		return false
+	}
+	for _, m := range ms {
+		if m.ID == model {
+			return m.Images
+		}
+	}
+	return false
 }

@@ -22,6 +22,94 @@ type Message struct {
 	Content    string     `json:"content"`
 	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
 	ToolCallID string     `json:"tool_call_id,omitempty"`
+	// Parts are images and files sent after Content (user messages only).
+	// With parts, "content" is sent as a list: the text first, then them.
+	Parts []ContentPart `json:"-"`
+}
+
+// ContentPart is an image or a file in a user message (OpenAI / OpenRouter
+// content parts).
+type ContentPart struct {
+	Type     string    `json:"type"` // "text", "image_url" or "file"
+	Text     string    `json:"text,omitempty"`
+	ImageURL *ImageURL `json:"image_url,omitempty"`
+	File     *FileData `json:"file,omitempty"`
+}
+
+// ImageURL is an image, usually a data: URL.
+type ImageURL struct {
+	URL string `json:"url"`
+}
+
+// FileData is a file (a PDF) as a data: URL.
+type FileData struct {
+	Filename string `json:"filename"`
+	FileData string `json:"file_data"`
+}
+
+type messageJSON struct {
+	Role       string     `json:"role"`
+	Content    any        `json:"content"`
+	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
+	ToolCallID string     `json:"tool_call_id,omitempty"`
+}
+
+// MarshalJSON sends content as a string, or as a list of parts when the
+// message has images or files.
+func (m Message) MarshalJSON() ([]byte, error) {
+	out := messageJSON{Role: m.Role, Content: m.Content, ToolCalls: m.ToolCalls, ToolCallID: m.ToolCallID}
+	if len(m.Parts) > 0 {
+		parts := make([]ContentPart, 0, len(m.Parts)+1)
+		if m.Content != "" {
+			parts = append(parts, ContentPart{Type: "text", Text: m.Content})
+		}
+		out.Content = append(parts, m.Parts...)
+	}
+	return json.Marshal(out)
+}
+
+// UnmarshalJSON reads content as a string or as a list of parts.
+func (m *Message) UnmarshalJSON(b []byte) error {
+	var in struct {
+		Role       string          `json:"role"`
+		Content    json.RawMessage `json:"content"`
+		ToolCalls  []ToolCall      `json:"tool_calls,omitempty"`
+		ToolCallID string          `json:"tool_call_id,omitempty"`
+	}
+	if err := json.Unmarshal(b, &in); err != nil {
+		return err
+	}
+	*m = Message{Role: in.Role, ToolCalls: in.ToolCalls, ToolCallID: in.ToolCallID}
+	if len(in.Content) == 0 || string(in.Content) == "null" {
+		return nil
+	}
+	if in.Content[0] == '"' {
+		return json.Unmarshal(in.Content, &m.Content)
+	}
+	var parts []ContentPart
+	if err := json.Unmarshal(in.Content, &parts); err != nil {
+		return err
+	}
+	for _, p := range parts {
+		if p.Type == "text" && m.Content == "" && len(m.Parts) == 0 {
+			m.Content = p.Text
+			continue
+		}
+		m.Parts = append(m.Parts, p)
+	}
+	return nil
+}
+
+// HasFileParts reports whether any message has a file (PDF) part.
+func HasFileParts(msgs []Message) bool {
+	for _, m := range msgs {
+		for _, p := range m.Parts {
+			if p.Type == "file" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // ToolCall is a function call requested by the model.
@@ -67,7 +155,24 @@ type Request struct {
 	// StreamOptions asks for a usage chunk at the end of the stream (local
 	// servers such as Ollama only send token counts when asked).
 	StreamOptions *StreamOptions `json:"stream_options,omitempty"`
+	// Plugins are OpenRouter plugins (the PDF reader for file parts).
+	Plugins []Plugin `json:"plugins,omitempty"`
 }
+
+// Plugin is an OpenRouter plugin setting.
+type Plugin struct {
+	ID  string     `json:"id"`
+	PDF *PDFPlugin `json:"pdf,omitempty"`
+}
+
+// PDFPlugin chooses how OpenRouter reads PDFs.
+type PDFPlugin struct {
+	Engine string `json:"engine"`
+}
+
+// FreePDFEngine reads PDFs into text for free on OpenRouter (the default
+// may be a paid OCR).
+const FreePDFEngine = "cloudflare-ai"
 
 // StreamOptions are the OpenAI stream options.
 type StreamOptions struct {

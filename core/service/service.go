@@ -132,6 +132,8 @@ type Service struct {
 	busy     map[string]bool      // routine ID -> its last run has not finished
 	built    map[string][]string  // builder handle -> agents it created/changed in its current run
 	precheck func(ctx context.Context, by string, call llm.ToolCall) error
+	// imageCheck reports whether a model can see images (SetImageCheck).
+	imageCheck func(model string) bool
 
 	summarize   Summarizer      // long conversations (summary.go)
 	summarizing map[string]bool // conversation key -> a summary is being made
@@ -386,6 +388,11 @@ func (s *Service) SendAs(channelID, threadRootID, text, authorType, author, agen
 // sendAs is SendAs; done (if set) is called once the agents it started
 // have finished (at once when none start, or when sending fails).
 func (s *Service) sendAs(channelID, threadRootID, text, authorType, author, agent string, done func()) (res SendResult, err error) {
+	return s.sendMsg(channelID, threadRootID, text, nil, authorType, author, agent, done)
+}
+
+// sendMsg is sendAs with files (already stored; see SendFiles).
+func (s *Service) sendMsg(channelID, threadRootID, text string, files []store.FileRef, authorType, author, agent string, done func()) (res SendResult, err error) {
 	started := false
 	defer func() {
 		if done != nil && !started {
@@ -394,7 +401,7 @@ func (s *Service) sendAs(channelID, threadRootID, text, authorType, author, agen
 	}()
 	ctx := context.Background()
 	text = strings.TrimSpace(text)
-	if text == "" {
+	if text == "" && len(files) == 0 {
 		return SendResult{}, errors.New("empty message")
 	}
 	ch, err := s.st.GetChannel(ctx, channelID)
@@ -417,6 +424,7 @@ func (s *Service) sendAs(channelID, threadRootID, text, authorType, author, agen
 	msg := Message{
 		ID: s.newID("msg"), ChannelID: ch.ID, ThreadRootID: threadRootID,
 		AuthorType: authorType, Author: author, Text: text, Status: "done", CreatedAt: time.Now(),
+		Files: files,
 	}
 	if err := s.st.AddMessage(ctx, msg); err != nil {
 		return SendResult{}, err
@@ -443,7 +451,9 @@ func (s *Service) sendAs(channelID, threadRootID, text, authorType, author, agen
 	key := ch.ID + "/" + threadRootID
 	// A message from you that names no other agent goes to the agent
 	// working here now, which reads it before its next step.
-	if box := s.steer[key]; box != nil && authorType == "user" && agent == "" {
+	// (A message with files waits for its turn instead: a working agent
+	// only reads the text of messages sent to it mid-run.)
+	if box := s.steer[key]; box != nil && authorType == "user" && agent == "" && len(files) == 0 {
 		named := s.mentionedLocked(text)
 		if len(named) == 0 || (len(named) == 1 && named[0] == box.handle) || ch.Kind == store.KindDM {
 			box.msgs = append(box.msgs, text)
@@ -586,7 +596,7 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	a.SystemPrompt += knowledgeHint(docs) + skillHint(a, s.skillsOf(a)) + builderHint(a, ch.Kind == store.KindDM)
 	started := time.Now()
 	var steps []store.ToolStep // kept with the reply (hooks run on this goroutine's run, one call at a time)
-	out, err := s.runner.Run(ctx, a, BuildContextWithSummary(a, others, ch.Kind == store.KindDM, notes, history, sum), agent.Hooks{
+	out, err := s.runner.Run(ctx, a, buildContext(a, others, ch.Kind == store.KindDM, notes, history, sum, s.fileParts(a.Model)), agent.Hooks{
 		OnDelta: func(d llm.Delta) { batch.add(d.Content, d.Reasoning) },
 		OnToolCall: func(c llm.ToolCall) {
 			batch.flush() // keep text and tool cards in order

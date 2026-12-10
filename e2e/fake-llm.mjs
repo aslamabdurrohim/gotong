@@ -1,6 +1,6 @@
 // A fake OpenAI-compatible model server (like Ollama) for the UI tests.
 // It streams one reply; "E2E create" makes the agent call create_agent;
-// "E2E slow" takes 5 seconds; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
+// "E2E files" says which files it got; "E2E slow" takes 5 seconds; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
 // result it answers, so an agent with 1 step stops at its limit).
 import http from "node:http";
 
@@ -27,7 +27,16 @@ http.createServer((req, res) => {
   req.on("end", () => {
     const r = JSON.parse(body || "{}");
     const last = r.messages?.at(-1) || {};
-    const text = String(last.content || "");
+    // Content is a string, or a list of parts when the message has files.
+    const parts = Array.isArray(last.content) ? last.content : [];
+    const text = parts.length ? parts.filter((p) => p.type === "text").map((p) => p.text).join("\n") : String(last.content || "");
+    if (text.includes("E2E files")) {
+      const images = parts.filter((p) => p.type === "image_url").length;
+      const pdfs = parts.filter((p) => p.type === "file").length;
+      const notes = (text.match(/can't see images|can't be read with a local model/g) || []).length;
+      const words = (text.match(/mango|\[Attached: [^\]]*\]/g) || []).join(" | ");
+      return send(res, r.model, { content: `Got ${images} image(s), ${pdfs} PDF(s), ${notes} note(s). Saw: ${words}` }, "stop");
+    }
     if (last.role === "tool") return send(res, r.model, { content: "Done: " + text.slice(0, 200) }, "stop");
     if (text.includes("E2E create")) {
       const args = { handle: "e2ebot", name: "E2E Bot", instructions: "You are @e2ebot, a test agent for the user.\nJob: answer test messages from the UI tests.\nRules: keep answers to one short line; never call tools.\nAnswer format: plain English.", model: "local/fake" };

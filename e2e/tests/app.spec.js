@@ -409,3 +409,72 @@ test("an empty answer from the model is shown, not dropped", async ({ page }) =>
   await expect(agents).toHaveCount(before + 1, { timeout: 15000 });
   await expect(agents.last()).toContainText("The model gave an empty answer");
 });
+
+// A 1x1 PNG.
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+test("files: attach an image and a text file, the agent gets them, the image opens big", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await page.locator("#composer .file-input").setInputFiles([
+    { name: "e2e.png", mimeType: "image/png", buffer: PNG },
+    { name: "notes.md", mimeType: "text/markdown", buffer: Buffer.from("the secret word is mango") },
+  ]);
+  await expect(page.locator("#composer .att-chip.ready")).toHaveCount(2);
+  await expect(page.locator("#composer .att-chip img")).toHaveCount(1); // the picture's preview
+  const agents = page.locator(".msg.agent");
+  const before = await agents.count();
+  await send(page, "@assistant E2E files");
+  await expect(page.locator("#composer .att-chip")).toHaveCount(0); // the box is empty again
+  await expect(agents).toHaveCount(before + 1);
+  // local/fake can't see images: it gets a note instead, and the text file's text.
+  const reply = agents.last();
+  await expect(reply).toContainText("Got 0 image(s), 0 PDF(s), 1 note(s)");
+  await expect(reply).toContainText("mango");
+  await expect(reply).toContainText("[Attached: e2e.png (image, 70 bytes), notes.md (text file, 24 bytes)]");
+  const mine = page.locator(".msg.user").last();
+  await expect(mine.locator(".att-img img")).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await expect(mine.locator(".att-file")).toContainText("notes.md");
+  await page.screenshot({ path: testInfo.outputPath("files-message.png") });
+  await press(mine.locator(".att-img"), testInfo);
+  await expect(page.locator("#viewer")).toBeVisible();
+  await expect(page.locator("#viewer-img")).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await expect(page.locator("#viewer-name")).toHaveText("e2e.png");
+  await page.screenshot({ path: testInfo.outputPath("files-viewer.png") });
+  await press(page.locator("#viewer-close"), testInfo);
+  await expect(page.locator("#viewer")).toBeHidden();
+});
+
+test("files: a file that can't be sent shows an error; a chip can be removed", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await page.locator("#composer .file-input").setInputFiles([
+    { name: "tool.bin", mimeType: "application/octet-stream", buffer: Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0, 1, 2, 3]) },
+    { name: "ok.txt", mimeType: "text/plain", buffer: Buffer.from("fine") },
+  ]);
+  await expect(page.locator("#composer .att-chip.error")).toContainText("only images");
+  await expect(page.locator("#composer .att-chip.ready")).toHaveCount(1);
+  for (const b of await page.locator("#composer .att-remove").all()) await b.click();
+  await expect(page.locator("#composer .att-chip")).toHaveCount(0);
+  await expect(page.locator("#composer .attachments")).toBeHidden();
+});
+
+test("files: a message with only a file is sent, and the file can be saved", async ({ page }, testInfo) => {
+  test.skip(isPhone(testInfo), "downloads are checked on desktop");
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const users = page.locator(".msg.user");
+  const agents = page.locator(".msg.agent");
+  const before = await users.count();
+  const agentsBefore = await agents.count();
+  await page.locator("#composer .file-input").setInputFiles([{ name: "plan.txt", mimeType: "text/plain", buffer: Buffer.from("step one") }]);
+  await expect(page.locator("#composer .att-chip.ready")).toHaveCount(1);
+  await page.locator("#composer button[type=submit]").click();
+  await expect(users).toHaveCount(before + 1);
+  const chip = users.last().locator(".att-file");
+  await expect(chip).toContainText("plan.txt");
+  const [download] = await Promise.all([page.waitForEvent("download"), chip.click()]);
+  expect(download.suggestedFilename()).toBe("plan.txt");
+  // The default agent answers a message with only a file; let it finish.
+  await expect(agents).toHaveCount(agentsBefore + 1);
+});

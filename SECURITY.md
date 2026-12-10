@@ -97,6 +97,14 @@ skill is imported or saved. An imported skill with warnings is given to no
 agent until you tick one. The check can't prove a skill is safe: read skills
 from others before you use them.
 
+## Files in messages
+
+Files you send are stored in the server's database (and in its backups). The
+server decides a file's type from its content, not its name: only PNG, JPEG,
+GIF and WebP are shown as pictures, PDFs and text files as files to save;
+anything else is refused. Files go to the agent's model provider when the
+agent reads that message (OpenRouter reads PDFs with its free reader).
+
 ## Local models
 
 Models named `local/…` go to the address set in Settings → Local models,

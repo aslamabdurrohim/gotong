@@ -81,6 +81,9 @@
         <div id="approval-dock" class="approval-dock hidden" role="status"></div>
         <form id="composer" class="composer">
             <div class="mention-menu hidden"></div>
+            <div class="attachments hidden"></div>
+            <button type="button" class="icon-btn attach-btn" title="Attach images, PDFs or text files" data-icon="attach"></button>
+            <input type="file" class="file-input hidden" multiple/>
             <textarea rows="1" placeholder="Message" autocomplete="off"></textarea>
             <button type="submit">Send</button>
         </form>
@@ -94,6 +97,9 @@
         <div id="thread-messages" class="messages"></div>
         <form id="thread-composer" class="composer">
             <div class="mention-menu hidden"></div>
+            <div class="attachments hidden"></div>
+            <button type="button" class="icon-btn attach-btn" title="Attach images, PDFs or text files" data-icon="attach"></button>
+            <input type="file" class="file-input hidden" multiple/>
             <textarea rows="1" placeholder="Reply in thread" autocomplete="off"></textarea>
             <button type="submit">Reply</button>
         </form>
@@ -435,5 +441,11 @@
 </div>
 
 <script type="module" src="/src/main.js"></script>
+<div id="viewer" class="viewer hidden" role="dialog" aria-label="Image">
+    <div class="viewer-bar"><span id="viewer-name"></span>
+        <button type="button" id="viewer-save" class="icon-btn" title="Download" data-icon="download"></button>
+        <button type="button" id="viewer-close" class="icon-btn" title="Close" data-icon="close"></button></div>
+    <img id="viewer-img" alt=""/>
+</div>
 </body>
 </html>

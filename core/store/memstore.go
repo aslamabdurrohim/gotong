@@ -28,6 +28,7 @@ type Mem struct {
 	docs     []Document
 	chunks   map[string][]string // document ID -> chunks
 	sums     map[string]Summary
+	files    map[string]File
 }
 
 func (s *Mem) GetSummary(_ context.Context, key string) (Summary, error) {
@@ -485,4 +486,26 @@ func (s *Mem) SearchDocuments(_ context.Context, agent, query string, limit int)
 		out = append(out, f.hit)
 	}
 	return out, nil
+}
+
+func (s *Mem) AddFile(_ context.Context, f File) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.files == nil {
+		s.files = map[string]File{}
+	}
+	f.Data = append([]byte(nil), f.Data...)
+	s.files[f.ID] = f
+	return nil
+}
+
+func (s *Mem) GetFile(_ context.Context, id string) (File, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	f, ok := s.files[id]
+	if !ok {
+		return File{}, ErrNotFound
+	}
+	f.Data = append([]byte(nil), f.Data...)
+	return f, nil
 }
