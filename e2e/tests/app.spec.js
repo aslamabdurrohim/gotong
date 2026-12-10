@@ -452,7 +452,11 @@ test("files: a file that can't be sent shows an error; a chip can be removed", a
     { name: "tool.bin", mimeType: "application/octet-stream", buffer: Buffer.from([0x7f, 0x45, 0x4c, 0x46, 0, 1, 2, 3]) },
     { name: "ok.txt", mimeType: "text/plain", buffer: Buffer.from("fine") },
   ]);
-  await expect(page.locator("#composer .att-chip.error")).toContainText("only images");
+  const bad = page.locator("#composer .att-chip.error");
+  await expect(bad).toContainText("Can't send");
+  await expect(bad).toHaveAttribute("title", /only images/);
+  await expect(page.locator("#banner")).toContainText("tool.bin: only images");
+  await expect(bad.locator(".att-remove")).toBeInViewport(); // the × stays on screen on a phone
   await expect(page.locator("#composer .att-chip.ready")).toHaveCount(1);
   // Each removal redraws the chips: remove the first one, twice.
   await page.locator("#composer .att-remove").first().click();

@@ -1219,7 +1219,7 @@ function setupAttachments(form) {
         box.innerHTML = items.map((it) => `<span class="att-chip ${it.state}" data-key="${it.key}" title="${esc(it.error || it.name)}">` +
             (it.preview ? `<img src="${it.preview}" alt=""/>` : icon("file")) +
             `<span class="att-name">${esc(it.name)}</span><span class="att-size">${
-                it.state === "uploading" ? "Uploading…" : it.state === "error" ? esc(it.error) : sizeText(it.size)}</span>` +
+                it.state === "uploading" ? "Uploading…" : it.state === "error" ? "Can't send" : sizeText(it.size)}</span>` +
             `<button type="button" class="att-remove" title="Remove ${esc(it.name)}" aria-label="Remove ${esc(it.name)}">${icon("close")}</button></span>`).join("");
         for (const b of box.querySelectorAll(".att-remove")) {
             b.onclick = () => {
@@ -1242,6 +1242,7 @@ function setupAttachments(form) {
             Object.assign(it, {id: ref.id, name: ref.name, type: ref.type, state: "ready"});
         } catch (err) {
             Object.assign(it, {state: "error", error: errText(err)});
+            showBanner(`${it.name}: ${it.error}`);
         }
         draw();
     };
