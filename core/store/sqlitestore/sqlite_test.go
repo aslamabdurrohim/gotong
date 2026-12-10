@@ -394,7 +394,7 @@ func TestMigration10_AssistantBuilds(t *testing.T) {
 	}
 	// Pretend the database is from before migration 10.
 	// Later migrations that add columns can't run twice: undo them first.
-	for _, q := range []string{"ALTER TABLE messages DROP COLUMN stop_limit", "ALTER TABLE messages DROP COLUMN files", "DROP TABLE files"} {
+	for _, q := range []string{"ALTER TABLE messages DROP COLUMN stop_limit", "ALTER TABLE messages DROP COLUMN files", "DROP TABLE files", "ALTER TABLE messages DROP COLUMN edited_at"} {
 		if _, err := db.db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
@@ -472,5 +472,52 @@ func TestMessageFiles(t *testing.T) {
 	}
 	if m, _ := db.GetMessage(ctx, "m"); len(m.Files) != 1 {
 		t.Errorf("get = %+v", m.Files)
+	}
+}
+
+func TestEditAndDeleteMessage(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: time.Now()})
+	f := store.File{FileRef: store.FileRef{ID: "file_1", Name: "a.png", Type: "image/png", Size: 1}, Data: []byte{1}, CreatedAt: time.Now()}
+	db.AddFile(ctx, f)
+	db.AddMessage(ctx, store.Message{ID: "m", ChannelID: "c", AuthorType: "user", Author: "you", Text: "pineapple pizza", Status: "done",
+		CreatedAt: time.Now(), Files: []store.FileRef{f.FileRef}})
+	at := time.Now()
+	if err := db.EditMessage(ctx, "m", "mango salad", at); err != nil {
+		t.Fatal(err)
+	}
+	m, _ := db.GetMessage(ctx, "m")
+	if m.Text != "mango salad" || m.EditedAt == nil || m.EditedAt.UnixMilli() != at.UnixMilli() {
+		t.Errorf("edited = %+v", m)
+	}
+	if hits, _ := db.Search(ctx, "pineapple", 10); len(hits) != 0 {
+		t.Errorf("search finds the old text: %+v", hits)
+	}
+	if hits, _ := db.Search(ctx, "mango", 10); len(hits) != 1 {
+		t.Errorf("search misses the new text: %+v", hits)
+	}
+	if err := db.EditMessage(ctx, "nope", "x", at); err != store.ErrNotFound {
+		t.Errorf("edit missing: %v", err)
+	}
+	if err := db.DeleteFile(ctx, "file_1"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.GetFile(ctx, "file_1"); err != store.ErrNotFound {
+		t.Errorf("file still there: %v", err)
+	}
+	if err := db.DeleteMessage(ctx, "m"); err != nil {
+		t.Fatal(err)
+	}
+	m, _ = db.GetMessage(ctx, "m")
+	if m.Text != "" || len(m.Files) != 0 || m.Status != store.StatusDeleted {
+		t.Errorf("deleted = %+v", m)
+	}
+	if hits, _ := db.Search(ctx, "mango", 10); len(hits) != 0 {
+		t.Errorf("search finds a deleted message: %+v", hits)
 	}
 }

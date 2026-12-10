@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -25,13 +26,30 @@ func (echoLLM) StreamChat(_ context.Context, req llm.Request, onDelta func(llm.D
 }
 
 type recorder struct {
-	ends chan RunEnd
+	ends  chan RunEnd
+	mu    sync.Mutex
+	names []string
 }
 
-func (r *recorder) Emit(_ string, data any) {
+func (r *recorder) Emit(name string, data any) {
+	r.mu.Lock()
+	r.names = append(r.names, name)
+	r.mu.Unlock()
 	if e, ok := data.(RunEnd); ok {
 		r.ends <- e
 	}
+}
+
+// has reports whether an event with this name was emitted.
+func (r *recorder) has(name string) bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, n := range r.names {
+		if n == name {
+			return true
+		}
+	}
+	return false
 }
 
 func newSvc(t *testing.T) (*Service, *recorder) {

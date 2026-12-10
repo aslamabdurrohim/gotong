@@ -230,6 +230,24 @@ func (c *Backend) GetFile(id string) (FileContent, error) {
 	return FileContent{FileRef: f.FileRef, Data: base64.StdEncoding.EncodeToString(f.Data)}, nil
 }
 
+// EditMessage changes the text of a message you sent.
+func (c *Backend) EditMessage(id, text string) (service.Message, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.Message{}, err
+	}
+	return s.EditMessage(id, text)
+}
+
+// DeleteMessage deletes a message you sent, with its files.
+func (c *Backend) DeleteMessage(id string) error {
+	s, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return s.DeleteMessage(id)
+}
+
 // Cancel stops a running agent.
 func (c *Backend) Cancel(runID string) {
 	if s, err := c.svc(); err == nil {

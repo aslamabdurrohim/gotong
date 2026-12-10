@@ -166,6 +166,9 @@ var migrations = []string{
 		data       BLOB NOT NULL,
 		created_at INTEGER NOT NULL
 	);`,
+
+	// 14: when you edited a message (0 = never)
+	`ALTER TABLE messages ADD COLUMN edited_at INTEGER NOT NULL DEFAULT 0;`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -281,15 +284,20 @@ func (s *DB) SetDefaultAgent(ctx context.Context, id, handle string) error {
 	return nil
 }
 
-const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit, files`
+const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit, files, edited_at`
 
 func scanMessage(row interface{ Scan(...any) error }, extra ...any) (store.Message, error) {
 	var m store.Message
 	var created int64
 	var tools, files string
-	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools, &m.Limit, &files}, extra...)
+	var edited int64
+	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools, &m.Limit, &files, &edited}, extra...)
 	err := row.Scan(dest...)
 	m.CreatedAt = fromMS(created)
+	if edited > 0 {
+		t := fromMS(edited)
+		m.EditedAt = &t
+	}
 	if err == nil && tools != "" {
 		_ = json.Unmarshal([]byte(tools), &m.Tools) // a bad list only hides the tool log
 	}
@@ -317,9 +325,42 @@ func (s *DB) AddMessage(ctx context.Context, m store.Message) error {
 		files = string(b)
 	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt), tools, m.Limit, files)
+		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt), tools, m.Limit, files, editedMS(m.EditedAt))
 	return err
+}
+
+func editedMS(t *time.Time) int64 {
+	if t == nil {
+		return 0
+	}
+	return ms(*t)
+}
+
+func (s *DB) EditMessage(ctx context.Context, id, text string, at time.Time) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE messages SET text = ?, edited_at = ? WHERE id = ?`, text, ms(at), id)
+	return mustAffect(res, err)
+}
+
+func (s *DB) DeleteMessage(ctx context.Context, id string) error {
+	res, err := s.db.ExecContext(ctx, `UPDATE messages SET text = '', files = '', status = ? WHERE id = ?`, store.StatusDeleted, id)
+	return mustAffect(res, err)
+}
+
+func (s *DB) DeleteFile(ctx context.Context, id string) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM files WHERE id = ?`, id)
+	return err
+}
+
+// mustAffect turns "no row changed" into ErrNotFound.
+func mustAffect(res sql.Result, err error) error {
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return store.ErrNotFound
+	}
+	return nil
 }
 
 func (s *DB) AddFile(ctx context.Context, f store.File) error {

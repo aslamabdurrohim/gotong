@@ -509,3 +509,96 @@ test("model picker: tapping a filter keeps the list open", async ({ page }, test
   await expect(page.locator("#af-model")).toHaveValue("local/fake");
   await press(page.locator("#agent-close"), testInfo);
 });
+
+// mine finds your message with this text in #main and shows its buttons.
+async function mine(page, testInfo, text) {
+  const el = page.locator("#messages .msg.user", { hasText: text }).last();
+  await expect(el).toBeVisible();
+  if (!isPhone(testInfo)) await el.hover(); // the buttons show on hover; on a phone they are always there
+  return el;
+}
+
+test("edit your own message; agents' replies have no edit button", async ({ page }, testInfo) => {
+  const tag = `${testInfo.project.name}-${Date.now() % 100000}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const agents = page.locator("#messages .msg.agent");
+  const before = await agents.count();
+  await send(page, `@assistant typo here ${tag}`);
+  await expect(agents).toHaveCount(before + 1);
+  await expect(agents.last().locator(".msg-actions")).toHaveCount(0);
+  let msg = await mine(page, testInfo, `typo here ${tag}`);
+  await press(msg.locator('[data-act="edit"]'), testInfo);
+  const box = msg.locator(".edit-box textarea");
+  await expect(box).toHaveValue(`@assistant typo here ${tag}`);
+  await box.fill(`@assistant fixed text ${tag}`);
+  await page.screenshot({ path: testInfo.outputPath("edit-box.png") });
+  await box.press("Enter");
+  msg = page.locator("#messages .msg.user", { hasText: `fixed text ${tag}` });
+  await expect(msg).toHaveCount(1);
+  await expect(msg.locator(".edited")).toHaveText("edited");
+  await expect(page.locator("#messages .msg.user", { hasText: `typo here ${tag}` })).toHaveCount(0);
+  await expect(agents).toHaveCount(before + 1); // editing does not ask the agent again
+  // Esc cancels an edit.
+  msg = await mine(page, testInfo, `fixed text ${tag}`);
+  await press(msg.locator('[data-act="edit"]'), testInfo);
+  await msg.locator(".edit-box textarea").fill("never saved");
+  await msg.locator(".edit-box textarea").press("Escape");
+  await expect(msg.locator(".edit-box")).toHaveCount(0);
+  await expect(msg.locator(".body")).toContainText(`fixed text ${tag}`);
+  // It is saved on the server.
+  await page.reload();
+  await expect(page.locator("#messages .msg.user", { hasText: `fixed text ${tag}` }).locator(".edited")).toHaveCount(1);
+});
+
+test("delete your own message after confirming", async ({ page }, testInfo) => {
+  const tag = `${testInfo.project.name}-${Date.now() % 100000}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const agents = page.locator("#messages .msg.agent");
+  const before = await agents.count();
+  await send(page, `@assistant please forget ${tag}`);
+  await expect(agents).toHaveCount(before + 1);
+  const msg = await mine(page, testInfo, `please forget ${tag}`);
+  await press(msg.locator('[data-act="delete"]'), testInfo);
+  await expect(msg.locator(".confirm-delete")).toContainText("Delete this message?");
+  await page.screenshot({ path: testInfo.outputPath("delete-confirm.png") });
+  await press(msg.locator(".confirm-delete [data-cancel]"), testInfo);
+  await expect(msg.locator(".confirm-delete")).toHaveCount(0);
+  await press(msg.locator('[data-act="delete"]'), testInfo);
+  await press(msg.locator(".confirm-delete [data-delete]"), testInfo);
+  await expect(page.locator("#messages .msg", { hasText: `please forget ${tag}` })).toHaveCount(0);
+  await page.reload();
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await expect(page.locator("#messages .msg.agent").first()).toBeVisible();
+  await expect(page.locator("#messages .msg", { hasText: `please forget ${tag}` })).toHaveCount(0);
+});
+
+test("deleting a message that started a thread keeps the thread", async ({ page }, testInfo) => {
+  const tag = `${testInfo.project.name}-${Date.now() % 100000}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const agents = page.locator("#messages .msg.agent");
+  const before = await agents.count();
+  await send(page, `@assistant thread start ${tag}`);
+  await expect(agents).toHaveCount(before + 1);
+  let root = await mine(page, testInfo, `thread start ${tag}`);
+  await press(root.locator(".thread-links .reply"), testInfo);
+  await expect(page.locator("#thread")).toBeVisible();
+  const replies = page.locator("#thread-messages .msg.agent");
+  await page.locator("#thread-composer textarea").fill(`@assistant a reply ${tag}`);
+  await page.locator("#thread-composer button[type=submit]").click();
+  await expect(replies).toHaveCount(1);
+  await press(page.locator("#thread-close"), testInfo);
+  root = await mine(page, testInfo, `thread start ${tag}`);
+  await expect(root.locator(".thread-links .replies")).toContainText("2 replies");
+  const id = await root.getAttribute("data-id");
+  await press(root.locator('[data-act="delete"]'), testInfo);
+  await press(root.locator(".confirm-delete [data-delete]"), testInfo);
+  const gone = page.locator(`#messages .msg[data-id="${id}"]`);
+  await expect(gone).toHaveClass(/deleted/);
+  await expect(gone.locator(".body")).toHaveText("This message was deleted.");
+  await expect(gone.locator(".thread-links .replies")).toContainText("2 replies");
+  await expect(gone.locator(".msg-actions")).toHaveCount(0);
+  await expect(page.locator("#messages .msg", { hasText: `thread start ${tag}` })).toHaveCount(0);
+});

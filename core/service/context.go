@@ -42,7 +42,7 @@ func splitWindow(history []Message) (window, older []Message) {
 			root = &r
 			continue
 		}
-		if m.AuthorType == "system" {
+		if m.AuthorType == "system" || m.Status == store.StatusDeleted {
 			continue
 		}
 		msgs = append(msgs, m)
@@ -175,6 +175,9 @@ func isThread(history []Message) bool {
 
 // contextMessage is how agent a sees message m.
 func contextMessage(a agent.Agent, m Message) llm.Message {
+	if m.Status == store.StatusDeleted {
+		m.Text = "(this message was deleted)" // a thread's root
+	}
 	if note := filesNote(m.Files); note != "" {
 		m.Text = strings.TrimSpace(m.Text + "\n" + note)
 	}

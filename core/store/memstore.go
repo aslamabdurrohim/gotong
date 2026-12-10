@@ -509,3 +509,36 @@ func (s *Mem) GetFile(_ context.Context, id string) (File, error) {
 	f.Data = append([]byte(nil), f.Data...)
 	return f, nil
 }
+
+func (s *Mem) DeleteFile(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	delete(s.files, id)
+	return nil
+}
+
+func (s *Mem) EditMessage(_ context.Context, id, text string, at time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.messages {
+		if s.messages[i].ID == id {
+			s.messages[i].Text = text
+			t := at
+			s.messages[i].EditedAt = &t
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (s *Mem) DeleteMessage(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.messages {
+		if s.messages[i].ID == id {
+			s.messages[i].Text, s.messages[i].Files, s.messages[i].Status = "", nil, StatusDeleted
+			return nil
+		}
+	}
+	return ErrNotFound
+}
