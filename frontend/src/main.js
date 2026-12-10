@@ -1,4 +1,4 @@
-import {Call, Events, platform, token as webToken, rpc as webRpc, pair as webPair} from "gotong-runtime";
+import {Call, Events, platform, openURL, token as webToken, rpc as webRpc, pair as webPair} from "gotong-runtime";
 import {icon, fillIcons, toolName, toolSource, groupTools} from "./icons.js";
 import {attachModelPicker} from "./modelpicker.js";
 
@@ -230,6 +230,7 @@ function refreshAfterReconnect(st) {
     renderAgentSelect();
     renderSidebar();
     loadAsks();
+    loadRoutineCount();
     const thread = state.thread;
     if (state.current) return openChannel(state.current).then(() => thread && openThread(thread));
 }
@@ -272,6 +273,7 @@ function showReady(st) {
     loadReadOnly();
     renderAgentSelect();
     loadAsks();
+    loadRoutineCount();
     openChannel(state.channels.find((c) => c.kind === "channel")?.id || state.channels[0]?.id);
 }
 
@@ -351,9 +353,12 @@ async function loadAsks() {
 }
 
 // plainText drops the markdown that render() would format (code fences,
-// backticks, bold) for one-line previews.
+// backticks, bold, links, headings, quotes) for one-line previews.
 function plainText(text) {
-    return String(text ?? "").replace(/```[a-zA-Z0-9_-]*\n?/g, "").replace(/`|\*\*/g, "").replace(/\s+/g, " ").trim();
+    return String(text ?? "").replace(/```[a-zA-Z0-9_+-]*\n?/g, "")
+        .replace(/\[([^\]\n]+)\]\([^)\s]+\)/g, "$1")
+        .replace(/^\s{0,3}#{1,6}\s+/gm, "").replace(/^\s{0,3}>\s?/gm, "")
+        .replace(/`|\*\*|__|~~/g, "").replace(/\s+/g, " ").trim();
 }
 
 function renderAsks() {
@@ -442,7 +447,7 @@ function renderTools(st) {
     }
     $("mcp-errors").innerHTML = Object.entries(st.info.mcpErrors || {})
         .map(([k, v]) => `<li title="${esc(v)}">${icon("warning")}<span>${esc(k)} could not start: ${esc(v)}</span></li>`).join("");
-    $("config-dir").textContent = `Server: ${conn.url} · data: ${st.info.configDir}`;
+    if (st.info.configDir) state.configDir = st.info.configDir;
 }
 
 function renderAgentSelect() {
@@ -1200,7 +1205,10 @@ on("run:end", (ev) => {
     run.el.classList.remove("running");
     run.body.innerHTML = render(e.message ? e.message.text : run.text);
     if (e.message && YOU_RE.test(e.message.text || "")) run.el.classList.add("asks-you");
-    if (e.message) run.el.dataset.id = e.message.id;
+    if (e.message) {
+        run.el.dataset.id = e.message.id;
+        if (!run.el.querySelector(".msg-time")) run.el.querySelector(".meta .who")?.insertAdjacentHTML("afterend", timeHTML(e.message.createdAt));
+    }
     if (e.message?.limit) addContinue(run.el, e.message);
     if (e.status !== "done") {
         run.el.classList.add(e.status);
@@ -1226,6 +1234,43 @@ function scrollIfShown(run) {
     if (list && run.el.parentElement === list) scrollDown(list);
 }
 
+// ---------- dates ----------
+
+const hm = (d) => d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+const dayDiff = (d) => {
+    const a = new Date(d), b = new Date();
+    a.setHours(0, 0, 0, 0);
+    b.setHours(0, 0, 0, 0);
+    return Math.round((a - b) / 86400000);
+};
+
+// shortWhen is a message time: "14:05", "Yesterday 14:05", "10 Dec, 14:05",
+// or "10 Dec 2025" for an older year.
+function shortWhen(d) {
+    const diff = dayDiff(d);
+    if (diff === 0) return hm(d);
+    if (diff === -1) return `Yesterday ${hm(d)}`;
+    if (d.getFullYear() === new Date().getFullYear()) return `${d.toLocaleDateString([], {day: "numeric", month: "short"})}, ${hm(d)}`;
+    return d.toLocaleDateString([], {day: "numeric", month: "short", year: "numeric"});
+}
+
+// friendlyWhen is a time near now, past or future: "Today 07:23",
+// "Tomorrow 07:23", "Yesterday 07:23", "Fri 12 Dec, 07:23".
+function friendlyWhen(d) {
+    const diff = dayDiff(d);
+    const day = {0: "Today", 1: "Tomorrow", [-1]: "Yesterday"}[diff];
+    if (day) return `${day} ${hm(d)}`;
+    const opts = {weekday: "short", day: "numeric", month: "short"};
+    if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+    return `${d.toLocaleDateString([], opts)}, ${hm(d)}`;
+}
+
+function timeHTML(t) {
+    if (!t || String(t).startsWith("0001")) return "";
+    const at = new Date(t);
+    return `<time class="msg-time" datetime="${esc(at.toISOString())}" title="${esc(at.toLocaleString())}">${esc(shortWhen(at))}</time>`;
+}
+
 // ---------- message elements ----------
 
 // topLevel: show "Reply" / "N replies" links that open the thread panel.
@@ -1244,7 +1289,7 @@ function messageEl(m, topLevel) {
     }[m.authorType] ?? esc(`@${m.author}`);
     const bot = m.authorType === "agent" ? botIcon(m.author) : m.authorType === "user" ? youIcon() : "";
     if (m.authorType === "agent" && YOU_RE.test(m.text || "")) el.classList.add("asks-you");
-    el.innerHTML = `<div class="meta">${bot}<b class="who">${who}</b></div>` +
+    el.innerHTML = `<div class="meta">${bot}<b class="who">${who}</b>${timeHTML(m.createdAt)}</div>` +
         (m.tools || []).map(toolLogCard).join("") +
         (m.status === "deleted" ? `<div class="body">This message was deleted.</div>`
             : `<div class="body">${render(m.text || "")}</div>` + filesHTML(m.files));
@@ -1393,20 +1438,146 @@ function scrollDown(list) {
     list.scrollTop = list.scrollHeight;
 }
 
-// Tiny, safe markdown: code blocks, inline code, bold, @mentions. Everything
-// is HTML-escaped first.
+// Safe markdown for messages. Every piece of text is HTML-escaped before it
+// is formatted. Blocks: code fences, headings, lists, tables, quotes, rules,
+// paragraphs. Inline: `code`, links (http, https, mailto only), bare links,
+// **bold**, *italic*, ~~struck~~, @mentions.
 function render(text) {
-    const parts = esc(text).split(/```/);
-    return parts.map((p, i) => {
-        if (i % 2 === 1) return `<pre><code>${p.replace(/^[a-zA-Z0-9_-]*\n/, "")}</code></pre>`;
-        return p
-            .replace(/`([^`]+)`/g, "<code>$1</code>")
-            .replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
-            .replace(/(^|\s)@([a-zA-Z0-9_-]+)/g, (_, pre, h) =>
-                `${pre}<span class="mention${h.toLowerCase() === "you" ? " you" : ""}">@${h}</span>`)
-            .replace(/\n/g, "<br>");
+    return String(text ?? "").split("```").map((p, i) => {
+        if (i % 2 === 1) return `<pre><code>${esc(p.replace(/^[a-zA-Z0-9_+-]*\n/, ""))}</code></pre>`;
+        return mdBlocks(p);
     }).join("");
 }
+
+const MD_LIST = /^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/;
+const MD_TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+
+function mdBlocks(src) {
+    const lines = src.split("\n");
+    const out = [];
+    let para = [];
+    const flush = () => {
+        if (para.length) out.push(`<p>${para.map(mdInline).join("<br>")}</p>`);
+        para = [];
+    };
+    for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        let m;
+        if (!line.trim()) {
+            flush();
+        } else if ((m = line.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/))) {
+            flush();
+            out.push(`<div class="md-h md-h${Math.min(m[1].length, 4)}">${mdInline(m[2])}</div>`);
+        } else if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) {
+            flush();
+            out.push("<hr>");
+        } else if (line.trim().startsWith("|") && MD_TABLE_SEP.test(lines[i + 1] || "")) {
+            flush();
+            const rows = [line];
+            i += 2;
+            while (i < lines.length && lines[i].trim().startsWith("|")) rows.push(lines[i++]);
+            i--;
+            out.push(mdTable(rows));
+        } else if (/^\s{0,3}>/.test(line)) {
+            flush();
+            const quote = [];
+            while (i < lines.length && /^\s{0,3}>/.test(lines[i])) quote.push(lines[i++].replace(/^\s{0,3}>\s?/, ""));
+            i--;
+            out.push(`<blockquote>${mdBlocks(quote.join("\n"))}</blockquote>`);
+        } else if (MD_LIST.test(line)) {
+            flush();
+            const items = [];
+            while (i < lines.length) {
+                const l = lines[i];
+                const lm = l.match(MD_LIST);
+                if (lm) {
+                    items.push({indent: lm[1].replace(/\t/g, "    ").length, ordered: /\d/.test(lm[2]), start: parseInt(lm[2], 10), parts: [lm[3]]});
+                } else if (l.trim() && /^\s+/.test(l) && items.length) {
+                    items[items.length - 1].parts.push(l.trim()); // a wrapped line of the item above
+                } else {
+                    break;
+                }
+                i++;
+            }
+            i--;
+            out.push(mdList(items));
+        } else {
+            para.push(line);
+        }
+    }
+    flush();
+    return out.join("");
+}
+
+// mdList nests items by indent (2 or more spaces deeper = one level down).
+function mdList(items) {
+    let html = "";
+    const stack = []; // {indent, tag}
+    for (const it of items) {
+        while (stack.length && it.indent < stack[stack.length - 1].indent) html += `</li></${stack.pop().tag}>`;
+        const tag = it.ordered ? "ol" : "ul";
+        let top = stack[stack.length - 1];
+        if (top && it.indent < top.indent + 2 && top.tag !== tag) { // "1." list, then "-" list
+            html += `</li></${stack.pop().tag}>`;
+            top = stack[stack.length - 1]; // the new list opens in the same place
+        }
+        if (!top || it.indent >= top.indent + 2) {
+            html += `<${tag}${it.ordered && it.start > 1 ? ` start="${it.start}"` : ""}>`;
+            stack.push({indent: it.indent, tag});
+        } else {
+            html += "</li>";
+        }
+        html += `<li>${it.parts.map(mdInline).join("<br>")}`;
+    }
+    while (stack.length) html += `</li></${stack.pop().tag}>`;
+    return html;
+}
+
+function mdTable(rows) {
+    const cells = (r) => r.trim().replace(/^\||\|$/g, "").split("|").map((c) => mdInline(c.trim()));
+    const head = cells(rows[0]);
+    const body = rows.slice(1).map(cells);
+    return `<div class="md-table"><table><thead><tr>${head.map((c) => `<th>${c}</th>`).join("")}</tr></thead>` +
+        `<tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+}
+
+// shortURL shows a long link as host and the start of its path.
+function shortURL(url) {
+    const s = url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+    return s.length > 48 ? s.slice(0, 45) + "…" : s;
+}
+
+const mdLink = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">${label}</a>`;
+
+function mdInline(text) {
+    // `code` first: nothing inside it is formatted.
+    return String(text).split("`").map((seg, i, all) => {
+        if (i % 2 === 1 && i < all.length - 1) return `<code>${esc(seg)}</code>`;
+        const raw = i % 2 === 1 ? "`" + seg : seg; // a lone backtick stays as it is
+        const keep = []; // finished links, put back at the end
+        const hold = (html) => `\u0000${keep.push(html) - 1}\u0000`;
+        let t = raw
+            .replace(/\[([^\]\n]+)\]\(\s*((?:https?:\/\/|mailto:)[^\s)]+)\s*\)/g, (_, label, url) => hold(mdLink(url, esc(label))))
+            .replace(/(^|[\s(])(https?:\/\/[^\s<>"]+[^\s<>".,;:!?)\]'])/g, (_, pre, url) => pre + hold(mdLink(url, esc(shortURL(url)))));
+        t = esc(t)
+            .replace(/\*\*([^*\n]+)\*\*/g, "<b>$1</b>")
+            .replace(/__([^_\n]+)__/g, "<b>$1</b>")
+            .replace(/(^|[^\w*])\*([^*\s](?:[^*\n]*[^*\s])?)\*(?![\w*])/g, "$1<i>$2</i>")
+            .replace(/(^|[^\w])_([^_\s](?:[^_\n]*[^_\s])?)_(?!\w)/g, "$1<i>$2</i>")
+            .replace(/~~([^~\n]+)~~/g, "<s>$1</s>")
+            .replace(/(^|\s)@([a-zA-Z0-9_-]+)/g, (_, pre, h) =>
+                `${pre}<span class="mention${h.toLowerCase() === "you" ? " you" : ""}">@${h}</span>`);
+        return t.replace(/\u0000(\d+)\u0000/g, (_, n) => keep[Number(n)]);
+    }).join("");
+}
+
+// The desktop app opens links in your browser, not inside the app.
+document.addEventListener("click", (e) => {
+    const a = e.target.closest?.(".body a[target=_blank], .wh-info a[target=_blank]");
+    if (!a || platform !== "desktop") return;
+    e.preventDefault();
+    openURL(a.href);
+});
 
 // In a DM, an @mention of an agent is a link to that agent's DM (it does
 // not call the agent there). In channels it stays a plain mention.
@@ -2192,18 +2363,35 @@ let editingRoutine = null; // id, or "" for new
 
 $("routines-btn").onclick = openRoutines;
 $("routine-close").onclick = () => $("routine-modal").classList.add("hidden");
+async function loadRoutineCount() {
+    try {
+        renderRoutinesSide((await go.routines()) || []);
+    } catch { /* an older server */ }
+}
+
+// The sidebar lists routines; tap one to open it.
+function renderRoutinesSide(list) {
+    $("routines-side").innerHTML = list.length
+        ? list.map((r) => `<li data-id="${esc(r.id)}" title="${esc(r.name)}">${icon(r.enabled ? "routine" : "pause")}<span>${esc(r.name)}</span>` +
+            `${r.enabled ? "" : `<small class="hint">paused</small>`}</li>`).join("")
+        : `<li class="empty">None yet</li>`;
+    for (const li of $("routines-side").querySelectorAll("li[data-id]")) li.onclick = () => openRoutines(li.dataset.id);
+}
+
 on("chat:routines", (ev) => {
     routines = ev.data || [];
+    renderRoutinesSide(routines);
     if (!$("routine-modal").classList.contains("hidden")) renderRoutineList();
 });
 
-async function openRoutines() {
+async function openRoutines(id) {
     $("routine-modal").classList.remove("hidden");
     routines = (await go.routines().catch(() => [])) || [];
     $("rf-agent").innerHTML = state.agents.map((a) => `<option value="${esc(a.handle)}">@${esc(a.handle)}</option>`).join("");
     $("rf-channel").innerHTML = state.channels.filter((c) => c.kind === "channel" || state.agents.some((a) => a.handle === c.dmAgent))
         .map((c) => `<option value="${esc(c.id)}">${esc(channelLabel(c))}</option>`).join("");
-    editRoutine(routines[0]?.id ?? "");
+    renderRoutinesSide(routines);
+    editRoutine(typeof id === "string" && routines.some((r) => r.id === id) ? id : routines[0]?.id ?? "");
 }
 
 function renderRoutineList() {
@@ -2216,7 +2404,7 @@ function renderRoutineList() {
 }
 
 function routineWhen(r) {
-    const fmt = (t) => (t && !t.startsWith("0001") ? new Date(t).toLocaleString() : "never");
+    const fmt = (t) => (t && !t.startsWith("0001") ? friendlyWhen(new Date(t)) : "never");
     return `Next run: ${r.enabled ? fmt(r.nextRun) : "off"} · Last run: ${fmt(r.lastRun)}`;
 }
 
@@ -2372,7 +2560,7 @@ function showBackups(b) {
     $("bk-about").innerHTML = `${keep} They stay on the server computer, in <code>${esc(b.folder)}</code>.`;
     const list = b.list || [];
     $("bk-list").innerHTML = list.length
-        ? list.slice(0, 5).map((x) => `<li><b>${esc(new Date(x.at).toLocaleString())}</b><span>${sizeText(x.size)}</span></li>`).join("") +
+        ? list.slice(0, 5).map((x) => `<li><b title="${esc(new Date(x.at).toLocaleString())}">${esc(friendlyWhen(new Date(x.at)))}</b><span>${sizeText(x.size)}</span></li>`).join("") +
             (list.length > 5 ? `<li>and ${list.length - 5} older</li>` : "")
         : `<li>No backups yet.</li>`;
 }
@@ -2426,6 +2614,8 @@ async function openSettings() {
     loadLocalModels();
     loadVersion();
     loadBackups();
+    $("server-where").innerHTML = `<div>Address: <code>${esc(conn.url || "")}</code></div>` +
+        (state.configDir ? `<div>Data folder on the server: <code>${esc(state.configDir)}</code></div>` : "");
     $("wh-remote").innerHTML = `Scripts can post a message: <code>POST ${esc(conn.url)}/v1/message</code> with a
         device token (<code>Authorization: Bearer gts_…</code>); JSON fields: text, channel, agent, thread, from.
         To start one routine without a device token, give it a trigger link (Routines).`;

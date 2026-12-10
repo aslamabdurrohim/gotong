@@ -613,6 +613,16 @@ test("settings: the server's version is shown", async ({ page }, testInfo) => {
   await expect(v).toContainText("Server: dev");
   await expect(v).toContainText("a build from main, not a release");
   await expect(v).toContainText("Update checks are off on the server.");
+  await expect(page.locator("#server-where")).toContainText("Data folder on the server");
+  await page.screenshot({ path: testInfo.outputPath("settings-top.png") });
+  // Fields fit the screen, with a gap above their buttons.
+  await page.locator("#ws-test").scrollIntoViewIfNeeded();
+  const field = await page.locator("#ws-model").boundingBox();
+  const button = await page.locator("#ws-test").boundingBox();
+  const box = await page.locator("#settings-modal .json-body").boundingBox();
+  expect(field.x + field.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(button.y).toBeGreaterThanOrEqual(field.y + field.height + 4);
+  await page.screenshot({ path: testInfo.outputPath("settings-search.png") });
   await press(page.locator("#settings-close"), testInfo);
 });
 
@@ -686,4 +696,43 @@ test("settings: Back up now makes a backup on the server", async ({ page }, test
   await expect(page.locator("#bk-list li").first()).not.toHaveText("No backups yet.");
   await page.locator("#backup-section").screenshot({ path: testInfo.outputPath("backups.png") });
   await press(page.locator("#settings-close"), testInfo);
+});
+
+test("agent replies show formatting (links, headings, lists, tables) and a time", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, "@assistant E2E markdown");
+  const reply = page.locator(".msg.agent", { hasText: "Summary" }).last();
+  const body = reply.locator(".body");
+  await expect(body.locator(".md-h2")).toHaveText("Summary");
+  const link = body.locator('a[href="https://example.com/report?a=1&b=2"]');
+  await expect(link).toHaveText("the report");
+  await expect(link).toHaveAttribute("target", "_blank");
+  await expect(body.locator('a[href^="https://example.com/a/very/long"]')).toContainText("…"); // shortened
+  await expect(body.locator("ol > li")).toHaveCount(2);
+  await expect(body.locator("ol li b")).toHaveText("First");
+  await expect(body.locator("ol li ul li")).toHaveText("nested point");
+  await expect(body.locator("table th")).toHaveText(["Check", "Result"]);
+  await expect(body.locator("table td code")).toHaveText("go vet");
+  await expect(body.locator("blockquote")).toContainText("A quote");
+  await expect(body).toContainText("<b>not bold</b>"); // HTML stays text
+  await expect(body.locator("script, b:text('not bold')")).toHaveCount(0);
+  await expect(reply.locator(".meta .msg-time")).toBeVisible();
+  // After a reload the reply is drawn from history the same way.
+  await page.reload();
+  const again = page.locator(".msg.agent", { hasText: "Summary" }).last();
+  await expect(again.locator(".body table")).toBeVisible();
+  await expect(again.locator(".meta .msg-time")).toBeVisible();
+  await again.screenshot({ path: testInfo.outputPath("markdown.png") });
+});
+
+test("sidebar: Agents lists the agents (tap = chat with it); Routines lists routines", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await expect(page.locator("#dms li", { hasText: "@assistant" })).toBeVisible();
+  await expect(page.locator("#routines-side li").first()).toBeVisible(); // a routine or "None yet"
+  await page.screenshot({ path: testInfo.outputPath("sidebar.png") });
+  await press(page.locator("#dms li", { hasText: "@assistant" }), testInfo);
+  await expect(page.locator("#chat-title")).toContainText("@assistant");
 });

@@ -1,6 +1,7 @@
 // Web runtime (phone / browser): the same API as the Wails bridge, backed by
 // gotong-server's HTTP API (POST /v1/rpc/<Method>, GET /v1/events).
 export const platform = "web";
+export const openURL = (url) => window.open(url, "_blank", "noopener");
 
 const TOKEN_KEY = "gotong.token";
 export const token = {

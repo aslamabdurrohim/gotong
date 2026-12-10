@@ -1,6 +1,6 @@
 // A fake OpenAI-compatible model server (like Ollama) for the UI tests.
 // It streams one reply; "E2E create" makes the agent call create_agent;
-// "E2E files" says which files it got; "E2E slow" takes 5 seconds; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
+// "E2E files" says which files it got; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
 // result it answers, so an agent with 1 step stops at its limit).
 import http from "node:http";
 
@@ -71,6 +71,11 @@ http.createServer((req, res) => {
     // Empty again when Gotong asks once more after the empty reply.
     const asked = text.startsWith("[Gotong] Your last reply was empty") && String(r.messages.at(-3)?.content || "").includes("E2E empty");
     if (text.includes("E2E empty") || asked) return send(res, r.model, { content: "" }, "stop");
+    if (text.includes("E2E markdown")) {
+      const md = "## Summary\n\nRead [the report](https://example.com/report?a=1&b=2) or https://example.com/a/very/long/path/that/keeps/going/and/going/on.\n\n" +
+        "1. **First**: done\n2. *Second*: in progress\n   - nested point\n\n| Check | Result |\n|---|---|\n| `go vet` | clean |\n| tests | pass |\n\n> A quote\n\n<b>not bold</b>";
+      return send(res, r.model, { content: md }, "stop");
+    }
     if (text.includes("E2E ask")) return send(res, r.model, { content: "@you should I use **blue** or green?" }, "stop");
     return send(res, r.model, { content: "Hello from the fake model." }, "stop");
   });
