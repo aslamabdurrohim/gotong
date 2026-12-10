@@ -725,3 +725,14 @@ test("agent replies show formatting (links, headings, lists, tables) and a time"
   await expect(again.locator(".meta .msg-time")).toBeVisible();
   await again.screenshot({ path: testInfo.outputPath("markdown.png") });
 });
+
+test("sidebar: Agents lists the agents (tap = chat with it); Routines lists routines", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await expect(page.locator("#dms li", { hasText: "@assistant" })).toBeVisible();
+  await expect(page.locator("#routines-side li").first()).toBeVisible(); // a routine or "None yet"
+  await page.screenshot({ path: testInfo.outputPath("sidebar.png") });
+  await press(page.locator("#dms li", { hasText: "@assistant" }), testInfo);
+  await expect(page.locator("#chat-title")).toContainText("@assistant");
+});

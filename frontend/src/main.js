@@ -421,7 +421,6 @@ function renderSidebar() {
         if (showArchived) html += archived.map((c) => item(c).replace("<li class=\"", "<li class=\"archived ")).join("");
     }
     $("channels").innerHTML = html;
-    $("routines-count").textContent = state.routineCount || "";
     const live = new Set(state.agents.map((a) => a.handle));
     $("dms").innerHTML = state.channels.filter((c) => c.kind === "dm" && live.has(c.dmAgent)).map(item).join("");
     for (const li of document.querySelectorAll(".nav li[data-id]")) {
@@ -2366,25 +2365,33 @@ $("routines-btn").onclick = openRoutines;
 $("routine-close").onclick = () => $("routine-modal").classList.add("hidden");
 async function loadRoutineCount() {
     try {
-        state.routineCount = ((await go.routines()) || []).length;
-        renderSidebar();
-    } catch { /* the count is a nicety */ }
+        renderRoutinesSide((await go.routines()) || []);
+    } catch { /* an older server */ }
+}
+
+// The sidebar lists routines; tap one to open it.
+function renderRoutinesSide(list) {
+    $("routines-side").innerHTML = list.length
+        ? list.map((r) => `<li data-id="${esc(r.id)}" title="${esc(r.name)}">${icon(r.enabled ? "routine" : "pause")}<span>${esc(r.name)}</span>` +
+            `${r.enabled ? "" : `<small class="hint">paused</small>`}</li>`).join("")
+        : `<li class="empty">None yet</li>`;
+    for (const li of $("routines-side").querySelectorAll("li[data-id]")) li.onclick = () => openRoutines(li.dataset.id);
 }
 
 on("chat:routines", (ev) => {
     routines = ev.data || [];
-    state.routineCount = routines.length;
-    renderSidebar();
+    renderRoutinesSide(routines);
     if (!$("routine-modal").classList.contains("hidden")) renderRoutineList();
 });
 
-async function openRoutines() {
+async function openRoutines(id) {
     $("routine-modal").classList.remove("hidden");
     routines = (await go.routines().catch(() => [])) || [];
     $("rf-agent").innerHTML = state.agents.map((a) => `<option value="${esc(a.handle)}">@${esc(a.handle)}</option>`).join("");
     $("rf-channel").innerHTML = state.channels.filter((c) => c.kind === "channel" || state.agents.some((a) => a.handle === c.dmAgent))
         .map((c) => `<option value="${esc(c.id)}">${esc(channelLabel(c))}</option>`).join("");
-    editRoutine(routines[0]?.id ?? "");
+    renderRoutinesSide(routines);
+    editRoutine(typeof id === "string" && routines.some((r) => r.id === id) ? id : routines[0]?.id ?? "");
 }
 
 function renderRoutineList() {

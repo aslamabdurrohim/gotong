@@ -592,3 +592,7 @@ p.hint { margin: 0; }
 /* Settings sections: the same space between every line inside a section as between the section's parts. */
 #settings-modal .json-body > div:not(.row) { display: flex; flex-direction: column; gap: 8px; }
 #settings-modal .json-body hr { margin: 8px 0; }
+.routines-side li:not(.empty) { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.routines-side li span { overflow: hidden; text-overflow: ellipsis; }
+.routines-side li .icon { width: 14px; height: 14px; flex: none; color: var(--muted); }
+.routines-side li .hint { margin-left: auto; }
