@@ -65,7 +65,7 @@ An agent can only use the tools you give it.
   Think before you choose "Always allow" for a tool that writes files, sends
   messages, or runs code.
 - **`gotong-server gotools`** (go_build, go_test, go_vet, go_mod_tidy, gofmt,
-    search_code)
+    search_code, read_lines)
   compiles and runs the code in its project folder, with your user's
   permissions. If an agent writes that code, the agent can run any program
   through `go_test`. Use it in a folder made for the agents, ideally on a

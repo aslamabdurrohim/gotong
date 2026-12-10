@@ -67,7 +67,9 @@ Everything Gotong does, in more detail than the [README](../README.md).
   and 5 pages per reply.
 - **`gotong-server gotools <folder>`:** a built-in MCP server so agents can build and test
   Go code (fixed commands only, no shell, one folder), `gofmt -w` with explicit paths,
-  and `search_code` to find text in the project's files (with `**` for any folders). `gotools -readonly <folder>` is for
+  `search_code` to find text in the project's files (with `**` for any folders), and
+  `read_lines` to read part of a file with line numbers (up to 400 lines; hidden files and links
+  out of the folder are refused). `gotools -readonly <folder>` is for
   reviewers: no `go_mod_tidy`, and `gofmt` only lists files.
 - **Tool settings per agent:** each tool runs without asking, asks first, or never runs.
   Tools from MCP servers ask first by default. Per server, "New tools from this server"

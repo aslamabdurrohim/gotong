@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -39,6 +40,12 @@ type noArgs struct{}
 type searchArgs struct {
 	Pattern string `json:"pattern" jsonschema:"text or Go regular expression to find in the files, e.g. builderHint or func.*Send"`
 	Files   string `json:"files,omitempty" jsonschema:"only files whose name matches this pattern, e.g. *.go or *_test.go; a pattern with / matches against the file's path from the project folder, with ** for any folders (default: all text files)"`
+}
+
+type readArgs struct {
+	Path string `json:"path" jsonschema:"file to read, relative to the project folder, e.g. frontend/src/main.js"`
+	From int    `json:"from,omitempty" jsonschema:"first line to show (1 = the first line of the file; default 1)"`
+	To   int    `json:"to,omitempty" jsonschema:"last line to show (default from+199; at most 400 lines per call)"`
 }
 
 type testArgs struct {
@@ -118,9 +125,17 @@ func newGoToolsServer(g *goTools, readOnly bool) *mcp.Server {
 			}
 			return g.result(ctx, append(cmd, pkgs)...)
 		})
-	mcp.AddTool(s, &mcp.Tool{Name: "search_code", Description: "Find text in the files" + in + " (like grep -rn). Returns file:line: text for each match, at most " + fmt.Sprint(searchMax) + ". Read-only."},
+	mcp.AddTool(s, &mcp.Tool{Name: "search_code", Description: "Find text in the files" + in + " (like grep -rn). Returns file:line: text for each match, at most " + fmt.Sprint(searchMax) + "; then read_lines shows the code around a line. Read-only."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a searchArgs) (*mcp.CallToolResult, any, error) {
 			out, err := g.search(ctx, a.Pattern, a.Files)
+			if err != nil {
+				return textResult(err.Error(), true), nil, nil
+			}
+			return textResult(out, false), nil, nil
+		})
+	mcp.AddTool(s, &mcp.Tool{Name: "read_lines", Description: "Read lines from..to of one file" + in + ", with line numbers (at most " + fmt.Sprint(readMaxLines) + " lines per call). Use it to read the middle of a big file, for example around a line that search_code found. Read-only."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a readArgs) (*mcp.CallToolResult, any, error) {
+			out, err := g.readLines(a.Path, a.From, a.To)
 			if err != nil {
 				return textResult(err.Error(), true), nil, nil
 			}
@@ -348,6 +363,104 @@ func (g *goTools) search(ctx context.Context, pattern, files string) (string, er
 }
 
 var errStop = errors.New("stop")
+
+const (
+	readMaxLines = 400      // lines per read_lines call
+	readMaxChars = 40000    // characters per read_lines call
+	readMaxLine  = 1000     // characters kept of one long line
+	readMaxFile  = 10 << 20 // bytes: bigger files are refused
+)
+
+// readLines returns lines from..to (1-based, inclusive) of one text file in
+// the project, each with its line number. Hidden files and folders (.git,
+// .env) and paths that leave the project (.., links) are refused.
+func (g *goTools) readLines(path string, from, to int) (string, error) {
+	if strings.TrimSpace(path) == "" {
+		return "", errors.New("path: give a file, relative to the project folder")
+	}
+	rel, err := checkPath(path)
+	if err != nil {
+		return "", errors.New("path" + strings.TrimPrefix(err.Error(), "paths"))
+	}
+	for _, seg := range strings.Split(filepath.ToSlash(rel), "/") {
+		if strings.HasPrefix(seg, ".") && seg != "." {
+			return "", fmt.Errorf("path: hidden files and folders (%s) can't be read", seg)
+		}
+	}
+	root, err := filepath.EvalSymlinks(g.dir)
+	if err != nil {
+		return "", err
+	}
+	full, err := filepath.EvalSymlinks(filepath.Join(g.dir, rel))
+	if err != nil {
+		return "", fmt.Errorf("path: %s not found", filepath.ToSlash(rel))
+	}
+	if inside, _ := filepath.Rel(root, full); inside == ".." || strings.HasPrefix(inside, ".."+string(filepath.Separator)) || filepath.IsAbs(inside) {
+		return "", fmt.Errorf("path: %s leaves the project folder", filepath.ToSlash(rel))
+	}
+	info, err := os.Stat(full)
+	if err != nil {
+		return "", err
+	}
+	if info.IsDir() {
+		return "", fmt.Errorf("path: %s is a folder; give a file", filepath.ToSlash(rel))
+	}
+	if info.Size() > readMaxFile {
+		return "", fmt.Errorf("path: %s is too big (%d MB)", filepath.ToSlash(rel), info.Size()>>20)
+	}
+	data, err := os.ReadFile(full)
+	if err != nil {
+		return "", err
+	}
+	if bytes.IndexByte(data, 0) >= 0 {
+		return "", fmt.Errorf("path: %s is not a text file", filepath.ToSlash(rel))
+	}
+	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
+	total := len(lines)
+	if len(data) == 0 {
+		total = 0
+	}
+	if from < 1 {
+		from = 1
+	}
+	if to < 1 {
+		to = from + 199
+	}
+	if to < from {
+		return "", fmt.Errorf("to (%d) is before from (%d)", to, from)
+	}
+	if to-from+1 > readMaxLines {
+		to = from + readMaxLines - 1
+	}
+	if from > total {
+		return fmt.Sprintf("%s has %d lines; nothing at line %d.", filepath.ToSlash(rel), total, from), nil
+	}
+	if to > total {
+		to = total
+	}
+	var b strings.Builder
+	end := to
+	for i := from; i <= to; i++ {
+		line := lines[i-1]
+		if len(line) > readMaxLine {
+			n := readMaxLine
+			for n > 0 && !utf8.RuneStart(line[n]) {
+				n-- // don't cut a character in half
+			}
+			line = line[:n] + "…"
+		}
+		if b.Len()+len(line) > readMaxChars && i > from {
+			end = i - 1
+			break
+		}
+		fmt.Fprintf(&b, "%6d| %s\n", i, line)
+	}
+	head := fmt.Sprintf("%s, lines %d-%d of %d:\n", filepath.ToSlash(rel), from, end, total)
+	if end < total {
+		b.WriteString(fmt.Sprintf("(more: read from line %d)\n", end+1))
+	}
+	return head + b.String(), nil
+}
 
 func matchName(pattern, name string) bool {
 	ok, _ := filepath.Match(pattern, name)
