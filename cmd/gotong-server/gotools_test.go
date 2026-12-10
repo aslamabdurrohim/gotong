@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -113,6 +115,9 @@ func TestGoToolsReadOnly(t *testing.T) {
 				b, _ := json.Marshal(tl.InputSchema)
 				fixable = strings.Contains(string(b), `"fix"`)
 			}
+		}
+		if !strings.Contains(strings.Join(names, ","), "read_lines") {
+			t.Errorf("readOnly=%v: no read_lines in %v", ro, names)
 		}
 		hasTidy := strings.Contains(strings.Join(names, ","), "go_mod_tidy")
 		if ro && (hasTidy || fixable) || !ro && (!hasTidy || !fixable) {
@@ -379,4 +384,63 @@ func TestGoToolsPackages(t *testing.T) {
 	}
 	cs.Close()
 	ss.Close()
+}
+
+func TestReadLines(t *testing.T) {
+	dir := t.TempDir()
+	var b strings.Builder
+	for i := 1; i <= 1000; i++ {
+		fmt.Fprintf(&b, "line %d\n", i)
+	}
+	os.MkdirAll(filepath.Join(dir, "src"), 0o755)
+	os.WriteFile(filepath.Join(dir, "src", "big.js"), []byte(b.String()), 0o644)
+	os.WriteFile(filepath.Join(dir, ".env"), []byte("SECRET=x\n"), 0o644)
+	os.MkdirAll(filepath.Join(dir, ".git"), 0o755)
+	os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("x\n"), 0o644)
+	os.WriteFile(filepath.Join(dir, "bin.dat"), []byte{1, 0, 2}, 0o644)
+	os.WriteFile(filepath.Join(dir, "empty.txt"), nil, 0o644)
+	os.WriteFile(filepath.Join(dir, "long.txt"), []byte(strings.Repeat("é", 2000)+"\n"), 0o644)
+	outside := t.TempDir()
+	os.WriteFile(filepath.Join(outside, "secret.txt"), []byte("secret\n"), 0o644)
+	if err := os.Symlink(filepath.Join(outside, "secret.txt"), filepath.Join(dir, "link.txt")); err != nil {
+		t.Fatal(err)
+	}
+	g := &goTools{dir: dir, now: time.Now}
+
+	out, err := g.readLines("src/big.js", 500, 502)
+	if err != nil || !strings.Contains(out, "src/big.js, lines 500-502 of 1000") ||
+		!strings.Contains(out, "   500| line 500\n") || !strings.Contains(out, "   502| line 502\n") ||
+		strings.Contains(out, "| line 503") || !strings.Contains(out, "(more: read from line 503)") {
+		t.Fatalf("middle of the file: %v\n%s", err, out)
+	}
+	out, _ = g.readLines("src/big.js", 0, 0) // defaults: 1..200
+	if !strings.Contains(out, "lines 1-200 of 1000") || !strings.Contains(out, "     1| line 1\n") {
+		t.Errorf("defaults:\n%.200s", out)
+	}
+	out, _ = g.readLines("./src/big.js", 1, 5000) // at most readMaxLines
+	if !strings.Contains(out, fmt.Sprintf("lines 1-%d of 1000", readMaxLines)) {
+		t.Errorf("line limit:\n%.200s", out)
+	}
+	out, _ = g.readLines("src/big.js", 990, 2000) // to past the end
+	if !strings.Contains(out, "lines 990-1000 of 1000") || strings.Contains(out, "(more") {
+		t.Errorf("end of file:\n%s", out)
+	}
+	if out, _ = g.readLines("src/big.js", 1001, 0); !strings.Contains(out, "has 1000 lines") {
+		t.Errorf("past the end: %s", out)
+	}
+	if out, _ = g.readLines("empty.txt", 1, 0); !strings.Contains(out, "has 0 lines") {
+		t.Errorf("empty file: %s", out)
+	}
+	out, _ = g.readLines("long.txt", 1, 1)
+	if !utf8.ValidString(out) || !strings.Contains(out, "…") {
+		t.Errorf("long line cut badly: %q", out[len(out)-20:])
+	}
+	for _, bad := range []string{"", "../x", "/etc/passwd", "-r", "src/../../x", ".env", ".git/config", "src", "bin.dat", "link.txt", "missing.go"} {
+		if out, err := g.readLines(bad, 1, 10); err == nil {
+			t.Errorf("%q allowed:\n%s", bad, out)
+		}
+	}
+	if _, err := g.readLines("src/big.js", 10, 5); err == nil {
+		t.Error("to before from allowed")
+	}
 }
