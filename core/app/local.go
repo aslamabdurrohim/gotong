@@ -16,7 +16,18 @@ type LocalModels struct {
 	URL    string   `json:"url"`             // "" = off
 	Models []string `json:"models"`          // IDs to use, e.g. "local/llama3.2"
 	Error  string   `json:"error,omitempty"` // the server could not be reached
+	// Contexts: tokens of context of the models the server has loaded now
+	// (Ollama only; empty for other servers or before a model is used).
+	Contexts map[string]int `json:"contexts,omitempty"`
+	// SmallContext lists loaded models with less context than agents with
+	// tools need (SmallContextTokens).
+	SmallContext []string `json:"smallContext,omitempty"`
 }
+
+// SmallContextTokens: below this, the instructions, tool list and recent
+// messages of an agent with tools may not fit, and Ollama silently drops
+// the start of the conversation.
+const SmallContextTokens = 16000
 
 // LocalModels returns the setting and asks the server for its models.
 func (a *App) LocalModels(ctx context.Context) LocalModels {
@@ -33,6 +44,14 @@ func (a *App) LocalModels(ctx context.Context) LocalModels {
 	}
 	for _, m := range ms {
 		out.Models = append(out.Models, m.ID)
+	}
+	if ctxs, err := a.LLM.LocalContexts(ctx); err == nil && len(ctxs) > 0 {
+		out.Contexts = ctxs
+		for _, id := range out.Models {
+			if n, ok := ctxs[id]; ok && n < SmallContextTokens {
+				out.SmallContext = append(out.SmallContext, id)
+			}
+		}
 	}
 	return out
 }

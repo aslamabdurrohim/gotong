@@ -635,8 +635,11 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	})
 
 	text := out.Final
-	if text == "" && end.Status != "done" {
+	if strings.TrimSpace(text) == "" && end.Status != "done" {
 		text = "(" + end.Status + ")"
+	} else if strings.TrimSpace(text) == "" {
+		// Still empty after one more try: say so instead of no reply at all.
+		text = EmptyReplyText
 	}
 	if text != "" {
 		reply := Message{
@@ -655,6 +658,10 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	s.maybeSummarize(ch.ID, threadRootID)
 	return end
 }
+
+// EmptyReplyText is posted when the model answered with no text (small
+// local models sometimes only "think").
+const EmptyReplyText = "(The model gave an empty answer. Ask again, or give this agent another model.)"
 
 // WaitBackground waits for background work (summaries) to finish.
 func (s *Service) WaitBackground() { s.bg.Wait() }

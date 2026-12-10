@@ -64,6 +64,14 @@ type Request struct {
 	Temperature *float64 `json:"temperature,omitempty"`
 	MaxTokens   int      `json:"max_tokens,omitempty"`
 	Stream      bool     `json:"stream"`
+	// StreamOptions asks for a usage chunk at the end of the stream (local
+	// servers such as Ollama only send token counts when asked).
+	StreamOptions *StreamOptions `json:"stream_options,omitempty"`
+}
+
+// StreamOptions are the OpenAI stream options.
+type StreamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
 }
 
 // Usage is token and cost accounting. OpenRouter adds Cost (in USD credits).

@@ -166,6 +166,7 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 		ep = endpoint{base: base, local: true}
 		req.Model = strings.TrimPrefix(req.Model, LocalPrefix)
 		req.Models = nil // fallbacks are an OpenRouter feature
+		req.StreamOptions = &StreamOptions{IncludeUsage: true}
 	} else {
 		if c.apiKey() == "" {
 			return nil, ErrNoKey
@@ -514,6 +515,45 @@ func (c *Client) ListLocalModels(ctx context.Context) ([]Model, error) {
 		}
 	}
 	return ms, nil
+}
+
+// LocalContexts asks an Ollama server which models are loaded and with how
+// many tokens of context (Ollama's own /api/ps, next to its /v1 API). Other
+// local servers don't have it: then the map is empty and err is set.
+func (c *Client) LocalContexts(ctx context.Context) (map[string]int, error) {
+	base := c.LocalURL()
+	if base == "" {
+		return nil, ErrNoLocal
+	}
+	base = strings.TrimSuffix(base, "/v1")
+	req, err := c.newRequest(ctx, http.MethodGet, endpoint{base: base, local: true}, "/api/ps", nil)
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, readHTTPError(resp)
+	}
+	var out struct {
+		Models []struct {
+			Name          string `json:"name"`
+			ContextLength int    `json:"context_length"`
+		} `json:"models"`
+	}
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&out); err != nil {
+		return nil, fmt.Errorf("decode /api/ps: %w", err)
+	}
+	m := map[string]int{}
+	for _, x := range out.Models {
+		if x.ContextLength > 0 {
+			m[LocalPrefix+x.Name] = x.ContextLength
+		}
+	}
+	return m, nil
 }
 
 func (c *Client) listModels(ctx context.Context, ep endpoint, path string) ([]Model, error) {

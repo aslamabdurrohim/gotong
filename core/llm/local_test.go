@@ -57,6 +57,9 @@ func TestLocalModelGoesToLocalServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if got.StreamOptions == nil || !got.StreamOptions.IncludeUsage {
+		t.Error("local request does not ask for usage (stream_options.include_usage)")
+	}
 	if got.Model != "llama3.2" || len(got.Models) != 0 {
 		t.Errorf("local request: model %q models %v", got.Model, got.Models)
 	}
@@ -101,5 +104,29 @@ func TestNoKeyLocalOnly(t *testing.T) {
 	res, err := c.StreamChat(context.Background(), Request{Model: "local/m", Messages: msgs}, nil)
 	if err != nil || res.Content != "ok" {
 		t.Fatalf("local model: %v %+v", err, res)
+	}
+}
+
+func TestLocalContexts(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/ps" {
+			http.NotFound(w, r)
+			return
+		}
+		fmt.Fprint(w, `{"models":[{"name":"qwen3:4b","model":"qwen3:4b","context_length":4096},{"name":"old","context_length":0}]}`)
+	}))
+	defer srv.Close()
+	c := &Client{}
+	if _, err := c.LocalContexts(context.Background()); !errors.Is(err, ErrNoLocal) {
+		t.Errorf("off: %v", err)
+	}
+	c.SetLocalURL(srv.URL + "/v1")
+	m, err := c.LocalContexts(context.Background())
+	if err != nil || len(m) != 1 || m["local/qwen3:4b"] != 4096 {
+		t.Fatalf("contexts = %v, %v", m, err)
+	}
+	c.SetLocalURL(srv.URL + "/other/v1") // not Ollama: no /api/ps
+	if _, err := c.LocalContexts(context.Background()); err == nil {
+		t.Error("no /api/ps should be an error")
 	}
 }
