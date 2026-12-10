@@ -194,3 +194,28 @@ func TestHistory_EmptyIsNotNil(t *testing.T) {
 		t.Fatalf("history = %#v, %v (want empty, non-nil)", h, err)
 	}
 }
+
+// emptyLLM always answers with no text.
+type emptyLLM struct{}
+
+func (emptyLLM) StreamChat(context.Context, llm.Request, func(llm.Delta)) (*llm.Result, error) {
+	return &llm.Result{}, nil
+}
+
+func TestEmptyAnswerIsShown(t *testing.T) {
+	rec := &recorder{ends: make(chan RunEnd, 8)}
+	svc, err := New(&agent.Runner{LLM: emptyLLM{}}, store.NewMem(), []agent.Agent{{Handle: "assistant", Model: "local/x"}}, "assistant", rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Send(MainChannelID, "", "@assistant hi"); err != nil {
+		t.Fatal(err)
+	}
+	end := wait(t, rec)
+	if end.Message == nil || end.Message.Text != EmptyReplyText {
+		t.Fatalf("end = %+v", end)
+	}
+	if h, _ := svc.History(MainChannelID); len(h) != 2 || h[1].Text != EmptyReplyText {
+		t.Errorf("history = %+v", h)
+	}
+}

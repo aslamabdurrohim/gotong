@@ -276,3 +276,24 @@ func TestLimits_AnswerInLastStepCountsAsLimit(t *testing.T) {
 		t.Errorf("early answer: %+v", out)
 	}
 }
+
+func TestEmptyReplyGetsOneMoreTry(t *testing.T) {
+	// Empty, then an answer: the model was asked once more.
+	fake := &scripted{results: []*llm.Result{{Content: "  "}, {Content: "42"}}}
+	out, err := (&Runner{LLM: fake, Tools: echoHost()}).Run(context.Background(), Agent{Model: "m", UseTools: true}, nil, Hooks{})
+	if err != nil || out.Final != "42" || len(fake.reqs) != 2 || lastMsg(fake.reqs[1]).Content != emptyNote {
+		t.Fatalf("out=%+v err=%v reqs=%d", out, err, len(fake.reqs))
+	}
+	// Empty twice: only one more try, the run ends with no text (the service shows a notice).
+	fake = &scripted{results: []*llm.Result{{Content: ""}, {Content: ""}, {Content: "never asked"}}}
+	out, err = (&Runner{LLM: fake}).Run(context.Background(), Agent{Model: "m"}, nil, Hooks{})
+	if err != nil || out.Final != "" || len(fake.reqs) != 2 {
+		t.Fatalf("twice empty: out=%+v err=%v reqs=%d", out, err, len(fake.reqs))
+	}
+	// With a step limit of 1 there is no step left for another try.
+	fake = &scripted{results: []*llm.Result{{Content: ""}, {Content: "x"}}}
+	out, _ = (&Runner{LLM: fake}).Run(context.Background(), Agent{Model: "m", MaxSteps: 1}, nil, Hooks{})
+	if len(fake.reqs) != 1 {
+		t.Errorf("step limit 1: %d requests", len(fake.reqs))
+	}
+}

@@ -1960,9 +1960,16 @@ $("tl-save").onclick = async () => {
 
 function showLocalModels(l) {
     $("lm-url").value = l.url || "";
+    const ctx = l.contexts || {};
+    const tokens = (n) => n.toLocaleString("en-US");
+    const model = (m) => `<code>${esc(m)}</code>` + (ctx[m] ? ` <span class="hint">(running, ${tokens(ctx[m])} tokens of context)</span>` : "");
+    const small = (l.smallContext || []).map((m) =>
+        `<p class="key-error lm-small">${esc(m)} runs with only ${tokens(ctx[m])} tokens of context. Agents with tools need about 16,000; ` +
+        `with less, Ollama drops the start of the conversation without telling. Start Ollama with ` +
+        `<code>OLLAMA_CONTEXT_LENGTH=16384</code> (or set the context length in the Ollama app's settings), then restart it.</p>`).join("");
     $("lm-status").innerHTML = !l.url ? `<span class="hint">Off.</span>`
         : l.error ? `<span class="key-error">Can't reach it: ${esc(l.error)}</span>`
-        : l.models.length ? `<span>${l.models.length} model(s): ${l.models.map((m) => `<code>${esc(m)}</code>`).join(" ")}</span>`
+        : l.models.length ? `<span>${l.models.length} model(s): ${l.models.map(model).join(" ")}</span>${small}`
         : `<span class="hint">Reached, but it has no models yet (for Ollama: <code>ollama pull qwen3:8b</code>).</span>`;
 }
 

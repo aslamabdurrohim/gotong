@@ -386,3 +386,26 @@ test("update banner when the server has a newer web app", async ({ page }) => {
   await expect(page.locator("#banner")).toContainText("Gotong was updated");
 });
 });
+
+test("local models: Settings shows a small Ollama context with a warning", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  const status = page.locator("#lm-status");
+  await expect(status).toContainText("local/fake");
+  await expect(status).toContainText("running, 4,096 tokens of context");
+  await expect(status.locator(".lm-small")).toContainText("OLLAMA_CONTEXT_LENGTH=16384");
+  await page.locator("#lm-save").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("local-models.png") }); // for a look by a person
+});
+
+test("an empty answer from the model is shown, not dropped", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const agents = page.locator(".msg.agent");
+  const before = await agents.count();
+  await send(page, "@assistant E2E empty");
+  await expect(agents).toHaveCount(before + 1, { timeout: 15000 });
+  await expect(agents.last()).toContainText("The model gave an empty answer");
+});

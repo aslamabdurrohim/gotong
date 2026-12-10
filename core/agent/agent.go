@@ -352,6 +352,7 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 	}
 	limit := ""
 	textCallRetried := false
+	emptyRetried := false
 	for limit == "" {
 		if out.Steps >= maxSteps {
 			limit = LimitSteps
@@ -392,6 +393,13 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 			if len(toolDefs) > 0 && LooksLikeToolCallText(res.Content) && !textCallRetried && out.Steps < maxSteps {
 				textCallRetried = true
 				msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: textCallNote})
+				continue
+			}
+			// An empty reply (small models sometimes only "think") is not
+			// an answer either: ask once more.
+			if strings.TrimSpace(res.Content) == "" && !emptyRetried && out.Steps < maxSteps {
+				emptyRetried = true
+				msgs = append(msgs, llm.Message{Role: llm.RoleUser, Content: emptyNote})
 				continue
 			}
 			out.Final = res.Content
@@ -456,6 +464,9 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 }
 
 // textCallNote is sent when a model wrote a tool call as text.
+// emptyNote asks for an answer after an empty reply.
+const emptyNote = "[Gotong] Your last reply was empty. Write your answer to the user now."
+
 const textCallNote = "[Gotong] Your last message contained a tool call written as text, so nothing ran. " +
 	"To use a tool, make a real tool call. Otherwise answer in plain sentences."
 
