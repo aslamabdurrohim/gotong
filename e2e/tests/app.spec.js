@@ -613,6 +613,16 @@ test("settings: the server's version is shown", async ({ page }, testInfo) => {
   await expect(v).toContainText("Server: dev");
   await expect(v).toContainText("a build from main, not a release");
   await expect(v).toContainText("Update checks are off on the server.");
+  await expect(page.locator("#server-where")).toContainText("Data folder on the server");
+  await page.screenshot({ path: testInfo.outputPath("settings-top.png") });
+  // Fields fit the screen, with a gap above their buttons.
+  await page.locator("#ws-test").scrollIntoViewIfNeeded();
+  const field = await page.locator("#ws-model").boundingBox();
+  const button = await page.locator("#ws-test").boundingBox();
+  const box = await page.locator("#settings-modal .json-body").boundingBox();
+  expect(field.x + field.width).toBeLessThanOrEqual(box.x + box.width);
+  expect(button.y).toBeGreaterThanOrEqual(field.y + field.height + 4);
+  await page.screenshot({ path: testInfo.outputPath("settings-search.png") });
   await press(page.locator("#settings-close"), testInfo);
 });
 
