@@ -338,6 +338,9 @@ func (s *Service) CreateChannel(name, defaultAgent string) (Channel, error) {
 	}
 	for _, c := range existing {
 		if c.Kind == store.KindChannel && c.Name == name {
+			if c.Archived {
+				return Channel{}, fmt.Errorf("#%s already exists (archived): unarchive it, or pick another name", name)
+			}
 			return Channel{}, fmt.Errorf("#%s already exists", name)
 		}
 	}
@@ -409,6 +412,9 @@ func (s *Service) sendMsg(channelID, threadRootID, text string, files []store.Fi
 	ch, err := s.st.GetChannel(ctx, channelID)
 	if err != nil {
 		return SendResult{}, fmt.Errorf("channel %q: %w", channelID, err)
+	}
+	if ch.Archived {
+		return SendResult{}, fmt.Errorf("#%s is archived: unarchive it to send messages", ch.Name)
 	}
 	if threadRootID != "" {
 		root, err := s.st.GetMessage(ctx, threadRootID)

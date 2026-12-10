@@ -522,3 +522,23 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 #version-info .update-new { margin-top: 6px; color: var(--accent); }
 #version-info .update-cmd { white-space: pre-wrap; word-break: break-all; background: var(--panel); border: 1px solid var(--line);
   border-radius: 6px; padding: 6px 8px; font-size: 12px; margin: 6px 0; user-select: all; }
+
+/* Archived channels and channel options */
+.nav li.archived { font-style: italic; opacity: .75; }
+.nav li.archived-toggle { font-size: 12px; display: flex; align-items: center; gap: 6px; }
+.nav li.archived-toggle .icon { width: 14px; height: 14px; }
+.archived-bar { display: flex; align-items: center; gap: 12px; padding: 12px 20px 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; flex-wrap: wrap; }
+.archived-bar span { flex: 1; min-width: 180px; }
+.archived-bar button.small { min-height: 32px; padding: 6px 14px; }
+#channel-opts-btn .icon { stroke-width: 3.2; }
+.channel-opts .co-item { display: flex; align-items: flex-start; gap: 16px; }
+.channel-opts .co-item > div { flex: 1; }
+.channel-opts .co-item .hint { margin: 4px 0 0; display: block; }
+.channel-opts .co-item button.small { flex: 0 0 auto; min-width: 84px; min-height: 32px; }
+.channel-opts hr, #backup-section hr { width: 100%; }
+button.small.danger { background: #3b1d1d; color: var(--err); }
+button.small.danger:hover { background: #4a2222; }
+.bk-about { margin: 0; display: block; }
+.bk-list { list-style: none; margin: 0; padding: 0; font-size: 12px; display: flex; flex-direction: column; gap: 3px; }
+.bk-list li { display: flex; justify-content: space-between; gap: 12px; color: var(--muted); }
+.bk-list li b { color: var(--text); font-weight: 500; }

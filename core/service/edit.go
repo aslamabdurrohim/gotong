@@ -27,6 +27,9 @@ func (s *Service) ownMessage(id string) (Message, error) {
 	if m.Status == store.StatusDeleted {
 		return Message{}, errors.New("this message was deleted")
 	}
+	if ch, err := s.st.GetChannel(context.Background(), m.ChannelID); err == nil && ch.Archived {
+		return Message{}, errors.New("#" + ch.Name + " is archived: unarchive it to change messages")
+	}
 	return m, nil
 }
 

@@ -55,8 +55,10 @@ func (s *Service) SaveRoutine(r Routine) (Routine, error) {
 	if r.ChannelID == "" {
 		r.ChannelID = MainChannelID
 	}
-	if _, err := s.st.GetChannel(ctx, r.ChannelID); err != nil {
+	if ch, err := s.st.GetChannel(ctx, r.ChannelID); err != nil {
 		return r, fmt.Errorf("channel: %w", err)
+	} else if ch.Archived {
+		return r, fmt.Errorf("#%s is archived: pick another channel", ch.Name)
 	}
 	r.HookHash, r.HasLink = "", false // only NewRoutineLink sets a link
 	if r.ID == "" {

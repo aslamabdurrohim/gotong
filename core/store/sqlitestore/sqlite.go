@@ -371,6 +371,36 @@ func (s *DB) DeleteUnsentFiles(ctx context.Context, before time.Time) (int, erro
 	return int(n), nil
 }
 
+func (s *DB) SetChannelArchived(ctx context.Context, id string, archived bool) error {
+	return mustAffect(s.db.ExecContext(ctx, `UPDATE channels SET archived = ? WHERE id = ?`, boolInt(archived), id))
+}
+
+// DeleteChannel removes a channel and everything in it, in one transaction.
+func (s *DB) DeleteChannel(ctx context.Context, id string) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	steps := []string{
+		// A message lists its files as JSON: [{"id":"file_…",…}].
+		`DELETE FROM files WHERE id IN (SELECT json_extract(j.value, '$.id')
+			FROM messages m, json_each(m.files) j WHERE m.channel_id = ?1 AND m.files != '')`,
+		`DELETE FROM summaries WHERE key = ?1 OR key IN (SELECT 'thread:' || id FROM messages WHERE channel_id = ?1)`,
+		`DELETE FROM asks WHERE json_extract(data, '$.channelId') = ?1`,
+		`DELETE FROM messages WHERE channel_id = ?1`,
+	}
+	for _, q := range steps {
+		if _, err := tx.ExecContext(ctx, q, id); err != nil {
+			return err
+		}
+	}
+	if err := mustAffect(tx.ExecContext(ctx, `DELETE FROM channels WHERE id = ?`, id)); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 func (s *DB) DeleteFile(ctx context.Context, id string) error {
 	_, err := s.db.ExecContext(ctx, `DELETE FROM files WHERE id = ?`, id)
 	return err

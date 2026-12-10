@@ -26,6 +26,9 @@ type Backend struct {
 	// Version is this build's version (gotong-server sets it).
 	Version string
 	update  updateCache
+	// Backups makes and lists database backups; gotong-server sets it.
+	// Nil means this build can't (then BackupNow says so).
+	Backups Backuper
 
 	mu       sync.Mutex
 	emit     service.Emitter
@@ -165,6 +168,33 @@ func (c *Backend) CreateChannel(name, defaultAgent string) (service.Channel, err
 		return service.Channel{}, err
 	}
 	return s.CreateChannel(name, defaultAgent)
+}
+
+// ArchiveChannel hides a channel and makes it read-only.
+func (c *Backend) ArchiveChannel(id string) (service.Channel, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.Channel{}, err
+	}
+	return s.ArchiveChannel(id)
+}
+
+// UnarchiveChannel brings an archived channel back.
+func (c *Backend) UnarchiveChannel(id string) (service.Channel, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.Channel{}, err
+	}
+	return s.UnarchiveChannel(id)
+}
+
+// DeleteChannel removes a channel and all its messages for good.
+func (c *Backend) DeleteChannel(id string) error {
+	s, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return s.DeleteChannel(id)
 }
 
 // History returns the recent top-level messages of a channel.
