@@ -40,7 +40,7 @@ An **OpenRouter key** for the smoke test, either:
 `scripts/e2e.sh` runs the web app's main flows twice: as an **iPhone** (WebKit,
 touch, 390 px wide) and on a **desktop** (Chromium). It builds `gotong-server`,
 starts it on a fresh data folder with a fake model (`e2e/fake-llm.mjs`), and
-stops it afterwards. Tests are in `e2e/tests/app.spec.js` (33, each run on both
+stops it afterwards. Tests are in `e2e/tests/app.spec.js` (about 40, each run on both
 sizes): sending a message and formatted replies with times, the side menu (channels,
 agents, routines, tools groups), the create-agent card and "Open in editor", making an
 agent and its limits and tool settings, approvals and the approval bar, @you asks,
@@ -106,7 +106,7 @@ PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservi
 | `core/config` | Config folder, API key loading (Keychain → file fallback), settings |
 | `core/schedule` | Routine schedule parsing and next-run times |
 | `core/service` | Mentions, threads, agent chains, hop limit, cost cap, approvals, routines, knowledge files, files, editing and deleting messages, archiving and deleting channels, unsent files |
-| `core/store/sqlitestore` | SQLite migrations 1–14, FTS5 search, routines, documents, files, deleting a channel, the copy before an upgrade |
+| `core/store/sqlitestore` | SQLite migrations 1–18, FTS5 search, reactions and pins, runs, tasks, routines, documents, files, deleting a channel, the copy before an upgrade |
 | `core/app` | Builder tools (agents, skills, routines), local model servers and settings, MCP servers, limits, push, web tools |
 | `core/backend` | Update check (once a day, release tags only) |
 | `core/webhook` | Token check, channel lookup, 127.0.0.1 listener |

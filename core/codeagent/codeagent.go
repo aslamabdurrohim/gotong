@@ -101,6 +101,16 @@ func Args(s Settings) []string {
 		"--permission-mode", "acceptEdits",
 		"--allowedTools", strings.Join(allowed, ","),
 		"--disallowedTools", strings.Join(denied, ","),
+		// Only the user's own settings (~/.claude), and no MCP servers.
+		// Without these, claude -p also uses the folder's
+		// .claude/settings.json (hooks: any command; permissions) and
+		// .mcp.json (servers it starts). Agents in the task can write
+		// those files, so they could run anything on the server, even
+		// with shell commands off.
+		"--setting-sources", "user",
+		"--strict-mcp-config",
+		// Jobs are one-off: don't keep their transcripts.
+		"--no-session-persistence",
 	}
 }
 

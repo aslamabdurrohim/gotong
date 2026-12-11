@@ -1050,3 +1050,90 @@ test("coding task: a project channel, the agent writes a file in its own branch;
   expect(git("log", "--oneline", "-1")).toContain("Merge Gotong task");
   await page.screenshot({ path: testInfo.outputPath("task-merged.png") });
 });
+
+// A project and a channel linked to it, set up through the UI.
+async function projectChannel(page, testInfo, u) {
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "gotong-e2e-repo-"));
+  const git = (...a) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" });
+  git("init", "--quiet", "--initial-branch=main");
+  git("-c", "user.name=t", "-c", "user.email=t@x", "commit", "--quiet", "--allow-empty", "-m", "first");
+  const pname = `p-${u}`.slice(0, 40).toLowerCase();
+  await press(page.locator("#proj-add"), testInfo);
+  await page.locator("#pj-name").fill(pname);
+  await page.locator("#pj-dir").fill(repo);
+  await press(page.locator("#pj-save"), testInfo);
+  await expect(page.locator("#proj-list li", { hasText: pname })).toBeVisible();
+  return { repo, git, pname };
+}
+
+test("Claude Code: turn it on in Settings, an agent in a coding task hands it a job; its change joins the task", async ({ page }, testInfo) => {
+  const u = `cc-${testInfo.project.name}-${Date.now()}`;
+  // A fake claude: --version, and a job that writes hello.go in its folder.
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "gotong-e2e-claude-"));
+  const fake = path.join(bin, "claude");
+  fs.writeFileSync(fake, [
+    "#!/bin/sh",
+    'if [ "$1" = "--version" ]; then echo "9.9.9 (Claude Code)"; exit 0; fi',
+    `printf '%s\\n' "$@" > "${bin}/args"`,
+    `cat > "${bin}/job"`,
+    "printf 'package main\\n\\nfunc hello() string { return \"hi\" }\\n' > hello.go",
+    `echo '{"type":"result","subtype":"success","is_error":false,"num_turns":3,"result":"Added hello.go."}'`,
+  ].join("\n") + "\n", { mode: 0o755 });
+
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  const cc = page.locator("#cc-section");
+  await cc.scrollIntoViewIfNeeded();
+  await expect(cc).toBeVisible();
+
+  // A program that doesn't exist is refused while turning it on.
+  await page.locator("#cc-on").check();
+  await page.locator("#cc-cmd").fill(path.join(bin, "nope", "claude"));
+  await press(page.locator("#cc-save"), testInfo);
+  await expect(page.locator("#cc-msg")).toContainText("not found");
+
+  await page.locator("#cc-cmd").fill(fake);
+  await page.locator("#cc-min").fill("5");
+  await press(page.locator("#cc-save"), testInfo);
+  await expect(page.locator("#cc-msg")).toHaveText("Saved.");
+  await expect(page.locator("#cc-status")).toContainText("On: 9.9.9 (Claude Code)");
+  // Every field fits the Settings window.
+  for (const id of ["#cc-cmd", "#cc-min", "#cc-save"]) {
+    const b = await page.locator(id).boundingBox();
+    expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
+  }
+  await cc.screenshot({ path: testInfo.outputPath("claude-code-settings.png") });
+
+  const { repo, pname } = await projectChannel(page, testInfo, u);
+  await press(page.locator("#settings-close"), testInfo);
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `code-${u}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await press(page.locator("#channel-opts-btn"), testInfo);
+  await page.locator("#co-project").selectOption(pname);
+  await expect(page.locator("#co-msg")).toBeEmpty();
+  await press(page.locator("#co-close"), testInfo);
+
+  await send(page, "@assistant E2E claude add a hello function in hello.go");
+  await expect(page.locator("#thread")).toBeVisible();
+  const card = page.locator("#task-card");
+  await expect(card).toContainText("hello.go", { timeout: 20000 });
+  await expect(card).toContainText("Not kept yet: 1 file");
+  const reply = page.locator("#thread .msg.agent").last();
+  await expect(reply).not.toHaveClass(/running/, { timeout: 15000 });
+  await expect(reply).toContainText("Added hello.go.");
+  await page.screenshot({ path: testInfo.outputPath("claude-code-task.png") });
+
+  // Claude Code got the job on stdin, ran without the folder's own settings
+  // or MCP servers, and didn't touch the project folder.
+  expect(fs.readFileSync(path.join(bin, "job"), "utf8")).toContain("add a hello function in hello.go");
+  const args = fs.readFileSync(path.join(bin, "args"), "utf8");
+  expect(args).toContain("--setting-sources\nuser\n");
+  expect(args).toContain("--strict-mcp-config\n");
+  expect(fs.existsSync(path.join(repo, "hello.go"))).toBe(false);
+});
