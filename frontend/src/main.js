@@ -1670,10 +1670,59 @@ function scrollDown(list) {
 // **bold**, *italic*, ~~struck~~, @mentions.
 function render(text) {
     return String(text ?? "").split("```").map((p, i) => {
-        if (i % 2 === 1) return `<pre><code>${esc(p.replace(/^[a-zA-Z0-9_+-]*\n/, ""))}</code></pre>`;
+        if (i % 2 === 1) {
+            return `<div class="code-block"><button type="button" class="code-copy" aria-label="Copy code" title="Copy">` +
+                `${icon("copy")}<span>Copy</span></button>` +
+                `<pre><code>${esc(p.replace(/^[a-zA-Z0-9_+-]*\n/, ""))}</code></pre></div>`;
+        }
         return mdBlocks(p);
     }).join("");
 }
+
+// copyText puts text on the clipboard. navigator.clipboard needs a secure
+// page (https, localhost); the old way covers the rest (a server reached by
+// a plain http address).
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return;
+    } catch {
+        // fall through
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    ta.remove();
+    if (!ok) throw new Error("copy failed");
+}
+
+// The Copy button on code blocks in messages (one handler for all of them).
+document.addEventListener("click", async (e) => {
+    const b = e.target.closest(".code-copy");
+    if (!b) return;
+    e.preventDefault();
+    const code = b.closest(".code-block")?.querySelector("pre code");
+    if (!code) return;
+    const label = b.querySelector("span");
+    try {
+        await copyText(code.textContent);
+        b.classList.add("done");
+        b.innerHTML = `${icon("check")}<span>Copied</span>`;
+    } catch {
+        label.textContent = "Can't copy";
+    }
+    clearTimeout(b._t);
+    b._t = setTimeout(() => {
+        b.classList.remove("done");
+        b.innerHTML = `${icon("copy")}<span>Copy</span>`;
+    }, 1600);
+});
 
 const MD_LIST = /^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/;
 const MD_TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;

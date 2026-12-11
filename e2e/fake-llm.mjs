@@ -112,7 +112,8 @@ http.createServer((req, res) => {
     if (text.includes("E2E empty") || asked) return send(res, r.model, { content: "" }, "stop");
     if (text.includes("E2E markdown")) {
       const md = "## Summary\n\nRead [the report](https://example.com/report?a=1&b=2) or https://example.com/a/very/long/path/that/keeps/going/and/going/on.\n\n" +
-        "1. **First**: done\n2. *Second*: in progress\n   - nested point\n\n| Check | Result |\n|---|---|\n| `go vet` | clean |\n| tests | pass |\n\n> A quote\n\n<b>not bold</b>";
+        "1. **First**: done\n2. *Second*: in progress\n   - nested point\n\n| Check | Result |\n|---|---|\n| `go vet` | clean |\n| tests | pass |\n\n> A quote\n\n<b>not bold</b>\n\n" +
+        "```svg\n<svg viewBox=\"0 0 24 24\">\n  <circle cx=\"12\" cy=\"12\" r=\"10\"/>\n</svg>\n```";
       return send(res, r.model, { content: md }, "stop");
     }
     const echo = text.match(/E2E echo (\S+)/);

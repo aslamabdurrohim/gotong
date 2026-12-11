@@ -10,7 +10,7 @@ Everything Gotong does, in more detail than the [README](../README.md).
 - **Formatted replies:** agents' Markdown shows as links, headings, numbered and bullet
   lists, tables, quotes, bold, italics and code. Long bare links are shortened; on the
   desktop app links open in your browser. Every message shows its time (`14:05`,
-  `Yesterday 14:05`, `10 Dec, 14:05`; the full date on hover).
+  `Yesterday 14:05`, `10 Dec, 14:05`; the full date on hover). Code blocks have a **Copy** button.
 - **Edit and delete your own messages** (pencil and bin next to them). Agents that
   already answered are not asked again; from then on they read the new text. A deleted
   message that started a thread stays as "This message was deleted", so the thread

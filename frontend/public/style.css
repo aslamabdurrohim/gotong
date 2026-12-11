@@ -714,3 +714,16 @@ p.hint { margin: 0; }
     font: inherit; font-size: 13px; -webkit-appearance: none; appearance: none; cursor: pointer;
     background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
     background-repeat: no-repeat; background-position: right 10px center; text-overflow: ellipsis; }
+
+/* Code blocks in messages: a small bar with Copy above the code (so the
+   button never covers it). */
+.msg .body .code-block { margin: 0 0 .6em; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); overflow: hidden;
+    display: flex; flex-direction: column; }
+.code-block > pre { margin: 0; border: 0; border-radius: 0; }
+.msg .body .code-block > pre { margin: 0; }
+.code-copy { display: flex; align-items: center; gap: 4px; align-self: flex-end; padding: 4px 10px; min-height: 28px;
+    background: none; border: 0; border-bottom: 1px solid var(--line); border-left: 1px solid var(--line);
+    border-bottom-left-radius: 6px; color: var(--muted); font: inherit; font-size: 12px; cursor: pointer; }
+.code-copy .icon { width: 14px; height: 14px; }
+.code-copy:hover { color: var(--text); }
+.code-copy.done { color: var(--ok); }
