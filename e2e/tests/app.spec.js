@@ -2,6 +2,10 @@
 // Runs twice: "iphone" (WebKit, touch, 390 px wide) and "desktop" (Chromium).
 import { test, expect, isPhone, openMenu, press, send } from "./helpers.js";
 import { test as plain } from "@playwright/test";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 plain("connect screen without a token; a wrong code shows an error", async ({ page }) => {
   await page.goto("/");
@@ -955,4 +959,83 @@ test("agent activity: replies, cost and failures of the last 7 days; open a repl
   await expect(page.locator("#activity-modal")).toBeHidden();
   await expect(page.locator("#agent-modal")).toBeHidden();
   await expect(page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last()).toBeVisible();
+});
+
+test("coding task: a project channel, the agent writes a file in its own branch; diff, keep, merge", async ({ page }, testInfo) => {
+  const u = `${testInfo.project.name}-${Date.now()}`;
+  // A git folder on this machine (the server runs here).
+  const repo = fs.mkdtempSync(path.join(os.tmpdir(), "gotong-e2e-repo-"));
+  const git = (...a) => execFileSync("git", ["-C", repo, ...a], { encoding: "utf8" });
+  git("init", "--quiet", "--initial-branch=main");
+  git("-c", "user.name=t", "-c", "user.email=t@x", "commit", "--quiet", "--allow-empty", "-m", "first");
+
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+
+  // Settings → Projects → Add.
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await page.locator("#proj-add").scrollIntoViewIfNeeded();
+  await press(page.locator("#proj-add"), testInfo);
+  await page.locator("#pj-name").fill(`p-${u}`.slice(0, 40).toLowerCase());
+  await page.locator("#pj-dir").fill(path.join(repo, "nope"));
+  await press(page.locator("#pj-save"), testInfo);
+  await expect(page.locator("#proj-msg")).toContainText("not a folder");
+  await page.locator("#pj-dir").fill(repo);
+  await press(page.locator("#pj-save"), testInfo);
+  const pname = `p-${u}`.slice(0, 40).toLowerCase();
+  const row = page.locator("#proj-list li", { hasText: pname });
+  await expect(row).toContainText("base: main");
+  await row.scrollIntoViewIfNeeded();
+  await page.locator("#proj-section").screenshot({ path: testInfo.outputPath("projects.png") });
+  await press(page.locator("#settings-close"), testInfo);
+
+  // A channel linked to the project.
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `code-${u}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await press(page.locator("#channel-opts-btn"), testInfo);
+  await page.locator("#co-project").selectOption(pname);
+  await expect(page.locator("#co-msg")).toBeEmpty();
+  // Styled like the app's other fields (not the white system box).
+  expect(await page.locator("#co-project").evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgb(255, 255, 255)");
+  await page.screenshot({ path: testInfo.outputPath("channel-project.png") });
+  await press(page.locator("#co-close"), testInfo);
+
+  // A message starts a task: its thread opens and the agent works there.
+  await send(page, "@assistant E2E write notes/hello.md");
+  await expect(page.locator("#thread")).toBeVisible();
+  const card = page.locator("#task-card");
+  await expect(card).toContainText("Not kept yet: 1 file");
+  await expect(card).toContainText("notes/hello.md");
+  await expect(card.locator(".task-branch")).toContainText("gotong/");
+  // Only the task's folder has the file.
+  expect(fs.existsSync(path.join(repo, "notes", "hello.md"))).toBe(false);
+  await press(card.getByRole("button", { name: "Show the diff" }), testInfo);
+  await expect(card.locator(".task-diff")).toContainText("+made by the e2e test");
+  await page.screenshot({ path: testInfo.outputPath("task-card.png") });
+  // The card fits the screen.
+  const cb = await card.boundingBox();
+  const vw = page.viewportSize().width;
+  expect(cb.x + cb.width).toBeLessThanOrEqual(vw + 1);
+
+  // Undo asks first; Cancel keeps the changes.
+  await press(card.getByRole("button", { name: "Undo" }), testInfo);
+  await expect(card).toContainText("Throw away these changes?");
+  await press(card.getByRole("button", { name: "Cancel" }), testInfo);
+
+  await press(card.getByRole("button", { name: "Keep" }), testInfo);
+  await expect(card).toContainText("Kept: 1 commit");
+  await expect(card).not.toContainText("Not kept yet");
+  await page.screenshot({ path: testInfo.outputPath("task-kept.png") });
+  await press(card.getByRole("button", { name: "Merge into main" }), testInfo);
+  await expect(card.locator(".task-pill")).toHaveText("merged");
+  await expect(card).toContainText("Merged into main");
+  await expect(card.getByText("Merged into", { exact: false })).toHaveCount(1); // said once
+  expect(fs.readFileSync(path.join(repo, "notes", "hello.md"), "utf8")).toContain("made by the e2e test");
+  expect(git("log", "--oneline", "-1")).toContain("Merge Gotong task");
+  await page.screenshot({ path: testInfo.outputPath("task-merged.png") });
 });

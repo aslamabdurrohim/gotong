@@ -108,6 +108,13 @@ func (s *Service) DeleteChannel(id string) error {
 	if err := s.noRoutinesIn(ch); err != nil {
 		return err
 	}
+	if ts, err := s.st.ListTasks(context.Background()); err == nil {
+		for _, t := range ts {
+			if t.ChannelID == ch.ID && t.Status == store.TaskOpen {
+				return fmt.Errorf("#%s has an open coding task (%q): merge, push or close it first", ch.Name, t.Title)
+			}
+		}
+	}
 	if err := s.st.DeleteChannel(context.Background(), ch.ID); err != nil {
 		return err
 	}

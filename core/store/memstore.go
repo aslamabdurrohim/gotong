@@ -29,6 +29,7 @@ type Mem struct {
 	chunks   map[string][]string // document ID -> chunks
 	sums     map[string]Summary
 	files    map[string]File
+	tasks    map[string]Task
 }
 
 func (s *Mem) GetSummary(_ context.Context, key string) (Summary, error) {
@@ -102,6 +103,49 @@ func (s *Mem) SetChannelArchived(_ context.Context, id string, archived bool) er
 	return nil
 }
 
+func (s *Mem) SetChannelProject(_ context.Context, id, project string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.channels[id]
+	if !ok {
+		return ErrNotFound
+	}
+	c.Project = project
+	s.channels[id] = c
+	return nil
+}
+
+func (s *Mem) GetTask(_ context.Context, rootID string) (Task, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	t, ok := s.tasks[rootID]
+	if !ok {
+		return Task{}, ErrNotFound
+	}
+	return t, nil
+}
+
+func (s *Mem) SaveTask(_ context.Context, t Task) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.tasks == nil {
+		s.tasks = map[string]Task{}
+	}
+	s.tasks[t.RootID] = t
+	return nil
+}
+
+func (s *Mem) ListTasks(context.Context) ([]Task, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []Task{}
+	for _, t := range s.tasks {
+		out = append(out, t)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	return out, nil
+}
+
 func (s *Mem) DeleteChannel(_ context.Context, id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -109,6 +153,11 @@ func (s *Mem) DeleteChannel(_ context.Context, id string) error {
 		return ErrNotFound
 	}
 	delete(s.channels, id)
+	for k, t := range s.tasks {
+		if t.ChannelID == id {
+			delete(s.tasks, k)
+		}
+	}
 	for i, x := range s.order {
 		if x == id {
 			s.order = append(s.order[:i:i], s.order[i+1:]...)

@@ -145,6 +145,8 @@ type Service struct {
 	schedOnce sync.Once
 	routineMu sync.Mutex // serialises routine saves, deletes and run bookkeeping
 
+	proj projects // coding tasks (tasks.go)
+
 	seq atomic.Int64
 }
 
@@ -369,6 +371,9 @@ type SendResult struct {
 	// Steered: the message went to the agent already working in this
 	// conversation (Agents[0]) instead of starting a new turn.
 	Steered bool `json:"steered,omitempty"`
+	// Thread: the message started a thread of its own (a task in a
+	// project channel); the agents answer there.
+	Thread string `json:"thread,omitempty"`
 }
 
 // Send stores a user message and starts the agents that should answer:
@@ -440,6 +445,12 @@ func (s *Service) sendMsg(channelID, threadRootID, text string, files []store.Fi
 	if authorType == "user" {
 		s.answerAsks(ch.ID, threadRootID)
 	}
+	// In a project channel each new message starts a task: the agents
+	// answer in its thread, which gets its own git worktree.
+	autoThread := ""
+	if ch.Project != "" && threadRootID == "" {
+		threadRootID, autoThread = msg.ID, msg.ID
+	}
 
 	s.mu.Lock()
 	handles := s.route(ch, text)
@@ -491,7 +502,7 @@ func (s *Service) sendMsg(channelID, threadRootID, text string, files []store.Fi
 			s.runChain(ch, threadRootID, handles)
 		}()
 	}
-	return SendResult{Message: msg, Agents: handles}, nil
+	return SendResult{Message: msg, Agents: handles, Thread: autoThread}, nil
 }
 
 // Cancel stops a running agent. Unknown IDs are ignored.
@@ -603,9 +614,18 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	docs, _ := s.st.ListDocuments(context.Background(), a.Handle)
 	pins, _ := s.st.ListPinned(context.Background(), ch.ID)
 	a.SystemPrompt += knowledgeHint(docs) + skillHint(a, s.skillsOf(a)) + builderHint(a, ch.Kind == store.KindDM)
+	if ch.Project != "" && threadRootID != "" && a.UseTools {
+		if p, ok := s.Project(ch.Project); ok {
+			var task *store.Task
+			if t, err := s.st.GetTask(context.Background(), threadRootID); err == nil {
+				task = &t
+			}
+			a.SystemPrompt += taskHint(p, task)
+		}
+	}
 	started := time.Now()
 	var steps []store.ToolStep // kept with the reply (hooks run on this goroutine's run, one call at a time)
-	out, err := s.runner.Run(withConversation(ctx, ch.ID, a.Model), a, buildContext(a, others, ch.Kind == store.KindDM, notes, history, sum, s.fileParts(a.Model), pins), agent.Hooks{
+	out, err := s.runner.Run(withConversation(ctx, ch, threadRootID, a.Model), a, buildContext(a, others, ch.Kind == store.KindDM, notes, history, sum, s.fileParts(a.Model), pins), agent.Hooks{
 		OnDelta: func(d llm.Delta) { batch.add(d.Content, d.Reasoning) },
 		OnToolCall: func(c llm.ToolCall) {
 			batch.flush() // keep text and tool cards in order
@@ -677,6 +697,10 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 		end.Message = &reply
 	}
 	s.emit.Emit(EvRunEnd, end)
+	if ch.Project != "" && threadRootID != "" {
+		// The task card shows what this reply changed.
+		s.emit.Emit(EvTask, TaskEvent{RootID: threadRootID, ChannelID: ch.ID})
+	}
 	s.maybeSummarize(ch.ID, threadRootID)
 	return end
 }

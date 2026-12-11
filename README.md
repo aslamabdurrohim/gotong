@@ -112,6 +112,8 @@ core/app          wires everything (config, database, MCP, scheduler, builder to
 core/backend      the API the apps use
 core/api, hub     the server's HTTP API (RPC + Server-Sent Events), device tokens
 core/mcpserver    Gotong as an MCP server (/v1/mcp) for other AI apps
+core/project      coding tasks: a git worktree and branch per task; keep, undo, merge, push
+core/codetools    safe code tools for a folder (search, read, write, edit, go commands)
 core/push         Web Push (notifications to phones and browsers)
 core/webhook      the local webhook listener
 core/config, secrets   data folder, settings.json, keys (keychain or secrets.json)

@@ -43,6 +43,9 @@ var EmptySchema = json.RawMessage(`{"type":"object","properties":{}}`)
 type FuncTool struct {
 	Tool
 	Fn func(ctx context.Context, args json.RawMessage) (string, error)
+	// Available, if set, hides the tool from List when it returns false
+	// (for example tools that only make sense in some conversations).
+	Available func(ctx context.Context) bool
 }
 
 // FuncHost serves tools implemented in Go. A returned error becomes
@@ -89,11 +92,14 @@ func (h *FuncHost) Has(name string) bool {
 	return ok
 }
 
-func (h *FuncHost) List(context.Context) ([]Tool, error) {
+func (h *FuncHost) List(ctx context.Context) ([]Tool, error) {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	out := make([]Tool, 0, len(h.tools))
 	for _, t := range h.tools {
+		if t.Available != nil && !t.Available(ctx) {
+			continue
+		}
 		out = append(out, t.Tool)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
@@ -214,6 +220,14 @@ func (m *Multi) List(ctx context.Context) ([]Tool, error) {
 			}
 			t.Name = exposed
 			out = append(out, t)
+		}
+	}
+	// Keep earlier routes of hosts that are still here: a tool can be
+	// hidden from one list (FuncTool.Available) while another run, which
+	// listed it, still calls it.
+	for name, r := range m.routes {
+		if _, ok := routes[name]; !ok && m.hosts[r.host] != nil {
+			routes[name] = r
 		}
 	}
 	m.routes = routes

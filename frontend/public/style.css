@@ -666,3 +666,47 @@ p.hint { margin: 0; }
 .msg .meta .usage { order: 10; }
 @media (max-width: 600px) { .msg .meta .usage { flex-basis: 100%; } }
 .activity-list .act-open { font-size: 12px; color: var(--accent); cursor: pointer; background: none; border: 0; padding: 0; margin-left: 8px; }
+
+/* ---- projects (Settings) ---- */
+.proj-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.proj-list li { display: flex; align-items: center; gap: 6px; }
+.proj-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.proj-main code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }
+.proj-main .hint { font-size: 11px; }
+.proj-form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+.proj-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.proj-form input { width: 100%; }
+#co-project { flex: 0 0 auto; min-width: 120px; max-width: 45%; min-height: 32px; }
+
+/* ---- a coding task's card (thread) ---- */
+.task-card { flex: 0 1 auto; max-height: 45vh; overflow-y: auto; margin: 0 12px 8px; padding: 10px 12px;
+    border: 1px solid var(--line); border-radius: 10px; background: var(--panel); font-size: 13px;
+    display: flex; flex-direction: column; gap: 6px; }
+.task-head { display: flex; align-items: center; gap: 8px; }
+.task-title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.task-pill { flex: 0 0 auto; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.task-pill.merged, .task-pill.pushed { color: var(--ok); border-color: var(--ok); }
+.task-pill.closed { color: var(--err); border-color: var(--err); }
+.task-branch { font-size: 12px; overflow-wrap: anywhere; }
+.task-branch code { color: var(--accent); }
+.task-sub { margin: 4px 0 0; }
+.task-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
+.task-files li { overflow-wrap: anywhere; }
+.task-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.task-actions button { min-height: 32px; }
+.task-diff { margin: 4px 0 0; max-height: 32vh; overflow: auto; font-size: 11px; line-height: 1.45; white-space: pre; }
+.d-add { color: var(--ok); }
+.d-del { color: var(--err); }
+.d-hunk { color: var(--accent); }
+.d-file { color: var(--muted); font-weight: 600; }
+.task-warn { margin: 0; color: var(--err); }
+.task-done { margin: 0; }
+.task-msg { color: var(--err); font-size: 12px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.task-msg.ok { color: var(--ok); }
+.link-btn { align-self: flex-start; background: none; border: 0; padding: 0; color: var(--accent); cursor: pointer; font: inherit; font-size: 12px; }
+.task-actions button[data-act="keep"], .task-actions button[data-act="merge"] { background: var(--accent); color: #0f1115; font-weight: 600; }
+.task-actions button:disabled { opacity: .45; cursor: default; }
+#co-project { background-color: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 6px 28px 6px 8px;
+    font: inherit; font-size: 13px; -webkit-appearance: none; appearance: none; cursor: pointer;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23a1a1aa' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center; text-overflow: ellipsis; }

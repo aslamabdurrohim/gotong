@@ -7,33 +7,52 @@ package main
 // program: command = the gotong-server path, arguments = gotools <folder>.
 
 import (
-	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
-	"regexp"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/aslamabdurrohim/gotong/core/codetools"
+)
+
+// The checks and tools live in core/codetools (the built-in project tools
+// use them too).
+var (
+	testFilter      = codetools.TestFilter
+	checkPath       = codetools.CheckPath
+	checkPackages   = codetools.CheckPackages
+	partialTestNote = codetools.PartialTestNote
 )
 
 const (
-	goToolTimeout = 3 * time.Minute
-	goToolOutput  = 8000 // characters of output kept (the end)
+	searchMax    = codetools.SearchMax
+	readMaxLines = codetools.ReadMaxLines
 )
-
-// testFilter is what go_test accepts as -run: a test name pattern.
-var testFilter = regexp.MustCompile(`^[A-Za-z0-9_|^$.*+?()\[\]/-]{1,200}$`)
 
 type goTools struct {
 	dir string
 	now func() time.Time
 }
+
+func (g *goTools) code() codetools.Dir { return codetools.Dir{Path: g.dir, Now: g.now} }
+
+func (g *goTools) run(ctx context.Context, argv ...string) (string, bool) {
+	return g.code().Run(ctx, argv...)
+}
+
+func (g *goTools) search(ctx context.Context, pattern, files string) (string, error) {
+	return g.code().Search(ctx, pattern, files)
+}
+
+func (g *goTools) readLines(path string, from, to int) (string, error) {
+	return g.code().ReadLines(path, from, to)
+}
+
+func checkGitLog(a gitLogArgs) (string, int, error) { return codetools.CheckGitLog(a.Ref, a.Count) }
 
 type noArgs struct{}
 
@@ -229,349 +248,6 @@ func (g *goTools) result(ctx context.Context, argv ...string) (*mcp.CallToolResu
 	return textResult(text, failed), nil, nil
 }
 
-// run runs one fixed command in the project folder and reports its output
-// and exit status. failed is true when the command did not succeed.
-func (g *goTools) run(ctx context.Context, argv ...string) (text string, failed bool) {
-	ctx, cancel := context.WithTimeout(ctx, goToolTimeout)
-	defer cancel()
-	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Dir = g.dir
-	var out bytes.Buffer
-	cmd.Stdout, cmd.Stderr = &out, &out
-	start := g.now()
-	err := cmd.Run()
-	took := g.now().Sub(start).Round(100 * time.Millisecond)
-
-	status := "ok"
-	switch {
-	case ctx.Err() == context.DeadlineExceeded:
-		status, failed = fmt.Sprintf("stopped after %s", goToolTimeout), true
-	case err != nil:
-		var ee *exec.ExitError
-		if errors.As(err, &ee) {
-			status = fmt.Sprintf("exit status %d", ee.ExitCode())
-		} else {
-			status = err.Error()
-		}
-		failed = true
-	}
-	body := strings.TrimSpace(out.String())
-	if len(body) > goToolOutput {
-		body = "…(start cut)\n" + body[len(body)-goToolOutput:]
-	}
-	if body == "" {
-		body = "(no output)"
-	}
-	return fmt.Sprintf("$ %s\n%s (%s)\n\n%s", strings.Join(argv, " "), status, took, body), failed
-}
-
 func textResult(text string, isError bool) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: text}}, IsError: isError}
-}
-
-// searchMax is the most matches search_code returns.
-const searchMax = 100
-
-// checkPath validates a single path for gofmt: relative, inside the
-// project, not a flag. Returns the cleaned path.
-func checkPath(p string) (string, error) {
-	if p == "" {
-		return "", fmt.Errorf("paths: empty path")
-	}
-	if filepath.IsAbs(p) {
-		return "", fmt.Errorf("paths: %q is absolute; use a relative path", p)
-	}
-	for _, seg := range strings.Split(filepath.ToSlash(p), "/") {
-		if seg == ".." {
-			return "", fmt.Errorf("paths: .. is not allowed")
-		}
-	}
-	cleaned := filepath.Clean(p)
-	// Checked after Clean too: "./-r" becomes "-r", which gofmt reads as a flag.
-	if strings.HasPrefix(p, "-") || strings.HasPrefix(cleaned, "-") {
-		return "", fmt.Errorf("paths: %q starts with -", p)
-	}
-	return cleaned, nil
-}
-
-// checkPackages validates and returns the packages pattern for go commands.
-func checkPackages(pkgs string) (string, error) {
-	if pkgs == "" {
-		return "./...", nil
-	}
-	if !strings.HasPrefix(pkgs, "./") {
-		return "", fmt.Errorf("packages: use a relative package pattern like ./... or ./core/...")
-	}
-	if strings.Contains(pkgs, " ") {
-		return "", fmt.Errorf("packages: no spaces allowed")
-	}
-	for _, p := range strings.Split(pkgs, "/") {
-		if p == ".." {
-			return "", fmt.Errorf("packages: .. is not allowed")
-		}
-	}
-	return pkgs, nil
-}
-
-// skipDirs are folders search_code never looks in (built, vendored or
-// git files).
-var skipDirs = map[string]bool{".git": true, "node_modules": true, "dist": true, "vendor": true, "test-results": true}
-
-// search finds pattern (a regular expression; plain text works too) in the
-// text files under g.dir, like grep -rn. It only reads files.
-func (g *goTools) search(ctx context.Context, pattern, files string) (string, error) {
-	if strings.TrimSpace(pattern) == "" || len(pattern) > 300 {
-		return "", errors.New("pattern: give the text to find (at most 300 characters)")
-	}
-	re, err := regexp.Compile(pattern)
-	if err != nil {
-		re = regexp.MustCompile(regexp.QuoteMeta(pattern)) // not a valid regexp: plain text
-	}
-	if files != "" {
-		if strings.Contains(files, "/") {
-			if err := checkPathPattern(files); err != nil {
-				return "", err
-			}
-		} else {
-			if strings.Contains(files, "**") {
-				return "", fmt.Errorf("files: ** must be its own path element (like frontend/**/*.js)")
-			}
-			if _, err := filepath.Match(files, "x"); err != nil {
-				return "", fmt.Errorf("files: %v (use a pattern like *.go)", err)
-			}
-		}
-	}
-	var b strings.Builder
-	n := 0
-	walkErr := filepath.WalkDir(g.dir, func(path string, d os.DirEntry, err error) error {
-		if err != nil || ctx.Err() != nil {
-			return nil
-		}
-		if d.IsDir() {
-			if path != g.dir && (skipDirs[d.Name()] || strings.HasPrefix(d.Name(), ".")) {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		rel, _ := filepath.Rel(g.dir, path)
-		if !d.Type().IsRegular() || (files != "" && !matchFile(files, d.Name(), rel)) {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil || info.Size() > 2<<20 {
-			return nil
-		}
-		data, err := os.ReadFile(path)
-		if err != nil || bytes.IndexByte(data, 0) >= 0 { // unreadable or binary
-			return nil
-		}
-
-		for i, line := range strings.Split(string(data), "\n") {
-			if !re.MatchString(line) {
-				continue
-			}
-			if n == searchMax {
-				return errStop
-			}
-			n++
-			if len(line) > 200 {
-				line = line[:200] + "…"
-			}
-			fmt.Fprintf(&b, "%s:%d: %s\n", filepath.ToSlash(rel), i+1, strings.TrimSpace(line))
-		}
-		return nil
-	})
-	switch {
-	case walkErr == errStop:
-		fmt.Fprintf(&b, "(stopped at %d matches; use a more exact pattern or files)\n", searchMax)
-	case n == 0:
-		return "No matches.", nil
-	}
-	return b.String(), nil
-}
-
-var errStop = errors.New("stop")
-
-const (
-	readMaxLines = 400      // lines per read_lines call
-	readMaxChars = 40000    // characters per read_lines call
-	readMaxLine  = 1000     // characters kept of one long line
-	readMaxFile  = 10 << 20 // bytes: bigger files are refused
-)
-
-// readLines returns lines from..to (1-based, inclusive) of one text file in
-// the project, each with its line number. Hidden files and folders (.git,
-// .env) and paths that leave the project (.., links) are refused.
-func (g *goTools) readLines(path string, from, to int) (string, error) {
-	if strings.TrimSpace(path) == "" {
-		return "", errors.New("path: give a file, relative to the project folder")
-	}
-	rel, err := checkPath(path)
-	if err != nil {
-		return "", errors.New("path" + strings.TrimPrefix(err.Error(), "paths"))
-	}
-	for _, seg := range strings.Split(filepath.ToSlash(rel), "/") {
-		if strings.HasPrefix(seg, ".") && seg != "." {
-			return "", fmt.Errorf("path: hidden files and folders (%s) can't be read", seg)
-		}
-	}
-	root, err := filepath.EvalSymlinks(g.dir)
-	if err != nil {
-		return "", err
-	}
-	full, err := filepath.EvalSymlinks(filepath.Join(g.dir, rel))
-	if err != nil {
-		return "", fmt.Errorf("path: %s not found", filepath.ToSlash(rel))
-	}
-	if inside, _ := filepath.Rel(root, full); inside == ".." || strings.HasPrefix(inside, ".."+string(filepath.Separator)) || filepath.IsAbs(inside) {
-		return "", fmt.Errorf("path: %s leaves the project folder", filepath.ToSlash(rel))
-	}
-	info, err := os.Stat(full)
-	if err != nil {
-		return "", err
-	}
-	if info.IsDir() {
-		return "", fmt.Errorf("path: %s is a folder; give a file", filepath.ToSlash(rel))
-	}
-	if info.Size() > readMaxFile {
-		return "", fmt.Errorf("path: %s is too big (%d MB)", filepath.ToSlash(rel), info.Size()>>20)
-	}
-	data, err := os.ReadFile(full)
-	if err != nil {
-		return "", err
-	}
-	if bytes.IndexByte(data, 0) >= 0 {
-		return "", fmt.Errorf("path: %s is not a text file", filepath.ToSlash(rel))
-	}
-	lines := strings.Split(strings.TrimSuffix(string(data), "\n"), "\n")
-	total := len(lines)
-	if len(data) == 0 {
-		total = 0
-	}
-	if from < 1 {
-		from = 1
-	}
-	if to < 1 {
-		to = from + 199
-	}
-	if to < from {
-		return "", fmt.Errorf("to (%d) is before from (%d)", to, from)
-	}
-	if to-from+1 > readMaxLines {
-		to = from + readMaxLines - 1
-	}
-	if from > total {
-		return fmt.Sprintf("%s has %d lines; nothing at line %d.", filepath.ToSlash(rel), total, from), nil
-	}
-	if to > total {
-		to = total
-	}
-	var b strings.Builder
-	end := to
-	for i := from; i <= to; i++ {
-		line := lines[i-1]
-		if len(line) > readMaxLine {
-			n := readMaxLine
-			for n > 0 && !utf8.RuneStart(line[n]) {
-				n-- // don't cut a character in half
-			}
-			line = line[:n] + "…"
-		}
-		if b.Len()+len(line) > readMaxChars && i > from {
-			end = i - 1
-			break
-		}
-		fmt.Fprintf(&b, "%6d| %s\n", i, line)
-	}
-	head := fmt.Sprintf("%s, lines %d-%d of %d:\n", filepath.ToSlash(rel), from, end, total)
-	if end < total {
-		b.WriteString(fmt.Sprintf("(more: read from line %d)\n", end+1))
-	}
-	return head + b.String(), nil
-}
-
-func matchName(pattern, name string) bool {
-	ok, _ := filepath.Match(pattern, name)
-	return ok
-}
-
-// checkPathPattern validates a path pattern (contains /).
-func checkPathPattern(p string) error {
-	if strings.Count(p, "**") > 1 {
-		return fmt.Errorf("files: ** may appear only once in the pattern")
-	}
-	if strings.Contains(p, "**") {
-		i := strings.Index(p, "**")
-		before, after := p[:i], p[i+2:]
-		if (before != "" && !strings.HasSuffix(before, "/")) || (after != "" && !strings.HasPrefix(after, "/")) {
-			return fmt.Errorf("files: ** must be its own path element (like frontend/**/*.js)")
-		}
-	}
-	return nil
-}
-
-// matchFile checks if a file's name or path matches the given pattern.
-// Patterns with / are matched against rel (the file's relative path from
-// the project folder, slash-separated). Patterns without / are matched
-// against name only (same as matchName).
-func matchFile(pattern, name, rel string) bool {
-	if !strings.Contains(pattern, "/") {
-		return matchName(pattern, name)
-	}
-	slashRel := filepath.ToSlash(rel)
-	if strings.Contains(pattern, "**") {
-		parts := strings.SplitN(pattern, "**", 2)
-		before := strings.TrimSuffix(parts[0], "/")
-		after := strings.TrimPrefix(parts[1], "/")
-		if before != "" && !strings.HasPrefix(slashRel, before+"/") {
-			return false
-		}
-		if after == "" {
-			return true
-		}
-		rest := strings.TrimPrefix(slashRel, before)
-		rest = strings.TrimPrefix(rest, "/")
-		// If after has no /, match against the filename.
-		if !strings.Contains(after, "/") {
-			return matchName(after, filepath.Base(rest))
-		}
-		ok, _ := filepath.Match(after, rest)
-		return ok
-	}
-	ok, _ := filepath.Match(pattern, slashRel)
-	return ok
-}
-
-// gitRef is a branch, tag or commit like origin/main or HEAD~3 (never an
-// option: it can't start with -).
-var gitRef = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._/~^-]{0,100}$`)
-
-func checkGitLog(a gitLogArgs) (ref string, n int, err error) {
-	ref, n = a.Ref, a.Count
-	if ref == "" {
-		ref = "HEAD"
-	}
-	if !gitRef.MatchString(ref) || strings.Contains(ref, "..") {
-		return "", 0, fmt.Errorf("ref: use a branch or commit like origin/main, main or HEAD~5")
-	}
-	switch {
-	case n <= 0:
-		n = 15
-	case n > 50:
-		n = 50
-	}
-	return ref, n, nil
-}
-
-// partialTestNote is added to go_test's output when only some tests ran, so
-// an agent doesn't report "all tests pass" after a part of them.
-func partialTestNote(pkgs, run string) string {
-	if pkgs == "./..." && run == "" {
-		return ""
-	}
-	what := "only " + pkgs
-	if run != "" {
-		what += " (tests matching " + run + ")"
-	}
-	return "\n\nNote: this ran " + what + ". Before you say the tests pass, run go_test with no packages and no run filter (all tests)."
 }
