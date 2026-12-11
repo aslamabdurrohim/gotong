@@ -619,3 +619,25 @@ p.hint { margin: 0; }
 .bk-list li { align-items: center; }
 .bk-list li span { margin-left: auto; }
 .bk-list li .bk-download { min-height: 26px; padding: 3px 10px; font-size: 12px; }
+
+/* Reactions and pins */
+.reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.reaction { font-size: 14px; line-height: 1; padding: 4px 8px; border-radius: 12px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); cursor: pointer; }
+.reaction:disabled { cursor: default; border-color: var(--line); background: transparent; }
+.react-picker { position: fixed; z-index: 60; display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.react-picker button { font-size: 20px; line-height: 1; width: 36px; height: 36px; border-radius: 8px; border: 0; background: transparent; cursor: pointer; }
+.react-picker button:hover, .react-picker button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.msg.pinned { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 70%, transparent); }
+.pinned-mark { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); font-weight: 400; }
+.pinned-mark .icon { width: 12px; height: 12px; }
+.pins-btn { display: inline-flex; align-items: center; gap: 2px; width: auto; padding: 0 6px; }
+.pins-btn.hidden { display: none; }
+.pins-btn #pins-count { font-size: 12px; }
+.pins-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.pins-list li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; }
+.pins-list .pin-meta { display: flex; gap: 8px; align-items: baseline; font-size: 12px; }
+.pins-list .pin-text { font-size: 13px; overflow-wrap: anywhere; }
+.pins-list .row { justify-content: flex-end; }
+.msg.flash { animation: flash 1.6s ease-out; }
+@keyframes flash { 0% { background: color-mix(in srgb, var(--accent) 25%, transparent); } 100% { background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .msg.flash { animation: none; outline: 2px solid var(--accent); } }

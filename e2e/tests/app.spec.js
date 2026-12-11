@@ -527,7 +527,7 @@ test("edit your own message; agents' replies have no edit button", async ({ page
   const before = await agents.count();
   await send(page, `@assistant typo here ${tag}`);
   await expect(agents).toHaveCount(before + 1);
-  await expect(agents.last().locator(".msg-actions")).toHaveCount(0);
+  await expect(agents.last().locator('[data-act="edit"], [data-act="delete"]')).toHaveCount(0);
   let msg = await mine(page, testInfo, `typo here ${tag}`);
   await press(msg.locator('[data-act="edit"]'), testInfo);
   const box = msg.locator(".edit-box textarea");
@@ -871,4 +871,42 @@ test("scheduled: a one-time task runs at a date and time; a time that has passed
   await press(page.locator("#rf-delete"), testInfo); // asks: click again
   await press(page.locator("#rf-delete"), testInfo);
   await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(0);
+});
+
+test("reactions and pins: react to an agent's reply, pin it, see it under Pinned, unpin", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const word = `pinme-${testInfo.project.name}-${Date.now()}`;
+  await send(page, `@assistant E2E echo ${word}`);
+  const reply = page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last();
+  await expect(reply).toBeVisible();
+  await expect(reply).not.toHaveClass(/running/, { timeout: 15000 });
+  const msg = page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last();
+
+  await press(msg.locator('[data-act="react"]'), testInfo);
+  const picker = page.locator(".react-picker");
+  await expect(picker.locator("button")).toHaveCount(8);
+  await page.screenshot({ path: testInfo.outputPath("react-picker.png") });
+  await press(picker.locator('button[data-r="👍"]'), testInfo);
+  await expect(picker).toHaveCount(0);
+  await expect(msg.locator(".reactions .reaction")).toHaveText(["👍"]);
+
+  await press(msg.locator('[data-act="pin"]'), testInfo);
+  await expect(msg.locator(".pinned-mark")).toBeVisible();
+  await expect(page.locator("#pins-btn")).toBeVisible();
+  await press(page.locator("#pins-btn"), testInfo);
+  const row = page.locator("#pins-list li", { hasText: word });
+  await expect(row).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("pins-list.png") });
+  await press(row.getByRole("button", { name: "Show" }), testInfo);
+  await expect(page.locator("#pins-modal")).toBeHidden();
+
+  // After a reload both are still there; tapping the reaction removes it; unpin.
+  await page.reload();
+  const again = page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last();
+  await expect(again.locator(".reactions .reaction")).toHaveText(["👍"]);
+  await press(again.locator(".reactions .reaction"), testInfo);
+  await expect(again.locator(".reactions")).toHaveCount(0);
+  await press(again.locator('[data-act="pin"]'), testInfo);
+  await expect(again.locator(".pinned-mark")).toHaveCount(0);
 });

@@ -84,13 +84,14 @@ func BuildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store
 // BuildContextWithSummary is BuildContext for a long conversation: the
 // older part (before the window) is replaced by sum, the summary of it.
 func BuildContextWithSummary(a agent.Agent, otherHandles []string, isDM bool, notes []store.Note, history []Message, sum store.Summary) []llm.Message {
-	return buildContext(a, otherHandles, isDM, notes, history, sum, nil)
+	return buildContext(a, otherHandles, isDM, notes, history, sum, nil, nil)
 }
 
 // buildContext is BuildContextWithSummary; attach (if set) gives the files
 // of the newest FilesFullMessages messages with files, as content parts.
-// Older messages only name their files.
-func buildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store.Note, history []Message, sum store.Summary, attach func(Message) []llm.ContentPart) []llm.Message {
+// Older messages only name their files. pins are the channel's pinned
+// messages, listed in the instructions.
+func buildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store.Note, history []Message, sum store.Summary, attach func(Message) []llm.ContentPart, pins []Message) []llm.Message {
 	var sys strings.Builder
 	sys.WriteString(a.SystemPrompt)
 	fmt.Fprintf(&sys, "\n\nYou are @%s", a.Handle)
@@ -118,6 +119,7 @@ func buildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store
 			fmt.Fprintf(&sys, "\n- [%s] %s", n.ID, n.Text)
 		}
 	}
+	sys.WriteString(pinnedPrompt(pins))
 
 	msgs := []llm.Message{{Role: llm.RoleSystem, Content: sys.String()}}
 	window, older := splitWindow(history)
@@ -163,6 +165,11 @@ func buildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store
 			lm.Parts = attach(m)
 		}
 		msgs = append(msgs, lm)
+		if len(m.Reactions) > 0 && m.AuthorType == "agent" && m.Author == a.Handle {
+			// Your reactions on its own reply are feedback for the agent.
+			msgs = append(msgs, llm.Message{Role: llm.RoleUser,
+				Content: "[@gotong]: the user reacted to your message above with " + strings.Join(m.Reactions, " ")})
+		}
 	}
 	return msgs
 }

@@ -85,6 +85,8 @@ http.createServer((req, res) => {
         "1. **First**: done\n2. *Second*: in progress\n   - nested point\n\n| Check | Result |\n|---|---|\n| `go vet` | clean |\n| tests | pass |\n\n> A quote\n\n<b>not bold</b>";
       return send(res, r.model, { content: md }, "stop");
     }
+    const echo = text.match(/E2E echo (\S+)/);
+    if (echo) return send(res, r.model, { content: `Echo: ${echo[1]}` }, "stop");
     if (text.includes("E2E ask")) return send(res, r.model, { content: "@you should I use **blue** or green?" }, "stop");
     return send(res, r.model, { content: "Hello from the fake model." }, "stop");
   });

@@ -51,6 +51,10 @@ type Message struct {
 	Files []FileRef `json:"files,omitempty"`
 	// EditedAt is set when you changed the text after sending.
 	EditedAt *time.Time `json:"editedAt,omitempty"`
+	// Reactions are the emoji you put on the message, in the order added.
+	Reactions []string `json:"reactions,omitempty"`
+	// PinnedAt is set while the message is pinned in its channel.
+	PinnedAt *time.Time `json:"pinnedAt,omitempty"`
 }
 
 // StatusDeleted marks a message you deleted: its text and files are gone;
@@ -296,6 +300,12 @@ type Store interface {
 	EditMessage(ctx context.Context, id, text string, at time.Time) error
 	// DeleteMessage empties a message (text, files) and marks it deleted.
 	DeleteMessage(ctx context.Context, id string) error
+	// SetReactions replaces a message's reactions.
+	SetReactions(ctx context.Context, id string, reactions []string) error
+	// SetPinned pins a message (at) or unpins it (nil).
+	SetPinned(ctx context.Context, id string, at *time.Time) error
+	// ListPinned returns a channel's pinned messages, oldest pin first.
+	ListPinned(ctx context.Context, channelID string) ([]Message, error)
 
 	Close() error
 }

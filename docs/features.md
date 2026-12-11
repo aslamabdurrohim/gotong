@@ -34,6 +34,11 @@ Everything Gotong does, in more detail than the [README](../README.md).
   as `gotong`.
 - **@you:** agents mention @you when they need a decision, information or an action from
   you. Those replies get a yellow mark and are listed under "Needs you".
+- **Reactions and pins:** the smiley on any message adds a reaction (👍 👎 ❤️ 😂 🎉 👀 ✅ 🙏;
+  tap it again to remove it). An agent sees your reactions on its own replies as feedback.
+  The pin marks a message as important: the **Pinned** button in the channel header lists
+  them (Show, Unpin), and agents in that channel get the newest 10 pinned messages with
+  their instructions.
 - **Archive or delete a channel:** the **⋯** button in a channel's header. Archived
   channels leave the menu and become read-only (no new messages, edits or scheduled tasks);
   their messages stay and search still finds them. Settings → Archived channels lists

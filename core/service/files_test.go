@@ -87,7 +87,7 @@ func TestSendFilesAndWhatAgentsGet(t *testing.T) {
 	a := agent.Agent{Handle: "assistant", Model: "vision/model"}
 	parts := func(model string, see bool) []llm.ContentPart {
 		svc.SetImageCheck(func(m string) bool { return see && m == model })
-		msgs := buildContext(a, nil, false, nil, h[:1], store.Summary{}, svc.fileParts(model))
+		msgs := buildContext(a, nil, false, nil, h[:1], store.Summary{}, svc.fileParts(model), nil)
 		last := msgs[len(msgs)-1]
 		if !strings.Contains(last.Content, "[Attached: photo.png (image, 70 bytes), notes.md (text file, 24 bytes), report.pdf (PDF, 10 bytes)]") {
 			t.Errorf("file names not in the text: %q", last.Content)
@@ -118,7 +118,7 @@ func TestOnlyNewestFilesAreSent(t *testing.T) {
 	for i := 0; i < FilesFullMessages+2; i++ {
 		history = append(history, Message{ID: "m" + string(rune('a'+i)), AuthorType: "user", Author: "you", Text: "look", Files: []store.FileRef{img}})
 	}
-	msgs := buildContext(agent.Agent{Handle: "assistant"}, nil, false, nil, history, store.Summary{}, svc.fileParts("m"))
+	msgs := buildContext(agent.Agent{Handle: "assistant"}, nil, false, nil, history, store.Summary{}, svc.fileParts("m"), nil)
 	withParts := 0
 	for _, m := range msgs {
 		if len(m.Parts) > 0 {

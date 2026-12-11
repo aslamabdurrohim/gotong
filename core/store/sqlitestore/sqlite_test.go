@@ -697,3 +697,48 @@ func TestDeleteChannel(t *testing.T) {
 		t.Errorf("second delete: %v", err)
 	}
 }
+
+func TestReactionsAndPins(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Now()
+	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: now})
+	for _, id := range []string{"m1", "m2"} {
+		if err := db.AddMessage(ctx, store.Message{ID: id, ChannelID: "c", AuthorType: "user", Author: "you", Text: id, Status: "done", CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.SetReactions(ctx, "m1", []string{"👍", "🎉"}); err != nil {
+		t.Fatal(err)
+	}
+	later := now.Add(time.Minute)
+	db.SetPinned(ctx, "m2", &now)
+	db.SetPinned(ctx, "m1", &later)
+	m, _ := db.GetMessage(ctx, "m1")
+	if strings.Join(m.Reactions, "") != "👍🎉" || m.PinnedAt == nil {
+		t.Errorf("m1 = %+v", m)
+	}
+	pins, _ := db.ListPinned(ctx, "c")
+	if len(pins) != 2 || pins[0].ID != "m2" {
+		t.Errorf("pins = %+v", pins)
+	}
+	db.SetPinned(ctx, "m2", nil)
+	db.SetReactions(ctx, "m1", nil)
+	m, _ = db.GetMessage(ctx, "m1")
+	if len(m.Reactions) != 0 {
+		t.Errorf("reactions after clearing: %v", m.Reactions)
+	}
+	if err := db.DeleteMessage(ctx, "m1"); err != nil {
+		t.Fatal(err)
+	}
+	if pins, _ := db.ListPinned(ctx, "c"); len(pins) != 0 {
+		t.Errorf("a deleted message stays pinned: %+v", pins)
+	}
+	if err := db.SetReactions(ctx, "nope", []string{"👍"}); err == nil {
+		t.Error("no error for an unknown message")
+	}
+}
