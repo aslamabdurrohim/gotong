@@ -247,3 +247,42 @@ func TestSeveralLocalServers(t *testing.T) {
 		t.Errorf("first server off: %v", err)
 	}
 }
+
+func TestLocalCapabilities(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/show" || r.Method != http.MethodPost {
+			http.NotFound(w, r)
+			return
+		}
+		var in struct {
+			Model string `json:"model"`
+		}
+		_ = json.NewDecoder(r.Body).Decode(&in)
+		switch in.Model {
+		case "gemma3:4b":
+			fmt.Fprint(w, `{"template":"x","capabilities":["completion","vision","tools"]}`)
+		case "qwen3:8b":
+			fmt.Fprint(w, `{"capabilities":["completion","tools"]}`)
+		default:
+			http.Error(w, `{"error":"model not found"}`, http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	c := &Client{}
+	c.SetLocalServers([]LocalServer{{URL: srv.URL + "/v1"}, {Name: "pc2", URL: srv.URL + "/v1"}})
+	for _, name := range []string{"", "pc2"} {
+		caps, err := c.LocalCapabilitiesOn(context.Background(), name, "gemma3:4b")
+		if err != nil || strings.Join(caps, ",") != "completion,vision,tools" {
+			t.Errorf("%q gemma: %v %v", name, caps, err)
+		}
+	}
+	if caps, err := c.LocalCapabilitiesOn(context.Background(), "", "qwen3:8b"); err != nil || len(caps) != 2 {
+		t.Errorf("qwen: %v %v", caps, err)
+	}
+	if _, err := c.LocalCapabilitiesOn(context.Background(), "", "nope"); err == nil {
+		t.Error("unknown model: no error")
+	}
+	if _, err := c.LocalCapabilitiesOn(context.Background(), "nope", "gemma3:4b"); err == nil {
+		t.Error("unknown server: no error")
+	}
+}
