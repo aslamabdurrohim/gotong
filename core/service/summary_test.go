@@ -194,7 +194,7 @@ func TestSummary_RespectsMonthlyLimit(t *testing.T) {
 	fs := &fakeSummarizer{}
 	svc.SetSummarizer(fs.fn)
 	svc.SetLimits(Limits{MaxHops: 3, CostCapUSD: 1, ApprovalTimeout: time.Minute, MonthlyCapUSD: 1})
-	svc.maybeSummarize(MainChannelID, "")
+	svc.maybeSummarize(MainChannelID, "", "")
 	svc.WaitBackground()
 	if fs.count() != 0 {
 		t.Errorf("summarized over the monthly limit")

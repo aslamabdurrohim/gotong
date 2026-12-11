@@ -701,7 +701,7 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 		// The task card shows what this reply changed.
 		s.emit.Emit(EvTask, TaskEvent{RootID: threadRootID, ChannelID: ch.ID})
 	}
-	s.maybeSummarize(ch.ID, threadRootID)
+	s.maybeSummarize(ch.ID, threadRootID, a.Handle)
 	return end
 }
 
