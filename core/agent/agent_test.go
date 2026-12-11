@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/aslamabdurrohim/gotong/core/llm"
@@ -288,5 +289,40 @@ func TestServerWildcardPolicy(t *testing.T) {
 	}
 	if ServerWildcard("builtin__x") != "" || ServerWildcard("tasks__*") != "" || ServerWildcard("tasks__add") != "tasks__*" {
 		t.Error("ServerWildcard")
+	}
+}
+
+// A tool may declare a longer time limit than the runner's (builds, Claude
+// Code); other tools keep the runner's.
+func TestRun_ToolOwnTimeout(t *testing.T) {
+	wait := func(ctx context.Context, _ json.RawMessage) (string, error) {
+		select {
+		case <-time.After(150 * time.Millisecond):
+			return "finished", nil
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
+	}
+	h := tools.NewFuncHost(
+		tools.FuncTool{Tool: tools.Tool{Name: "long", Timeout: time.Second}, Fn: wait},
+		tools.FuncTool{Tool: tools.Tool{Name: "short"}, Fn: wait},
+	)
+	llmFake := &scripted{results: []*llm.Result{
+		{ToolCalls: []llm.ToolCall{call("c1", "long", `{}`), call("c2", "short", `{}`)}},
+		{Content: "done"},
+	}}
+	r := &Runner{LLM: llmFake, Tools: h, ToolTimeout: 50 * time.Millisecond}
+	got := map[string]string{}
+	_, err := r.Run(context.Background(), Agent{Model: "m", UseTools: true},
+		[]llm.Message{{Role: llm.RoleUser, Content: "go"}},
+		Hooks{OnToolResult: func(c llm.ToolCall, res tools.Result) { got[c.ID] = res.Text }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got["c1"] != "finished" {
+		t.Errorf("long tool: %q", got["c1"])
+	}
+	if !strings.Contains(got["c2"], "deadline exceeded") && !strings.Contains(got["c2"], "timed out") {
+		t.Errorf("short tool: %q", got["c2"])
 	}
 }

@@ -19,6 +19,9 @@ type Tool struct {
 	Description string          //
 	InputSchema json.RawMessage // JSON Schema object for the arguments
 	Source      string          // where it comes from, e.g. MCP server name or "builtin"
+	// Timeout, if longer than the runner's default, is how long one call
+	// of this tool may take (for tools that run builds or other programs).
+	Timeout time.Duration `json:"-"`
 }
 
 // Result is the outcome of a tool call, already flattened to text for the model.

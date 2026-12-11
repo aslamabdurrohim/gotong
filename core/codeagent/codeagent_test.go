@@ -1,0 +1,157 @@
+package codeagent
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"testing"
+	"time"
+)
+
+// fakeClaude writes a shell script that acts like `claude -p`: it saves its
+// arguments, environment and standard input next to it, edits a file in its
+// working folder and prints the JSON result.
+func fakeClaude(t *testing.T, body string) (string, string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("shell script")
+	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "claude")
+	script := "#!/bin/sh\n" +
+		`if [ "$1" = "--version" ]; then echo "9.9.9 (Claude Code)"; exit 0; fi` + "\n" +
+		`printf '%s\n' "$@" > "` + dir + `/args"` + "\n" +
+		`env > "` + dir + `/env"` + "\n" +
+		`cat > "` + dir + `/stdin"` + "\n" +
+		body + "\n"
+	if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return path, dir
+}
+
+func read(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+func TestRunJob(t *testing.T) {
+	cmd, log := fakeClaude(t, `echo hi > hello.txt
+echo '{"type":"result","subtype":"success","is_error":false,"num_turns":4,"result":"Added hello.txt."}'`)
+	work := t.TempDir()
+	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-test")
+	t.Setenv("OPENROUTER_API_KEY", "sk-or-test")
+	t.Setenv("CLAUDECODE", "1")
+
+	r, err := Run(context.Background(), Settings{Enabled: true, Command: cmd}, work, "--add a hello file")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.Answer != "Added hello.txt." || r.Turns != 4 || r.Failed {
+		t.Errorf("result %+v", r)
+	}
+	if _, err := os.Stat(filepath.Join(work, "hello.txt")); err != nil {
+		t.Errorf("not run in the task's folder: %v", err)
+	}
+	if got := read(t, filepath.Join(log, "stdin")); got != "--add a hello file" {
+		t.Errorf("job on stdin = %q", got)
+	}
+	args := read(t, filepath.Join(log, "args"))
+	for _, want := range []string{"-p", "json", "acceptEdits", "Read,Glob,Grep,LS,Edit,MultiEdit,Write,NotebookEdit", "WebFetch,WebSearch,Bash"} {
+		if !strings.Contains(args, want+"\n") {
+			t.Errorf("args lack %q:\n%s", want, args)
+		}
+	}
+	env := read(t, filepath.Join(log, "env"))
+	for _, k := range []string{"ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "CLAUDECODE"} {
+		if strings.Contains(env, k+"=") {
+			t.Errorf("%s reached Claude Code", k)
+		}
+	}
+}
+
+func TestShellOnlyWhenAllowed(t *testing.T) {
+	a := strings.Join(Args(Settings{AllowShell: true}), " ")
+	if !strings.Contains(a, "NotebookEdit,Bash") || strings.Contains(a, "WebSearch,Bash") {
+		t.Errorf("shell allowed: %s", a)
+	}
+	a = strings.Join(Args(Settings{}), " ")
+	if strings.Contains(a, "NotebookEdit,Bash") || !strings.Contains(a, "WebSearch,Bash") {
+		t.Errorf("shell not allowed: %s", a)
+	}
+}
+
+func TestRunOffAndErrors(t *testing.T) {
+	if _, err := Run(context.Background(), Settings{}, t.TempDir(), "x"); err != ErrOff {
+		t.Errorf("off: %v", err)
+	}
+	if _, err := Run(context.Background(), Settings{Enabled: true, Command: "/no/such/claude"}, t.TempDir(), "x"); err == nil || !strings.Contains(err.Error(), "not found") {
+		t.Errorf("missing program: %v", err)
+	}
+	cmd, _ := fakeClaude(t, `echo "Invalid API key · Please run /login" >&2; exit 1`)
+	_, err := Run(context.Background(), Settings{Enabled: true, Command: cmd}, t.TempDir(), "x")
+	if err == nil || !strings.Contains(err.Error(), "/login") {
+		t.Errorf("claude's own error should reach the agent: %v", err)
+	}
+	if _, err := Run(context.Background(), Settings{Enabled: true, Command: cmd}, t.TempDir(), "  "); err == nil {
+		t.Error("empty job accepted")
+	}
+	if _, err := Run(context.Background(), Settings{Enabled: true, Command: cmd}, t.TempDir(), strings.Repeat("x", MaxPrompt+1)); err == nil {
+		t.Error("long job accepted")
+	}
+}
+
+func TestRunFailedJob(t *testing.T) {
+	cmd, _ := fakeClaude(t, `echo '[{"type":"system"},{"type":"result","subtype":"error_max_turns","is_error":true,"num_turns":30,"result":""}]'`)
+	r, err := Run(context.Background(), Settings{Enabled: true, Command: cmd}, t.TempDir(), "x")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !r.Failed || r.Answer != "(stopped: error_max_turns)" || r.Turns != 30 {
+		t.Errorf("result %+v", r)
+	}
+}
+
+func TestTimeLimit(t *testing.T) {
+	cmd, _ := fakeClaude(t, `sleep 30`)
+	ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := Run(ctx, Settings{Enabled: true, Command: cmd}, t.TempDir(), "x")
+	if err == nil || time.Since(start) > 15*time.Second {
+		t.Errorf("not stopped: %v after %s", err, time.Since(start))
+	}
+}
+
+func TestSettings(t *testing.T) {
+	s, err := Settings{}.Normal()
+	if err != nil || s.Command != "claude" || s.Minutes != DefaultMinutes {
+		t.Errorf("defaults %+v %v", s, err)
+	}
+	if _, err := (Settings{Minutes: MaxMinutes + 1}).Normal(); err == nil {
+		t.Error("too long accepted")
+	}
+	if _, err := (Settings{Command: "claude\n--x"}).Normal(); err == nil {
+		t.Error("line break accepted")
+	}
+	if (Settings{Minutes: 5}).Timeout() != 5*time.Minute {
+		t.Error("timeout")
+	}
+}
+
+func TestVersion(t *testing.T) {
+	cmd, _ := fakeClaude(t, ``)
+	v, err := Version(context.Background(), cmd)
+	if err != nil || v != "9.9.9 (Claude Code)" {
+		t.Errorf("%q %v", v, err)
+	}
+	if _, err := Version(context.Background(), "/no/such/claude"); err == nil {
+		t.Error("missing program")
+	}
+}

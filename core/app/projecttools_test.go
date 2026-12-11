@@ -7,8 +7,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
+	"github.com/aslamabdurrohim/gotong/core/codetools"
 	"github.com/aslamabdurrohim/gotong/core/project"
 	"github.com/aslamabdurrohim/gotong/core/service"
 	"github.com/aslamabdurrohim/gotong/core/store"
@@ -64,6 +66,11 @@ func TestProjectTools(t *testing.T) {
 		t.Errorf("in a task: %s", got)
 	}
 
+	for _, x := range func() []tools.Tool { ts, _ := h.List(ctx); return ts }() {
+		if x.Name == "run_go" && x.Timeout <= 60*time.Second {
+			t.Errorf("run_go keeps the runner's 60 s limit, shorter than its own %s", codetools.Timeout)
+		}
+	}
 	call := func(name string, a map[string]any) (string, bool) {
 		t.Helper()
 		r, err := h.Call(ctx, name, args(a))

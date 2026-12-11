@@ -233,6 +233,29 @@ already there are only replaced with `--force`, and are kept aside first.
 Gotong commits as "Gotong" and runs no git hooks for Keep and Merge. A project with
 open tasks, or one a channel uses, can't be removed.
 
+### Claude Code in tasks (optional)
+
+Agents in a task can hand a whole coding job to Claude Code with the `claude_code`
+tool. Gotong runs `claude -p` in the task's own folder and gives the agent Claude
+Code's report and the list of changed files; the changes join the task's diff, and
+you still choose Keep or Undo.
+
+1. Install Claude Code on the server machine and sign in once in a terminal there
+   (`claude`, then `/login`), as the same user that runs gotong-server. It uses that
+   Claude subscription: Gotong removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`
+   from its environment, so it never bills an API key by mistake.
+2. **Settings → Projects → Claude Code:** tick **Let agents use Claude Code** and Save.
+   Gotong checks that `claude --version` runs. If the server can't find it (a
+   launchd service has a short PATH), enter the full path from `which claude`.
+3. Optional: **Also let it run commands** lets Claude Code run shell commands
+   (builds, tests, git) in the task's folder. Off, it only reads and edits files there.
+   Web search and fetching pages are always off. **Time limit per job:** 1–60 minutes
+   (default 20); at the limit Claude Code is stopped and its edits so far stay.
+
+At most two Claude Code jobs run at once on a server. The tool is offered only in
+project threads and only while it is turned on; like other tools, you can set it to
+ask or never per agent.
+
 ### The older way: MCP servers on one folder
 
 To let agents work on a project folder (like a small software team), add two

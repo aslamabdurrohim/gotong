@@ -96,6 +96,8 @@ const go = {
     projects: () => call("Projects"),
     saveProject: (p, oldName) => call("SaveProject", p, oldName),
     deleteProject: (name) => call("DeleteProject", name),
+    claudeCode: () => call("ClaudeCode"),
+    setClaudeCode: (s) => call("SetClaudeCode", s),
     setChannelProject: (id, name) => call("SetChannelProject", id, name),
     task: (rootId) => call("Task", rootId),
     keepTask: (rootId) => call("KeepTask", rootId),
@@ -2867,6 +2869,55 @@ async function loadProjects() {
     renderProjects();
 }
 
+// ---------- Claude Code (Settings → Projects) ----------
+
+async function loadClaudeCode() {
+    $("cc-msg").textContent = "";
+    try {
+        showClaudeCode(await go.claudeCode());
+        $("cc-section").classList.remove("hidden");
+    } catch (err) {
+        // An older server has no Claude Code settings: hide them.
+        $("cc-section").classList.add("hidden");
+    }
+}
+
+function showClaudeCode(c) {
+    $("cc-on").checked = !!c.enabled;
+    $("cc-cmd").value = c.command && c.command !== "claude" ? c.command : "";
+    $("cc-shell").checked = !!c.allowShell;
+    $("cc-min").value = c.minutes || 20;
+    const st = $("cc-status");
+    st.classList.remove("key-error");
+    if (!c.enabled) {
+        st.textContent = "Off.";
+    } else if (c.problem) {
+        st.textContent = c.problem;
+        st.classList.add("key-error");
+    } else {
+        st.textContent = `On: ${c.version || "claude"}.`;
+    }
+}
+
+$("cc-save").onclick = async () => {
+    const msg = $("cc-msg");
+    msg.classList.remove("ok");
+    msg.textContent = $("cc-on").checked ? "Checking…" : "";
+    $("cc-save").disabled = true;
+    try {
+        showClaudeCode(await go.setClaudeCode({
+            enabled: $("cc-on").checked, command: $("cc-cmd").value.trim(),
+            allowShell: $("cc-shell").checked, minutes: Number($("cc-min").value || 0),
+        }));
+        msg.textContent = "Saved.";
+        msg.classList.add("ok");
+    } catch (err) {
+        msg.textContent = errText(err);
+    } finally {
+        $("cc-save").disabled = false;
+    }
+};
+
 function renderProjects() {
     $("proj-list").innerHTML = projectList.length ? projectList.map((p) =>
         `<li data-name="${esc(p.name)}"><div class="proj-main"><b>${esc(p.name)}</b>` +
@@ -3264,6 +3315,7 @@ async function openSettings() {
     loadTeamLimits();
     loadLocalModels();
     loadProjects();
+    loadClaudeCode();
     loadVersion();
     loadBackups();
     renderArchived();

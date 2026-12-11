@@ -78,6 +78,11 @@ An agent can only use the tools you give it.
   permissions. If an agent writes that code, the agent can run any program
   through `go_test`. Use it in a folder made for the agents, ideally on a
   machine or user account that holds nothing else important.
+- **Claude Code in coding tasks** (Settings → Projects → Claude Code, off by
+  default) runs `claude -p` in a task's folder with your user's permissions and
+  your Claude subscription. Gotong lets it read and edit files there; with
+  "Also let it run commands" it can run any shell command, like gotools. An
+  agent writes the job, so text the agent read can reach Claude Code too.
 - **Team limits** (Settings → Agent teams) stop agents that keep handing work
   to each other: a maximum number of hand-offs and a maximum cost per message.
 

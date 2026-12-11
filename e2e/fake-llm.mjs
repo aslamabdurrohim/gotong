@@ -1,6 +1,6 @@
 // A fake OpenAI-compatible model server (like Ollama) for the UI tests.
 // It streams one reply; "E2E create" makes the agent call create_agent;
-// "E2E files" says which files it got; "E2E readfile <name>" opens that file with read_file and quotes it; "E2E write <path>" writes a file with write_file (in a project task); "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
+// "E2E files" says which files it got; "E2E readfile <name>" opens that file with read_file and quotes it; "E2E write <path>" writes a file with write_file (in a project task); "E2E claude <job>" hands the job to claude_code; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
 // result it answers, so an agent with 1 step stops at its limit).
 import http from "node:http";
 
@@ -50,6 +50,12 @@ http.createServer((req, res) => {
       // A coding task: write one file with the project tools.
       return send(res, r.model, { tool_calls: [{ index: 0, id: "wf1", type: "function",
         function: { name: "builtin__write_file", arguments: JSON.stringify({ path: wf[1], content: "made by the e2e test\nline two\n" }) } }] }, "tool_calls");
+    }
+    const cc = text.match(/E2E claude (.+)/);
+    if (cc && last.role !== "tool") {
+      // A coding task: hand the job to Claude Code (claude_code).
+      return send(res, r.model, { tool_calls: [{ index: 0, id: "cc1", type: "function",
+        function: { name: "builtin__claude_code", arguments: JSON.stringify({ job: cc[1] }) } }] }, "tool_calls");
     }
     const rf = text.match(/E2E readfile (\S+)/);
     if (rf && last.role !== "tool") {

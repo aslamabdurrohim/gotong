@@ -22,6 +22,7 @@ import (
 	"strings"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
+	"github.com/aslamabdurrohim/gotong/core/codeagent"
 	"github.com/aslamabdurrohim/gotong/core/secrets"
 )
 
@@ -200,6 +201,10 @@ type Settings struct {
 	// Projects are git folders agents work on in coding tasks (see
 	// core/project). A channel links to one by name.
 	Projects []Project `json:"projects,omitempty"`
+
+	// ClaudeCode lets agents in coding tasks hand a job to Claude Code
+	// (claude -p) in the task's folder. Nil = off.
+	ClaudeCode *codeagent.Settings `json:"claudeCode,omitempty"`
 }
 
 // Project is a git folder agents can work on (checked in core/project).

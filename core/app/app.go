@@ -170,6 +170,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	addKnowledgeTool(builtin, func() *service.Service { return svc })
 	addReadFileTool(builtin, func() *service.Service { return svc })
 	addProjectTools(builtin, func() *service.Service { return svc })
+	addClaudeCodeTool(builtin, func() *service.Service { return svc }, a.claudeCode)
 	addSkillTool(builtin, func() *service.Service { return svc })
 	a.addBuilderTools(builtin, func() *service.Service { return svc })
 	a.addSkillRoutineTools(builtin, func() *service.Service { return svc })
