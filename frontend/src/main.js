@@ -2994,13 +2994,14 @@ function showClaudeCode(c) {
     $("cc-on").checked = !!c.enabled;
     $("cc-cmd").value = c.command && c.command !== "claude" ? c.command : "";
     $("cc-shell").checked = !!c.allowShell;
+    $("cc-model").value = c.model || "";
     $("cc-min").value = c.minutes || 20;
     showCCOptions();
     $("cc-status").innerHTML = !c.enabled
         ? `<span><span class="dot off"></span>Off</span>`
         : c.problem
             ? `<span class="key-error">${esc(c.problem)}</span>`
-            : `<span><span class="dot on"></span>On: ${esc(c.version || "claude")}</span>`;
+            : `<span><span class="dot on"></span>On: ${esc(c.version || "claude")}${c.model ? `, model ${esc(c.model)}` : ""}</span>`;
 }
 
 // The program, commands and time limit only matter while Claude Code is on.
@@ -3016,6 +3017,7 @@ $("cc-save").onclick = async () => {
         showClaudeCode(await go.setClaudeCode({
             enabled: $("cc-on").checked, command: $("cc-cmd").value.trim(),
             allowShell: $("cc-shell").checked, minutes: Number($("cc-min").value || 0),
+            model: $("cc-model").value.trim(),
         }));
         msg.textContent = "Saved.";
         msg.classList.add("ok");

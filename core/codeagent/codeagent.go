@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -32,6 +33,10 @@ type Settings struct {
 	AllowShell bool `json:"allowShell,omitempty"`
 	// Minutes is how long one job may take (default DefaultMinutes).
 	Minutes int `json:"minutes,omitempty"`
+	// Model is passed as --model (an alias like opus or sonnet, or a full
+	// model name). Empty: Claude Code's own default, which on some plans
+	// needs extra usage credits.
+	Model string `json:"model,omitempty"`
 }
 
 const (
@@ -58,11 +63,18 @@ func (s Settings) Normal() (Settings, error) {
 	if s.Minutes == 0 {
 		s.Minutes = DefaultMinutes
 	}
+	s.Model = strings.TrimSpace(s.Model)
+	if s.Model != "" && !modelRE.MatchString(s.Model) {
+		return s, errors.New("model: use a name like opus, sonnet or claude-opus-5-5")
+	}
 	if s.Minutes < 1 || s.Minutes > MaxMinutes {
 		return s, fmt.Errorf("time limit: 1 to %d minutes", MaxMinutes)
 	}
 	return s, nil
 }
+
+// modelRE is what a --model value may look like (never an option).
+var modelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._\[\]-]{0,79}$`)
 
 // Timeout is how long one job may take.
 func (s Settings) Timeout() time.Duration {
@@ -93,7 +105,7 @@ func Args(s Settings) []string {
 	} else {
 		denied = append(denied, shellTools...)
 	}
-	return []string{
+	args := []string{
 		"-p",
 		"--output-format", "json",
 		// Edits in the working folder go ahead; anything not allowed
@@ -112,6 +124,10 @@ func Args(s Settings) []string {
 		// Jobs are one-off: don't keep their transcripts.
 		"--no-session-persistence",
 	}
+	if s.Model != "" {
+		args = append(args, "--model", s.Model)
+	}
+	return args
 }
 
 // privateEnv are removed from Claude Code's environment: Gotong's own keys,
