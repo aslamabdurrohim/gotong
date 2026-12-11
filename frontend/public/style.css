@@ -671,6 +671,10 @@ p.hint { margin: 0; }
 /* Two fields side by side (Agent / Post in) share the row and never stick out. */
 .agent-form .row > label { flex: 1 1 0; min-width: 0; }
 .agent-form .row > label select, .agent-form .row > label input { width: 100%; max-width: 100%; }
+/* …but a radio button or checkbox stays its own size, next to its text. */
+.agent-form .row > label input[type=radio], .agent-form .row > label input[type=checkbox] { width: auto; flex: none; margin: 0; accent-color: var(--accent); }
+.agent-form .row.seg { flex-wrap: wrap; gap: 8px 20px; }
+.agent-form .row.seg > label { flex: 0 1 auto; }
 
 /* A message's header row: time never breaks; the buttons stay last and the
    reply's usage line moves to its own line when there is no room. */
@@ -682,7 +686,7 @@ p.hint { margin: 0; }
 .activity-list .act-open { font-size: 12px; color: var(--accent); cursor: pointer; background: none; border: 0; padding: 0; margin-left: 8px; }
 
 /* ---- projects (Settings) ---- */
-.proj-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
+.proj-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .proj-list li { display: flex; align-items: center; gap: 6px; }
 .proj-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .proj-main code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--muted); }

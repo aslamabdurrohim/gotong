@@ -627,6 +627,27 @@ test("deleting a message that started a thread keeps the thread", async ({ page 
   await expect(page.locator("#messages .msg", { hasText: `thread start ${tag}` })).toHaveCount(0);
 });
 
+test("MCP editor: the two kinds of server are radio buttons next to their text", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#mcp-btn"), testInfo);
+  await press(page.locator("#mcp-list li.new"), testInfo);
+  const radios = page.locator("#mcp-form input[name=mf-type]");
+  await expect(radios).toHaveCount(2);
+  for (let i = 0; i < 2; i++) {
+    const r = await radios.nth(i).boundingBox();
+    const label = await radios.nth(i).locator("xpath=..").boundingBox();
+    expect(r.width).toBeLessThan(30); // not stretched across the row
+    expect(r.x - label.x).toBeLessThan(4); // the circle starts the label
+  }
+  // Each choice stays on one line on both sizes.
+  const first = await radios.nth(0).locator("xpath=..").boundingBox();
+  expect(first.height).toBeLessThan(30);
+  await page.locator("#mcp-form").screenshot({ path: testInfo.outputPath("mcp-form.png") });
+  await press(page.locator("#mcp-close"), testInfo);
+});
+
 test("settings: set the server's keys from the app, never see them", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
