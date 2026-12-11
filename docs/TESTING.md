@@ -111,6 +111,7 @@ PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservi
 | `core/backend` | Update check (once a day, release tags only) |
 | `core/webhook` | Token check, channel lookup, 127.0.0.1 listener |
 | `core/project` | Projects check; worktree per task; changes and diff (new files too); keep, undo, merge, push; conflicts and sync with base |
+| `core/codeagent` | Claude Code jobs (fake `claude` program): arguments, job on stdin, API keys removed, time limit, failed and error answers, `--version` |
 | `core/codetools` | Safe write, edit, delete and list (never outside the folder, never `.git`, no links) |
 | `core/mcpserver` | MCP tools over streamable HTTP with a real MCP client: list, read, send, ask_agent waits for the reply |
 | `core/api` | RPC dispatch and hidden methods, SSE events, device tokens, pairing, revoke closes streams, Probe |
@@ -217,6 +218,9 @@ Use the **installed** app, not `wails3 dev`. Tick each item.
 - [ ] Coding task: Settings → Projects → add a git folder; link a channel (channel menu → Project); ask an agent
       for a small change: the thread opens, the card shows the diff; Keep, then Merge into main (the folder has
       the change) or Push branch; a second task at the same time doesn't see the first one's files
+- [ ] Claude Code: on the server, `claude` signed in; Settings → Projects → Claude Code → tick, Save (shows the
+      version; a wrong program path shows an error); in a project channel ask an agent to "use claude_code to add …":
+      the card shows Claude Code's change; with commands off, a job that needs a build says it couldn't run it
 - [ ] Terminal: `gotong-cli pair <server> <code>`, then `gotong-cli` (an answer streams in; `/c @writer` switches;
       a tool that asks shows `/allow`), and `gotong-cli send -c main "@assistant hi"` prints the answer and exits
 - [ ] MCP: `gotong-server token add claude-code`, then `claude mcp add --transport http gotong <server>/v1/mcp --header "Authorization: Bearer <token>"`;

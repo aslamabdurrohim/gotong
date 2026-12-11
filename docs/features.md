@@ -172,6 +172,10 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
   `sync_with_base`), and the task card shows the diff with **Keep**, **Undo**, **Ask for
   changes**, then **Merge into main** or **Push branch**. See
   [server-setup.md](server-setup.md#projects-and-tasks-recommended).
+- **Claude Code in tasks:** with Settings → Projects → Claude Code turned on, an agent in
+  a task can hand a coding job to Claude Code (`claude_code`), which runs `claude -p` in
+  the task's folder on the server's Claude subscription; its changes join the task's
+  diff. See [server-setup.md](server-setup.md#claude-code-in-tasks-optional).
 - **Terminal:** `gotong-cli` pairs with the server like a device, then chats (live
   answers, tool approvals), sends one message from a script and prints the answers
   (`gotong-cli send`), and lists channels, agents and history. See

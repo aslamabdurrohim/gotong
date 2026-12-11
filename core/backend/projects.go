@@ -3,6 +3,9 @@ package backend
 import (
 	"context"
 
+	"github.com/aslamabdurrohim/gotong/core/app"
+	"github.com/aslamabdurrohim/gotong/core/codeagent"
+
 	"github.com/aslamabdurrohim/gotong/core/project"
 	"github.com/aslamabdurrohim/gotong/core/service"
 )
@@ -25,6 +28,25 @@ func (c *Backend) SaveProject(p project.Project, oldName string) ([]project.Proj
 		return nil, err
 	}
 	return a.SaveProject(context.Background(), p, oldName)
+}
+
+// ClaudeCode returns the Claude Code settings (coding tasks can hand jobs
+// to claude -p) and checks the program when it is on.
+func (c *Backend) ClaudeCode() (app.ClaudeCodeStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.ClaudeCodeStatus{}, err
+	}
+	return a.ClaudeCode(context.Background()), nil
+}
+
+// SetClaudeCode saves the Claude Code settings.
+func (c *Backend) SetClaudeCode(s codeagent.Settings) (app.ClaudeCodeStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.ClaudeCodeStatus{}, err
+	}
+	return a.SetClaudeCode(context.Background(), s)
 }
 
 // DeleteProject removes a project (its folder stays).

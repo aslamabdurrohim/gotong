@@ -357,7 +357,7 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 	rep := &repeats{limit: a.repeatLimit()}
 
 	var toolDefs []llm.Tool
-	offered := map[string]bool{} // only these may run, whatever the model asks for
+	offered := map[string]time.Duration{} // only these may run, whatever the model asks for; value = the tool's own timeout
 	if a.UseTools && r.Tools != nil {
 		ts, err := r.Tools.List(ctx)
 		if err != nil && len(ts) == 0 {
@@ -368,7 +368,7 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 		for _, t := range ts {
 			if a.PolicyFor(t.Name) != PolicyDeny {
 				allowed = append(allowed, t)
-				offered[t.Name] = true
+				offered[t.Name] = t.Timeout
 			}
 		}
 		toolDefs = toLLMTools(allowed)
@@ -620,13 +620,13 @@ func (r *Runner) wrapUp(ctx context.Context, a Agent, history, msgs []llm.Messag
 
 // runTool never returns a Go error: every problem becomes a tool result the
 // model can read and recover from (e.g. retry with fixed JSON).
-func (r *Runner) runTool(ctx context.Context, call llm.ToolCall, offered map[string]bool, h Hooks) tools.Result {
+func (r *Runner) runTool(ctx context.Context, call llm.ToolCall, offered map[string]time.Duration, h Hooks) tools.Result {
 	if h.OnToolCall != nil {
 		h.OnToolCall(call)
 	}
 	var res tools.Result
-	if offered[call.Function.Name] {
-		res = r.execTool(ctx, call, h)
+	if own, ok := offered[call.Function.Name]; ok {
+		res = r.execTool(ctx, call, own, h)
 	} else {
 		// A tool this agent was not given (turned off, set to "Never", or
 		// made up). Models can be talked into this by text they read.
@@ -638,7 +638,7 @@ func (r *Runner) runTool(ctx context.Context, call llm.ToolCall, offered map[str
 	return res
 }
 
-func (r *Runner) execTool(ctx context.Context, call llm.ToolCall, h Hooks) tools.Result {
+func (r *Runner) execTool(ctx context.Context, call llm.ToolCall, own time.Duration, h Hooks) tools.Result {
 	if r.Tools == nil {
 		return tools.Result{Text: "No tools are available.", IsError: true}
 	}
@@ -671,6 +671,9 @@ func (r *Runner) execTool(ctx context.Context, call llm.ToolCall, h Hooks) tools
 	timeout := r.ToolTimeout
 	if timeout <= 0 {
 		timeout = 60 * time.Second
+	}
+	if own > timeout {
+		timeout = own // a tool that runs builds or programs (tools.Tool.Timeout)
 	}
 	tctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()

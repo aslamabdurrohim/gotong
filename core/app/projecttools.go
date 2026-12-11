@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/codetools"
@@ -43,8 +44,14 @@ func addProjectTools(h *tools.FuncHost, svc func() *service.Service) {
 		return w, codetools.Dir{Path: w.Dir}, err
 	}
 	add := func(name, desc, schema string, fn func(ctx context.Context, args json.RawMessage) (string, error)) {
+		t := tools.Tool{Name: name, Description: desc, InputSchema: json.RawMessage(schema)}
+		if name == "run_go" {
+			// Builds and tests may take codetools.Timeout; the runner's
+			// own limit (60 s) would cut them off first.
+			t.Timeout = codetools.Timeout + 30*time.Second
+		}
 		h.Add(tools.FuncTool{
-			Tool:      tools.Tool{Name: name, Description: desc, InputSchema: json.RawMessage(schema)},
+			Tool:      t,
 			Fn:        fn,
 			Available: available,
 		})
