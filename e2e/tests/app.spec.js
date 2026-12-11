@@ -867,6 +867,9 @@ test("scheduled: a one-time task runs at a date and time; a time that has passed
   await page.locator("#rf-schedule").fill(`once ${day(tomorrow)} 09:00`);
   await press(page.locator("#routine-form button[type=submit]"), testInfo);
   await expect(page.locator("#rf-when")).toContainText("Next run: Tomorrow");
+  const form = await page.locator("#routine-form").boundingBox();
+  const post = await page.locator("#rf-channel").boundingBox();
+  expect(post.x + post.width).toBeLessThanOrEqual(form.x + form.width + 1); // fits the screen
   await page.screenshot({ path: testInfo.outputPath("scheduled-once.png") });
   await press(page.locator("#rf-delete"), testInfo); // asks: click again
   await press(page.locator("#rf-delete"), testInfo);
