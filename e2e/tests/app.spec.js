@@ -1000,6 +1000,8 @@ test("coding task: a project channel, the agent writes a file in its own branch;
   await press(page.locator("#channel-opts-btn"), testInfo);
   await page.locator("#co-project").selectOption(pname);
   await expect(page.locator("#co-msg")).toBeEmpty();
+  // Styled like the app's other fields (not the white system box).
+  expect(await page.locator("#co-project").evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgb(255, 255, 255)");
   await page.screenshot({ path: testInfo.outputPath("channel-project.png") });
   await press(page.locator("#co-close"), testInfo);
 
