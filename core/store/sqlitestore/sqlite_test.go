@@ -395,7 +395,7 @@ func TestMigration10_AssistantBuilds(t *testing.T) {
 	}
 	// Pretend the database is from before migration 10.
 	// Later migrations that add columns can't run twice: undo them first.
-	for _, q := range []string{"ALTER TABLE messages DROP COLUMN stop_limit", "ALTER TABLE messages DROP COLUMN files", "DROP TABLE files", "ALTER TABLE messages DROP COLUMN edited_at"} {
+	for _, q := range append(undoAfter14, "ALTER TABLE messages DROP COLUMN stop_limit", "ALTER TABLE messages DROP COLUMN files", "DROP TABLE files", "ALTER TABLE messages DROP COLUMN edited_at") {
 		if _, err := db.db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
@@ -538,11 +538,13 @@ func TestUpgradeBackupAndNewerDatabase(t *testing.T) {
 	}
 	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: time.Now()})
 	db.AddMessage(ctx, store.Message{ID: "m", ChannelID: "c", AuthorType: "user", Author: "you", Text: "keep me", Status: "done", CreatedAt: time.Now()})
-	// Pretend it is from before migration 14, five times: each upgrade
-	// makes a copy, and only the newest KeepUpgradeBackups stay.
+	// Pretend it is from before the last migration, five times: each
+	// upgrade makes a copy, and only the newest KeepUpgradeBackups stay.
 	for i := 0; i < KeepUpgradeBackups+2; i++ {
-		if _, err := db.db.Exec("ALTER TABLE messages DROP COLUMN edited_at"); err != nil {
-			t.Fatal(err)
+		for _, q := range undoLast {
+			if _, err := db.db.Exec(q); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if _, err := db.db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(migrations)-1)); err != nil {
 			t.Fatal(err)
@@ -742,3 +744,14 @@ func TestReactionsAndPins(t *testing.T) {
 		t.Error("no error for an unknown message")
 	}
 }
+
+// undoLast undoes the last migration (17), so a test can run it again.
+var undoLast = []string{
+	"DROP INDEX runs_agent",
+	"ALTER TABLE runs DROP COLUMN error", "ALTER TABLE runs DROP COLUMN stop_limit", "ALTER TABLE runs DROP COLUMN steps",
+	"ALTER TABLE runs DROP COLUMN message_id", "ALTER TABLE runs DROP COLUMN thread_root_id",
+}
+
+// undoAfter14 undoes migrations 15 to 17.
+var undoAfter14 = append(append([]string(nil), undoLast...),
+	"DROP INDEX messages_pinned", "ALTER TABLE messages DROP COLUMN pinned_at", "ALTER TABLE messages DROP COLUMN reactions")

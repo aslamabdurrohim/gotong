@@ -170,9 +170,27 @@ func WithAgent(ctx context.Context, handle string) context.Context {
 // of model calls a tool made itself (read_page asks a small model), which is
 // added to the turn's usage.
 type Turn struct {
-	mu    sync.Mutex
-	uses  map[string]int
-	extra llm.Usage
+	mu       sync.Mutex
+	uses     map[string]int
+	extra    llm.Usage
+	attached []llm.Message
+}
+
+// Attach adds a message (for example a file as content parts) that the
+// model gets right after this step's tool results.
+func (t *Turn) Attach(m llm.Message) {
+	t.mu.Lock()
+	t.attached = append(t.attached, m)
+	t.mu.Unlock()
+}
+
+// takeAttached returns and clears the attached messages.
+func (t *Turn) takeAttached() []llm.Message {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	out := t.attached
+	t.attached = nil
+	return out
 }
 
 type turnKey struct{}
@@ -445,6 +463,11 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 			toolMsg := llm.Message{Role: llm.RoleTool, ToolCallID: call.ID, Content: result.Text}
 			msgs = append(msgs, toolMsg)
 			out.Messages = append(out.Messages, toolMsg)
+		}
+		if turn != nil {
+			for _, m := range turn.takeAttached() {
+				msgs = append(msgs, m) // for the model only, like the tool results
+			}
 		}
 		if h.Steer != nil {
 			for _, text := range h.Steer() {
