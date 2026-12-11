@@ -133,6 +133,35 @@ installer takes from the machine (check with `gotong-server info`).
 | Limit monthly spending | Settings → Agent teams → Monthly limit |
 | Health check | `curl http://127.0.0.1:8787/healthz` |
 
+## Use Gotong from other AI apps (MCP)
+
+Gotong Server is also an MCP server, so Claude Desktop, Claude Code, Cursor and
+other MCP apps can use your Gotong team. It is at `/v1/mcp` on the server's
+address and uses a device token like the apps.
+
+1. On the server, make a token for the app (shown only once):
+   `gotong-server token add claude-code`
+2. Add the server in the app. For Claude Code:
+
+   ```
+   claude mcp add --transport http gotong https://mac.tail1234.ts.net/v1/mcp \
+     --header "Authorization: Bearer <the token>"
+   ```
+
+   Other apps: "Streamable HTTP" server, the same address and header.
+
+Tools:
+
+| Tool | What it does |
+|---|---|
+| `list_channels`, `list_agents` | what is there |
+| `read_messages` | the newest messages of a channel or thread (`channel`, `thread_id`, `limit`) |
+| `send_message` | post in a channel or thread; @mention an agent to make it answer there (does not wait) |
+| `ask_agent` | give an agent a task and wait for its answer (`agent`, `text`; by default in its direct messages; waits up to `wait_seconds`, default 120, at most 600) |
+
+Messages from the app show in Gotong as `mcp <token name>`. Remove the token
+(`gotong-server token revoke claude-code`) to stop it.
+
 ## Move the server to another machine
 
 1. On the old server, make one backup file:

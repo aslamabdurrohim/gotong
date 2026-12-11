@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/hub"
+	"github.com/aslamabdurrohim/gotong/core/mcpserver"
 	"github.com/aslamabdurrohim/gotong/core/service"
 	"github.com/aslamabdurrohim/gotong/core/webhook"
 )
@@ -101,6 +102,11 @@ func (s *Server) Handler() http.Handler {
 		}
 		webhook.HookHandler(svc)(w, r)
 	})
+	// Gotong as an MCP server for other AI apps (same device tokens).
+	mcpH := mcpserver.Handler(s.Target.Svc, s.Version)
+	mux.HandleFunc("/v1/mcp", s.auth(func(w http.ResponseWriter, r *http.Request, device string) {
+		mcpH.ServeHTTP(w, r.WithContext(mcpserver.WithDevice(r.Context(), device)))
+	}))
 	mux.HandleFunc("/v1/message", s.auth(func(w http.ResponseWriter, r *http.Request, _ string) {
 		svc, err := s.Target.Svc()
 		if err != nil {
@@ -118,7 +124,7 @@ func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		h := w.Header()
 		h.Set("Access-Control-Allow-Origin", "*")
-		h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type")
+		h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id")
 		h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)

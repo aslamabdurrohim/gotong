@@ -164,6 +164,10 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
   the server's address and its data folder.
 - **Clients:** the web app (phones, browsers; add it to the Home Screen) and the desktop
   app (macOS, Windows) only show what the server has. Every client sees the same chats.
+- **MCP server:** other AI apps (Claude Desktop, Claude Code, Cursor…) can use Gotong at
+  `/v1/mcp` with a device token: list channels and agents, read and send messages, and
+  `ask_agent` (give an agent a task and wait for its answer). See
+  [server-setup.md](server-setup.md#use-gotong-from-other-ai-apps-mcp).
 - **Phone notifications:** in the web app, Settings → Notifications turns on push
   notifications when an agent needs you (@you), and optionally when a reply is ready
   (iPhone: from the app added to the Home Screen). No notification comes for the
