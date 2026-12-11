@@ -133,6 +133,23 @@ installer takes from the machine (check with `gotong-server info`).
 | Limit monthly spending | Settings → Agent teams → Monthly limit |
 | Health check | `curl http://127.0.0.1:8787/healthz` |
 
+## Gotong in the terminal
+
+`gotong-cli` joins the server like a phone does:
+
+```
+go build -o gotong-cli ./cmd/gotong-cli       # or: go run ./cmd/gotong-cli …
+gotong-cli pair https://mac.tail1234.ts.net ABCD-EFGH   # a code from the setup page
+gotong-cli                       # chat in #main (-c @writer: the writer's DM)
+gotong-cli send -c main "@writer write release notes"   # print the answers, then exit
+git log -5 | gotong-cli send -c @writer -quiet -         # the text from stdin
+gotong-cli channels | agents | history | status | forget
+```
+
+The token is saved in your user's config folder (`gotong/cli.json`, only you can
+read it). In a chat: `/c <channel or @agent>`, `/history`, `/allow` / `/always` /
+`/deny` when an agent's tool waits for you, Ctrl+C stops a running agent.
+
 ## Use Gotong from other AI apps (MCP)
 
 Gotong Server is also an MCP server, so Claude Desktop, Claude Code, Cursor and

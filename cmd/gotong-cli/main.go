@@ -1,15 +1,14 @@
-// gotong-cli is a terminal client for the Gotong core. Use it to test
-// OpenRouter, agents and MCP tools without the desktop UI.
+// gotong-cli is a terminal client for Gotong. It joins a Gotong Server like
+// the apps do (a one-time pairing code), then chats, sends messages from
+// scripts and lists channels and agents. See usage below.
 //
-//	export OPENROUTER_API_KEY=sk-or-...
-//	go run ./cmd/gotong-cli             # chat
-//	go run ./cmd/gotong-cli -models gpt # list tool-capable models matching "gpt"
+// "gotong-cli local" is the old mode for development: the core runs inside
+// the program (needs OPENROUTER_API_KEY or local models).
 package main
 
 import (
 	"bufio"
 	"context"
-	"flag"
 	"fmt"
 	"os"
 	"os/signal"
@@ -22,15 +21,9 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/service"
 )
 
-func main() {
-	models := flag.String("models", "", "list tool-capable OpenRouter models whose ID contains this text (use \"all\" for every model) and exit")
-	flag.Parse()
-
-	if *models != "" {
-		listModels(*models)
-		return
-	}
-
+// runLocal is the old mode: the core runs inside this program, on this
+// computer's data folder (needs OPENROUTER_API_KEY or local models).
+func runLocal() {
 	ui := &terminal{ends: make(chan service.RunEnd, 8)}
 	a, err := app.Start(context.Background(), ui)
 	if err != nil {
