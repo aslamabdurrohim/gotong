@@ -52,7 +52,7 @@ func (s *Service) noRoutinesIn(ch Channel) error {
 	if len(names) == 0 {
 		return nil
 	}
-	return fmt.Errorf("routines post in #%s: %s. Move them to another channel or delete them first",
+	return fmt.Errorf("scheduled tasks post in #%s: %s. Move them to another channel or delete them first",
 		ch.Name, strings.Join(names, ", "))
 }
 

@@ -162,7 +162,7 @@ func (s *Service) cleanUpAfterAgent(handle string) {
 			if r.Agent == handle && r.Enabled {
 				r.Enabled = false
 				if s.st.SaveRoutine(ctx, r) == nil {
-					changed = append(changed, fmt.Sprintf("routine %q is paused (pick another agent to turn it back on)", r.Name))
+					changed = append(changed, fmt.Sprintf("scheduled task %q is paused (pick another agent to turn it back on)", r.Name))
 				}
 			}
 		}

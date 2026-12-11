@@ -256,3 +256,44 @@ func TestBuildContextKeepsThreadRoot(t *testing.T) {
 		t.Fatalf("channel context = %d, first = %q", len(msgs)-1, msgs[1].Content)
 	}
 }
+
+func TestRoutines_OnceRunsOneTime(t *testing.T) {
+	now := time.Date(2026, 12, 11, 20, 0, 0, 0, time.Local)
+	svc, ev, _ := newClockSvc(t, &now)
+
+	if _, err := svc.SaveRoutine(Routine{Name: "late", Agent: "writer", Prompt: "p", Schedule: "once 2026-12-11 19:00", Enabled: true}); err == nil {
+		t.Error("a time that has passed was saved")
+	}
+	r, err := svc.SaveRoutine(Routine{Name: "Remind me", Agent: "writer", Prompt: "Call the bank", Schedule: "once 2026-12-12 09:00", Enabled: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.NextRun.Day() != 12 || r.NextRun.Hour() != 9 {
+		t.Fatalf("next run %v", r.NextRun)
+	}
+	// Run now before its time keeps it planned.
+	if err := svc.RunRoutine(r.ID); err != nil {
+		t.Fatal(err)
+	}
+	ev.waitIdle(t)
+	rs, _ := svc.Routines()
+	if !rs[0].Enabled || rs[0].NextRun.Day() != 12 {
+		t.Errorf("after Run now: %+v", rs[0])
+	}
+	now = time.Date(2026, 12, 12, 9, 1, 0, 0, time.Local)
+	if n := svc.Tick(now); n != 1 {
+		t.Fatalf("ran %d", n)
+	}
+	ev.waitIdle(t)
+	rs, _ = svc.Routines()
+	if rs[0].Enabled || !rs[0].NextRun.IsZero() {
+		t.Errorf("after its one run: enabled %v, next %v", rs[0].Enabled, rs[0].NextRun)
+	}
+	if n := svc.Tick(now.Add(48 * time.Hour)); n != 0 {
+		t.Errorf("ran again: %d", n)
+	}
+	// A done one-time routine can be kept, paused, with its old time.
+	if _, err := svc.SaveRoutine(rs[0]); err != nil {
+		t.Errorf("saving the done (paused) routine: %v", err)
+	}
+}

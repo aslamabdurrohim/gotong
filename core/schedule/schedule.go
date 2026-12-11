@@ -3,6 +3,7 @@
 //	every 30m          every 2h          every 1h30m
 //	daily 08:00        weekdays 08:00    weekends 10:00
 //	mon,wed,fri 09:30  sun 20:00
+//	once 2026-12-12 09:00   (one time only)
 //
 // Times are in the computer's local time zone.
 package schedule
@@ -23,6 +24,7 @@ type Schedule struct {
 	hour   int            // for day schedules
 	minute int            //
 	days   [7]bool        // indexed by time.Weekday
+	once   time.Time      // for "once ..." schedules
 	source string         //
 	loc    *time.Location //
 }
@@ -37,8 +39,16 @@ func Parse(s string) (Schedule, error) {
 	src := strings.Join(strings.Fields(strings.ToLower(s)), " ")
 	sch := Schedule{source: src, loc: time.Local}
 	parts := strings.Fields(src)
+	if len(parts) == 3 && parts[0] == "once" {
+		at, err := time.ParseInLocation("2006-01-02 15:04", parts[1]+" "+parts[2], sch.loc)
+		if err != nil {
+			return sch, fmt.Errorf("%q is not a date and time like 2026-12-12 09:00", parts[1]+" "+parts[2])
+		}
+		sch.once = at
+		return sch, nil
+	}
 	if len(parts) != 2 {
-		return sch, errors.New(`use "every 30m", "daily 08:00", "weekdays 08:00" or "mon,wed,fri 09:30"`)
+		return sch, errors.New(`use "every 30m", "daily 08:00", "weekdays 08:00", "mon,wed,fri 09:30" or "once 2026-12-12 09:00"`)
 	}
 	if parts[0] == "every" {
 		d, err := time.ParseDuration(parts[1])
@@ -83,8 +93,18 @@ func Parse(s string) (Schedule, error) {
 // String returns the normalised schedule text.
 func (s Schedule) String() string { return s.source }
 
-// Next returns the first run time strictly after t.
+// Once reports whether the schedule runs one time only.
+func (s Schedule) Once() bool { return !s.once.IsZero() }
+
+// Next returns the first run time strictly after t (zero for a one-time
+// schedule whose time has passed).
 func (s Schedule) Next(t time.Time) time.Time {
+	if s.Once() {
+		if s.once.After(t) {
+			return s.once
+		}
+		return time.Time{}
+	}
 	if s.every > 0 {
 		return t.Add(s.every)
 	}

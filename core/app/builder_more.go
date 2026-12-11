@@ -16,7 +16,7 @@ import (
 // card first (agent.AlwaysAsk) and is checked before the card
 // (checkBuilderCall), so mistakes go back to the agent.
 
-const scheduleHelp = `When it runs: "every 30m", "every 2h", "daily 08:00", "weekdays 08:00", "weekends 10:00" or "mon,wed,fri 09:30" (server time)`
+const scheduleHelp = `When it runs: "once 2026-12-24 09:00" (one time), "every 30m", "every 2h", "daily 08:00", "weekdays 08:00", "weekends 10:00" or "mon,wed,fri 09:30" (server time)`
 
 type skillSpec struct {
 	Name         string    `json:"name"`
@@ -108,7 +108,7 @@ func (a *App) addSkillRoutineTools(h *tools.FuncHost, svc func() *service.Servic
 	h.Add(tools.FuncTool{
 		Tool: tools.Tool{
 			Name:        "list_routines",
-			Description: "List the routines (scheduled messages to an agent): ID, name, agent, channel, schedule, on or paused, next run. With routine (ID or name): its full prompt.",
+			Description: "List the scheduled tasks (routines: messages sent to an agent at set times): ID, name, agent, channel, schedule, on or paused, next run. With routine (ID or name): its full prompt.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{"routine":{"type":"string","description":"One routine's ID or name, for its full prompt"}}}`),
 		},
 		Fn: func(ctx context.Context, args json.RawMessage) (string, error) {
@@ -161,7 +161,7 @@ func (a *App) addSkillRoutineTools(h *tools.FuncHost, svc func() *service.Servic
 	h.Add(tools.FuncTool{
 		Tool: tools.Tool{
 			Name:        "create_routine",
-			Description: "Create a routine: a message sent to an agent on a schedule, in a channel. Each run costs like a normal reply. The user sees a preview and approves or denies it.",
+			Description: "Create a scheduled task (routine): a message sent to an agent at set times, or once, in a channel. Each run costs like a normal reply. The user sees a preview and approves or denies it.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{
 				"name": {"type":"string","description":"A short name, e.g. Team standup"},` + routineSchema + `},
 				"required":["name","agent","schedule","prompt"]}`),
@@ -173,7 +173,7 @@ func (a *App) addSkillRoutineTools(h *tools.FuncHost, svc func() *service.Servic
 	h.Add(tools.FuncTool{
 		Tool: tools.Tool{
 			Name:        "update_routine",
-			Description: "Change a routine (see list_routines). Give only the fields to change; enabled=false pauses it. The user sees the change and approves or denies it.",
+			Description: "Change a scheduled task (see list_routines). Give only the fields to change; enabled=false pauses it. The user sees the change and approves or denies it.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{
 				"routine": {"type":"string","description":"The routine's ID or name"},
 				"name":    {"type":"string","description":"A new name"},` + routineSchema + `},

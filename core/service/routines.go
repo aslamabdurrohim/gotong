@@ -44,11 +44,13 @@ func (s *Service) cleanRoutine(r *Routine) (schedule.Schedule, error) {
 	sch, err := schedule.Parse(r.Schedule)
 	switch {
 	case r.Name == "":
-		return sch, errors.New("give the routine a name")
+		return sch, errors.New("give the task a name")
 	case r.Prompt == "":
 		return sch, errors.New("the prompt is empty")
 	case err != nil:
 		return sch, fmt.Errorf("schedule: %w", err)
+	case r.Enabled && sch.Once() && sch.Next(s.clock()).IsZero():
+		return sch, errors.New("schedule: that time has already passed")
 	}
 	r.Schedule = sch.String()
 	s.mu.Lock()
@@ -131,6 +133,9 @@ func (s *Service) fire(stale Routine, now time.Time) error {
 	r.LastRun = now
 	if sch, perr := schedule.Parse(r.Schedule); perr == nil {
 		r.NextRun = sch.Next(now) // planned even if the run fails, so it can't loop
+		if sch.Once() && r.NextRun.IsZero() {
+			r.Enabled = false // a one-time run is done (Run now before its time keeps it)
+		}
 	}
 	err = s.st.SaveRoutine(context.Background(), r)
 	s.routineMu.Unlock()
@@ -143,7 +148,7 @@ func (s *Service) fire(stale Routine, now time.Time) error {
 	_, ok := s.agents[r.Agent]
 	s.mu.Unlock()
 	if !ok {
-		return fmt.Errorf("its agent @%s no longer exists; edit the routine to pick another", r.Agent)
+		return fmt.Errorf("its agent @%s no longer exists; edit the task to pick another", r.Agent)
 	}
 	_, err = s.startRoutine(r, r.Prompt)
 	return err
@@ -213,11 +218,11 @@ func (s *Service) Tick(now time.Time) int {
 		if r.Enabled && !r.NextRun.IsZero() && !r.NextRun.After(now) {
 			if err := s.fire(r, now); errors.Is(err, ErrRoutineBusy) {
 				if ch, cerr := s.st.GetChannel(context.Background(), r.ChannelID); cerr == nil {
-					s.notice(ch, "", fmt.Sprintf("Skipped a run of the routine %q: its previous run is still going.", r.Name))
+					s.notice(ch, "", fmt.Sprintf("Skipped a run of the scheduled task %q: its previous run is still going.", r.Name))
 				}
 			} else if err != nil {
 				s.emit.Emit(EvNotice, Message{AuthorType: "system", Author: "gotong",
-					Text: fmt.Sprintf("Routine %q could not run: %v", r.Name, err)})
+					Text: fmt.Sprintf("Scheduled task %q could not run: %v", r.Name, err)})
 			}
 			ran++
 		}

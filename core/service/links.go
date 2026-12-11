@@ -31,7 +31,7 @@ const MaxLinkData = 8000
 const LinkMinInterval = 10 * time.Second
 
 // ErrTooSoon means the routine's link was used again too quickly.
-var ErrTooSoon = errors.New("this routine was started from its link less than 10 seconds ago; try again later")
+var ErrTooSoon = errors.New("this task was started from its link less than 10 seconds ago; try again later")
 
 func linkHash(token string) string {
 	sum := sha256.Sum256([]byte(token))

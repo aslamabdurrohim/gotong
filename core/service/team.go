@@ -467,10 +467,10 @@ func (s *Service) ImportTeam(md string, apply bool) (TeamReport, error) {
 			add("routine", r.Name, "skip", "its schedule "+strconv.Quote(r.Schedule)+" is not valid")
 			continue
 		case chanThere && existingRoutine[chanByName[r.Channel].ID+"\x00"+r.Name]:
-			add("routine", r.Name, "skip", "a routine with this name already exists in #"+r.Channel)
+			add("routine", r.Name, "skip", "a scheduled task with this name already exists in #"+r.Channel)
 			continue
 		}
-		add("routine", r.Name, "add", "paused: turn it on in Routines when you are ready")
+		add("routine", r.Name, "add", "paused: turn it on in Scheduled when you are ready")
 		if !apply {
 			continue
 		}

@@ -45,3 +45,26 @@ func TestParseErrors(t *testing.T) {
 		t.Errorf("normalised = %q", s.String())
 	}
 }
+
+func TestOnce(t *testing.T) {
+	sch, err := Parse("Once 2026-12-12   09:00")
+	if err != nil || !sch.Once() || sch.String() != "once 2026-12-12 09:00" {
+		t.Fatalf("parse: %v %v %q", err, sch.Once(), sch.String())
+	}
+	before := time.Date(2026, 12, 11, 20, 0, 0, 0, time.Local)
+	want := time.Date(2026, 12, 12, 9, 0, 0, 0, time.Local)
+	if got := sch.Next(before); !got.Equal(want) {
+		t.Errorf("next = %v, want %v", got, want)
+	}
+	if got := sch.Next(want); !got.IsZero() {
+		t.Errorf("after the time: %v, want zero", got)
+	}
+	for _, bad := range []string{"once 2026-13-01 09:00", "once tomorrow 09:00", "once 2026-12-12", "once 2026-12-12 25:00"} {
+		if _, err := Parse(bad); err == nil {
+			t.Errorf("%q parsed", bad)
+		}
+	}
+	if s, _ := Parse("daily 08:00"); s.Once() {
+		t.Error("daily is not once")
+	}
+}
