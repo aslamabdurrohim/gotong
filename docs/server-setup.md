@@ -251,6 +251,13 @@ you still choose Keep or Undo.
    (builds, tests, git) in the task's folder. Off, it only reads and edits files there.
    Web search and fetching pages are always off. **Time limit per job:** 1–60 minutes
    (default 20); at the limit Claude Code is stopped and its edits so far stay.
+4. **Model** (optional): `opus`, `sonnet` or a full model name, passed as `--model`.
+   Empty uses Claude Code's own default. If jobs stop at once with "requires usage
+   credits", your plan's default model needs extra credits: set a model here.
+
+Claude Code runs with only your own `~/.claude` settings and no MCP servers
+(`--setting-sources user --strict-mcp-config`). The task's folder is written by
+agents, so its `.claude/settings.json` (hooks) and `.mcp.json` are never used.
 
 At most two Claude Code jobs run at once on a server. The tool is offered only in
 project threads and only while it is turned on; like other tools, you can set it to

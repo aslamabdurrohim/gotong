@@ -1114,11 +1114,15 @@ test("Claude Code: turn it on in Settings, an agent in a coding task hands it a 
 
   await page.locator("#cc-cmd").fill(fake);
   await page.locator("#cc-min").fill("5");
+  await page.locator("#cc-model").fill("--bad");
+  await press(page.locator("#cc-save"), testInfo);
+  await expect(page.locator("#cc-msg")).toContainText("model:");
+  await page.locator("#cc-model").fill("opus");
   await press(page.locator("#cc-save"), testInfo);
   await expect(page.locator("#cc-msg")).toHaveText("Saved.");
-  await expect(page.locator("#cc-status")).toContainText("On: 9.9.9 (Claude Code)");
+  await expect(page.locator("#cc-status")).toContainText("On: 9.9.9 (Claude Code), model opus");
   // Every field fits the Settings window.
-  for (const id of ["#cc-cmd", "#cc-min", "#cc-save"]) {
+  for (const id of ["#cc-cmd", "#cc-model", "#cc-min", "#cc-save"]) {
     const b = await page.locator(id).boundingBox();
     expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
   }
@@ -1156,5 +1160,6 @@ test("Claude Code: turn it on in Settings, an agent in a coding task hands it a 
   const args = fs.readFileSync(path.join(bin, "args"), "utf8");
   expect(args).toContain("--setting-sources\nuser\n");
   expect(args).toContain("--strict-mcp-config\n");
+  expect(args).toContain("--model\nopus\n");
   expect(fs.existsSync(path.join(repo, "hello.go"))).toBe(false);
 });

@@ -2935,6 +2935,7 @@ function showClaudeCode(c) {
     $("cc-on").checked = !!c.enabled;
     $("cc-cmd").value = c.command && c.command !== "claude" ? c.command : "";
     $("cc-shell").checked = !!c.allowShell;
+    $("cc-model").value = c.model || "";
     $("cc-min").value = c.minutes || 20;
     const st = $("cc-status");
     st.classList.remove("key-error");
@@ -2944,7 +2945,7 @@ function showClaudeCode(c) {
         st.textContent = c.problem;
         st.classList.add("key-error");
     } else {
-        st.textContent = `On: ${c.version || "claude"}.`;
+        st.textContent = `On: ${c.version || "claude"}${c.model ? `, model ${c.model}` : ""}.`;
     }
 }
 
@@ -2957,6 +2958,7 @@ $("cc-save").onclick = async () => {
         showClaudeCode(await go.setClaudeCode({
             enabled: $("cc-on").checked, command: $("cc-cmd").value.trim(),
             allowShell: $("cc-shell").checked, minutes: Number($("cc-min").value || 0),
+            model: $("cc-model").value.trim(),
         }));
         msg.textContent = "Saved.";
         msg.classList.add("ok");

@@ -487,6 +487,7 @@
                 with <code>claude</code>, works in the task's own folder, and its changes join the task's diff.</p>
             <label class="check"><input id="cc-on" type="checkbox"/> Let agents use Claude Code</label>
             <label>Program <input id="cc-cmd" placeholder="claude (or its full path, from: which claude)" autocomplete="off" spellcheck="false"/></label>
+            <label>Model <input id="cc-model" placeholder="empty: Claude Code's default (e.g. opus, sonnet)" autocomplete="off" spellcheck="false"/></label>
             <label class="check"><input id="cc-shell" type="checkbox"/> Also let it run commands (builds, tests, git) in the task's folder</label>
             <label>Time limit per job (minutes) <input id="cc-min" type="number" min="1" max="60" inputmode="numeric" placeholder="20"/></label>
             <div id="cc-status" class="hint"></div>
