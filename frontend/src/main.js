@@ -1353,6 +1353,7 @@ on("run:end", (ev) => {
         addThreadLinks(run.el, e.message); // a finished top-level reply can start a thread
         if (!targetList(run.channelId, "")) markUnread(run.channelId);
     }
+    if (e.message && !isArchived(e.message.channelId)) addEndReact(run.el, e.message);
     scrollIfShown(run);
 });
 
@@ -1435,19 +1436,19 @@ function messageEl(m, topLevel) {
     if (live) addMsgActions(el, m);
     if (m.authorType === "agent" && m.limit) addContinue(el, m);
     if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
+    if (live) addEndReact(el, m);
     return el;
 }
 
-// addMsgActions: React and Pin on every message; Edit and Delete on yours.
+// addMsgActions: Pin on every message; Edit and Delete on yours. (The
+// reaction smiley is at the end of the message: addEndReact.)
 function addMsgActions(el, m) {
     const meta = el.querySelector(".meta");
     const btn = (act, ic, label) => `<button type="button" class="icon-btn" data-act="${act}" title="${label}" aria-label="${label}">${icon(ic)}</button>`;
     meta.insertAdjacentHTML("beforeend", `<span class="msg-actions">` +
-        btn("react", "smile", "Add a reaction") +
         btn("pin", "pin", m.pinnedAt ? "Unpin" : "Pin to this channel") +
         (m.authorType === "user" ? btn("edit", "edit", "Edit message") + btn("delete", "trash", "Delete message") : "") +
         `</span>`);
-    meta.querySelector('[data-act="react"]').onclick = (e) => openReactPicker(e.currentTarget, m);
     meta.querySelector('[data-act="pin"]').onclick = () => setPin(m, !m.pinnedAt);
     if (m.authorType === "user") {
         meta.querySelector('[data-act="edit"]').onclick = () => startEdit(el, m);
@@ -1456,6 +1457,31 @@ function addMsgActions(el, m) {
 }
 
 // ---------- reactions and pins ----------
+
+// The reaction smiley sits at the END of a message, so a long reply needs no
+// scrolling up: after its reactions, else next to "Reply in thread", else
+// (a reply inside a thread) on a small row of its own.
+function addEndReact(el, m) {
+    if (el.querySelector(".react-end")) return;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "icon-btn react-end";
+    b.dataset.act = "react";
+    b.title = "Add a reaction";
+    b.setAttribute("aria-label", "Add a reaction");
+    b.innerHTML = icon("smile");
+    b.onclick = (e) => openReactPicker(e.currentTarget, m);
+    const reactions = el.querySelector(".reactions");
+    const links = el.querySelector(".thread-links");
+    if (reactions) reactions.append(b);
+    else if (links) links.prepend(b);
+    else {
+        const row = document.createElement("div");
+        row.className = "react-row";
+        row.append(b);
+        (el.querySelector(".files") || el.querySelector(".body")).after(row);
+    }
+}
 
 const REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "👀", "✅", "🙏"];
 
