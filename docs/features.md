@@ -35,11 +35,11 @@ Everything Gotong does, in more detail than the [README](../README.md).
 - **@you:** agents mention @you when they need a decision, information or an action from
   you. Those replies get a yellow mark and are listed under "Needs you".
 - **Archive or delete a channel:** the **⋯** button in a channel's header. Archived
-  channels leave the menu and become read-only (no new messages, edits or routines);
+  channels leave the menu and become read-only (no new messages, edits or scheduled tasks);
   their messages stay and search still finds them. Settings → Archived channels lists
   them, with Open, Unarchive and Delete. Delete removes the channel with its messages,
   threads and files for good, after you confirm (backups made before keep them).
-  `#main` and DMs can't be archived or deleted; a channel that a routine posts in, or
+  `#main` and DMs can't be archived or deleted; a channel that a scheduled task posts in, or
   where an agent is still working, can't either.
 - **Notices** above the messages (errors, "#x was deleted", a new release) have a close
   button and go away when you open another channel; plain notices hide by themselves.
@@ -50,7 +50,7 @@ Everything Gotong does, in more detail than the [README](../README.md).
 ## The side menu
 
 Channels, then **Agents** (tap one to chat with it; the button on the heading opens the
-agent editor), then **Routines** (tap one to open it), then **Needs you** (when an agent
+agent editor), then **Scheduled** (your scheduled tasks; tap one to open it), then **Needs you** (when an agent
 waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
 
 ## Agents
@@ -68,8 +68,8 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
   before you see a card, and an agent can't change itself or give that right to others.
   An agent that @assistant just created or changed is not started by @assistant's own
   reply; you start it with a task.
-- **Skills and routines from an agent:** the same agents can also write skills
-  (`create_skill`, `update_skill`) and routines (`create_routine`, `update_routine`), and
+- **Skills and scheduled tasks from an agent:** the same agents can also write skills
+  (`create_skill`, `update_skill`) and scheduled tasks (`create_routine`, `update_routine`), and
   look them up (`list_skills`, `list_routines`). Every create or change shows you a card
   first (old → new for changes); there is no "Always allow". A wrong schedule, agent or
   channel goes back to the agent, and a skill with risky text (hidden commands, "ignore
@@ -77,9 +77,9 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
 - **Memory:** agents save short notes with `remember` and remove them with `forget_note`.
   Every change is kept in the agent's History, newest first, with Undo.
 - **Knowledge files:** give an agent text, Markdown, CSV or JSON files; it searches them.
-- **Team files:** Agents → Export team writes your agents, skills, channels and routines as
+- **Team files:** Agents → Export team writes your agents, skills, channels and scheduled tasks as
   one Markdown file (no chats, notes, keys or devices). Import team shows what it will add
-  or update first; imported routines are paused, MCP tools ask before running, and skills
+  or update first; imported scheduled tasks are paused, MCP tools ask before running, and skills
   with warnings go to no agent.
 
 ## Models
@@ -127,17 +127,19 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
 
 ## Automation
 
-- **Routines:** run an agent on a schedule (`weekdays 08:00`, `every 30m`, …). A routine
+- **Scheduled tasks** (sidebar → Scheduled; called routines in the code): run an agent at set
+  times (`weekdays 08:00`, `every 30m`, …) or **once** (`once 2026-12-24 09:00`, for a
+  reminder; afterwards it shows "done"). A time that has passed is refused. A task
   whose previous run is still going skips the next one (with a notice).
-- Agents with **Can build agents** can create and change routines too; you approve each
+- Agents with **Can build agents** can create and change scheduled tasks too; you approve each
   one on a card (see Agents).
-- **Trigger links:** a routine can get a secret link (`POST …/v1/hook/<token>`) so a script,
+- **Trigger links:** a scheduled task can get a secret link (`POST …/v1/hook/<token>`) so a script,
   cron job or phone shortcut starts it; what it sends reaches the agent as data.
 - **Webhook:** scripts with a device token can post a message and wake an agent.
 
 ## Server and devices
 
-- **Gotong Server** runs agents, routines, tools and chats in the background on a Mac or
+- **Gotong Server** runs agents, scheduled tasks, tools and chats in the background on a Mac or
   Linux machine (launchd / systemd), with daily backups (the newest 14 are kept).
   **Settings → Backups → Back up now** makes one at once from any device (it stays on the
   server; at most one a minute) and lists the newest, each with **Download** to save a

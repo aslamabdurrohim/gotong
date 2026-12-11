@@ -33,7 +33,7 @@
         </section>
 
         <section>
-            <h2>Routines <button id="routines-btn" class="icon-btn" title="Scheduled routines" data-icon="routine"></button></h2>
+            <h2>Scheduled <button id="routines-btn" class="icon-btn" title="Scheduled tasks" data-icon="routine"></button></h2>
             <ul id="routines-side" class="skills-side routines-side"></ul>
         </section>
 
@@ -116,7 +116,7 @@
         <div class="modal-body">
             <div class="agent-side">
                 <ul id="agent-list" class="agent-list"></ul>
-                <div class="io"><button type="button" id="agents-export" class="small" title="Agents, skills, channels and routines as one file">Export team</button>
+                <div class="io"><button type="button" id="agents-export" class="small" title="Agents, skills, channels and scheduled tasks as one file">Export team</button>
                     <button type="button" id="agents-import" class="small">Import team</button></div>
             </div>
             <form id="agent-form" class="agent-form">
@@ -250,7 +250,7 @@
 
 <div id="routine-modal" class="modal hidden">
     <div class="modal-box">
-        <header class="modal-head"><b>Routines</b> <small class="hint">They run on the Gotong server, also while this app is closed.</small>
+        <header class="modal-head"><b>Scheduled</b> <small class="hint">Tasks for agents, run on the Gotong server at set times (also while this app is closed).</small>
             <button id="routine-close" class="icon-btn" title="Close" data-icon="close"></button></header>
         <div class="modal-body">
             <ul id="routine-list" class="agent-list"></ul>
@@ -260,15 +260,15 @@
                     <label>Agent <select id="rf-agent"></select></label>
                     <label>Post in <select id="rf-channel"></select></label>
                 </div>
-                <label>Schedule <small>every 30m · every 2h · daily 08:00 · weekdays 08:00 · weekends 10:00 · mon,wed,fri 09:30</small>
+                <label>When <small>once 2026-12-24 09:00 · every 30m · every 2h · daily 08:00 · weekdays 08:00 · weekends 10:00 · mon,wed,fri 09:30</small>
                     <input id="rf-schedule" required autocomplete="off" placeholder="weekdays 08:00"/></label>
                 <label>Prompt <textarea id="rf-prompt" rows="5" required placeholder="What should the agent do each time?"></textarea></label>
                 <label class="check"><input id="rf-enabled" type="checkbox" checked/> Enabled</label>
                 <div id="rf-when" class="hint"></div>
                 <div id="rf-link-box" class="sf-agents-box hidden"><span class="label">Trigger link</span>
-                    <p class="hint">Another program (a script, a cron job, a phone shortcut) can start this routine by
+                    <p class="hint">Another program (a script, a cron job, a phone shortcut) can start this task by
                         sending a POST to its link. What it sends is added to the prompt as data. The link works
-                        even while the schedule is paused, and starts only this routine.</p>
+                        even while the task is paused, and starts only this task.</p>
                     <div id="rf-link" class="wh-info"></div>
                     <div class="row"><button type="button" id="rf-link-new" class="small">Make link</button>
                         <button type="button" id="rf-link-remove" class="small secondary-btn hidden">Remove link</button></div>
@@ -403,7 +403,7 @@
             </div>
             <div id="cn-section">
             <b>Server</b>
-            <p class="hint">This app shows the agents, chats and routines of your gotong-server (for example
+            <p class="hint">This app shows the agents, chats and scheduled tasks of your gotong-server (for example
                 over Tailscale). To connect to another server, enter its address and a pairing code from its
                 setup page.</p>
             <div id="cn-remote">
@@ -427,7 +427,7 @@
                 <label>Monthly limit ($, 0 = none) <input id="tl-month" type="number" min="0" max="10000" step="1"/>
                     <small id="tl-spent" class="field-note"></small></label>
             </div>
-            <p class="hint">The monthly limit stops all agent replies (your messages, routines, webhooks) for the rest
+            <p class="hint">The monthly limit stops all agent replies (your messages, scheduled tasks, webhooks) for the rest
                 of the calendar month once they cost that much. Raise it or set 0 to go on.</p>
             <div class="row"><span id="tl-msg" class="key-error"></span>
                 <button type="button" id="tl-save" class="small">Save</button></div>

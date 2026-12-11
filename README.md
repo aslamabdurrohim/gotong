@@ -18,10 +18,11 @@ The name comes from *gotong royong*, the Indonesian idea of working together.
   they need a decision.
 - **An agent that builds agents:** tell @assistant what you need; it writes the instructions,
   picks a model with real prices, and you approve the result. It can also write skills and
-  routines for you, again only after you approve each one.
+  scheduled tasks for you, again only after you approve each one.
 - **Tools:** MCP servers, web search and page reading, skills, knowledge files and memory.
   Tools that act on the world ask you first.
-- **Routines:** run agents on a schedule or from a link (a script, a phone shortcut).
+- **Scheduled tasks:** run agents at set times, once (a reminder), or from a link (a script,
+  a phone shortcut).
 - **Local models:** use Ollama or LM Studio for free, on the server or on other computers
   in your network, with or without OpenRouter.
 - **Everywhere:** one server, the same chats on your phone (with notifications), browser
@@ -105,7 +106,7 @@ core/web          web_search (Tavily) and read_page: safe fetcher, HTML → mark
 core/mcphost      MCP client (official go-sdk): stdio + streamable HTTP, mcp.json
 core/agent        agent loop: model ↔ tools, limits per reply, tool rules, approvals
 core/service      the chat "kitchen": routing, threads, chains, routines, files, knowledge, events
-core/schedule     routine schedules ("weekdays 08:00", "every 30m")
+core/schedule     schedules of scheduled tasks ("weekdays 08:00", "every 30m", "once 2026-12-24 09:00")
 core/store        storage interface; sqlitestore (SQLite + FTS5) and an in-memory store
 core/app          wires everything (config, database, MCP, scheduler, builder tools, push)
 core/backend      the API the apps use

@@ -803,7 +803,7 @@ test("an agent can create a skill and a routine, after you approve a readable ca
   if (testInfo.project.name === "iphone") await page.locator("#nav-scrim").click({ force: true });
 
   await send(page, `@assistant E2E routine standup-${tag}`);
-  const rcard = page.locator(".approval", { hasText: "wants to create a routine" }).last();
+  const rcard = page.locator(".approval", { hasText: "wants to create a scheduled task" }).last();
   await expect(rcard.locator(".agent-preview")).toContainText("weekdays 08:00");
   await expect(rcard.locator(".agent-preview")).toContainText("no, paused");
   await rcard.screenshot({ path: testInfo.outputPath("routine-card.png") });
@@ -845,4 +845,30 @@ test("local models: add a second server with a name; its models are local@name/â
   await press(page.locator("#lm-save"), testInfo);
   await expect(page.locator("#lm-msg")).toHaveText("Saved.");
   await expect(page.locator(".lm-server").filter({ hasText: `local@${name}/` })).toHaveCount(0);
+});
+
+test("scheduled: a one-time task runs at a date and time; a time that has passed is refused", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await expect(page.locator("#routines-btn").locator("xpath=..")).toContainText("Scheduled");
+  await press(page.locator("#routines-btn"), testInfo);
+  await expect(page.locator("#routine-modal .modal-head")).toContainText("Scheduled");
+  await press(page.locator("#routine-list li.new"), testInfo);
+  const pad = (n) => String(n).padStart(2, "0");
+  const day = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const tomorrow = new Date(Date.now() + 86400000);
+  const name = `remind-${testInfo.project.name}-${Date.now()}`;
+  await page.locator("#rf-name").fill(name);
+  await page.locator("#rf-prompt").fill("Remind me to call the bank.");
+  await page.locator("#rf-schedule").fill(`once ${day(new Date(Date.now() - 86400000))} 09:00`);
+  await press(page.locator("#routine-form button[type=submit]"), testInfo);
+  await expect(page.locator("#rf-error")).toContainText("already passed");
+  await page.locator("#rf-schedule").fill(`once ${day(tomorrow)} 09:00`);
+  await press(page.locator("#routine-form button[type=submit]"), testInfo);
+  await expect(page.locator("#rf-when")).toContainText("Next run: Tomorrow");
+  await page.screenshot({ path: testInfo.outputPath("scheduled-once.png") });
+  await press(page.locator("#rf-delete"), testInfo); // asks: click again
+  await press(page.locator("#rf-delete"), testInfo);
+  await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(0);
 });

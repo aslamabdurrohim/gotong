@@ -1046,7 +1046,7 @@ function specApprovalCard(a) {
     try { spec = JSON.parse(a.args || "{}"); } catch { /* raw text below */ }
     const isSkill = a.tool.includes("_skill");
     const isNew = a.tool.includes("__create_");
-    const what = isSkill ? "skill" : "routine";
+    const what = isSkill ? "skill" : "scheduled task";
     const target = isSkill ? spec.name : spec.routine;
     const handles = (xs) => (xs || []).map((h) => "@" + String(h).replace(/^@/, "")).join(", ") || "no agent";
     const rows = isSkill ? [
@@ -2298,7 +2298,7 @@ $("json-copy").onclick = async () => {
 $("json-apply").onclick = async () => {
     try {
         showTeamReport(await go.importTeam($("json-text").value, true));
-        $("json-msg").textContent = "Imported. Imported routines are paused.";
+        $("json-msg").textContent = "Imported. Imported scheduled tasks are paused.";
         $("json-msg").classList.add("ok");
         $("json-apply").disabled = true;
     } catch (err) {
@@ -2446,7 +2446,7 @@ async function loadRoutineCount() {
 function renderRoutinesSide(list) {
     $("routines-side").innerHTML = list.length
         ? list.map((r) => `<li data-id="${esc(r.id)}" title="${esc(r.name)}">${icon(r.enabled ? "routine" : "pause")}<span>${esc(r.name)}</span>` +
-            `${r.enabled ? "" : `<small class="hint">paused</small>`}</li>`).join("")
+            `${routineState(r)}</li>`).join("")
         : `<li class="empty">None yet</li>`;
     for (const li of $("routines-side").querySelectorAll("li[data-id]")) li.onclick = () => openRoutines(li.dataset.id);
 }
@@ -2469,16 +2469,20 @@ async function openRoutines(id) {
 
 function renderRoutineList() {
     $("routine-list").innerHTML = routines.map((r) =>
-        `<li data-id="${esc(r.id)}" class="${r.id === editingRoutine ? "active" : ""}">${icon(r.enabled ? "routine" : "pause")}${esc(r.name)}${r.enabled ? "" : ` <small class="hint">paused</small>`}</li>`).join("") +
-        `<li data-id="" class="new ${editingRoutine === "" ? "active" : ""}">+ New routine</li>`;
+        `<li data-id="${esc(r.id)}" class="${r.id === editingRoutine ? "active" : ""}">${icon(r.enabled ? "routine" : "pause")}${esc(r.name)}${routineState(r)}</li>`).join("") +
+        `<li data-id="" class="new ${editingRoutine === "" ? "active" : ""}">+ New scheduled task</li>`;
     for (const li of $("routine-list").querySelectorAll("li")) li.onclick = () => editRoutine(li.dataset.id);
     const r = routines.find((x) => x.id === editingRoutine);
     $("rf-when").textContent = r ? routineWhen(r) : "";
 }
 
+// A one-time task that has run is "done", not "paused".
+const routineDone = (r) => !r.enabled && /^once /.test(r.schedule || "") && r.lastRun && !r.lastRun.startsWith("0001");
+const routineState = (r) => (r.enabled ? "" : ` <small class="hint">${routineDone(r) ? "done" : "paused"}</small>`);
+
 function routineWhen(r) {
     const fmt = (t) => (t && !t.startsWith("0001") ? friendlyWhen(new Date(t)) : "never");
-    return `Next run: ${r.enabled ? fmt(r.nextRun) : "off"} · Last run: ${fmt(r.lastRun)}`;
+    return `Next run: ${r.enabled ? fmt(r.nextRun) : routineDone(r) ? "none (it ran once)" : "off"} · Last run: ${fmt(r.lastRun)}`;
 }
 
 function editRoutine(id) {
@@ -2525,7 +2529,7 @@ async function showRoutineLink(r, token) {
     $("rf-link-remove").classList.toggle("hidden", !(r.hasLink || token));
     if (!token) {
         $("rf-link").innerHTML = r.hasLink
-            ? `<span>This routine has a link. It was shown once when it was made; if you lost it, make a new one (the old one stops working).</span>`
+            ? `<span>This task has a link. It was shown once when it was made; if you lost it, make a new one (the old one stops working).</span>`
             : `<span class="hint">No link.</span>`;
         return;
     }
@@ -2537,7 +2541,7 @@ async function showRoutineLink(r, token) {
         <span><code id="rf-link-url">${esc(url)}</code> <button type="button" id="rf-link-copy" class="small">Copy</button></span>
         ${base ? "" : `<span class="key-error">Turn on the webhook in Settings so programs on this computer can reach the link.</span>`}
         <span class="hint">Example (the text or JSON you send reaches the agent as data):</span><pre>${esc(example)}</pre>
-        <span class="hint">Keep the link secret: anyone who has it can start this routine (at most once every 10 seconds).</span>`;
+        <span class="hint">Keep the link secret: anyone who has it can start this task (at most once every 10 seconds).</span>`;
     $("rf-link-copy").onclick = () => navigator.clipboard.writeText(url)
         .then(() => ($("rf-error").textContent = "Link copied."))
         .catch(() => ($("rf-error").textContent = "Select the link and copy it."));
@@ -2558,7 +2562,7 @@ $("rf-link-new").onclick = async () => {
 
 $("rf-link-remove").onclick = async () => {
     const r = routines.find((x) => x.id === editingRoutine);
-    if (!r || !confirm("Remove the link? Programs that use it can no longer start this routine.")) return;
+    if (!r || !confirm("Remove the link? Programs that use it can no longer start this task.")) return;
     try {
         await go.removeRoutineLink(r.id);
         await showRoutineLink({...r, hasLink: false}, "");
@@ -2571,7 +2575,7 @@ $("rf-link-remove").onclick = async () => {
 $("rf-run").onclick = async () => {
     try {
         await go.runRoutine(editingRoutine);
-        $("rf-error").textContent = "Started. The answer appears in the routine's channel.";
+        $("rf-error").textContent = "Started. The answer appears in the task's channel.";
     } catch (err) {
         $("rf-error").textContent = errText(err);
     }
@@ -2759,7 +2763,7 @@ async function openSettings() {
         (state.configDir ? `<div>Data folder on the server: <code>${esc(state.configDir)}</code></div>` : "");
     $("wh-remote").innerHTML = `Scripts can post a message: <code>POST ${esc(conn.url)}/v1/message</code> with a
         device token (<code>Authorization: Bearer gts_…</code>); JSON fields: text, channel, agent, thread, from.
-        To start one routine without a device token, give it a trigger link (Routines).`;
+        To start one scheduled task without a device token, give it a trigger link (Scheduled).`;
 }
 
 async function loadTeamLimits() {
