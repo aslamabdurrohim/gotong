@@ -627,7 +627,11 @@ p.hint { margin: 0; }
 .react-picker { position: fixed; z-index: 60; display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.35); }
 .react-picker button { font-size: 20px; line-height: 1; width: 36px; height: 36px; border-radius: 8px; border: 0; background: transparent; cursor: pointer; }
 .react-picker button:hover, .react-picker button.on { background: color-mix(in srgb, var(--accent) 22%, transparent); }
-.msg.pinned { box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 70%, transparent); }
+/* A pinned message gets a bar in the gap to its left, so its avatar and
+   text stay in line with the other messages. */
+.msg.pinned { position: relative; }
+.msg.pinned::before { content: ""; position: absolute; left: -8px; top: 2px; bottom: 2px; width: 3px; border-radius: 2px;
+    background: color-mix(in srgb, var(--accent) 70%, transparent); }
 .pinned-mark { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--muted); font-weight: 400; }
 .pinned-mark .icon { width: 12px; height: 12px; }
 .pins-btn { display: inline-flex; align-items: center; gap: 2px; width: auto; padding: 0 6px; }

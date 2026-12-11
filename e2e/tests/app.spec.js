@@ -919,6 +919,17 @@ test("reactions and pins: react to an agent's reply, pin it, see it under Pinned
 
   await press(msg.locator('[data-act="pin"]'), testInfo);
   await expect(msg.locator(".pinned-mark")).toBeVisible();
+  // The pinned message's text stays in line with the others (the bar is in
+  // the gap to its left, not on the text).
+  const pinnedX = (await msg.locator(".body").boundingBox()).x;
+  const otherX = (await page.locator(".msg.user .body").last().boundingBox()).x;
+  expect(Math.abs(pinnedX - otherX)).toBeLessThanOrEqual(1);
+  const bar = await msg.evaluate((el) => {
+    const b = getComputedStyle(el, "::before");
+    return { left: parseFloat(b.left), width: parseFloat(b.width) };
+  });
+  expect(bar.left + bar.width).toBeLessThanOrEqual(0);
+  await msg.screenshot({ path: testInfo.outputPath("pinned-msg.png") });
   await expect(page.locator("#pins-btn")).toBeVisible();
   await press(page.locator("#pins-btn"), testInfo);
   const row = page.locator("#pins-list li", { hasText: word });
