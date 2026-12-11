@@ -19,15 +19,40 @@ const (
 
 // Channel is a room (like a Slack channel) or a DM with one agent.
 type Channel struct {
-	ID           string    `json:"id"`
-	Kind         string    `json:"kind"`
-	Name         string    `json:"name"`
-	Topic        string    `json:"topic,omitempty"`
-	DMAgent      string    `json:"dmAgent,omitempty"`      // agent handle, for DMs
-	DefaultAgent string    `json:"defaultAgent,omitempty"` // answers messages without @mentions
-	Archived     bool      `json:"archived,omitempty"`
-	CreatedAt    time.Time `json:"createdAt"`
+	ID           string `json:"id"`
+	Kind         string `json:"kind"`
+	Name         string `json:"name"`
+	Topic        string `json:"topic,omitempty"`
+	DMAgent      string `json:"dmAgent,omitempty"`      // agent handle, for DMs
+	DefaultAgent string `json:"defaultAgent,omitempty"` // answers messages without @mentions
+	Archived     bool   `json:"archived,omitempty"`
+	// Project: agents in this channel work on this project (a git folder;
+	// see core/project). Each thread is a task with its own worktree.
+	Project   string    `json:"project,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
 }
+
+// Task is a coding task: a thread in a project channel, worked on in its
+// own git worktree and branch.
+type Task struct {
+	RootID    string    `json:"rootId"` // the thread's first message
+	ChannelID string    `json:"channelId"`
+	Project   string    `json:"project"`
+	Title     string    `json:"title"`
+	Branch    string    `json:"branch"`
+	Dir       string    `json:"-"` // the worktree folder on the server
+	Status    string    `json:"status"`
+	CreatedAt time.Time `json:"createdAt"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// Task statuses.
+const (
+	TaskOpen   = "open"   // a worktree exists
+	TaskMerged = "merged" // merged into the base branch; worktree removed
+	TaskPushed = "pushed" // branch pushed; worktree removed
+	TaskClosed = "closed" // thrown away; worktree and branch removed
+)
 
 // Message is one chat message.
 type Message struct {
@@ -223,6 +248,13 @@ type Store interface {
 	SetDefaultAgent(ctx context.Context, channelID, handle string) error
 	// SetChannelArchived archives (hides, read-only) or unarchives a channel.
 	SetChannelArchived(ctx context.Context, channelID string, archived bool) error
+	// SetChannelProject links a channel to a project ("" unlinks).
+	SetChannelProject(ctx context.Context, channelID, project string) error
+	// GetTask returns a thread's task (ErrNotFound if it has none);
+	// SaveTask adds or replaces it; ListTasks returns all, newest first.
+	GetTask(ctx context.Context, rootID string) (Task, error)
+	SaveTask(ctx context.Context, t Task) error
+	ListTasks(ctx context.Context) ([]Task, error)
 	// DeleteChannel removes a channel for good, with its messages, their
 	// files, its summaries and its open questions (asks).
 	DeleteChannel(ctx context.Context, channelID string) error

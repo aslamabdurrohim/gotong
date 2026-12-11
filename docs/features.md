@@ -164,6 +164,12 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
   the server's address and its data folder.
 - **Clients:** the web app (phones, browsers; add it to the Home Screen) and the desktop
   app (macOS, Windows) only show what the server has. Every client sees the same chats.
+- **Coding tasks:** Settings → Projects adds a git folder on the server; a channel linked to
+  it (channel menu → Project) turns each message into a task with its own git worktree and
+  branch. Agents use project tools there (read, search, write, edit, `run_go`, `task_diff`,
+  `sync_with_base`), and the task card shows the diff with **Keep**, **Undo**, **Ask for
+  changes**, then **Merge into main** or **Push branch**. See
+  [server-setup.md](server-setup.md#projects-and-tasks-recommended).
 - **Terminal:** `gotong-cli` pairs with the server like a device, then chats (live
   answers, tool approvals), sends one message from a script and prints the answers
   (`gotong-cli send`), and lists channels, agents and history. See

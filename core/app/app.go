@@ -169,6 +169,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	addMemoryTools(builtin, func() *service.Service { return svc })
 	addKnowledgeTool(builtin, func() *service.Service { return svc })
 	addReadFileTool(builtin, func() *service.Service { return svc })
+	addProjectTools(builtin, func() *service.Service { return svc })
 	addSkillTool(builtin, func() *service.Service { return svc })
 	a.addBuilderTools(builtin, func() *service.Service { return svc })
 	a.addSkillRoutineTools(builtin, func() *service.Service { return svc })
@@ -214,6 +215,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	client.SetLocalServers(toLLMServers(settings.Locals()))
 	svc.SetLimits(limitsFrom(settings))
 	svc.SetImageCheck(a.seesImages)
+	svc.SetProjects(a.projects, filepath.Join(dir, "worktrees"))
 	svc.SetSummarizer(a.summarizeConversation)
 	svc.SetPrecheck(func(ctx context.Context, _ string, call llm.ToolCall) error {
 		return a.checkBuilderCall(ctx, func() *service.Service { return svc }, call)

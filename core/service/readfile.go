@@ -22,12 +22,14 @@ type runConvKey struct{}
 
 // conversation is where a run happens, so tools can check what it may see.
 type conversation struct {
-	channelID string
-	model     string
+	channelID    string
+	threadRootID string
+	project      string // the channel's project ("" for none)
+	model        string
 }
 
-func withConversation(ctx context.Context, channelID, model string) context.Context {
-	return context.WithValue(ctx, runConvKey{}, conversation{channelID: channelID, model: model})
+func withConversation(ctx context.Context, ch Channel, threadRootID, model string) context.Context {
+	return context.WithValue(ctx, runConvKey{}, conversation{channelID: ch.ID, threadRootID: threadRootID, project: ch.Project, model: model})
 }
 
 // ReadFile gives the running agent a file sent earlier in this channel.
@@ -68,4 +70,10 @@ func (s *Service) ReadFile(ctx context.Context, id string) (string, error) {
 		return "Could not give you " + f.Name + ": see the next message.", nil
 	}
 	return fmt.Sprintf("Opened %s (%s). It is in the next message.", f.Name, humanSize(f.Size)), nil
+}
+
+// WithConversation marks ctx as an agent run in a channel (and thread), as
+// Run does; tools use it to know where they work. For tests of tools.
+func WithConversation(ctx context.Context, ch Channel, threadRootID, model string) context.Context {
+	return withConversation(ctx, ch, threadRootID, model)
 }

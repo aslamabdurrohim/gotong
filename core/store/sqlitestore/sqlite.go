@@ -187,6 +187,20 @@ var migrations = []string{
 	 ALTER TABLE runs ADD COLUMN message_id TEXT NOT NULL DEFAULT '';
 	 ALTER TABLE runs ADD COLUMN thread_root_id TEXT NOT NULL DEFAULT '';
 	 CREATE INDEX IF NOT EXISTS runs_agent ON runs(agent, started_at);`,
+
+	// 18: channels linked to a project, and coding tasks (one per thread)
+	`ALTER TABLE channels ADD COLUMN project TEXT NOT NULL DEFAULT '';
+	 CREATE TABLE tasks (
+		root_id    TEXT PRIMARY KEY,
+		channel_id TEXT NOT NULL,
+		project    TEXT NOT NULL,
+		title      TEXT NOT NULL,
+		branch     TEXT NOT NULL,
+		dir        TEXT NOT NULL,
+		status     TEXT NOT NULL,
+		created_at INTEGER NOT NULL,
+		updated_at INTEGER NOT NULL
+	 );`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -258,13 +272,13 @@ func boolInt(b bool) int {
 	return 0
 }
 
-const channelCols = `id, kind, name, topic, dm_agent, default_agent, archived, created_at`
+const channelCols = `id, kind, name, topic, dm_agent, default_agent, archived, created_at, project`
 
 func scanChannel(row interface{ Scan(...any) error }) (store.Channel, error) {
 	var c store.Channel
 	var archived int
 	var created int64
-	err := row.Scan(&c.ID, &c.Kind, &c.Name, &c.Topic, &c.DMAgent, &c.DefaultAgent, &archived, &created)
+	err := row.Scan(&c.ID, &c.Kind, &c.Name, &c.Topic, &c.DMAgent, &c.DefaultAgent, &archived, &created, &c.Project)
 	c.Archived, c.CreatedAt = archived != 0, fromMS(created)
 	return c, err
 }
@@ -296,8 +310,8 @@ func (s *DB) GetChannel(ctx context.Context, id string) (store.Channel, error) {
 
 func (s *DB) CreateChannel(ctx context.Context, c store.Channel) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO channels (`+channelCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.ID, c.Kind, c.Name, c.Topic, c.DMAgent, c.DefaultAgent, boolInt(c.Archived), ms(c.CreatedAt))
+		`INSERT INTO channels (`+channelCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		c.ID, c.Kind, c.Name, c.Topic, c.DMAgent, c.DefaultAgent, boolInt(c.Archived), ms(c.CreatedAt), c.Project)
 	return err
 }
 
@@ -449,6 +463,51 @@ func (s *DB) SetChannelArchived(ctx context.Context, id string, archived bool) e
 }
 
 // DeleteChannel removes a channel and everything in it, in one transaction.
+func (s *DB) SetChannelProject(ctx context.Context, id, project string) error {
+	return mustAffect(s.db.ExecContext(ctx, `UPDATE channels SET project = ? WHERE id = ?`, project, id))
+}
+
+const taskCols = `root_id, channel_id, project, title, branch, dir, status, created_at, updated_at`
+
+func scanTask(row interface{ Scan(...any) error }) (store.Task, error) {
+	var t store.Task
+	var created, updated int64
+	err := row.Scan(&t.RootID, &t.ChannelID, &t.Project, &t.Title, &t.Branch, &t.Dir, &t.Status, &created, &updated)
+	t.CreatedAt, t.UpdatedAt = fromMS(created), fromMS(updated)
+	return t, err
+}
+
+func (s *DB) GetTask(ctx context.Context, rootID string) (store.Task, error) {
+	t, err := scanTask(s.db.QueryRowContext(ctx, `SELECT `+taskCols+` FROM tasks WHERE root_id = ?`, rootID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return t, store.ErrNotFound
+	}
+	return t, err
+}
+
+func (s *DB) SaveTask(ctx context.Context, t store.Task) error {
+	_, err := s.db.ExecContext(ctx, `INSERT OR REPLACE INTO tasks (`+taskCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		t.RootID, t.ChannelID, t.Project, t.Title, t.Branch, t.Dir, t.Status, ms(t.CreatedAt), ms(t.UpdatedAt))
+	return err
+}
+
+func (s *DB) ListTasks(ctx context.Context) ([]store.Task, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+taskCols+` FROM tasks ORDER BY created_at DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []store.Task{}
+	for rows.Next() {
+		t, err := scanTask(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
 func (s *DB) DeleteChannel(ctx context.Context, id string) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -462,6 +521,7 @@ func (s *DB) DeleteChannel(ctx context.Context, id string) error {
 		`DELETE FROM summaries WHERE key = ?1 OR key IN (SELECT 'thread:' || id FROM messages WHERE channel_id = ?1)`,
 		`DELETE FROM asks WHERE json_extract(data, '$.channelId') = ?1`,
 		`DELETE FROM messages WHERE channel_id = ?1`,
+		`DELETE FROM tasks WHERE channel_id = ?1`,
 	}
 	for _, q := range steps {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {

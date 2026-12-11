@@ -745,15 +745,18 @@ func TestReactionsAndPins(t *testing.T) {
 	}
 }
 
-// undoLast undoes the last migration (17), so a test can run it again.
-var undoLast = []string{
+// undoLast undoes the last migration (18), so a test can run it again.
+var undoLast = []string{"DROP TABLE tasks", "ALTER TABLE channels DROP COLUMN project"}
+
+// undo17 undoes migration 17.
+var undo17 = []string{
 	"DROP INDEX runs_agent",
 	"ALTER TABLE runs DROP COLUMN error", "ALTER TABLE runs DROP COLUMN stop_limit", "ALTER TABLE runs DROP COLUMN steps",
 	"ALTER TABLE runs DROP COLUMN message_id", "ALTER TABLE runs DROP COLUMN thread_root_id",
 }
 
-// undoAfter14 undoes migrations 15 to 17.
-var undoAfter14 = append(append([]string(nil), undoLast...),
+// undoAfter14 undoes migrations 15 to 18.
+var undoAfter14 = append(append(append([]string(nil), undoLast...), undo17...),
 	"DROP INDEX messages_pinned", "ALTER TABLE messages DROP COLUMN pinned_at", "ALTER TABLE messages DROP COLUMN reactions")
 
 func TestFileInChannel(t *testing.T) {
@@ -778,5 +781,48 @@ func TestFileInChannel(t *testing.T) {
 		if got, err := db.FileInChannel(ctx, c.ch, c.id); err != nil || got != c.want {
 			t.Errorf("%s/%s = %v, %v", c.ch, c.id, got, err)
 		}
+	}
+}
+
+func TestTasksAndChannelProject(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Now().Truncate(time.Millisecond)
+	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: now})
+	if err := db.SetChannelProject(ctx, "c", "app"); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := db.GetChannel(ctx, "c"); c.Project != "app" {
+		t.Errorf("project = %q", c.Project)
+	}
+	if err := db.SetChannelProject(ctx, "nope", "app"); err == nil {
+		t.Error("unknown channel")
+	}
+	if _, err := db.GetTask(ctx, "m1"); err != store.ErrNotFound {
+		t.Errorf("no task: %v", err)
+	}
+	task := store.Task{RootID: "m1", ChannelID: "c", Project: "app", Title: "Add x", Branch: "gotong/add-x-m1",
+		Dir: "/tmp/wt", Status: store.TaskOpen, CreatedAt: now, UpdatedAt: now}
+	if err := db.SaveTask(ctx, task); err != nil {
+		t.Fatal(err)
+	}
+	task.Status = store.TaskMerged
+	db.SaveTask(ctx, task)
+	got, err := db.GetTask(ctx, "m1")
+	if err != nil || got != task {
+		t.Fatalf("task = %+v, %v", got, err)
+	}
+	if ts, _ := db.ListTasks(ctx); len(ts) != 1 {
+		t.Errorf("list = %d", len(ts))
+	}
+	if err := db.DeleteChannel(ctx, "c"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.GetTask(ctx, "m1"); err != store.ErrNotFound {
+		t.Errorf("task after channel delete: %v", err)
 	}
 }

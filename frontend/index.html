@@ -96,6 +96,7 @@
             <button id="thread-close" class="icon-btn" title="Close thread" data-icon="close"></button>
         </header>
         <div id="thread-messages" class="messages"></div>
+        <section id="task-card" class="task-card hidden" aria-label="Task changes"></section>
         <form id="thread-composer" class="composer">
             <div class="mention-menu hidden"></div>
             <div class="attachments hidden"></div>
@@ -205,6 +206,13 @@
                 <div><b id="co-archive-title">Archive channel</b>
                     <p id="co-archive-hint" class="hint"></p></div>
                 <button type="button" id="co-archive" class="small">Archive</button>
+            </div>
+            <hr/>
+            <div class="co-item">
+                <div><b>Project</b>
+                    <p class="hint">Agents here work on this project's code. Each message you send starts a task: a
+                        thread with its own branch and folder, where you keep, undo, merge or push the changes.</p></div>
+                <select id="co-project" aria-label="Project"></select>
             </div>
             <hr/>
             <div class="co-item">
@@ -455,6 +463,23 @@
             <div class="row"><button type="button" id="lm-add" class="small">Add a server</button>
                 <span id="lm-msg" class="key-error"></span>
                 <button type="button" id="lm-save" class="small">Save and check</button></div>
+            <hr/>
+            </div>
+            <div id="proj-section">
+            <b>Projects</b>
+            <p class="hint">Git folders on the server that agents can work on. Link a channel to a project in the
+                channel's menu: each message there becomes a task with its own branch and folder (a git worktree), and
+                you keep, undo, merge or push its changes.</p>
+            <ul id="proj-list" class="proj-list"></ul>
+            <div id="proj-form" class="proj-form hidden">
+                <label>Name <input id="pj-name" placeholder="my-app" autocomplete="off" spellcheck="false"/></label>
+                <label>Folder on the server <input id="pj-dir" placeholder="/Users/you/code/my-app" autocomplete="off" spellcheck="false"/></label>
+                <label>Base branch <input id="pj-base" placeholder="empty: the folder's current branch" autocomplete="off" spellcheck="false"/></label>
+                <div class="row end"><button type="button" id="pj-cancel" class="small secondary-btn">Cancel</button>
+                    <button type="button" id="pj-save" class="small">Save</button></div>
+            </div>
+            <div class="row"><button type="button" id="proj-add" class="small">Add a project</button>
+                <span id="proj-msg" class="key-error"></span></div>
             <hr/>
             </div>
             <div id="ws-section">

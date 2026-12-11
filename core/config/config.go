@@ -196,6 +196,17 @@ type Settings struct {
 	// have a short name; their models are local@<name>/<model>. Empty =
 	// only LocalModelsURL.
 	LocalServers []LocalServer `json:"localServers,omitempty"`
+
+	// Projects are git folders agents work on in coding tasks (see
+	// core/project). A channel links to one by name.
+	Projects []Project `json:"projects,omitempty"`
+}
+
+// Project is a git folder agents can work on (checked in core/project).
+type Project struct {
+	Name string `json:"name"`
+	Dir  string `json:"dir"`
+	Base string `json:"base"`
 }
 
 // LocalServer is one local model server (Name is "" for the first one).

@@ -207,6 +207,34 @@ already there are only replaced with `--force`, and are kept aside first.
 
 ## Agents that write and build code
 
+### Projects and tasks (recommended)
+
+1. **Settings → Projects → Add a project:** a name, the git folder on the server
+   (the top of the repository) and the base branch (empty: the folder's current
+   branch, like `main`).
+2. Make a channel for it, then **channel menu (⋯) → Project**.
+3. Each message you send there starts a **task**: a thread whose agents work in
+   their own git worktree, on a new branch `gotong/<task>`, in
+   `<data folder>/worktrees/`. Two tasks never change the same files, and your
+   own folder is not touched.
+4. In the thread, agents use built-in tools that only work in that task's folder:
+   `list_files`, `read_lines`, `search_code`, `write_file`, `edit_file`,
+   `delete_file`, `run_go` (build, test, vet, fmt, mod tidy), `task_diff` and
+   `sync_with_base` (merge the newest base branch into the task). These tools only
+   appear in project threads.
+5. The **task card** above the thread's reply box shows what changed (files, +/−
+   lines, the diff). **Keep** commits it on the task's branch, **Undo** throws it
+   away, **Ask for changes** puts you in the reply box. Then **Merge into main**
+   (in the project folder: it must be on the base branch with no uncommitted
+   changes) or **Push branch** (to `origin`, to open a pull request; the server needs
+   push access). **Close task** throws the branch away. Merging or pushing removes
+   the task's folder.
+
+Gotong commits as "Gotong" and runs no git hooks for Keep and Merge. A project with
+open tasks, or one a channel uses, can't be removed.
+
+### The older way: MCP servers on one folder
+
 To let agents work on a project folder (like a small software team), add two
 MCP servers in Tools, both limited to that folder:
 

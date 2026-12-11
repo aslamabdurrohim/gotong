@@ -25,7 +25,7 @@ func TestReadFile(t *testing.T) {
 		t.Error("read_file worked outside a reply")
 	}
 
-	ctx, turn := agent.WithTurn(withConversation(context.Background(), MainChannelID, "openai/gpt-4o-mini"))
+	ctx, turn := agent.WithTurn(withConversation(context.Background(), Channel{ID: MainChannelID}, "", "openai/gpt-4o-mini"))
 	out, err := svc.ReadFile(ctx, txt.ID)
 	if err != nil || !strings.Contains(out, "notes.md") {
 		t.Fatalf("read = %q, %v", out, err)
@@ -46,7 +46,7 @@ func TestReadFile(t *testing.T) {
 	}
 
 	// At most MaxFileReads per reply (the refused ones above count too).
-	ctx, _ = agent.WithTurn(withConversation(context.Background(), MainChannelID, "openai/gpt-4o-mini"))
+	ctx, _ = agent.WithTurn(withConversation(context.Background(), Channel{ID: MainChannelID}, "", "openai/gpt-4o-mini"))
 	for i := 0; i < MaxFileReads; i++ {
 		if _, err := svc.ReadFile(ctx, txt.ID); err != nil {
 			t.Fatalf("read %d: %v", i+1, err)
