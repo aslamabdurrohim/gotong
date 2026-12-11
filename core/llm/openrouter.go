@@ -157,6 +157,10 @@ func (c *Client) SetAPIKey(key string) {
 	c.keyMu.Unlock()
 }
 
+// HasKey reports whether an OpenRouter key is set. Without one, only local
+// models can run.
+func (c *Client) HasKey() bool { return c.apiKey() != "" }
+
 func (c *Client) apiKey() string {
 	c.keyMu.RLock()
 	defer c.keyMu.RUnlock()

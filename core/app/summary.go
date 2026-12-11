@@ -16,7 +16,7 @@ func (a *App) summarizeConversation(ctx context.Context, previous string, lines 
 	if a.LLM == nil {
 		return "", "", llm.Usage{}, errors.New("no model client yet")
 	}
-	model := a.webReadModel()
+	model := a.helperModel(ctx)
 	prev := strings.TrimSpace(previous)
 	if prev == "" {
 		prev = "(none yet)"

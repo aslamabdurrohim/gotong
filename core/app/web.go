@@ -218,7 +218,7 @@ func (a *App) readPage(ctx context.Context, args json.RawMessage) (string, error
 // askPage lets a small model read a long page and answer the question, so
 // the agent gets a short answer instead of the whole page.
 func (a *App) askPage(ctx context.Context, p web.Page, question string) (string, error) {
-	model := a.webReadModel()
+	model := a.helperModel(ctx)
 	q := strings.TrimSpace(question)
 	if q == "" {
 		q = "Summarize the main content of the page: the key facts, figures and conclusions."
@@ -264,6 +264,21 @@ func (a *App) webReadModel() string {
 		return m
 	}
 	return config.DefaultWebReadModel
+}
+
+// helperModel is the model for helper jobs: reading long pages and
+// summarizing long conversations. It is the read model from Settings, but
+// a cloud model can't run without an OpenRouter key, so then the calling
+// agent's own model is used when it is local.
+func (a *App) helperModel(ctx context.Context) string {
+	m := a.webReadModel()
+	if llm.IsLocal(m) || a.LLM == nil || a.LLM.HasKey() || a.Service == nil {
+		return m
+	}
+	if ag, ok := a.Service.Agent(agent.AgentFrom(ctx)); ok && llm.IsLocal(ag.Model) {
+		return ag.Model
+	}
+	return m
 }
 
 // WebStatus reports the web search setup and this month's searches.

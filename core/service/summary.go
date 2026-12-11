@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/store"
 )
@@ -86,8 +87,9 @@ func unsummarized(older []Message, sum store.Summary) []Message {
 // maybeSummarize updates a conversation's summary in the background when
 // enough older messages are missing from it. One at a time per
 // conversation; nothing happens without a summarizer or over the monthly
-// limit.
-func (s *Service) maybeSummarize(channelID, threadRootID string) {
+// limit. handle is the agent that just replied: the summarizer may use its
+// model (agent.AgentFrom) when the helper model can't run.
+func (s *Service) maybeSummarize(channelID, threadRootID, handle string) {
 	key := convKey(channelID, threadRootID)
 	s.mu.Lock()
 	f, busy, lim := s.summarize, s.summarizing[key], s.limits
@@ -137,7 +139,7 @@ func (s *Service) maybeSummarize(channelID, threadRootID string) {
 				size += len(line)
 				n++
 			}
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+			ctx, cancel := context.WithTimeout(agent.WithAgent(context.Background(), handle), 3*time.Minute)
 			started := time.Now()
 			text, model, usage, err := f(ctx, sum.Text, lines)
 			cancel()
