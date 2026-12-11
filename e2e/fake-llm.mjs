@@ -1,6 +1,6 @@
 // A fake OpenAI-compatible model server (like Ollama) for the UI tests.
 // It streams one reply; "E2E create" makes the agent call create_agent;
-// "E2E files" says which files it got; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
+// "E2E files" says which files it got; "E2E readfile <name>" opens that file with read_file and quotes it; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
 // result it answers, so an agent with 1 step stops at its limit).
 import http from "node:http";
 
@@ -36,6 +36,19 @@ http.createServer((req, res) => {
       const notes = (text.match(/can't see images|can't be read with a local model/g) || []).length;
       const words = (text.match(/mango|\[Attached: [^\]]*\]/g) || []).join(" | ");
       return send(res, r.model, { content: `Got ${images} image(s), ${pdfs} PDF(s), ${notes} note(s). Saw: ${words}` }, "stop");
+    }
+    if (text.startsWith("[@gotong]: the file you opened with read_file")) {
+      return send(res, r.model, { content: "Read: " + text.replace(/^.*\n?/, "").slice(0, 200) }, "stop");
+    }
+    const rf = text.match(/E2E readfile (\S+)/);
+    if (rf && last.role !== "tool") {
+      // Find the file's id in the [Attached: name (…, id file_…)] notes.
+      const all = r.messages.map((m) => (typeof m.content === "string" ? m.content
+        : (m.content || []).filter((p) => p.type === "text").map((p) => p.text).join("\n"))).join("\n");
+      const esc = rf[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const id = (all.match(new RegExp(esc + " \\([^)]*id (file_[\\w]+)\\)")) || [])[1] || "file_none";
+      return send(res, r.model, { tool_calls: [{ index: 0, id: "rf1", type: "function",
+        function: { name: "builtin__read_file", arguments: JSON.stringify({ id }) } }] }, "tool_calls");
     }
     if (last.role === "tool") return send(res, r.model, { content: "Done: " + text.slice(0, 200) }, "stop");
     if (text.includes("E2E create")) {

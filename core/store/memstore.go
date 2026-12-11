@@ -647,6 +647,22 @@ func (s *Mem) ListPinned(_ context.Context, channelID string) ([]Message, error)
 	return out, nil
 }
 
+func (s *Mem) FileInChannel(_ context.Context, channelID, fileID string) (bool, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, m := range s.messages {
+		if m.ChannelID != channelID {
+			continue
+		}
+		for _, f := range m.Files {
+			if f.ID == fileID {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
 func (s *Mem) DeleteUnsentFiles(_ context.Context, before time.Time) (int, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

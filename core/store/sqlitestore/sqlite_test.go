@@ -755,3 +755,28 @@ var undoLast = []string{
 // undoAfter14 undoes migrations 15 to 17.
 var undoAfter14 = append(append([]string(nil), undoLast...),
 	"DROP INDEX messages_pinned", "ALTER TABLE messages DROP COLUMN pinned_at", "ALTER TABLE messages DROP COLUMN reactions")
+
+func TestFileInChannel(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Now()
+	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: now})
+	db.CreateChannel(ctx, store.Channel{ID: "d", Kind: store.KindChannel, Name: "d", CreatedAt: now})
+	db.AddFile(ctx, store.File{FileRef: store.FileRef{ID: "file_1", Name: "a.md", Type: "text/markdown", Size: 1}, Data: []byte("a"), CreatedAt: now})
+	if err := db.AddMessage(ctx, store.Message{ID: "m1", ChannelID: "c", AuthorType: "user", Author: "you", Status: "done", CreatedAt: now,
+		Files: []store.FileRef{{ID: "file_1", Name: "a.md", Type: "text/markdown", Size: 1}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		ch, id string
+		want   bool
+	}{{"c", "file_1", true}, {"d", "file_1", false}, {"c", "file_12", false}, {"c", "file_", false}} {
+		if got, err := db.FileInChannel(ctx, c.ch, c.id); err != nil || got != c.want {
+			t.Errorf("%s/%s = %v, %v", c.ch, c.id, got, err)
+		}
+	}
+}

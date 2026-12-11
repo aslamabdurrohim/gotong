@@ -89,7 +89,7 @@ func TestSendFilesAndWhatAgentsGet(t *testing.T) {
 		svc.SetImageCheck(func(m string) bool { return see && m == model })
 		msgs := buildContext(a, nil, false, nil, h[:1], store.Summary{}, svc.fileParts(model), nil)
 		last := msgs[len(msgs)-1]
-		if !strings.Contains(last.Content, "[Attached: photo.png (image, 70 bytes), notes.md (text file, 24 bytes), report.pdf (PDF, 10 bytes)]") {
+		if !strings.Contains(last.Content, "[Attached: photo.png (image, 70 bytes, id "+img.ID+"), notes.md (text file, 24 bytes, id "+txt.ID+"), report.pdf (PDF, 10 bytes, id "+pdf.ID+")]") {
 			t.Errorf("file names not in the text: %q", last.Content)
 		}
 		return last.Parts

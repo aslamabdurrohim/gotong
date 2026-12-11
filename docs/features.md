@@ -21,7 +21,8 @@ Everything Gotong does, in more detail than the [README](../README.md).
   models that can see images (others are told they can't), PDFs are read by OpenRouter's
   free PDF reader (not with local models), text files go in as text (30,000 characters).
   Only the files of the newest 3 messages with files are sent again; older ones show by
-  name. Files are kept in the database, so backups have them.
+  name and id, and the agent opens one again with `read_file` (only files sent in the
+  same channel). Files are kept in the database, so backups have them.
 - **Talk to a working agent:** a message you send while an agent is working in the same
   channel or thread (without @mentioning another agent) goes to that agent, which reads it
   before its next step and can change course.
@@ -109,6 +110,7 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
 ## Tools
 
 - Built-in: `current_time`, `remember` / `forget_note`, `search_knowledge`, `use_skill`,
+  `read_file` (open a file sent earlier in the channel; at most 5 per reply),
   `read_page`, and `web_search` (with a key).
 - **MCP servers:** add, edit, turn off, restart and remove them in the **Tools** screen
   (saved to `mcp.json`, applied without a restart). Tool names shown to the model are

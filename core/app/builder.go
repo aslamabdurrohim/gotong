@@ -162,7 +162,7 @@ func (a *App) addBuilderTools(h *tools.FuncHost, svc func() *service.Service) {
 				return "", err
 			}
 			var b strings.Builder
-			b.WriteString("Built-in tools (every agent with tools has them): current_time, remember, forget_note, search_knowledge, use_skill, read_page, web_search (if a search key is set).\n\nMCP tools (always ask the user before they run):\n")
+			b.WriteString("Built-in tools (every agent with tools has them): current_time, remember, forget_note, search_knowledge, use_skill, read_file, read_page, web_search (if a search key is set).\n\nMCP tools (always ask the user before they run):\n")
 			n := 0
 			for _, t := range a.mcpTools(ctx) {
 				fmt.Fprintf(&b, "- %s: %s\n", t.Name, oneLine(t.Description, 120))
