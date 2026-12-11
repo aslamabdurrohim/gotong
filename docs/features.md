@@ -164,6 +164,10 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
   the server's address and its data folder.
 - **Clients:** the web app (phones, browsers; add it to the Home Screen) and the desktop
   app (macOS, Windows) only show what the server has. Every client sees the same chats.
+- **Terminal:** `gotong-cli` pairs with the server like a device, then chats (live
+  answers, tool approvals), sends one message from a script and prints the answers
+  (`gotong-cli send`), and lists channels, agents and history. See
+  [server-setup.md](server-setup.md#gotong-in-the-terminal).
 - **MCP server:** other AI apps (Claude Desktop, Claude Code, Cursor…) can use Gotong at
   `/v1/mcp` with a device token: list channels and agents, read and send messages, and
   `ask_agent` (give an agent a task and wait for its answer). See

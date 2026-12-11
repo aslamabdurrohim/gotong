@@ -91,7 +91,7 @@ wails3 package                    # desktop app → bin/gotong.app (macOS)
 wails3 dev                        # desktop app with hot reload
 scripts/build-server.sh           # gotong-server for Linux and macOS → dist/
 scripts/release.sh v0.9.0         # release files (binaries, SHA256SUMS, install.sh)
-go run ./cmd/gotong-cli           # chat in the terminal
+go run ./cmd/gotong-cli local     # development: chat with a core running in the terminal
 ```
 
 The desktop app asks for the server's address and a pairing code on first start; its

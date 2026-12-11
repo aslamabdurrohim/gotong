@@ -115,6 +115,7 @@ PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservi
 | `core/hub` | Event fan-out, dropping slow listeners |
 | `core/secrets` | File secret store (mode 600) |
 | `cmd/gotong-server` | Backup naming and pruning, Back up now, `-data` flag, gotools (`read_lines`, git tools) |
+| `cmd/gotong-cli` | Pairing (token saved 0600), server address check, lists, `send` waits for every agent of a hand-over, history |
 
 ## 3. Smoke test scenarios
 
@@ -211,6 +212,8 @@ Use the **installed** app, not `wails3 dev`. Tick each item.
 - [ ] ⏰ Routines: create one (e.g. `every 30m`), "Run now" posts a ⏰ message and the agent answers in the chosen channel; "Next run" is shown
 - [ ] A bad schedule (e.g. `every 1m`) shows an error
 - [ ] Knowledge files: add a .md file in the agent editor, then ask a question only that file answers
+- [ ] Terminal: `gotong-cli pair <server> <code>`, then `gotong-cli` (an answer streams in; `/c @writer` switches;
+      a tool that asks shows `/allow`), and `gotong-cli send -c main "@assistant hi"` prints the answer and exits
 - [ ] MCP: `gotong-server token add claude-code`, then `claude mcp add --transport http gotong <server>/v1/mcp --header "Authorization: Bearer <token>"`;
       in Claude Code ask it to list Gotong's agents, then to ask `@assistant` something: the answer comes back, and the
       message shows in the agent's DM as "mcp claude-code". A wrong token gets 401
