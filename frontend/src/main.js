@@ -3122,8 +3122,10 @@ $("task-card").onclick = async (e) => {
     try {
         const res = await run(root);
         const t = act === "push" ? res.task : res;
-        taskNote = {keep: "Kept: committed on the task's branch.", "undo-yes": "Undone.", merge: `Merged into ${t.base}.`,
-            push: `Pushed. ${res.output || ""}`.trim(), "close-yes": "Closed."}[act];
+        // Merge and close say it in the card already; push shows git's
+        // answer (it often has the pull request link).
+        taskNote = {keep: "Kept: committed on the task's branch.", "undo-yes": "Undone.", merge: "",
+            push: (res.output || "").trim(), "close-yes": ""}[act];
         if (state.thread === root) renderTask(t);
     } catch (err) {
         taskNote = "!" + errText(err);

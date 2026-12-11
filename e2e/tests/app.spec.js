@@ -1034,6 +1034,7 @@ test("coding task: a project channel, the agent writes a file in its own branch;
   await press(card.getByRole("button", { name: "Merge into main" }), testInfo);
   await expect(card.locator(".task-pill")).toHaveText("merged");
   await expect(card).toContainText("Merged into main");
+  await expect(card.getByText("Merged into", { exact: false })).toHaveCount(1); // said once
   expect(fs.readFileSync(path.join(repo, "notes", "hello.md"), "utf8")).toContain("made by the e2e test");
   expect(git("log", "--oneline", "-1")).toContain("Merge Gotong task");
   await page.screenshot({ path: testInfo.outputPath("task-merged.png") });
