@@ -2969,17 +2969,17 @@ function showClaudeCode(c) {
     $("cc-cmd").value = c.command && c.command !== "claude" ? c.command : "";
     $("cc-shell").checked = !!c.allowShell;
     $("cc-min").value = c.minutes || 20;
-    const st = $("cc-status");
-    st.classList.remove("key-error");
-    if (!c.enabled) {
-        st.textContent = "Off.";
-    } else if (c.problem) {
-        st.textContent = c.problem;
-        st.classList.add("key-error");
-    } else {
-        st.textContent = `On: ${c.version || "claude"}.`;
-    }
+    showCCOptions();
+    $("cc-status").innerHTML = !c.enabled
+        ? `<span><span class="dot off"></span>Off</span>`
+        : c.problem
+            ? `<span class="key-error">${esc(c.problem)}</span>`
+            : `<span><span class="dot on"></span>On: ${esc(c.version || "claude")}</span>`;
 }
+
+// The program, commands and time limit only matter while Claude Code is on.
+const showCCOptions = () => $("cc-opts").classList.toggle("hidden", !$("cc-on").checked);
+$("cc-on").onchange = showCCOptions;
 
 $("cc-save").onclick = async () => {
     const msg = $("cc-msg");

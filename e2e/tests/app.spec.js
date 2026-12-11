@@ -665,6 +665,18 @@ test("settings: set the server's keys from the app, never see them", async ({ pa
   }
   await page.locator("#ws-key").scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("keys-search.png") });
+  // Each section of Settings, for a person to check the layout.
+  for (const id of ["or-section", "lm-section", "proj-section", "cc-section", "ws-section"]) {
+    await page.locator(`#${id}`).screenshot({ path: testInfo.outputPath(`keys-layout-${id}.png`) });
+  }
+  // Claude Code's extra fields show only while it is on, and each section's
+  // button sits on the right.
+  await expect(page.locator("#cc-opts")).toBeVisible({ visible: await page.locator("#cc-on").isChecked() });
+  for (const [btn, sec] of [["#proj-add", "#proj-section"], ["#cc-save", "#cc-section"], ["#or-save", "#or-section"]]) {
+    const b = await page.locator(btn).boundingBox();
+    const box = await page.locator(sec).boundingBox();
+    expect(b.x + b.width).toBeGreaterThan(box.x + box.width - 4);
+  }
   await press(page.locator("#settings-close"), testInfo);
 });
 

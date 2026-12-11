@@ -599,6 +599,16 @@ p.hint { margin: 0; }
 /* Settings sections: the same space between every line inside a section as between the section's parts. */
 #settings-modal .json-body > div:not(.row) { display: flex; flex-direction: column; gap: 8px; }
 #settings-modal .json-body hr { margin: 8px 0; }
+/* A section's message takes the free space, so its buttons sit on the right
+   (buttons before the message, like "Add a server", stay on the left). */
+.json-body .row > .key-error { flex: 1 1 0; min-width: 40%; }
+.json-body .row > .key-error:empty { min-width: 0; }
+/* Checkboxes: the box lines up with the first line of a long label. */
+.json-body label.check { align-items: flex-start; line-height: 1.4; }
+.json-body label.check input[type=checkbox] { flex: none; width: 16px; height: 16px; margin: 1px 0 0; accent-color: var(--accent); }
+/* Fields that belong to the option above them (shown only while it is on). */
+.sub-fields { display: flex; flex-direction: column; gap: 8px; padding-left: 24px; }
+.sub-fields.hidden { display: none; }
 .routines-side li:not(.empty) { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .routines-side li span { overflow: hidden; text-overflow: ellipsis; }
 .routines-side li .icon { width: 14px; height: 14px; flex: none; color: var(--muted); }
