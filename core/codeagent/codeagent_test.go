@@ -157,3 +157,24 @@ func TestVersion(t *testing.T) {
 		t.Error("missing program")
 	}
 }
+
+func TestModel(t *testing.T) {
+	if a := strings.Join(Args(Settings{}), " "); strings.Contains(a, "--model") {
+		t.Errorf("no model: %s", a)
+	}
+	s, err := Settings{Model: " opus "}.Normal()
+	if err != nil || s.Model != "opus" {
+		t.Fatalf("normal: %+v %v", s, err)
+	}
+	if a := Args(s); a[len(a)-2] != "--model" || a[len(a)-1] != "opus" {
+		t.Errorf("args: %v", a)
+	}
+	for _, bad := range []string{"-p", "--dangerously-skip-permissions", "opus sonnet", "a/b"} {
+		if _, err := (Settings{Model: bad}).Normal(); err == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	if _, err := (Settings{Model: "claude-opus-5-5[1m]"}).Normal(); err != nil {
+		t.Errorf("full name: %v", err)
+	}
+}

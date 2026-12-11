@@ -504,6 +504,7 @@
             <label class="check"><input id="cc-on" type="checkbox"/><span>Let agents use Claude Code</span></label>
             <div id="cc-opts" class="sub-fields">
                 <label>Program <input id="cc-cmd" placeholder="claude (or its full path, from: which claude)" autocomplete="off" spellcheck="false"/></label>
+                <label>Model <input id="cc-model" placeholder="empty: Claude Code's default (e.g. opus, sonnet)" autocomplete="off" spellcheck="false"/></label>
                 <label class="check"><input id="cc-shell" type="checkbox"/><span>Also let it run commands (builds, tests, git) in the task's folder</span></label>
                 <label>Time limit per job (minutes) <input id="cc-min" type="number" min="1" max="60" inputmode="numeric" placeholder="20"/></label>
             </div>
