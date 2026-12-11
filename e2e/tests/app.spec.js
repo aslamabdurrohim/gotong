@@ -757,6 +757,24 @@ test("agent replies show formatting (links, headings, lists, tables) and a time"
   await expect(body).toContainText("<b>not bold</b>"); // HTML stays text
   await expect(body.locator("script, b:text('not bold')")).toHaveCount(0);
   await expect(reply.locator(".meta .msg-time")).toBeVisible();
+  // A code block has a Copy button that copies the code (without the
+  // language line), and doesn't cover the code.
+  const block = body.locator(".code-block");
+  expect(await block.locator("pre code").textContent()).toBe('<svg viewBox="0 0 24 24">\n  <circle cx="12" cy="12" r="10"/>\n</svg>\n');
+  const copyBtn = block.locator(".code-copy");
+  const bb = await copyBtn.boundingBox();
+  const pb = await block.locator("pre").boundingBox();
+  expect(bb.y + bb.height).toBeLessThanOrEqual(pb.y + 1);
+  if (testInfo.project.name === "desktop") {
+    await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  }
+  await press(copyBtn, testInfo);
+  await expect(copyBtn).toHaveText("Copied");
+  if (testInfo.project.name === "desktop") {
+    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('<svg viewBox="0 0 24 24">\n  <circle cx="12" cy="12" r="10"/>\n</svg>\n');
+  }
+  await block.screenshot({ path: testInfo.outputPath("code-copy.png") });
+  await expect(copyBtn).toHaveText("Copy", { timeout: 4000 });
   // After a reload the reply is drawn from history the same way.
   await page.reload();
   const again = page.locator(".msg.agent", { hasText: "Summary" }).last();
