@@ -7,3 +7,4 @@ frontend/bindings/
 dist/
 core/webui/ui/dist/
 frontend/package-lock.json
+__pycache__/

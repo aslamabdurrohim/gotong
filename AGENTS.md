@@ -137,5 +137,6 @@ Say which checks you could not run.
 | A setting | A field in `config.Settings` (`omitempty`), load/save under `settingsMu`, RPC to read and set it. |
 | UI | `frontend/index.html`, `src/main.js`, `public/style.css`; use the existing CSS variables (`--accent`, `--line`, `--panel`, …) and patterns (modals, `.hint`, `.key-error`). |
 | An agent event | `s.emit.Emit(name, payload)` in the service and `on(name, …)` in `main.js`. |
+| The logo or icons | `docs/icon-gen.py` holds one slice of the logo (one hand, forearm and elbow) as SVG shapes and copies it five times, turned 72 degrees. `python3 scripts/make-icons.py` remakes every icon (Mac, Windows, phone, menu bar). Change the drawing or the script, not the PNGs. |
 
 When in doubt, find a recent PR that did something similar and follow it.
