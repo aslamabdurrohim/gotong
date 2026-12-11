@@ -110,6 +110,7 @@ PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservi
 | `core/app` | Builder tools (agents, skills, routines), local model servers and settings, MCP servers, limits, push, web tools |
 | `core/backend` | Update check (once a day, release tags only) |
 | `core/webhook` | Token check, channel lookup, 127.0.0.1 listener |
+| `core/mcpserver` | MCP tools over streamable HTTP with a real MCP client: list, read, send, ask_agent waits for the reply |
 | `core/api` | RPC dispatch and hidden methods, SSE events, device tokens, pairing, revoke closes streams, Probe |
 | `core/hub` | Event fan-out, dropping slow listeners |
 | `core/secrets` | File secret store (mode 600) |
@@ -210,6 +211,9 @@ Use the **installed** app, not `wails3 dev`. Tick each item.
 - [ ] ⏰ Routines: create one (e.g. `every 30m`), "Run now" posts a ⏰ message and the agent answers in the chosen channel; "Next run" is shown
 - [ ] A bad schedule (e.g. `every 1m`) shows an error
 - [ ] Knowledge files: add a .md file in the agent editor, then ask a question only that file answers
+- [ ] MCP: `gotong-server token add claude-code`, then `claude mcp add --transport http gotong <server>/v1/mcp --header "Authorization: Bearer <token>"`;
+      in Claude Code ask it to list Gotong's agents, then to ask `@assistant` something: the answer comes back, and the
+      message shows in the agent's DM as "mcp claude-code". A wrong token gets 401
 - [ ] Settings → Webhook shows the server's `/v1/message` address; a curl with a device token posts a message and the agent answers
 - [ ] Close the window: the app keeps running (menu-bar / tray icon); the icon menu's "Open Gotong" brings it back; "Quit Gotong" quits
 

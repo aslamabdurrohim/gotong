@@ -241,3 +241,31 @@ func TestHookNeedsNoDeviceToken(t *testing.T) {
 		t.Errorf("/v1/message without token: %d", resp.StatusCode)
 	}
 }
+
+func TestMCPNeedsDeviceToken(t *testing.T) {
+	c, _, ts := setup(t)
+	body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`
+	post := func(token string) int {
+		req, _ := http.NewRequest(http.MethodPost, ts.URL+"/v1/mcp", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Accept", "application/json, text/event-stream")
+		if token != "" {
+			req.Header.Set("Authorization", "Bearer "+token)
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if got := post(""); got != http.StatusUnauthorized {
+		t.Errorf("no token: %d", got)
+	}
+	if got := post("wrong"); got != http.StatusUnauthorized {
+		t.Errorf("wrong token: %d", got)
+	}
+	if got := post(c.Token); got != http.StatusOK {
+		t.Errorf("device token: %d", got)
+	}
+}

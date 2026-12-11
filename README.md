@@ -111,6 +111,7 @@ core/store        storage interface; sqlitestore (SQLite + FTS5) and an in-memor
 core/app          wires everything (config, database, MCP, scheduler, builder tools, push)
 core/backend      the API the apps use
 core/api, hub     the server's HTTP API (RPC + Server-Sent Events), device tokens
+core/mcpserver    Gotong as an MCP server (/v1/mcp) for other AI apps
 core/push         Web Push (notifications to phones and browsers)
 core/webhook      the local webhook listener
 core/config, secrets   data folder, settings.json, keys (keychain or secrets.json)

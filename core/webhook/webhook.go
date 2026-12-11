@@ -96,7 +96,7 @@ func MessageHandler(svc *service.Service) http.HandlerFunc {
 			jsonError(w, http.StatusBadRequest, "text is required")
 			return
 		}
-		chID, err := resolveChannel(svc, req.Channel)
+		chID, err := ResolveChannel(svc, req.Channel)
 		if err != nil {
 			jsonError(w, http.StatusNotFound, err.Error())
 			return
@@ -154,7 +154,9 @@ func HookHandler(svc *service.Service) http.HandlerFunc {
 	}
 }
 
-func resolveChannel(svc *service.Service, name string) (string, error) {
+// ResolveChannel finds a channel by ID or name ("#main", "main"; "" is
+// #main).
+func ResolveChannel(svc *service.Service, name string) (string, error) {
 	name = strings.TrimPrefix(strings.TrimSpace(name), "#")
 	if name == "" {
 		return service.MainChannelID, nil
