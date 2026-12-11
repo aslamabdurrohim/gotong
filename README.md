@@ -80,6 +80,10 @@ device can do, what backups contain, and how to report a problem privately.
 
 ## Development
 
+New here, or an AI coding agent? Start with [AGENTS.md](AGENTS.md) (how to build, test
+and change Gotong) and [docs/architecture.md](docs/architecture.md) (how it fits
+together).
+
 ### Build
 
 Needs **Go 1.26+**, **Node.js 20+** and the Wails CLI

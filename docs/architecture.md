@@ -81,7 +81,7 @@ encryption use the standard library.
 | `gotong-server` | `cmd/gotong-server/main.go` | The always-on server: core, HTTP API, embedded web app, setup page, daily backups. Also has sub-commands (`setup`, `pair`, `token`, `backup`, `export`, `restore`, `gotools`, …). |
 | Desktop app | `main.go`, `chatservice.go`, `frontend/` | A Wails window and menu-bar icon. It is a client only: it pairs with a server and forwards calls and events. |
 | Web app | `frontend/` built with `--mode web` | The same UI, served by `gotong-server` for phones and browsers. |
-| `gotong-cli` | `cmd/gotong-cli/main.go` | A terminal chat that starts the core in-process, for testing models, agents and MCP tools. |
+| `gotong-cli` | `cmd/gotong-cli/` | A terminal client: it pairs with a server like a device (`gotong-cli pair`), chats, and sends one message from scripts (`gotong-cli send`). `gotong-cli local` starts the core in-process instead, for testing models, agents and MCP tools. |
 | `gotong-smoke` | `cmd/gotong-smoke/` | End-to-end checks against the real core and real OpenRouter calls, in a throwaway data folder. |
 
 `gotong-server gotools <folder>` is also a small MCP server (stdio) that lets agents run
@@ -111,6 +111,10 @@ behave the same.
 | `core/push` | Encrypts and signs Web Push messages. |
 | `core/webhook` | Lets local scripts post a message and wake an agent. |
 | `core/webui` | Embeds the built web app into `gotong-server`, with a strict Content Security Policy. |
+| `core/project` | Coding tasks, git side: checks a project folder, makes a worktree and branch per task, reads its changes, keep (commit), undo, sync with the base branch, merge, push. |
+| `core/codetools` | Safe code tools for one folder: search, read lines, write, edit, delete, list, fixed `go` commands. Used by the built-in project tools and by `gotools`. |
+| `core/codeagent` | Hands a coding job to Claude Code (`claude -p`) in a task's worktree, with fixed tools, no project settings or MCP servers, and a time limit. |
+| `core/mcpserver` | Gotong as an MCP server at `/v1/mcp` (device token): list channels and agents, read and send messages, `ask_agent`. |
 
 ## How the apps talk to the server
 
@@ -204,16 +208,17 @@ Everything lives in one data folder (`GOTONG_HOME`). For the server, `install.sh
 
 | File | What it holds |
 |---|---|
-| `gotong.db` | SQLite: channels, messages (with FTS5 search), agents, runs (usage and cost), notes and their history, routines, knowledge documents and chunks, skills, asks, summaries, and files sent in chat (stored as BLOBs, so backups include them). |
-| `settings.json` | Limits, web search, helper model, local model servers. |
+| `gotong.db` | SQLite: channels (and their project), messages (with FTS5 search, reactions, pins), agents, runs (usage, cost, status, steps), notes and their history, routines, knowledge documents and chunks, skills, asks, summaries, coding tasks, and files sent in chat (stored as BLOBs, so backups include them). |
+| `settings.json` | Limits, web search, helper model, local model servers, projects, Claude Code. |
 | `mcp.json` | MCP servers, in the same `mcpServers` shape as other MCP apps. |
 | `secrets.json` | Keys (OpenRouter, Tavily), mode 600. |
 | `devices.json` | Paired devices (token hashes only). |
 | `vapid.json` | The server's Web Push key. |
 | `backups/` | Daily database copies (14 kept by default) and copies made before an upgrade. |
+| `worktrees/` | One git worktree per open coding task (`worktrees/<project>/<branch>`); removed when the task is merged, pushed or closed. |
 
 The schema is a list of numbered migrations in `core/store/sqlitestore/sqlite.go`
-(14 today). The database's `user_version` says how many ran; old entries are never
+(18 today). The database's `user_version` says how many ran; old entries are never
 edited, new ones are appended.
 
 `gotong-server export` writes one `.tar.gz` (database, MCP list, settings, agents'

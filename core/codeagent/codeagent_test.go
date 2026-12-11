@@ -63,7 +63,9 @@ echo '{"type":"result","subtype":"success","is_error":false,"num_turns":4,"resul
 		t.Errorf("job on stdin = %q", got)
 	}
 	args := read(t, filepath.Join(log, "args"))
-	for _, want := range []string{"-p", "json", "acceptEdits", "Read,Glob,Grep,LS,Edit,MultiEdit,Write,NotebookEdit", "WebFetch,WebSearch,Bash"} {
+	for _, want := range []string{"-p", "json", "acceptEdits", "Read,Glob,Grep,LS,Edit,MultiEdit,Write,NotebookEdit", "WebFetch,WebSearch,Bash",
+		// The folder's own .claude/settings.json and .mcp.json are not used.
+		"--setting-sources\nuser", "--strict-mcp-config", "--no-session-persistence"} {
 		if !strings.Contains(args, want+"\n") {
 			t.Errorf("args lack %q:\n%s", want, args)
 		}
