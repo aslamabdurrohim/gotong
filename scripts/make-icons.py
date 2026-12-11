@@ -41,8 +41,9 @@ def main():
 
     # macOS 26 draws the rounded square and its glass itself; it gets the
     # hands as a layer (build/appicon.icon/icon.json names the file).
-    with open(hands) as f, open(p("build", "appicon.icon", "Assets", "gotong_hands.svg"), "w") as g:
-        g.write(f.read())
+    # (a PNG: the drawing uses clipping, which Icon Composer may not read)
+    os.makedirs(p("build", "appicon.icon", "Assets"), exist_ok=True)
+    render(hands, 1024, p("build", "appicon.icon", "Assets", "gotong_hands.png"))
 
     for name, size in [("icon-512.png", 512), ("icon-192.png", 192), ("apple-touch-icon.png", 180)]:
         out = p("frontend", "public", name)

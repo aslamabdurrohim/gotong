@@ -1,12 +1,12 @@
 {
   "fill" : {
-    "solid" : "srgb:0.05882,0.07451,0.10196,1.00000"
+    "solid" : "srgb:0.06275,0.08235,0.10980,1.00000"
   },
   "groups" : [
     {
       "layers" : [
         {
-          "image-name" : "gotong_hands.svg",
+          "image-name" : "gotong_hands.png",
           "name" : "gotong_hands",
           "position" : {
             "scale" : 1.0,
