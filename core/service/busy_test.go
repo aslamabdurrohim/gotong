@@ -31,7 +31,7 @@ func TestRoutine_SkipsWhilePreviousRunIsBusy(t *testing.T) {
 	// The next scheduled time comes while it is still working: skipped, with a notice.
 	now = now.Add(31 * time.Minute)
 	svc.Tick(now)
-	if !ev.has(EvNotice, `Skipped a run of the routine "Standup"`) {
+	if !ev.has(EvNotice, `Skipped a run of the scheduled task "Standup"`) {
 		t.Error("no skip notice")
 	}
 	if err := svc.RunRoutine(r.ID); !errors.Is(err, ErrRoutineBusy) {
