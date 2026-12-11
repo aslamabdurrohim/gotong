@@ -2508,10 +2508,9 @@ async function openActivity(handle) {
             : r.status === "cancelled" ? "stopped by you" : "done";
         const runs = a.runs.length ? a.runs.map((r, i) => `<li>
             <div class="act-head">${state_(r)}<span class="hint">${esc(shortWhen(new Date(r.startedAt)))}${r.channel ? ` · ${esc(r.channel)}` : ""}</span>
-                <span class="act-cost">${money(r.costUsd)}</span></div>
+                <span class="act-cost">${money(r.costUsd)}</span>${r.messageId && r.channel ? `<button type="button" class="act-open" data-i="${i}">Open</button>` : ""}</div>
             <div class="hint">${esc(r.model)}${r.steps ? ` · ${r.steps} step${r.steps > 1 ? "s" : ""}` : ""} · ${Math.max(1, Math.round(r.seconds))} s · ${(r.promptTokens + r.completionTokens).toLocaleString("en-US")} tokens</div>
             ${r.error ? `<div class="key-error">${esc(r.error)}</div>` : ""}
-            ${r.messageId && r.channel ? `<div class="row"><button type="button" class="small" data-i="${i}">Open the reply</button></div>` : ""}
         </li>`).join("") : `<li class="empty">No replies in the last 7 days.</li>`;
         body.innerHTML = `<div class="usage-cards">${card("Today", a.today)}${card("Last 7 days", a.week)}</div>` +
             `<ul class="activity-list">${runs}</ul>`;

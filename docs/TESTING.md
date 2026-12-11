@@ -300,7 +300,7 @@ server.
 
 **Agent activity**
 - [ ] Agents → @assistant → Activity: today and 7-day totals; each reply with time, channel, model, steps, cost;
-      a failed one shows the reason in red; Open the reply jumps to it; the usage view's agent names open it too
+      a failed one shows the reason in red; Open jumps to the reply; the usage view's agent names open it too
 
 **Channels**
 - [ ] ⋯ in a channel's header → Archive: the channel leaves the menu, the composer turns into "This channel is archived"

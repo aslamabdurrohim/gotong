@@ -932,7 +932,7 @@ test("agent activity: replies, cost and failures of the last 7 days; open a repl
   await expect(first).toContainText("done");
   await expect(page.locator(".activity-body .usage-cards")).toContainText("Today");
   await page.screenshot({ path: testInfo.outputPath("activity.png") });
-  await press(first.getByRole("button", { name: "Open the reply" }), testInfo);
+  await press(first.getByRole("button", { name: "Open" }), testInfo);
   await expect(page.locator("#activity-modal")).toBeHidden();
   await expect(page.locator("#agent-modal")).toBeHidden();
   await expect(page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last()).toBeVisible();
