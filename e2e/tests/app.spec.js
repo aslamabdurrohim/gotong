@@ -527,7 +527,7 @@ test("edit your own message; agents' replies have no edit button", async ({ page
   const before = await agents.count();
   await send(page, `@assistant typo here ${tag}`);
   await expect(agents).toHaveCount(before + 1);
-  await expect(agents.last().locator(".msg-actions")).toHaveCount(0);
+  await expect(agents.last().locator('[data-act="edit"], [data-act="delete"]')).toHaveCount(0);
   let msg = await mine(page, testInfo, `typo here ${tag}`);
   await press(msg.locator('[data-act="edit"]'), testInfo);
   const box = msg.locator(".edit-box textarea");
@@ -867,8 +867,73 @@ test("scheduled: a one-time task runs at a date and time; a time that has passed
   await page.locator("#rf-schedule").fill(`once ${day(tomorrow)} 09:00`);
   await press(page.locator("#routine-form button[type=submit]"), testInfo);
   await expect(page.locator("#rf-when")).toContainText("Next run: Tomorrow");
+  const form = await page.locator("#routine-form").boundingBox();
+  const post = await page.locator("#rf-channel").boundingBox();
+  expect(post.x + post.width).toBeLessThanOrEqual(form.x + form.width + 1); // fits the screen
   await page.screenshot({ path: testInfo.outputPath("scheduled-once.png") });
   await press(page.locator("#rf-delete"), testInfo); // asks: click again
   await press(page.locator("#rf-delete"), testInfo);
   await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(0);
+});
+
+test("reactions and pins: react to an agent's reply, pin it, see it under Pinned, unpin", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const word = `pinme-${testInfo.project.name}-${Date.now()}`;
+  await send(page, `@assistant E2E echo ${word}`);
+  const reply = page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last();
+  await expect(reply).toBeVisible();
+  await expect(reply).not.toHaveClass(/running/, { timeout: 15000 });
+  const msg = page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last();
+
+  await press(msg.locator('[data-act="react"]'), testInfo);
+  const picker = page.locator(".react-picker");
+  await expect(picker.locator("button")).toHaveCount(8);
+  await page.screenshot({ path: testInfo.outputPath("react-picker.png") });
+  await press(picker.locator('button[data-r="👍"]'), testInfo);
+  await expect(picker).toHaveCount(0);
+  await expect(msg.locator(".reactions .reaction")).toHaveText(["👍"]);
+
+  await press(msg.locator('[data-act="pin"]'), testInfo);
+  await expect(msg.locator(".pinned-mark")).toBeVisible();
+  await expect(page.locator("#pins-btn")).toBeVisible();
+  await press(page.locator("#pins-btn"), testInfo);
+  const row = page.locator("#pins-list li", { hasText: word });
+  await expect(row).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("pins-list.png") });
+  await press(row.getByRole("button", { name: "Show" }), testInfo);
+  await expect(page.locator("#pins-modal")).toBeHidden();
+
+  // After a reload both are still there; tapping the reaction removes it; unpin.
+  await page.reload();
+  const again = page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last();
+  await expect(again.locator(".reactions .reaction")).toHaveText(["👍"]);
+  await press(again.locator(".reactions .reaction"), testInfo);
+  await expect(again.locator(".reactions")).toHaveCount(0);
+  await press(again.locator('[data-act="pin"]'), testInfo);
+  await expect(again.locator(".pinned-mark")).toHaveCount(0);
+});
+
+test("agent activity: replies, cost and failures of the last 7 days; open a reply from it", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const word = `act-${testInfo.project.name}-${Date.now()}`;
+  await send(page, `@assistant E2E echo ${word}`);
+  const reply = page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last();
+  await expect(reply).not.toHaveClass(/running/, { timeout: 15000 });
+
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await press(page.locator("#agent-list li", { hasText: "@assistant" }).first(), testInfo);
+  await expect(page.locator("#af-handle")).toHaveValue("assistant");
+  await press(page.locator("#af-activity"), testInfo);
+  await expect(page.locator("#activity-title")).toContainText("@assistant");
+  const first = page.locator(".activity-list li").first();
+  await expect(first).toContainText("done");
+  await expect(page.locator(".activity-body .usage-cards")).toContainText("Today");
+  await page.screenshot({ path: testInfo.outputPath("activity.png") });
+  await press(first.getByRole("button", { name: "Open" }), testInfo);
+  await expect(page.locator("#activity-modal")).toBeHidden();
+  await expect(page.locator("#agent-modal")).toBeHidden();
+  await expect(page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last()).toBeVisible();
 });

@@ -293,6 +293,15 @@ server.
 - [ ] Your own message: the pencil edits it (Enter saves, Esc cancels; "edited" shows); the bin asks, then deletes it.
       A deleted message that started a thread stays as "This message was deleted"; agents' replies have no pencil
 
+**Reactions and pins**
+- [ ] The smiley on an agent's reply shows 8 emoji; one tap adds it under the message; tapping it there removes it
+- [ ] The pin marks the message "pinned"; the Pinned button in the header shows a count and lists it; Show jumps to it;
+      Unpin removes it; ask the agent "what is pinned here?" and it knows
+
+**Agent activity**
+- [ ] Agents → @assistant → Activity: today and 7-day totals; each reply with time, channel, model, steps, cost;
+      a failed one shows the reason in red; Open jumps to the reply; the usage view's agent names open it too
+
 **Channels**
 - [ ] ⋯ in a channel's header → Archive: the channel leaves the menu, the composer turns into "This channel is archived"
       with Unarchive, and your messages have no pencil or bin; ⋯ is not there for #main or DMs

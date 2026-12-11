@@ -250,6 +250,19 @@ func (s *Mem) AddRun(_ context.Context, r Run) error {
 	return nil
 }
 
+func (s *Mem) ListRuns(_ context.Context, agent string, since time.Time, limit int) ([]Run, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Run
+	for i := len(s.runs) - 1; i >= 0 && len(out) < limit; i-- {
+		if r := s.runs[i]; r.Agent == agent && !r.StartedAt.Before(since) {
+			out = append(out, r)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].StartedAt.After(out[j].StartedAt) })
+	return out, nil
+}
+
 func (s *Mem) UsageSince(_ context.Context, since time.Time) ([]UsageRow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -585,10 +598,53 @@ func (s *Mem) DeleteMessage(_ context.Context, id string) error {
 	for i := range s.messages {
 		if s.messages[i].ID == id {
 			s.messages[i].Text, s.messages[i].Files, s.messages[i].Status = "", nil, StatusDeleted
+			s.messages[i].Reactions, s.messages[i].PinnedAt = nil, nil
 			return nil
 		}
 	}
 	return ErrNotFound
+}
+
+func (s *Mem) SetReactions(_ context.Context, id string, reactions []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.messages {
+		if s.messages[i].ID == id {
+			s.messages[i].Reactions = append([]string(nil), reactions...)
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (s *Mem) SetPinned(_ context.Context, id string, at *time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.messages {
+		if s.messages[i].ID == id {
+			if at == nil {
+				s.messages[i].PinnedAt = nil
+			} else {
+				t := *at
+				s.messages[i].PinnedAt = &t
+			}
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (s *Mem) ListPinned(_ context.Context, channelID string) ([]Message, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Message
+	for _, m := range s.messages {
+		if m.ChannelID == channelID && m.PinnedAt != nil {
+			out = append(out, m)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].PinnedAt.Before(*out[j].PinnedAt) })
+	return out, nil
 }
 
 func (s *Mem) DeleteUnsentFiles(_ context.Context, before time.Time) (int, error) {

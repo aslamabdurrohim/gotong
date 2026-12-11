@@ -172,6 +172,21 @@ var migrations = []string{
 
 	// 14: when you edited a message (0 = never)
 	`ALTER TABLE messages ADD COLUMN edited_at INTEGER NOT NULL DEFAULT 0;`,
+
+	// 15: your reactions on a message (a JSON list of emoji, '' = none)
+	`ALTER TABLE messages ADD COLUMN reactions TEXT NOT NULL DEFAULT '';`,
+
+	// 16: when a message was pinned in its channel (0 = not pinned)
+	`ALTER TABLE messages ADD COLUMN pinned_at INTEGER NOT NULL DEFAULT 0;
+	 CREATE INDEX IF NOT EXISTS messages_pinned ON messages(channel_id, pinned_at) WHERE pinned_at > 0;`,
+
+	// 17: more about each run, for an agent's activity view
+	`ALTER TABLE runs ADD COLUMN error TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE runs ADD COLUMN stop_limit TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE runs ADD COLUMN steps INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE runs ADD COLUMN message_id TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE runs ADD COLUMN thread_root_id TEXT NOT NULL DEFAULT '';
+	 CREATE INDEX IF NOT EXISTS runs_agent ON runs(agent, started_at);`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -297,19 +312,26 @@ func (s *DB) SetDefaultAgent(ctx context.Context, id, handle string) error {
 	return nil
 }
 
-const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit, files, edited_at`
+const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit, files, edited_at, reactions, pinned_at`
 
 func scanMessage(row interface{ Scan(...any) error }, extra ...any) (store.Message, error) {
 	var m store.Message
 	var created int64
-	var tools, files string
-	var edited int64
-	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools, &m.Limit, &files, &edited}, extra...)
+	var tools, files, reactions string
+	var edited, pinned int64
+	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools, &m.Limit, &files, &edited, &reactions, &pinned}, extra...)
 	err := row.Scan(dest...)
 	m.CreatedAt = fromMS(created)
 	if edited > 0 {
 		t := fromMS(edited)
 		m.EditedAt = &t
+	}
+	if pinned > 0 {
+		t := fromMS(pinned)
+		m.PinnedAt = &t
+	}
+	if err == nil && reactions != "" {
+		_ = json.Unmarshal([]byte(reactions), &m.Reactions)
 	}
 	if err == nil && tools != "" {
 		_ = json.Unmarshal([]byte(tools), &m.Tools) // a bad list only hides the tool log
@@ -337,9 +359,18 @@ func (s *DB) AddMessage(ctx context.Context, m store.Message) error {
 		}
 		files = string(b)
 	}
+	reactions := ""
+	if len(m.Reactions) > 0 {
+		b, err := json.Marshal(m.Reactions)
+		if err != nil {
+			return err
+		}
+		reactions = string(b)
+	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt), tools, m.Limit, files, editedMS(m.EditedAt))
+		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt), tools, m.Limit, files, editedMS(m.EditedAt),
+		reactions, editedMS(m.PinnedAt))
 	return err
 }
 
@@ -356,8 +387,42 @@ func (s *DB) EditMessage(ctx context.Context, id, text string, at time.Time) err
 }
 
 func (s *DB) DeleteMessage(ctx context.Context, id string) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE messages SET text = '', files = '', status = ? WHERE id = ?`, store.StatusDeleted, id)
+	res, err := s.db.ExecContext(ctx, `UPDATE messages SET text = '', files = '', reactions = '', pinned_at = 0, status = ? WHERE id = ?`, store.StatusDeleted, id)
 	return mustAffect(res, err)
+}
+
+func (s *DB) SetReactions(ctx context.Context, id string, reactions []string) error {
+	text := ""
+	if len(reactions) > 0 {
+		b, err := json.Marshal(reactions)
+		if err != nil {
+			return err
+		}
+		text = string(b)
+	}
+	return mustAffect(s.db.ExecContext(ctx, `UPDATE messages SET reactions = ? WHERE id = ?`, text, id))
+}
+
+func (s *DB) SetPinned(ctx context.Context, id string, at *time.Time) error {
+	return mustAffect(s.db.ExecContext(ctx, `UPDATE messages SET pinned_at = ? WHERE id = ?`, editedMS(at), id))
+}
+
+func (s *DB) ListPinned(ctx context.Context, channelID string) ([]store.Message, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+messageCols+` FROM messages
+		WHERE channel_id = ? AND pinned_at > 0 ORDER BY pinned_at`, channelID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Message
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
 }
 
 func (s *DB) DeleteUnsentFiles(ctx context.Context, before time.Time) (int, error) {
@@ -548,11 +613,35 @@ func (s *DB) DeleteAgent(ctx context.Context, handle string) error {
 
 func (s *DB) AddRun(ctx context.Context, r store.Run) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO runs
-		(id, agent, channel_id, model, status, prompt_tokens, completion_tokens, cost_usd, started_at, finished_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		(`+runCols+`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.ID, r.Agent, r.ChannelID, r.Model, r.Status, r.PromptTokens, r.CompletionTokens, r.CostUSD,
-		ms(r.StartedAt), ms(r.FinishedAt))
+		ms(r.StartedAt), ms(r.FinishedAt), r.Error, r.Limit, r.Steps, r.MessageID, r.ThreadRootID)
 	return err
+}
+
+const runCols = `id, agent, channel_id, model, status, prompt_tokens, completion_tokens, cost_usd, started_at, finished_at,
+		error, stop_limit, steps, message_id, thread_root_id`
+
+func (s *DB) ListRuns(ctx context.Context, agent string, since time.Time, limit int) ([]store.Run, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+runCols+` FROM runs
+		WHERE agent = ? AND started_at >= ? ORDER BY started_at DESC LIMIT ?`, agent, ms(since), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Run
+	for rows.Next() {
+		var r store.Run
+		var started, finished int64
+		if err := rows.Scan(&r.ID, &r.Agent, &r.ChannelID, &r.Model, &r.Status, &r.PromptTokens, &r.CompletionTokens, &r.CostUSD,
+			&started, &finished, &r.Error, &r.Limit, &r.Steps, &r.MessageID, &r.ThreadRootID); err != nil {
+			return nil, err
+		}
+		r.StartedAt, r.FinishedAt = fromMS(started), fromMS(finished)
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 func (s *DB) UsageSince(ctx context.Context, since time.Time) ([]store.UsageRow, error) {

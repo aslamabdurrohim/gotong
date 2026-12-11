@@ -34,6 +34,11 @@ Everything Gotong does, in more detail than the [README](../README.md).
   as `gotong`.
 - **@you:** agents mention @you when they need a decision, information or an action from
   you. Those replies get a yellow mark and are listed under "Needs you".
+- **Reactions and pins:** the smiley on any message adds a reaction (👍 👎 ❤️ 😂 🎉 👀 ✅ 🙏;
+  tap it again to remove it). An agent sees your reactions on its own replies as feedback.
+  The pin marks a message as important: the **Pinned** button in the channel header lists
+  them (Show, Unpin), and agents in that channel get the newest 10 pinned messages with
+  their instructions.
 - **Archive or delete a channel:** the **⋯** button in a channel's header. Archived
   channels leave the menu and become read-only (no new messages, edits or scheduled tasks);
   their messages stay and search still finds them. Settings → Archived channels lists
@@ -74,6 +79,9 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
   first (old → new for changes); there is no "Always allow". A wrong schedule, agent or
   channel goes back to the agent, and a skill with risky text (hidden commands, "ignore
   previous instructions", secret files) is refused before you see it.
+- **Activity:** Agents → an agent → **Activity** (or tap an agent in the usage view) shows
+  its last 7 days: replies, cost, failed runs with the reason, replies that stopped at a
+  limit, and each run's model, steps, time and tokens, with **Open** to jump to the reply.
 - **Memory:** agents save short notes with `remember` and remove them with `forget_note`.
   Every change is kept in the agent's History, newest first, with Undo.
 - **Knowledge files:** give an agent text, Markdown, CSV or JSON files; it searches them.

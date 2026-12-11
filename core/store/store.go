@@ -51,6 +51,10 @@ type Message struct {
 	Files []FileRef `json:"files,omitempty"`
 	// EditedAt is set when you changed the text after sending.
 	EditedAt *time.Time `json:"editedAt,omitempty"`
+	// Reactions are the emoji you put on the message, in the order added.
+	Reactions []string `json:"reactions,omitempty"`
+	// PinnedAt is set while the message is pinned in its channel.
+	PinnedAt *time.Time `json:"pinnedAt,omitempty"`
 }
 
 // StatusDeleted marks a message you deleted: its text and files are gone;
@@ -104,6 +108,12 @@ type Run struct {
 	CostUSD          float64   `json:"costUsd"`
 	StartedAt        time.Time `json:"startedAt"`
 	FinishedAt       time.Time `json:"finishedAt"`
+	// Since migration 17 (older runs have them empty):
+	Error        string `json:"error,omitempty"`        // why a run failed
+	Limit        string `json:"limit,omitempty"`        // the limit a reply stopped at
+	Steps        int    `json:"steps,omitempty"`        // model calls in the run
+	MessageID    string `json:"messageId,omitempty"`    // the reply it wrote
+	ThreadRootID string `json:"threadRootId,omitempty"` // when it answered in a thread
 }
 
 // UsageRow sums runs of one agent with one model.
@@ -236,6 +246,9 @@ type Store interface {
 	AddRun(ctx context.Context, r Run) error
 	// UsageSince sums runs started at or after since, per agent and model.
 	UsageSince(ctx context.Context, since time.Time) ([]UsageRow, error)
+	// ListRuns returns an agent's runs started at or after since, newest
+	// first, at most limit.
+	ListRuns(ctx context.Context, agent string, since time.Time, limit int) ([]Run, error)
 
 	// Search finds messages whose text matches all words of query
 	// (prefix match), newest first.
@@ -296,6 +309,12 @@ type Store interface {
 	EditMessage(ctx context.Context, id, text string, at time.Time) error
 	// DeleteMessage empties a message (text, files) and marks it deleted.
 	DeleteMessage(ctx context.Context, id string) error
+	// SetReactions replaces a message's reactions.
+	SetReactions(ctx context.Context, id string, reactions []string) error
+	// SetPinned pins a message (at) or unpins it (nil).
+	SetPinned(ctx context.Context, id string, at *time.Time) error
+	// ListPinned returns a channel's pinned messages, oldest pin first.
+	ListPinned(ctx context.Context, channelID string) ([]Message, error)
 
 	Close() error
 }

@@ -273,6 +273,46 @@ func (c *Backend) EditMessage(id, text string) (service.Message, error) {
 	return s.EditMessage(id, text)
 }
 
+// Activity returns what an agent did in the last 7 days: totals and runs,
+// with why runs failed or stopped.
+func (c *Backend) Activity(handle string) (service.AgentActivity, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.AgentActivity{}, err
+	}
+	return s.Activity(handle, time.Now())
+}
+
+// React adds your reaction (one of Reactions) to a message, or removes it.
+func (c *Backend) React(id, emoji string) (service.Message, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.Message{}, err
+	}
+	return s.React(id, emoji)
+}
+
+// Reactions lists the emoji you can react with.
+func (c *Backend) Reactions() []string { return service.Reactions }
+
+// Pin pins a message in its channel, or unpins it.
+func (c *Backend) Pin(id string, pin bool) (service.Message, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.Message{}, err
+	}
+	return s.Pin(id, pin)
+}
+
+// Pinned returns a channel's pinned messages, oldest pin first.
+func (c *Backend) Pinned(channelID string) ([]service.Message, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.Pinned(channelID)
+}
+
 // DeleteMessage deletes a message you sent, with its files.
 func (c *Backend) DeleteMessage(id string) error {
 	s, err := c.svc()

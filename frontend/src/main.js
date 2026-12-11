@@ -41,6 +41,9 @@ const go = {
     editMessage: (id, text) => call("EditMessage", id, text),
     updateInfo: () => call("UpdateInfo"),
     deleteMessage: (id) => call("DeleteMessage", id),
+    react: (id, emoji) => call("React", id, emoji),
+    pin: (id, pin) => call("Pin", id, pin),
+    pinned: (channelId) => call("Pinned", channelId),
     cancel: (runId) => call("Cancel", runId),
     activeRuns: (channelId) => call("ActiveRuns", channelId),
     saveAgent: (agent, isNew) => call("SaveAgent", agent, isNew),
@@ -49,6 +52,7 @@ const go = {
     models: () => call("Models"),
     defaultModel: () => call("DefaultModel"),
     usage: () => call("Usage"),
+    activity: (handle) => call("Activity", handle),
     search: (q) => call("Search", q),
     notes: (handle) => call("Notes", handle),
     noteHistory: (handle) => call("NoteHistory", handle),
@@ -504,6 +508,7 @@ async function openChannel(id) {
     $("chat-title").innerHTML = (c.kind === "dm" ? botIcon(c.dmAgent) : "") + esc(channelLabel(c));
     document.body.classList.toggle("in-dm", c.kind === "dm");
     showChannelState(c);
+    loadPins();
     reportViewing();
     $("chat-hint").textContent = c.kind === "dm"
         ? "direct chat · @mentions here open that agent's DM"
@@ -1280,6 +1285,8 @@ on("run:end", (ev) => {
     if (e.message) {
         run.el.dataset.id = e.message.id;
         if (!run.el.querySelector(".msg-time")) run.el.querySelector(".meta .who")?.insertAdjacentHTML("afterend", timeHTML(e.message.createdAt));
+        // Now it has an ID: React and Pin.
+        if (!run.el.querySelector(".msg-actions") && !isArchived(e.message.channelId)) addMsgActions(run.el, e.message);
     }
     if (e.message?.limit) addContinue(run.el, e.message);
     if (e.status !== "done") {
@@ -1370,21 +1377,150 @@ function messageEl(m, topLevel) {
         el.querySelector(".meta").insertAdjacentHTML("beforeend",
             `<span class="edited" title="Edited ${esc(new Date(m.editedAt).toLocaleString())}">edited</span>`);
     }
-    if (m.authorType === "user" && m.id && m.status !== "deleted" && !isArchived(m.channelId)) addOwnActions(el, m);
+    const live = m.id && m.status !== "deleted" && m.authorType !== "system" && !isArchived(m.channelId);
+    if (m.pinnedAt && m.status !== "deleted") {
+        el.classList.add("pinned");
+        el.querySelector(".meta").insertAdjacentHTML("beforeend",
+            `<span class="pinned-mark" title="Pinned ${esc(new Date(m.pinnedAt).toLocaleString())}">${icon("pin")}pinned</span>`);
+    }
+    if (m.reactions?.length && m.status !== "deleted") addReactions(el, m, live);
+    if (live) addMsgActions(el, m);
     if (m.authorType === "agent" && m.limit) addContinue(el, m);
     if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
     return el;
 }
 
-// addOwnActions gives your own message Edit and Delete buttons.
-function addOwnActions(el, m) {
+// addMsgActions: React and Pin on every message; Edit and Delete on yours.
+function addMsgActions(el, m) {
     const meta = el.querySelector(".meta");
+    const btn = (act, ic, label) => `<button type="button" class="icon-btn" data-act="${act}" title="${label}" aria-label="${label}">${icon(ic)}</button>`;
     meta.insertAdjacentHTML("beforeend", `<span class="msg-actions">` +
-        `<button type="button" class="icon-btn" data-act="edit" title="Edit message" aria-label="Edit message">${icon("edit")}</button>` +
-        `<button type="button" class="icon-btn" data-act="delete" title="Delete message" aria-label="Delete message">${icon("trash")}</button></span>`);
-    meta.querySelector('[data-act="edit"]').onclick = () => startEdit(el, m);
-    meta.querySelector('[data-act="delete"]').onclick = () => confirmDelete(el, m);
+        btn("react", "smile", "Add a reaction") +
+        btn("pin", "pin", m.pinnedAt ? "Unpin" : "Pin to this channel") +
+        (m.authorType === "user" ? btn("edit", "edit", "Edit message") + btn("delete", "trash", "Delete message") : "") +
+        `</span>`);
+    meta.querySelector('[data-act="react"]').onclick = (e) => openReactPicker(e.currentTarget, m);
+    meta.querySelector('[data-act="pin"]').onclick = () => setPin(m, !m.pinnedAt);
+    if (m.authorType === "user") {
+        meta.querySelector('[data-act="edit"]').onclick = () => startEdit(el, m);
+        meta.querySelector('[data-act="delete"]').onclick = () => confirmDelete(el, m);
+    }
 }
+
+// ---------- reactions and pins ----------
+
+const REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "👀", "✅", "🙏"];
+
+function addReactions(el, m, live) {
+    const box = document.createElement("div");
+    box.className = "reactions";
+    box.innerHTML = m.reactions.map((r) =>
+        `<button type="button" class="reaction" data-r="${esc(r)}" title="${live ? "Your reaction: tap to remove" : "Your reaction"}"${live ? "" : " disabled"}>${esc(r)}</button>`).join("");
+    for (const b of box.querySelectorAll(".reaction")) b.onclick = () => react(m, b.dataset.r);
+    const after = el.querySelector(".files") || el.querySelector(".body");
+    after.after(box);
+}
+
+async function react(m, emoji) {
+    closeReactPicker();
+    try {
+        replaceMessage(await go.react(m.id, emoji));
+    } catch (err) {
+        showBanner(errText(err));
+    }
+}
+
+let reactPicker = null;
+function closeReactPicker() {
+    reactPicker?.remove();
+    reactPicker = null;
+}
+
+function openReactPicker(anchor, m) {
+    const again = reactPicker?.dataset.for === m.id;
+    closeReactPicker();
+    if (again) return;
+    const p = document.createElement("div");
+    p.className = "react-picker";
+    p.dataset.for = m.id;
+    p.setAttribute("role", "menu");
+    p.innerHTML = REACTIONS.map((r) =>
+        `<button type="button" role="menuitem" class="${(m.reactions || []).includes(r) ? "on" : ""}" data-r="${r}" aria-label="React ${r}">${r}</button>`).join("");
+    for (const b of p.querySelectorAll("button")) b.onclick = () => react(m, b.dataset.r);
+    document.body.appendChild(p);
+    const a = anchor.getBoundingClientRect();
+    const w = p.offsetWidth;
+    p.style.left = `${Math.max(8, Math.min(a.right - w, innerWidth - w - 8))}px`;
+    p.style.top = `${a.bottom + 4 + p.offsetHeight > innerHeight ? a.top - p.offsetHeight - 4 : a.bottom + 4}px`;
+    reactPicker = p;
+}
+
+document.addEventListener("mousedown", (e) => {
+    if (reactPicker && !e.composedPath().includes(reactPicker) && !e.target.closest?.('[data-act="react"]')) closeReactPicker();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeReactPicker(); });
+
+async function setPin(m, pin) {
+    try {
+        replaceMessage(await go.pin(m.id, pin));
+        loadPins();
+    } catch (err) {
+        showBanner(errText(err));
+    }
+}
+
+// The Pinned button in the channel header: shows how many, lists them.
+let pins = [];
+async function loadPins() {
+    const id = state.current;
+    const c = state.channels.find((x) => x.id === id);
+    if (!c) return $("pins-btn").classList.add("hidden");
+    try {
+        const list = (await go.pinned(id)) || [];
+        if (state.current !== id) return;
+        pins = list;
+    } catch {
+        pins = []; // an older server
+    }
+    $("pins-count").textContent = pins.length || "";
+    $("pins-btn").classList.toggle("hidden", !pins.length);
+    if (!$("pins-modal").classList.contains("hidden")) renderPins();
+}
+
+function renderPins() {
+    const c = state.channels.find((x) => x.id === state.current);
+    $("pins-title").textContent = `Pinned in ${c ? channelLabel(c) : "this channel"}`;
+    $("pins-list").innerHTML = pins.length ? pins.map((m) => {
+        const who = m.authorType === "agent" ? `@${m.author}` : m.authorType === "user" ? "you" : m.author;
+        return `<li data-id="${esc(m.id)}"><div class="pin-meta"><b>${esc(who)}</b>${timeHTML(m.createdAt)}</div>` +
+            `<div class="pin-text">${esc(plainText(m.text).slice(0, 300))}</div>` +
+            `<div class="row"><button type="button" class="small" data-act="show">Show</button>` +
+            (isArchived(m.channelId) ? "" : `<button type="button" class="small secondary-btn" data-act="unpin">Unpin</button>`) + `</div></li>`;
+    }).join("") : `<li class="empty">Nothing is pinned here.</li>`;
+}
+
+$("pins-btn").onclick = () => {
+    renderPins();
+    $("pins-modal").classList.remove("hidden");
+};
+$("pins-close").onclick = () => $("pins-modal").classList.add("hidden");
+$("pins-list").onclick = async (e) => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    const m = pins.find((x) => x.id === b.closest("li").dataset.id);
+    if (!m) return;
+    if (b.dataset.act === "unpin") return setPin(m, false);
+    $("pins-modal").classList.add("hidden");
+    if (m.threadRootId) return openThread(m.threadRootId);
+    const el = $("messages").querySelector(`.msg[data-id="${CSS.escape(m.id)}"]`);
+    if (el) {
+        el.scrollIntoView({block: "center"});
+        el.classList.add("flash");
+        setTimeout(() => el.classList.remove("flash"), 1600);
+    } else {
+        openThread(m.id); // older than the loaded messages: show it on its own
+    }
+};
 
 function startEdit(el, m) {
     if (el.querySelector(".edit-box")) return;
@@ -1461,7 +1597,10 @@ function replaceMessage(m) {
     }
 }
 
-on("chat:message-update", (ev) => replaceMessage(ev.data));
+on("chat:message-update", (ev) => {
+    replaceMessage(ev.data);
+    if (ev.data.channelId === state.current) loadPins();
+});
 
 // addContinue puts a Continue button under a reply that stopped at a
 // limit. One tap asks the same agent to go on, with a fresh budget. CSS
@@ -1988,6 +2127,7 @@ async function editAgent(handle) {
     renderNotes(handle);
     renderDocs(handle);
     $("af-delete").classList.toggle("hidden", handle === "");
+    $("af-activity").classList.toggle("hidden", handle === "");
     $("af-error").textContent = "";
     renderPolicies(a.toolPolicy || {});
     $("af-skills").innerHTML = a.handle && (a.skills || []).length
@@ -2320,9 +2460,12 @@ async function openUsage() {
         const u = await go.usage();
         const money = (v) => `$${(v || 0).toFixed(4)}`;
         const card = (label, t) => `<div><small>${label}</small><b>${money(t.costUsd)}</b><small>${t.runs} runs · ${t.tokens} tokens</small></div>`;
-        const table = (title, rows, key) => rows.length
+        const live = new Set(state.agents.map((a) => a.handle));
+        const table = (title, rows, key, agentKey) => rows.length
             ? `<table><tr><th>${title}</th><th class="num">Runs</th><th class="num">Tokens</th><th class="num">Cost</th></tr>` +
-              rows.map((r) => `<tr><td>${esc(key(r))}</td><td class="num">${r.runs}</td><td class="num">${r.tokens}</td><td class="num">${money(r.costUsd)}</td></tr>`).join("") +
+              rows.map((r) => `<tr><td>${agentKey && live.has(r.agent)
+                  ? `<a class="usage-agent" data-agent="${esc(r.agent)}" title="Activity of @${esc(r.agent)}">${esc(key(r))}</a>` : esc(key(r))}</td>` +
+                  `<td class="num">${r.runs}</td><td class="num">${r.tokens}</td><td class="num">${money(r.costUsd)}</td></tr>`).join("") +
               `</table>`
             : "";
         const ws = await go.webStatus().catch(() => null);
@@ -2330,11 +2473,69 @@ async function openUsage() {
             ? `<p class="hint">Web searches this month: <b>${ws.searches}</b> of ${ws.freeLimit.toLocaleString()} free (Tavily).</p>` : "";
         body.innerHTML = `<div class="usage-cards">${card("Today", u.today)}${card("Last 7 days", u.week)}${card("Last 30 days", u.month)}</div>` +
             searches +
-            table("Agent (30 days)", u.byAgent || [], (r) => `@${r.agent}`) +
+            table("Agent (30 days)", u.byAgent || [], (r) => `@${r.agent}`, true) +
             table("Model (30 days)", u.byModel || [], (r) => r.model) +
             `<small class="hint">Costs come from OpenRouter's usage data for each reply.</small>`;
     } catch (err) {
         body.textContent = errText(err);
+    }
+}
+
+$("usage-body").onclick = (e) => {
+    const a = e.target.closest(".usage-agent");
+    if (a) openActivity(a.dataset.agent);
+};
+
+// ---------- an agent's activity ----------
+
+$("af-activity").onclick = () => editing && openActivity(editing);
+$("activity-close").onclick = () => $("activity-modal").classList.add("hidden");
+
+const LIMIT_WORDS = {steps: "its step limit", cost: "its cost limit", time: "its time limit", repeat: "a repeated tool call"};
+
+async function openActivity(handle) {
+    $("activity-title").innerHTML = `${botIcon(handle)} Activity of @${esc(handle)}`;
+    $("activity-modal").classList.remove("hidden");
+    const body = $("activity-body");
+    body.innerHTML = `<span class="hint">Loading…</span>`;
+    try {
+        const a = await go.activity(handle);
+        const money = (v) => `$${(v || 0).toFixed((v || 0) < 0.1 ? 4 : 2)}`;
+        const card = (label, t) => `<div><small>${label}</small><b>${money(t.costUsd)}</b><small>${t.runs} replies` +
+            `${t.failed ? ` · <span class="bad">${t.failed} failed</span>` : ""}${t.stopped ? ` · ${t.stopped} stopped at a limit` : ""}</small></div>`;
+        const state_ = (r) => r.status === "failed" ? `<span class="bad">failed</span>`
+            : r.limit ? `<span class="warn">stopped at ${LIMIT_WORDS[r.limit] || r.limit}</span>`
+            : r.status === "cancelled" ? "stopped by you" : "done";
+        const runs = a.runs.length ? a.runs.map((r, i) => `<li>
+            <div class="act-head">${state_(r)}<span class="hint">${esc(shortWhen(new Date(r.startedAt)))}${r.channel ? ` · ${esc(r.channel)}` : ""}</span>
+                <span class="act-cost">${money(r.costUsd)}</span>${r.messageId && r.channel ? `<button type="button" class="act-open" data-i="${i}">Open</button>` : ""}</div>
+            <div class="hint">${esc(r.model)}${r.steps ? ` · ${r.steps} step${r.steps > 1 ? "s" : ""}` : ""} · ${Math.max(1, Math.round(r.seconds))} s · ${(r.promptTokens + r.completionTokens).toLocaleString("en-US")} tokens</div>
+            ${r.error ? `<div class="key-error">${esc(r.error)}</div>` : ""}
+        </li>`).join("") : `<li class="empty">No replies in the last 7 days.</li>`;
+        body.innerHTML = `<div class="usage-cards">${card("Today", a.today)}${card("Last 7 days", a.week)}</div>` +
+            `<ul class="activity-list">${runs}</ul>`;
+        body.onclick = (e) => {
+            const b = e.target.closest("button[data-i]");
+            if (!b) return;
+            const r = a.runs[Number(b.dataset.i)];
+            $("activity-modal").classList.add("hidden");
+            $("agent-modal")?.classList.add("hidden");
+            $("usage-modal").classList.add("hidden");
+            openChannel(r.channelId);
+            if (r.threadRootId) openThread(r.threadRootId);
+            else setTimeout(() => {
+                const el = $("messages").querySelector(`.msg[data-id="${CSS.escape(r.messageId)}"]`);
+                if (el) {
+                    el.scrollIntoView({block: "center"});
+                    el.classList.add("flash");
+                    setTimeout(() => el.classList.remove("flash"), 1600);
+                } else {
+                    openThread(r.messageId); // older than the loaded messages
+                }
+            }, 400);
+        };
+    } catch (err) {
+        body.innerHTML = `<span class="key-error">${esc(errText(err))}</span>`;
     }
 }
 

@@ -395,7 +395,7 @@ func TestMigration10_AssistantBuilds(t *testing.T) {
 	}
 	// Pretend the database is from before migration 10.
 	// Later migrations that add columns can't run twice: undo them first.
-	for _, q := range []string{"ALTER TABLE messages DROP COLUMN stop_limit", "ALTER TABLE messages DROP COLUMN files", "DROP TABLE files", "ALTER TABLE messages DROP COLUMN edited_at"} {
+	for _, q := range append(undoAfter14, "ALTER TABLE messages DROP COLUMN stop_limit", "ALTER TABLE messages DROP COLUMN files", "DROP TABLE files", "ALTER TABLE messages DROP COLUMN edited_at") {
 		if _, err := db.db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
@@ -538,11 +538,13 @@ func TestUpgradeBackupAndNewerDatabase(t *testing.T) {
 	}
 	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: time.Now()})
 	db.AddMessage(ctx, store.Message{ID: "m", ChannelID: "c", AuthorType: "user", Author: "you", Text: "keep me", Status: "done", CreatedAt: time.Now()})
-	// Pretend it is from before migration 14, five times: each upgrade
-	// makes a copy, and only the newest KeepUpgradeBackups stay.
+	// Pretend it is from before the last migration, five times: each
+	// upgrade makes a copy, and only the newest KeepUpgradeBackups stay.
 	for i := 0; i < KeepUpgradeBackups+2; i++ {
-		if _, err := db.db.Exec("ALTER TABLE messages DROP COLUMN edited_at"); err != nil {
-			t.Fatal(err)
+		for _, q := range undoLast {
+			if _, err := db.db.Exec(q); err != nil {
+				t.Fatal(err)
+			}
 		}
 		if _, err := db.db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(migrations)-1)); err != nil {
 			t.Fatal(err)
@@ -697,3 +699,59 @@ func TestDeleteChannel(t *testing.T) {
 		t.Errorf("second delete: %v", err)
 	}
 }
+
+func TestReactionsAndPins(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Now()
+	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: now})
+	for _, id := range []string{"m1", "m2"} {
+		if err := db.AddMessage(ctx, store.Message{ID: id, ChannelID: "c", AuthorType: "user", Author: "you", Text: id, Status: "done", CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := db.SetReactions(ctx, "m1", []string{"👍", "🎉"}); err != nil {
+		t.Fatal(err)
+	}
+	later := now.Add(time.Minute)
+	db.SetPinned(ctx, "m2", &now)
+	db.SetPinned(ctx, "m1", &later)
+	m, _ := db.GetMessage(ctx, "m1")
+	if strings.Join(m.Reactions, "") != "👍🎉" || m.PinnedAt == nil {
+		t.Errorf("m1 = %+v", m)
+	}
+	pins, _ := db.ListPinned(ctx, "c")
+	if len(pins) != 2 || pins[0].ID != "m2" {
+		t.Errorf("pins = %+v", pins)
+	}
+	db.SetPinned(ctx, "m2", nil)
+	db.SetReactions(ctx, "m1", nil)
+	m, _ = db.GetMessage(ctx, "m1")
+	if len(m.Reactions) != 0 {
+		t.Errorf("reactions after clearing: %v", m.Reactions)
+	}
+	if err := db.DeleteMessage(ctx, "m1"); err != nil {
+		t.Fatal(err)
+	}
+	if pins, _ := db.ListPinned(ctx, "c"); len(pins) != 0 {
+		t.Errorf("a deleted message stays pinned: %+v", pins)
+	}
+	if err := db.SetReactions(ctx, "nope", []string{"👍"}); err == nil {
+		t.Error("no error for an unknown message")
+	}
+}
+
+// undoLast undoes the last migration (17), so a test can run it again.
+var undoLast = []string{
+	"DROP INDEX runs_agent",
+	"ALTER TABLE runs DROP COLUMN error", "ALTER TABLE runs DROP COLUMN stop_limit", "ALTER TABLE runs DROP COLUMN steps",
+	"ALTER TABLE runs DROP COLUMN message_id", "ALTER TABLE runs DROP COLUMN thread_root_id",
+}
+
+// undoAfter14 undoes migrations 15 to 17.
+var undoAfter14 = append(append([]string(nil), undoLast...),
+	"DROP INDEX messages_pinned", "ALTER TABLE messages DROP COLUMN pinned_at", "ALTER TABLE messages DROP COLUMN reactions")
