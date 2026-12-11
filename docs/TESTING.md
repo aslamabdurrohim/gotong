@@ -325,7 +325,9 @@ server.
 
 **Channels**
 - [ ] ⋯ in a channel's header → Archive: the channel leaves the menu, the composer turns into "This channel is archived"
-      with Unarchive, and your messages have no pencil or bin; ⋯ is not there for #main or DMs
+      with Unarchive, and your messages have no pencil or bin; for #main and DMs, ⋯ has only Export
+- [ ] ⋯ → Export to Markdown (a channel with a thread, a file, a reaction, a pin; an archived channel; a DM): the .md file
+      downloads on the Mac app and on the iPhone, named <channel>-<date>.md, with the thread quoted under its message
 - [ ] Settings → Archived channels lists it with Open, Unarchive and Delete
 - [ ] Delete asks first; Delete for good removes it on every device (the other one shows a grey "#x was deleted" notice)
 - [ ] A channel that a routine posts in can't be archived or deleted (the error names the routine)

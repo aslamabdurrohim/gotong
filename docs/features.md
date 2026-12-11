@@ -48,6 +48,11 @@ Everything Gotong does, in more detail than the [README](../README.md).
   threads and files for good, after you confirm (backups made before keep them).
   `#main` and DMs can't be archived or deleted; a channel that a scheduled task posts in, or
   where an agent is still working, can't either.
+- **Export to Markdown:** the **⋯** button in any channel or DM (archived ones too) →
+  **Export to Markdown** saves `<channel>-<YYYY-MM-DD>.md` on your device: every message,
+  oldest first, with thread replies quoted under their first message, file names and
+  sizes (not the files), reactions, and (pinned), (edited) and deleted marks. Times are in
+  the server's time zone. A channel with more than 8 MB of text can't be exported at once yet.
 - **Notices** above the messages (errors, "#x was deleted", a new release) have a close
   button and go away when you open another channel; plain notices hide by themselves.
 - **Search** across all chats, and a **usage view** (cost today, last 7 and 30 days, per

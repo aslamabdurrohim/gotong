@@ -757,7 +757,6 @@ test("settings: the server's version is shown", async ({ page }, testInfo) => {
 test("channel options: archive makes it read-only, unarchive, then delete for good", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
-  await expect(page.locator("#channel-opts-btn")).toBeHidden(); // never for #main
   await openMenu(page, testInfo);
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `old-${testInfo.project.name}-${Date.now()}`;
@@ -811,6 +810,64 @@ test("channel options: archive makes it read-only, unarchive, then delete for go
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   await expect(side.locator("li", { hasText: name })).toHaveCount(0);
+});
+
+test("channel options: Export to Markdown saves the channel with its thread", async ({ page }, testInfo) => {
+  const word = `exp${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  // #main (like a DM) can only be exported: no archive, project or delete.
+  await press(page.locator("#channel-opts-btn"), testInfo);
+  await expect(page.locator("#co-title")).toHaveText("#main");
+  await expect(page.locator("#co-export")).toBeVisible();
+  await expect(page.locator("#co-manage")).toBeHidden();
+  await press(page.locator("#co-close"), testInfo);
+
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `export-${testInfo.project.name}-${Date.now()}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await send(page, `@assistant E2E echo ${word}`);
+  await expect(page.locator("#messages .msg.agent", { hasText: `Echo: ${word}` })).toHaveCount(1);
+  const root = await mine(page, testInfo, `E2E echo ${word}`);
+  await press(root.locator(".thread-links .reply"), testInfo);
+  await expect(page.locator("#thread")).toBeVisible();
+  await page.locator("#thread-composer textarea").fill(`thread note ${word}`);
+  await page.locator("#thread-composer button[type=submit]").click();
+  await expect(page.locator("#thread-messages .msg.user", { hasText: `thread note ${word}` })).toHaveCount(1);
+  await press(page.locator("#thread-close"), testInfo);
+
+  await press(page.locator("#channel-opts-btn"), testInfo);
+  await expect(page.locator("#co-title")).toHaveText(`#${name}`);
+  const button = page.locator("#co-export");
+  await expect(button).toHaveText("Export to Markdown");
+  await expect(page.locator("#co-manage")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("channel-options-export.png") });
+  // The button fits the window and the screen.
+  const b = await button.boundingBox();
+  const win = await page.locator("#channel-opts-modal .modal-box").boundingBox();
+  const vw = page.viewportSize().width;
+  expect(b.x).toBeGreaterThanOrEqual(win.x);
+  expect(b.x + b.width).toBeLessThanOrEqual(Math.min(win.x + win.width, vw) + 1);
+
+  const [download] = await Promise.all([page.waitForEvent("download"), press(button, testInfo)]);
+  const day = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  expect(download.suggestedFilename()).toBe(`${name}-${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}.md`);
+  const md = fs.readFileSync(await download.path(), "utf8");
+  expect(md.startsWith(`# #${name}\n`)).toBe(true);
+  expect(md).toContain(`**@you** · `);
+  expect(md).toContain(`E2E echo ${word}`); // your message
+  expect(md).toContain(`**@assistant** · `);
+  expect(md).toContain(`Echo: ${word}`); // the agent's reply
+  expect(md).toContain(`> thread note ${word}`); // the thread reply, quoted under its message
+  expect(md.indexOf(`E2E echo ${word}`)).toBeLessThan(md.indexOf(`> thread note ${word}`));
+  expect(md.indexOf(`> thread note ${word}`)).toBeLessThan(md.indexOf(`Echo: ${word}`));
+  await expect(button).toBeEnabled();
+  await expect(page.locator("#co-msg")).toBeEmpty();
+  await press(page.locator("#co-close"), testInfo);
 });
 
 test("settings: Back up now makes a backup on the server", async ({ page }, testInfo) => {

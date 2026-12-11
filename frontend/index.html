@@ -58,7 +58,7 @@
     <main class="chat">
         <header class="chat-header">
             <span><button id="nav-btn" class="icon-btn nav-btn" title="Open menu" data-icon="menu"></button><span id="chat-title"></span> <small id="chat-hint" class="hint"></small></span>
-            <span class="header-right"><span id="cost" class="cost"></span><button id="pins-btn" class="icon-btn pins-btn hidden" title="Pinned messages" aria-label="Pinned messages"><span data-icon="pin"></span><span id="pins-count"></span></button><button id="channel-opts-btn" class="icon-btn hidden" title="Archive or delete this channel" aria-label="Channel options" data-icon="more"></button><button id="refresh-btn" class="icon-btn" title="Refresh messages" aria-label="Refresh messages" data-icon="refresh"></button></span>
+            <span class="header-right"><span id="cost" class="cost"></span><button id="pins-btn" class="icon-btn pins-btn hidden" title="Pinned messages" aria-label="Pinned messages"><span data-icon="pin"></span><span id="pins-count"></span></button><button id="channel-opts-btn" class="icon-btn hidden" title="Channel options: export, archive or delete" aria-label="Channel options" data-icon="more"></button><button id="refresh-btn" class="icon-btn" title="Refresh messages" aria-label="Refresh messages" data-icon="refresh"></button></span>
         </header>
         <div id="banner" class="banner hidden"></div>
         <div id="login" class="key-setup hidden">
@@ -203,27 +203,35 @@
             <button id="co-close" class="icon-btn" title="Close" data-icon="close"></button></header>
         <div class="json-body channel-opts">
             <div class="co-item">
-                <div><b id="co-archive-title">Archive channel</b>
-                    <p id="co-archive-hint" class="hint"></p></div>
-                <button type="button" id="co-archive" class="small">Archive</button>
+                <div><b>Export</b>
+                    <p class="hint">Saves all messages and threads as a Markdown (.md) file on this device. Files are listed by name, without their contents.</p></div>
+                <button type="button" id="co-export" class="small">Export to Markdown</button>
             </div>
-            <hr/>
-            <div class="co-item">
-                <div><b>Project</b>
-                    <p class="hint">Agents here work on this project's code. Each message you send starts a task: a
-                        thread with its own branch and folder, where you keep, undo, merge or push the changes.</p></div>
-                <select id="co-project" aria-label="Project"></select>
-            </div>
-            <hr/>
-            <div class="co-item">
-                <div><b>Delete channel</b>
-                    <p class="hint">Deletes the channel with all its messages, threads and files. This can't be undone. Backups made before keep them.</p></div>
-                <button type="button" id="co-delete" class="small danger">Delete</button>
-            </div>
-            <div id="co-confirm" class="confirm-delete hidden">
-                <span id="co-confirm-text"></span>
-                <button type="button" id="co-confirm-cancel" class="small secondary-btn">Cancel</button>
-                <button type="button" id="co-confirm-delete" class="small danger">Delete for good</button>
+            <div id="co-manage" class="co-manage">
+                <hr/>
+                <div class="co-item">
+                    <div><b id="co-archive-title">Archive channel</b>
+                        <p id="co-archive-hint" class="hint"></p></div>
+                    <button type="button" id="co-archive" class="small">Archive</button>
+                </div>
+                <hr/>
+                <div class="co-item">
+                    <div><b>Project</b>
+                        <p class="hint">Agents here work on this project's code. Each message you send starts a task: a
+                            thread with its own branch and folder, where you keep, undo, merge or push the changes.</p></div>
+                    <select id="co-project" aria-label="Project"></select>
+                </div>
+                <hr/>
+                <div class="co-item">
+                    <div><b>Delete channel</b>
+                        <p class="hint">Deletes the channel with all its messages, threads and files. This can't be undone. Backups made before keep them.</p></div>
+                    <button type="button" id="co-delete" class="small danger">Delete</button>
+                </div>
+                <div id="co-confirm" class="confirm-delete hidden">
+                    <span id="co-confirm-text"></span>
+                    <button type="button" id="co-confirm-cancel" class="small secondary-btn">Cancel</button>
+                    <button type="button" id="co-confirm-delete" class="small danger">Delete for good</button>
+                </div>
             </div>
             <div id="co-msg" class="key-error"></div>
         </div>
