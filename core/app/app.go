@@ -51,6 +51,8 @@ type App struct {
 	push    *pushState
 	view    *viewers // which channel each open window shows (no push for those)
 
+	vision visionCache // which local models can see images
+
 	modelsMu sync.Mutex
 	models   []ModelOption
 	modelsAt time.Time
@@ -245,7 +247,7 @@ func (a *App) Close() {
 // them, and the local server doesn't say which can.
 func (a *App) seesImages(model string) bool {
 	if llm.IsLocal(model) {
-		return false
+		return a.localSeesImages(context.Background(), model)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

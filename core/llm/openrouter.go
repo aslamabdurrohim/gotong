@@ -657,6 +657,39 @@ func (c *Client) LocalContextsOn(ctx context.Context, name string) (map[string]i
 	return m, nil
 }
 
+// LocalCapabilitiesOn asks an Ollama server what a model can do (Ollama's
+// own POST /api/show): for example "completion", "tools", "vision". model is
+// the server's own name for it (without the local/ prefix). Other local
+// servers don't have it: then err is set.
+func (c *Client) LocalCapabilitiesOn(ctx context.Context, name, model string) ([]string, error) {
+	base, err := c.localBase(name)
+	if err != nil {
+		return nil, err
+	}
+	base = strings.TrimSuffix(base, "/v1")
+	body, _ := json.Marshal(map[string]string{"model": model})
+	req, err := c.newRequest(ctx, http.MethodPost, endpoint{base: base, local: true}, "/api/show", bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return nil, readHTTPError(resp)
+	}
+	var out struct {
+		Capabilities []string `json:"capabilities"`
+	}
+	// The answer also has the model's template and settings; 4 MB is plenty.
+	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&out); err != nil {
+		return nil, fmt.Errorf("decode /api/show: %w", err)
+	}
+	return out.Capabilities, nil
+}
+
 func (c *Client) listModels(ctx context.Context, ep endpoint, path string) ([]Model, error) {
 	req, err := c.newRequest(ctx, http.MethodGet, ep, path, nil)
 	if err != nil {

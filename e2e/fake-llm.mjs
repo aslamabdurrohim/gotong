@@ -18,6 +18,11 @@ http.createServer((req, res) => {
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ models: [{ name: "fake", model: "fake", context_length: 4096 }] }));
   }
+  if (req.method === "POST" && req.url === "/api/show") {
+    // Like Ollama: what the model can do (local/fake can't see images).
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ capabilities: ["completion", "tools"] }));
+  }
   if (req.method === "GET") {
     res.writeHead(200, { "Content-Type": "application/json" });
     return res.end(JSON.stringify({ object: "list", data: [{ id: "fake", object: "model" }] }));

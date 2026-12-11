@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -122,5 +123,47 @@ func TestLocalsFromOldSettings(t *testing.T) {
 	}
 	if !s.AnyLocal() || (config.Settings{}).AnyLocal() {
 		t.Error("AnyLocal")
+	}
+}
+
+func TestLocalModelsThatSeeImages(t *testing.T) {
+	shows := 0
+	local := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/models":
+			fmt.Fprint(w, `{"data":[{"id":"gemma3:4b"},{"id":"qwen3:8b"}]}`)
+		case "/api/show":
+			shows++
+			var in struct {
+				Model string `json:"model"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&in)
+			if in.Model == "gemma3:4b" {
+				fmt.Fprint(w, `{"capabilities":["completion","vision"]}`)
+			} else {
+				fmt.Fprint(w, `{"capabilities":["completion","tools"]}`)
+			}
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer local.Close()
+	a := &App{dir: t.TempDir(), LLM: &llm.Client{}}
+	ctx := context.Background()
+	if _, err := a.SetLocalModels(ctx, local.URL+"/v1"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.seesImages("local/gemma3:4b") || a.seesImages("local/qwen3:8b") || a.seesImages("local@nope/x") {
+		t.Error("wrong answer for which local models see images")
+	}
+	n := shows
+	a.seesImages("local/gemma3:4b")
+	if shows != n {
+		t.Error("the answer was not kept")
+	}
+	opts := a.localOptions(ctx)
+	if len(opts) != 2 || !opts[0].Images || opts[0].Name != "gemma3:4b (local, free, sees images)" ||
+		opts[1].Images || opts[1].Name != "qwen3:8b (local, free)" {
+		t.Errorf("options: %+v", opts)
 	}
 }

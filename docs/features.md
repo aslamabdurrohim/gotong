@@ -18,7 +18,8 @@ Everything Gotong does, in more detail than the [README](../README.md).
 - **Files in messages:** the paperclip, paste or drag sends images (PNG, JPEG, GIF, WebP),
   PDFs and text files, up to 10 MB each and 10 per message. Images show in the chat (tap
   for a big view); other files are chips you can save. Agents get them: images go to
-  models that can see images (others are told they can't), PDFs are read by OpenRouter's
+  models that can see images (others are told they can't; for local models Gotong asks
+  Ollama, and the model picker says "sees images", for example `gemma3`), PDFs are read by OpenRouter's
   free PDF reader (not with local models), text files go in as text (30,000 characters).
   Only the files of the newest 3 messages with files are sent again; older ones show by
   name and id, and the agent opens one again with `read_file` (only files sent in the

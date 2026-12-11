@@ -181,6 +181,7 @@ func (a *App) saveLocals(ctx context.Context, ss []config.LocalServer) (LocalMod
 		return a.LocalModels(ctx), err
 	}
 	a.LLM.SetLocalServers(toLLMServers(ss))
+	a.vision.clear() // a name may now point to another server
 	return a.LocalModels(ctx), nil
 }
 
@@ -195,10 +196,24 @@ func (a *App) localOptions(ctx context.Context) []ModelOption {
 		if st.Name != "" {
 			where = "on " + st.Name + ", free"
 		}
-		for _, m := range st.listed {
-			_, name, _ := llm.SplitLocal(m.ID)
-			out = append(out, ModelOption{ID: m.ID, Name: name + " (" + where + ")", ContextLength: m.ContextLength})
+		opts := make([]ModelOption, len(st.listed))
+		var wg sync.WaitGroup
+		for i, m := range st.listed {
+			wg.Add(1)
+			go func(i int, m llm.Model) { // ask about each model at the same time
+				defer wg.Done()
+				_, name, _ := llm.SplitLocal(m.ID)
+				o := ModelOption{ID: m.ID, ContextLength: m.ContextLength, Images: a.localSeesImages(ctx, m.ID)}
+				label := where
+				if o.Images {
+					label += ", sees images"
+				}
+				o.Name = name + " (" + label + ")"
+				opts[i] = o
+			}(i, m)
 		}
+		wg.Wait()
+		out = append(out, opts...)
 	}
 	return out
 }
