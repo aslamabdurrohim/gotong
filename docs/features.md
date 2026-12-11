@@ -156,8 +156,9 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
   Linux machine (launchd / systemd), with daily backups (the newest 14 are kept).
   **Settings → Backups → Back up now** makes one at once from any device (it stays on the
   server; at most one a minute) and lists the newest, each with **Download** to save a
-  copy on your phone or computer. Keys are set only on its local
-  setup page; devices join with a one-time pairing code; access is private through
+  copy on your phone or computer. Keys are set on its local setup page or from a
+  paired device (Settings → OpenRouter key, Web search), which can never read them back;
+  devices join with a one-time pairing code; access is private through
   Tailscale. See [server-setup.md](server-setup.md).
 - **Safe updates:** before a new version changes the database, it copies it to
   `backups/before-upgrade-…db` (the newest 3 kept), so an update can be undone; an

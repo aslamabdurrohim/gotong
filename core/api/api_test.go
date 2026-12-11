@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -35,6 +36,7 @@ func (t *target) History(ch string) ([]service.Message, error) { return t.s.Hist
 func (t *target) Boom() error                                  { return errors.New("boom") }
 func (t *target) SetAPIKey(string) error                       { return nil } // hidden
 func (t *target) Close()                                       {}             // hidden
+func (t *target) SaveTavilyKey(string) error                   { return nil } // logged
 
 func setup(t *testing.T) (*Client, *Tokens, *httptest.Server) {
 	t.Helper()
@@ -267,5 +269,27 @@ func TestMCPNeedsDeviceToken(t *testing.T) {
 	}
 	if got := post(c.Token); got != http.StatusOK {
 		t.Errorf("device token: %d", got)
+	}
+}
+
+// Key changes are logged with the device's name, never with the key.
+func TestKeyChangesLogged(t *testing.T) {
+	tok := &Tokens{Path: filepath.Join(t.TempDir(), "devices.json")}
+	token, err := tok.Add("phone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	srv := &Server{Target: &target{}, Hub: &hub.Hub{}, Tokens: tok, Version: "test",
+		Log: func(f string, a ...any) { lines = append(lines, fmt.Sprintf(f, a...)) }}
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	c := &Client{URL: ts.URL, Token: token}
+	if err := c.Call(context.Background(), "SaveTavilyKey", nil, "tvly-very-secret"); err != nil {
+		t.Fatal(err)
+	}
+	all := strings.Join(lines, "\n")
+	if !strings.Contains(all, `SaveTavilyKey from device "phone"`) || strings.Contains(all, "very-secret") {
+		t.Fatalf("log: %q", all)
 	}
 }

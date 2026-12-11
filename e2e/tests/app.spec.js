@@ -627,6 +627,69 @@ test("deleting a message that started a thread keeps the thread", async ({ page 
   await expect(page.locator("#messages .msg", { hasText: `thread start ${tag}` })).toHaveCount(0);
 });
 
+test("settings: set the server's keys from the app, never see them", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await expect(page.locator("#or-status")).toContainText("A key is set on the server");
+  const field = page.locator("#or-key");
+  await field.scrollIntoViewIfNeeded();
+  await expect(field).toHaveValue(""); // the saved key never comes back
+  await expect(field).toHaveAttribute("type", "password");
+  const box = await page.locator("#settings-modal .json-body").boundingBox();
+  const f = await field.boundingBox();
+  expect(f.x + f.width).toBeLessThanOrEqual(box.x + box.width);
+  // An empty key is not sent.
+  await press(page.locator("#or-save"), testInfo);
+  await expect(page.locator("#or-msg")).toHaveText("Enter the new key first.");
+  // (both sizes run at once on one server: each saves its own fake key)
+  await field.fill(`sk-or-v1-e2e-${testInfo.project.name}-${Date.now()}`);
+  await press(page.locator("#or-save"), testInfo);
+  await expect(page.locator("#or-msg")).toHaveText("Saved. Agents use the new key from now on.");
+  await expect(field).toHaveValue("");
+  await expect(page.locator("#or-status")).toContainText("A key is set on the server");
+  await page.screenshot({ path: testInfo.outputPath("keys-openrouter.png") });
+
+  // The Tavily key can be set here too.
+  await expect(page.locator("#ws-keyrow")).toBeVisible();
+  await expect(page.locator("#ws-server")).toBeHidden();
+  if (!isPhone(testInfo)) { // one size only: the search key is shared by the whole server
+    await page.locator("#ws-key").fill("tvly-e2e-not-a-real-key");
+    await press(page.locator("#ws-save"), testInfo);
+    await expect(page.locator("#ws-status")).toContainText("Web search is on");
+    await expect(page.locator("#ws-key")).toHaveValue("");
+    await press(page.locator("#ws-remove"), testInfo);
+    await press(page.locator("#ws-remove"), testInfo); // click again to remove
+    await expect(page.locator("#ws-status")).toContainText("Web search is off");
+  }
+  await page.locator("#ws-key").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("keys-search.png") });
+  await press(page.locator("#settings-close"), testInfo);
+});
+
+test("a server waiting for its OpenRouter key takes it from the app", async ({ page }, testInfo) => {
+  // Make the server look like it has no key yet (only Status is changed).
+  const waiting = (route) => route.fulfill({ json: { result: { ready: false, needsKey: true, info: {}, agents: [], channels: [] } } });
+  await page.route("**/v1/rpc/Status", waiting);
+  await page.goto("/");
+  await expect(page.locator("#conn-error")).toBeVisible();
+  await expect(page.locator("#ce-title")).toHaveText("OpenRouter key needed");
+  await expect(page.locator("#ce-key-input")).toBeVisible();
+  const box = await page.locator("#conn-error .modal-box").boundingBox();
+  const input = await page.locator("#ce-key-input").boundingBox();
+  expect(input.x + input.width).toBeLessThanOrEqual(box.x + box.width);
+  await page.screenshot({ path: testInfo.outputPath("keys-needed.png") });
+  await press(page.locator("#ce-key-save"), testInfo);
+  await expect(page.locator("#ce-key-msg")).toHaveText("Enter the key first.");
+  // The real server saves the key; the app reloads and is ready.
+  await page.unroute("**/v1/rpc/Status", waiting);
+  await page.locator("#ce-key-input").fill(`sk-or-v1-e2e-wait-${testInfo.project.name}-${Date.now()}`);
+  await press(page.locator("#ce-key-save"), testInfo);
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await expect(page.locator("#conn-error")).toBeHidden();
+});
+
 test("settings: the server's version is shown", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");

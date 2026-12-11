@@ -42,7 +42,12 @@ issue. Include what you found and how to reproduce it.
 - **Keys** (OpenRouter, Tavily) are kept in the system keychain on the desktop
   app, and in `secrets.json` (mode 600) on the server. They are never sent to
   devices, never written to logs, not passed to MCP servers, and not put in
-  backups.
+  backups. **A paired device can set or replace them** (Settings → OpenRouter
+  key, Web search; or the key form when the server waits for a key) but never
+  read them: the server only says whether each key is set. Each change is
+  written to the server log with the device's name, never with the key. A key
+  that comes from an environment variable on the server (`OPENROUTER_API_KEY`,
+  `TAVILY_API_KEY`) can only be changed there.
 - **The web app** in the browser keeps its device token in local storage. It
   is served with a strict Content-Security-Policy (no inline or outside
   scripts), and all message text is HTML-escaped before it is formatted
