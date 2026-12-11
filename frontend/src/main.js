@@ -52,6 +52,7 @@ const go = {
     models: () => call("Models"),
     defaultModel: () => call("DefaultModel"),
     usage: () => call("Usage"),
+    activity: (handle) => call("Activity", handle),
     search: (q) => call("Search", q),
     notes: (handle) => call("Notes", handle),
     noteHistory: (handle) => call("NoteHistory", handle),
@@ -2126,6 +2127,7 @@ async function editAgent(handle) {
     renderNotes(handle);
     renderDocs(handle);
     $("af-delete").classList.toggle("hidden", handle === "");
+    $("af-activity").classList.toggle("hidden", handle === "");
     $("af-error").textContent = "";
     renderPolicies(a.toolPolicy || {});
     $("af-skills").innerHTML = a.handle && (a.skills || []).length
@@ -2458,9 +2460,12 @@ async function openUsage() {
         const u = await go.usage();
         const money = (v) => `$${(v || 0).toFixed(4)}`;
         const card = (label, t) => `<div><small>${label}</small><b>${money(t.costUsd)}</b><small>${t.runs} runs · ${t.tokens} tokens</small></div>`;
-        const table = (title, rows, key) => rows.length
+        const live = new Set(state.agents.map((a) => a.handle));
+        const table = (title, rows, key, agentKey) => rows.length
             ? `<table><tr><th>${title}</th><th class="num">Runs</th><th class="num">Tokens</th><th class="num">Cost</th></tr>` +
-              rows.map((r) => `<tr><td>${esc(key(r))}</td><td class="num">${r.runs}</td><td class="num">${r.tokens}</td><td class="num">${money(r.costUsd)}</td></tr>`).join("") +
+              rows.map((r) => `<tr><td>${agentKey && live.has(r.agent)
+                  ? `<a class="usage-agent" data-agent="${esc(r.agent)}" title="Activity of @${esc(r.agent)}">${esc(key(r))}</a>` : esc(key(r))}</td>` +
+                  `<td class="num">${r.runs}</td><td class="num">${r.tokens}</td><td class="num">${money(r.costUsd)}</td></tr>`).join("") +
               `</table>`
             : "";
         const ws = await go.webStatus().catch(() => null);
@@ -2468,11 +2473,70 @@ async function openUsage() {
             ? `<p class="hint">Web searches this month: <b>${ws.searches}</b> of ${ws.freeLimit.toLocaleString()} free (Tavily).</p>` : "";
         body.innerHTML = `<div class="usage-cards">${card("Today", u.today)}${card("Last 7 days", u.week)}${card("Last 30 days", u.month)}</div>` +
             searches +
-            table("Agent (30 days)", u.byAgent || [], (r) => `@${r.agent}`) +
+            table("Agent (30 days)", u.byAgent || [], (r) => `@${r.agent}`, true) +
             table("Model (30 days)", u.byModel || [], (r) => r.model) +
             `<small class="hint">Costs come from OpenRouter's usage data for each reply.</small>`;
     } catch (err) {
         body.textContent = errText(err);
+    }
+}
+
+$("usage-body").onclick = (e) => {
+    const a = e.target.closest(".usage-agent");
+    if (a) openActivity(a.dataset.agent);
+};
+
+// ---------- an agent's activity ----------
+
+$("af-activity").onclick = () => editing && openActivity(editing);
+$("activity-close").onclick = () => $("activity-modal").classList.add("hidden");
+
+const LIMIT_WORDS = {steps: "its step limit", cost: "its cost limit", time: "its time limit", repeat: "a repeated tool call"};
+
+async function openActivity(handle) {
+    $("activity-title").innerHTML = `${botIcon(handle)} Activity of @${esc(handle)}`;
+    $("activity-modal").classList.remove("hidden");
+    const body = $("activity-body");
+    body.innerHTML = `<span class="hint">Loading…</span>`;
+    try {
+        const a = await go.activity(handle);
+        const money = (v) => `$${(v || 0).toFixed((v || 0) < 0.1 ? 4 : 2)}`;
+        const card = (label, t) => `<div><small>${label}</small><b>${money(t.costUsd)}</b><small>${t.runs} replies` +
+            `${t.failed ? ` · <span class="bad">${t.failed} failed</span>` : ""}${t.stopped ? ` · ${t.stopped} stopped at a limit` : ""}</small></div>`;
+        const state_ = (r) => r.status === "failed" ? `<span class="bad">failed</span>`
+            : r.limit ? `<span class="warn">stopped at ${LIMIT_WORDS[r.limit] || r.limit}</span>`
+            : r.status === "cancelled" ? "stopped by you" : "done";
+        const runs = a.runs.length ? a.runs.map((r, i) => `<li>
+            <div class="act-head">${state_(r)}<span class="hint">${esc(shortWhen(new Date(r.startedAt)))}${r.channel ? ` · ${esc(r.channel)}` : ""}</span>
+                <span class="act-cost">${money(r.costUsd)}</span></div>
+            <div class="hint">${esc(r.model)}${r.steps ? ` · ${r.steps} step${r.steps > 1 ? "s" : ""}` : ""} · ${Math.max(1, Math.round(r.seconds))} s · ${(r.promptTokens + r.completionTokens).toLocaleString("en-US")} tokens</div>
+            ${r.error ? `<div class="key-error">${esc(r.error)}</div>` : ""}
+            ${r.messageId && r.channel ? `<div class="row"><button type="button" class="small" data-i="${i}">Open the reply</button></div>` : ""}
+        </li>`).join("") : `<li class="empty">No replies in the last 7 days.</li>`;
+        body.innerHTML = `<div class="usage-cards">${card("Today", a.today)}${card("Last 7 days", a.week)}</div>` +
+            `<ul class="activity-list">${runs}</ul>`;
+        body.onclick = (e) => {
+            const b = e.target.closest("button[data-i]");
+            if (!b) return;
+            const r = a.runs[Number(b.dataset.i)];
+            $("activity-modal").classList.add("hidden");
+            $("agent-modal")?.classList.add("hidden");
+            $("usage-modal").classList.add("hidden");
+            openChannel(r.channelId);
+            if (r.threadRootId) openThread(r.threadRootId);
+            else setTimeout(() => {
+                const el = $("messages").querySelector(`.msg[data-id="${CSS.escape(r.messageId)}"]`);
+                if (el) {
+                    el.scrollIntoView({block: "center"});
+                    el.classList.add("flash");
+                    setTimeout(() => el.classList.remove("flash"), 1600);
+                } else {
+                    openThread(r.messageId); // older than the loaded messages
+                }
+            }, 400);
+        };
+    } catch (err) {
+        body.innerHTML = `<span class="key-error">${esc(errText(err))}</span>`;
     }
 }
 

@@ -647,11 +647,13 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	if model == "" {
 		model = a.Model
 	}
-	_ = s.st.AddRun(context.Background(), store.Run{
+	run := store.Run{
 		ID: runID, Agent: a.Handle, ChannelID: ch.ID, Model: model, Status: end.Status,
 		PromptTokens: out.Usage.PromptTokens, CompletionTokens: out.Usage.CompletionTokens,
 		CostUSD: out.Usage.Cost, StartedAt: started, FinishedAt: time.Now(),
-	})
+		Error: end.Error, Limit: out.Limit, Steps: out.Steps, ThreadRootID: threadRootID,
+	}
+	defer func() { _ = s.st.AddRun(context.Background(), run) }() // after the reply, so it can name it
 
 	text := out.Final
 	if strings.TrimSpace(text) == "" && end.Status != "done" {
@@ -668,7 +670,8 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 		}
 		if err := s.st.AddMessage(context.Background(), reply); err != nil {
 			end.Error = strings.TrimSpace(end.Error + " (reply not saved: " + err.Error() + ")")
-		} else if end.Status == "done" && mentionsYou(text) {
+			run.Error = end.Error
+		} else if run.MessageID = reply.ID; end.Status == "done" && mentionsYou(text) {
 			s.addAsk(reply)
 		}
 		end.Message = &reply

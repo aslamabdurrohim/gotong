@@ -641,3 +641,16 @@ p.hint { margin: 0; }
 .msg.flash { animation: flash 1.6s ease-out; }
 @keyframes flash { 0% { background: color-mix(in srgb, var(--accent) 25%, transparent); } 100% { background: transparent; } }
 @media (prefers-reduced-motion: reduce) { .msg.flash { animation: none; outline: 2px solid var(--accent); } }
+
+/* An agent's activity */
+.activity-body .usage-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.activity-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.activity-list li { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; }
+.activity-list .act-head { display: flex; gap: 8px; align-items: baseline; }
+.activity-list .act-cost { margin-left: auto; font-variant-numeric: tabular-nums; }
+.activity-list .row { justify-content: flex-end; }
+.activity-body .bad { color: var(--err); }
+.activity-body .warn { color: #e0b341; }
+#activity-title .bot { width: 20px; height: 20px; vertical-align: middle; }
+.usage-agent { color: var(--accent); cursor: pointer; text-decoration: none; }
+.usage-agent:hover { text-decoration: underline; }

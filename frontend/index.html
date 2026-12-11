@@ -177,6 +177,7 @@
                 <div id="af-error" class="key-error"></div>
                 <div class="row actions">
                     <button type="submit">Save</button>
+                    <button type="button" id="af-activity" class="secondary-btn">Activity</button>
                     <button type="button" id="af-delete" class="danger">Delete</button>
                 </div>
             </form>
@@ -491,6 +492,14 @@
                 <button type="button" id="ce-retry" class="small">Retry</button>
             </div>
         </div>
+    </div>
+</div>
+
+<div id="activity-modal" class="modal hidden">
+    <div class="modal-box small-box">
+        <header class="modal-head"><b id="activity-title">Activity</b>
+            <button id="activity-close" class="icon-btn" title="Close" data-icon="close"></button></header>
+        <div id="activity-body" class="json-body activity-body"></div>
     </div>
 </div>
 

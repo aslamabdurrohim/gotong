@@ -108,6 +108,12 @@ type Run struct {
 	CostUSD          float64   `json:"costUsd"`
 	StartedAt        time.Time `json:"startedAt"`
 	FinishedAt       time.Time `json:"finishedAt"`
+	// Since migration 17 (older runs have them empty):
+	Error        string `json:"error,omitempty"`        // why a run failed
+	Limit        string `json:"limit,omitempty"`        // the limit a reply stopped at
+	Steps        int    `json:"steps,omitempty"`        // model calls in the run
+	MessageID    string `json:"messageId,omitempty"`    // the reply it wrote
+	ThreadRootID string `json:"threadRootId,omitempty"` // when it answered in a thread
 }
 
 // UsageRow sums runs of one agent with one model.
@@ -240,6 +246,9 @@ type Store interface {
 	AddRun(ctx context.Context, r Run) error
 	// UsageSince sums runs started at or after since, per agent and model.
 	UsageSince(ctx context.Context, since time.Time) ([]UsageRow, error)
+	// ListRuns returns an agent's runs started at or after since, newest
+	// first, at most limit.
+	ListRuns(ctx context.Context, agent string, since time.Time, limit int) ([]Run, error)
 
 	// Search finds messages whose text matches all words of query
 	// (prefix match), newest first.

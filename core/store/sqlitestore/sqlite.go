@@ -179,6 +179,14 @@ var migrations = []string{
 	// 16: when a message was pinned in its channel (0 = not pinned)
 	`ALTER TABLE messages ADD COLUMN pinned_at INTEGER NOT NULL DEFAULT 0;
 	 CREATE INDEX IF NOT EXISTS messages_pinned ON messages(channel_id, pinned_at) WHERE pinned_at > 0;`,
+
+	// 17: more about each run, for an agent's activity view
+	`ALTER TABLE runs ADD COLUMN error TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE runs ADD COLUMN stop_limit TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE runs ADD COLUMN steps INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE runs ADD COLUMN message_id TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE runs ADD COLUMN thread_root_id TEXT NOT NULL DEFAULT '';
+	 CREATE INDEX IF NOT EXISTS runs_agent ON runs(agent, started_at);`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -605,11 +613,35 @@ func (s *DB) DeleteAgent(ctx context.Context, handle string) error {
 
 func (s *DB) AddRun(ctx context.Context, r store.Run) error {
 	_, err := s.db.ExecContext(ctx, `INSERT INTO runs
-		(id, agent, channel_id, model, status, prompt_tokens, completion_tokens, cost_usd, started_at, finished_at)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		(`+runCols+`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		r.ID, r.Agent, r.ChannelID, r.Model, r.Status, r.PromptTokens, r.CompletionTokens, r.CostUSD,
-		ms(r.StartedAt), ms(r.FinishedAt))
+		ms(r.StartedAt), ms(r.FinishedAt), r.Error, r.Limit, r.Steps, r.MessageID, r.ThreadRootID)
 	return err
+}
+
+const runCols = `id, agent, channel_id, model, status, prompt_tokens, completion_tokens, cost_usd, started_at, finished_at,
+		error, stop_limit, steps, message_id, thread_root_id`
+
+func (s *DB) ListRuns(ctx context.Context, agent string, since time.Time, limit int) ([]store.Run, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+runCols+` FROM runs
+		WHERE agent = ? AND started_at >= ? ORDER BY started_at DESC LIMIT ?`, agent, ms(since), limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Run
+	for rows.Next() {
+		var r store.Run
+		var started, finished int64
+		if err := rows.Scan(&r.ID, &r.Agent, &r.ChannelID, &r.Model, &r.Status, &r.PromptTokens, &r.CompletionTokens, &r.CostUSD,
+			&started, &finished, &r.Error, &r.Limit, &r.Steps, &r.MessageID, &r.ThreadRootID); err != nil {
+			return nil, err
+		}
+		r.StartedAt, r.FinishedAt = fromMS(started), fromMS(finished)
+		out = append(out, r)
+	}
+	return out, rows.Err()
 }
 
 func (s *DB) UsageSince(ctx context.Context, since time.Time) ([]store.UsageRow, error) {

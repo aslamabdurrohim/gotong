@@ -273,6 +273,16 @@ func (c *Backend) EditMessage(id, text string) (service.Message, error) {
 	return s.EditMessage(id, text)
 }
 
+// Activity returns what an agent did in the last 7 days: totals and runs,
+// with why runs failed or stopped.
+func (c *Backend) Activity(handle string) (service.AgentActivity, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.AgentActivity{}, err
+	}
+	return s.Activity(handle, time.Now())
+}
+
 // React adds your reaction (one of Reactions) to a message, or removes it.
 func (c *Backend) React(id, emoji string) (service.Message, error) {
 	s, err := c.svc()

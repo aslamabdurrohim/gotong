@@ -79,6 +79,9 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
   first (old → new for changes); there is no "Always allow". A wrong schedule, agent or
   channel goes back to the agent, and a skill with risky text (hidden commands, "ignore
   previous instructions", secret files) is refused before you see it.
+- **Activity:** Agents → an agent → **Activity** (or tap an agent in the usage view) shows
+  its last 7 days: replies, cost, failed runs with the reason, replies that stopped at a
+  limit, and each run's model, steps, time and tokens, with **Open the reply**.
 - **Memory:** agents save short notes with `remember` and remove them with `forget_note`.
   Every change is kept in the agent's History, newest first, with Undo.
 - **Knowledge files:** give an agent text, Markdown, CSV or JSON files; it searches them.

@@ -910,3 +910,27 @@ test("reactions and pins: react to an agent's reply, pin it, see it under Pinned
   await press(again.locator('[data-act="pin"]'), testInfo);
   await expect(again.locator(".pinned-mark")).toHaveCount(0);
 });
+
+test("agent activity: replies, cost and failures of the last 7 days; open a reply from it", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const word = `act-${testInfo.project.name}-${Date.now()}`;
+  await send(page, `@assistant E2E echo ${word}`);
+  const reply = page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last();
+  await expect(reply).not.toHaveClass(/running/, { timeout: 15000 });
+
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await press(page.locator("#agent-list li", { hasText: "@assistant" }).first(), testInfo);
+  await expect(page.locator("#af-handle")).toHaveValue("assistant");
+  await press(page.locator("#af-activity"), testInfo);
+  await expect(page.locator("#activity-title")).toContainText("@assistant");
+  const first = page.locator(".activity-list li").first();
+  await expect(first).toContainText("done");
+  await expect(page.locator(".activity-body .usage-cards")).toContainText("Today");
+  await page.screenshot({ path: testInfo.outputPath("activity.png") });
+  await press(first.getByRole("button", { name: "Open the reply" }), testInfo);
+  await expect(page.locator("#activity-modal")).toBeHidden();
+  await expect(page.locator("#agent-modal")).toBeHidden();
+  await expect(page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last()).toBeVisible();
+});

@@ -250,6 +250,19 @@ func (s *Mem) AddRun(_ context.Context, r Run) error {
 	return nil
 }
 
+func (s *Mem) ListRuns(_ context.Context, agent string, since time.Time, limit int) ([]Run, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Run
+	for i := len(s.runs) - 1; i >= 0 && len(out) < limit; i-- {
+		if r := s.runs[i]; r.Agent == agent && !r.StartedAt.Before(since) {
+			out = append(out, r)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].StartedAt.After(out[j].StartedAt) })
+	return out, nil
+}
+
 func (s *Mem) UsageSince(_ context.Context, since time.Time) ([]UsageRow, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
