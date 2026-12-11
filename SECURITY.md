@@ -90,8 +90,10 @@ An agent can only use the tools you give it.
   devices.
 - The daily backups and "Back up now" (Settings → Backups) are copies of the
   database kept on the server, in `<data>/backups`, readable only by the
-  server's user. A paired device can make one and see the list, but can't
-  download, restore or delete them.
+  server's user. A paired device can make one, see the list and download
+  one (it holds all chats, as the device can already read them; no keys or
+  devices), but can't restore or delete them. Only files in that list can be
+  downloaded.
 - **Restore only backup files you made yourself.** A backup includes the MCP
   server settings, which are programs the server will start. Restore checks
   every file path, refuses files outside their workspace, and only puts

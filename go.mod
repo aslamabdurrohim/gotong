@@ -2,7 +2,7 @@ module github.com/aslamabdurrohim/gotong
 
 go 1.26.0
 
-toolchain go1.26.11
+toolchain go1.26.12
 
 require (
 	github.com/modelcontextprotocol/go-sdk v1.9.0
