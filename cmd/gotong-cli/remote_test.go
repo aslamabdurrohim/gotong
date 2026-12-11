@@ -22,7 +22,8 @@ import (
 type echoLLM struct{}
 
 func (echoLLM) StreamChat(_ context.Context, req llm.Request, onDelta func(llm.Delta)) (*llm.Result, error) {
-	text := req.Model + " saw: " + req.Messages[len(req.Messages)-1].Content
+	// No "@" in answers: an echoed @mention would start the agent again.
+	text := req.Model + " saw: " + strings.ReplaceAll(req.Messages[len(req.Messages)-1].Content, "@", "")
 	if onDelta != nil {
 		onDelta(llm.Delta{Content: text})
 	}

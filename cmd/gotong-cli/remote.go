@@ -223,12 +223,12 @@ func mustConnect() *api.Client {
 // cleanServer checks and tidies a server address ("mac.tail1234.ts.net"
 // becomes https://…; a plain host:port is http://).
 func cleanServer(raw string) (string, error) {
-	raw = strings.TrimRight(strings.TrimSpace(raw), "/")
-	if raw == "" {
+	raw = strings.TrimSpace(raw)
+	if strings.Trim(raw, "/") == "" {
 		return "", errors.New("give the server's address")
 	}
 	if !strings.Contains(raw, "://") {
-		if strings.Contains(raw, ":") {
+		if strings.Contains(strings.TrimRight(raw, "/"), ":") {
 			raw = "http://" + raw
 		} else {
 			raw = "https://" + raw
