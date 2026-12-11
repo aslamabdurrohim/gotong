@@ -613,6 +613,10 @@ test("deleting a message that started a thread keeps the thread", async ({ page 
   await page.locator("#thread-composer textarea").fill(`@assistant a reply ${tag}`);
   await page.locator("#thread-composer button[type=submit]").click();
   await expect(replies).toHaveCount(1);
+  // A reply in a thread has no "Reply in thread" row: its smiley gets a small row of its own.
+  await expect(replies.first()).not.toHaveClass(/running/, { timeout: 15000 });
+  await expect(replies.first().locator('.react-row [data-act="react"]')).toHaveCount(1);
+  await replies.first().screenshot({ path: testInfo.outputPath("react-end-thread.png") });
   await press(page.locator("#thread-close"), testInfo);
   root = await mine(page, testInfo, `thread start ${tag}`);
   await expect(root.locator(".thread-links .replies")).toContainText("2 replies");
@@ -624,6 +628,7 @@ test("deleting a message that started a thread keeps the thread", async ({ page 
   await expect(gone.locator(".body")).toHaveText("This message was deleted.");
   await expect(gone.locator(".thread-links .replies")).toContainText("2 replies");
   await expect(gone.locator(".msg-actions")).toHaveCount(0);
+  await expect(gone.locator('[data-act="react"]')).toHaveCount(0);
   await expect(page.locator("#messages .msg", { hasText: `thread start ${tag}` })).toHaveCount(0);
 });
 
@@ -1023,13 +1028,29 @@ test("reactions and pins: react to an agent's reply, pin it, see it under Pinned
   await expect(reply).not.toHaveClass(/running/, { timeout: 15000 });
   const msg = page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last();
 
-  await press(msg.locator('[data-act="react"]'), testInfo);
+  // The smiley is at the end of the message (next to "Reply in thread"), not
+  // in the top row, so a long reply needs no scrolling up.
+  await expect(msg.locator('.meta [data-act="react"]')).toHaveCount(0);
+  const smiley = msg.locator('[data-act="react"]');
+  await expect(smiley).toHaveCount(1);
+  await expect(msg.locator('.thread-links [data-act="react"]')).toHaveCount(1);
+  expect((await smiley.boundingBox()).y).toBeGreaterThanOrEqual((await msg.locator(".body").boundingBox()).y +
+    (await msg.locator(".body").boundingBox()).height - 1);
+  await msg.screenshot({ path: testInfo.outputPath("react-end.png") });
+  await press(smiley, testInfo);
   const picker = page.locator(".react-picker");
   await expect(picker.locator("button")).toHaveCount(8);
+  for (const b of [await picker.boundingBox()]) {
+    expect(b.y).toBeGreaterThanOrEqual(0);
+    expect(b.y + b.height).toBeLessThanOrEqual(page.viewportSize().height);
+  }
   await page.screenshot({ path: testInfo.outputPath("react-picker.png") });
   await press(picker.locator('button[data-r="👍"]'), testInfo);
   await expect(picker).toHaveCount(0);
   await expect(msg.locator(".reactions .reaction")).toHaveText(["👍"]);
+  // With a reaction, the smiley sits at the end of the reactions.
+  await expect(msg.locator('.reactions [data-act="react"]')).toHaveCount(1);
+  await msg.screenshot({ path: testInfo.outputPath("react-end-with.png") });
 
   await press(msg.locator('[data-act="pin"]'), testInfo);
   await expect(msg.locator(".pinned-mark")).toBeVisible();

@@ -631,7 +631,15 @@ p.hint { margin: 0; }
 .bk-list li .bk-download { min-height: 26px; padding: 3px 10px; font-size: 12px; }
 
 /* Reactions and pins */
-.reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; }
+/* The reaction smiley at the end of a message: faint until you point at the message. */
+.react-row { margin-top: 2px; }
+.thread-links { align-items: center; }
+.msg .react-end { padding: 2px; color: var(--muted); opacity: 0; transition: opacity 0.1s; }
+.msg .react-end .icon { width: 16px; height: 16px; }
+.msg:hover .react-end, .msg .react-end:focus-visible { opacity: 1; }
+@media (hover: none) { .msg .react-end { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .msg .react-end { transition: none; } }
 .reaction { font-size: 14px; line-height: 1; padding: 4px 8px; border-radius: 12px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); cursor: pointer; }
 .reaction:disabled { cursor: default; border-color: var(--line); background: transparent; }
 .react-picker { position: fixed; z-index: 60; display: flex; gap: 2px; padding: 4px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.35); }
