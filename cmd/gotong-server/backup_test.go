@@ -74,4 +74,31 @@ func TestServerBackups(t *testing.T) {
 	if l, _ := b.List(); len(l.List) != 2 {
 		t.Errorf("kept %d backups, want 2", len(l.List))
 	}
+
+	// Read it back in pieces; nothing but a listed backup can be read.
+	l, _ = b.List()
+	want, _ := os.ReadFile(filepath.Join(b.dir, l.List[0].Name))
+	var got []byte
+	for off := int64(0); ; {
+		data, size, err := b.Read(l.List[0].Name, off, 1000)
+		if err != nil || size != int64(len(want)) {
+			t.Fatalf("read at %d: %d bytes of %d, %v", off, len(data), size, err)
+		}
+		got = append(got, data...)
+		off += int64(len(data))
+		if off >= size || len(data) == 0 {
+			break
+		}
+	}
+	if string(got) != string(want) {
+		t.Error("the pieces don't make the backup")
+	}
+	for _, bad := range []string{"../gotong.db", "gotong.db", filepath.Join("..", "backups", l.List[0].Name), "gotong-x.db"} {
+		if _, _, err := b.Read(bad, 0, 10); err == nil {
+			t.Errorf("read %q", bad)
+		}
+	}
+	if _, _, err := b.Read(l.List[0].Name, int64(len(want))+1, 10); err == nil {
+		t.Error("read past the end")
+	}
 }

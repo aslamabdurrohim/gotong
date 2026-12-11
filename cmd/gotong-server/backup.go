@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"os"
 	"path/filepath"
@@ -173,4 +175,41 @@ func backupInfo(dir, name string) (backend.Backup, error) {
 		at = fi.ModTime()
 	}
 	return backend.Backup{Name: name, Size: fi.Size(), At: at}, nil
+}
+
+// Read returns a piece of a backup for a download. Only a name that List
+// shows is read, so nothing else on the server can be.
+func (s *serverBackups) Read(name string, offset int64, max int) ([]byte, int64, error) {
+	names, err := listBackups(s.dir)
+	if err != nil {
+		return nil, 0, err
+	}
+	found := false
+	for _, n := range names {
+		if n == name {
+			found = true
+			break
+		}
+	}
+	if !found || name != filepath.Base(name) {
+		return nil, 0, fmt.Errorf("no backup named %q", name)
+	}
+	f, err := os.Open(filepath.Join(s.dir, name))
+	if err != nil {
+		return nil, 0, err
+	}
+	defer f.Close()
+	fi, err := f.Stat()
+	if err != nil {
+		return nil, 0, err
+	}
+	if offset < 0 || offset > fi.Size() {
+		return nil, 0, fmt.Errorf("offset %d is outside the file (%d bytes)", offset, fi.Size())
+	}
+	buf := make([]byte, min(int64(max), fi.Size()-offset))
+	n, err := f.ReadAt(buf, offset)
+	if err != nil && !errors.Is(err, io.EOF) {
+		return nil, 0, err
+	}
+	return buf[:n], fi.Size(), nil
 }

@@ -19,11 +19,24 @@ type Backups struct {
 	List   []Backup `json:"list"`   // newest first
 }
 
-// Backuper makes and lists the server's database backups.
+// Backuper makes, lists and reads the server's database backups.
 type Backuper interface {
 	Now() (Backup, error)
 	List() (Backups, error)
+	// Read returns up to max bytes of the backup named name (one from List),
+	// starting at offset, and the file's size.
+	Read(name string, offset int64, max int) ([]byte, int64, error)
 }
+
+// BackupChunk is a piece of a backup file (Data is base64 in JSON).
+type BackupChunk struct {
+	Data   []byte `json:"data"`
+	Offset int64  `json:"offset"`
+	Size   int64  `json:"size"` // the whole file
+}
+
+// BackupChunkSize is the most ReadBackup returns at once.
+const BackupChunkSize = 2 << 20
 
 var errNoBackups = errors.New("this server can't make backups from the app; run 'gotong-server backup' on the server")
 
@@ -42,4 +55,18 @@ func (c *Backend) ListBackups() (Backups, error) {
 		return Backups{}, errNoBackups
 	}
 	return c.Backups.List()
+}
+
+// ReadBackup returns a piece of a backup, so a device can download it
+// (Settings → Backups → Download): call it with offset 0, then with
+// offset+len(data) until offset reaches size.
+func (c *Backend) ReadBackup(name string, offset int64) (BackupChunk, error) {
+	if c.Backups == nil {
+		return BackupChunk{}, errNoBackups
+	}
+	data, size, err := c.Backups.Read(name, offset, BackupChunkSize)
+	if err != nil {
+		return BackupChunk{}, err
+	}
+	return BackupChunk{Data: data, Offset: offset, Size: size}, nil
 }

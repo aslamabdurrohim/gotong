@@ -700,6 +700,17 @@ test("settings: Back up now makes a backup on the server", async ({ page }, test
   await expect(page.locator("#bk-msg")).toHaveText(/^Done \(|try again in a minute/);
   await expect(page.locator("#bk-list li").first()).not.toHaveText("No backups yet.");
   await page.locator("#backup-section").screenshot({ path: testInfo.outputPath("backups.png") });
+  // Download the newest one to this device.
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    press(page.locator("#bk-list .bk-download").first(), testInfo),
+  ]);
+  expect(download.suggestedFilename()).toMatch(/^gotong-\d{8}-\d{6}\.\d{3}\.db$/);
+  const file = await download.path();
+  const fs = await import("node:fs");
+  const head = fs.readFileSync(file).subarray(0, 15).toString();
+  expect(head).toBe("SQLite format 3"); // a real database file
+  await expect(page.locator("#bk-msg")).toContainText("Downloaded");
   await press(page.locator("#settings-close"), testInfo);
 });
 

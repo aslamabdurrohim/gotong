@@ -29,6 +29,7 @@ const go = {
     deleteChannel: (id) => call("DeleteChannel", id),
     backupNow: () => call("BackupNow"),
     listBackups: () => call("ListBackups"),
+    readBackup: (name, offset) => call("ReadBackup", name, offset),
     history: (channelId) => call("History", channelId),
     needsYou: () => call("NeedsYou"),
     dismissAsk: (id) => call("DismissAsk", id),
@@ -2663,10 +2664,11 @@ $("archived-list").onclick = async (e) => {
 
 function showBackups(b) {
     const keep = b.keep ? `The server makes one every day and keeps the newest ${b.keep}.` : "Daily backups are off; backups you make here are all kept.";
-    $("bk-about").innerHTML = `${keep} They stay on the server computer, in <code>${esc(b.folder)}</code>.`;
+    $("bk-about").innerHTML = `${keep} They stay on the server computer, in <code>${esc(b.folder)}</code>. Download saves a copy on this device.`;
     const list = b.list || [];
     $("bk-list").innerHTML = list.length
-        ? list.slice(0, 5).map((x) => `<li><b title="${esc(new Date(x.at).toLocaleString())}">${esc(friendlyWhen(new Date(x.at)))}</b><span>${sizeText(x.size)}</span></li>`).join("") +
+        ? list.slice(0, 5).map((x) => `<li><b title="${esc(new Date(x.at).toLocaleString())}">${esc(friendlyWhen(new Date(x.at)))}</b>` +
+            `<span>${sizeText(x.size)}</span><button type="button" class="small bk-download" data-name="${esc(x.name)}">Download</button></li>`).join("") +
             (list.length > 5 ? `<li>and ${list.length - 5} older</li>` : "")
         : `<li>No backups yet.</li>`;
 }
@@ -2681,6 +2683,38 @@ async function loadBackups() {
         $("backup-section").classList.add("hidden"); // an older server
     }
 }
+
+// Download a backup to this device, in pieces (the file can be big).
+$("bk-list").onclick = async (e) => {
+    const b = e.target.closest(".bk-download");
+    if (!b || b.disabled) return;
+    const msg = $("bk-msg");
+    const name = b.dataset.name;
+    b.disabled = true;
+    try {
+        const parts = [];
+        let offset = 0, size = 1;
+        while (offset < size) {
+            const c = await go.readBackup(name, offset);
+            size = c.size;
+            const bytes = Uint8Array.from(atob(c.data || ""), (ch) => ch.charCodeAt(0));
+            if (!bytes.length && offset < size) throw new Error("the download stopped early");
+            parts.push(bytes);
+            offset += bytes.length;
+            msg.textContent = `Downloading… ${Math.round((offset / size) * 100)}%`;
+        }
+        const url = URL.createObjectURL(new Blob(parts, {type: "application/octet-stream"}));
+        const a = Object.assign(document.createElement("a"), {href: url, download: name});
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        msg.textContent = `Downloaded ${name}.`;
+    } catch (err) {
+        msg.textContent = errText(err);
+    }
+    b.disabled = false;
+};
 
 $("bk-now").onclick = async () => {
     const msg = $("bk-msg");
