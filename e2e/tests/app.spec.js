@@ -1127,6 +1127,9 @@ test("Claude Code: turn it on in Settings, an agent in a coding task hands it a 
   const reply = page.locator("#thread .msg.agent").last();
   await expect(reply).not.toHaveClass(/running/, { timeout: 15000 });
   await expect(reply).toContainText("Added hello.go.");
+  // When the reply ends, the card is no longer "agent working" and Keep works.
+  await expect(card.locator(".task-pill")).toHaveText("open");
+  await expect(card.getByRole("button", { name: "Keep" })).toBeEnabled();
   await page.screenshot({ path: testInfo.outputPath("claude-code-task.png") });
 
   // Claude Code got the job on stdin, ran without the folder's own settings
