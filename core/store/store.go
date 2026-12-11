@@ -315,6 +315,8 @@ type Store interface {
 	SetPinned(ctx context.Context, id string, at *time.Time) error
 	// ListPinned returns a channel's pinned messages, oldest pin first.
 	ListPinned(ctx context.Context, channelID string) ([]Message, error)
+	// FileInChannel reports whether a message in the channel has the file.
+	FileInChannel(ctx context.Context, channelID, fileID string) (bool, error)
 
 	Close() error
 }

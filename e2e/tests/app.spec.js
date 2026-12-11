@@ -432,7 +432,7 @@ test("files: attach an image and a text file, the agent gets them, the image ope
   const reply = agents.last();
   await expect(reply).toContainText("Got 0 image(s), 0 PDF(s), 1 note(s)");
   await expect(reply).toContainText("mango");
-  await expect(reply).toContainText("[Attached: e2e.png (image, 70 bytes), notes.md (text file, 24 bytes)]");
+  await expect(reply).toContainText(/\[Attached: e2e\.png \(image, 70 bytes, id file_\w+\), notes\.md \(text file, 24 bytes, id file_\w+\)\]/);
   const mine = page.locator(".msg.user").last();
   await expect(mine.locator(".att-img img")).toHaveAttribute("src", /^data:image\/png;base64,/);
   await expect(mine.locator(".att-file")).toContainText("notes.md");
@@ -485,6 +485,25 @@ test("files: a message with only a file is sent, and the file can be saved", asy
   expect(download.suggestedFilename()).toBe("plan.txt");
   // The default agent answers a message with only a file; let it finish.
   await expect(agents).toHaveCount(agentsBefore + 1);
+});
+
+test("files: an agent opens a file sent earlier with read_file", async ({ page }, testInfo) => {
+  const u = `${isPhone(testInfo) ? "iphone" : "desktop"}-${Date.now()}`;
+  const name = `old-${u}.md`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const agents = page.locator(".msg.agent");
+  const before = await agents.count();
+  await page.locator("#composer .file-input").setInputFiles([{ name, mimeType: "text/markdown", buffer: Buffer.from(`kiwi-${u}`) }]);
+  await expect(page.locator("#composer .att-chip.ready")).toHaveCount(1);
+  await send(page, `@assistant E2E echo stored-${u}`);
+  await expect(agents).toHaveCount(before + 1);
+  await send(page, `@assistant E2E readfile ${name}`);
+  await expect(agents).toHaveCount(before + 2);
+  const reply = agents.last();
+  await expect(reply).toContainText(`Read: File ${name}:`);
+  await expect(reply).toContainText(`kiwi-${u}`);
+  await page.screenshot({ path: testInfo.outputPath("read-file.png") });
 });
 
 test("model picker: tapping a filter keeps the list open", async ({ page }, testInfo) => {

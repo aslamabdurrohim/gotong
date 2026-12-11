@@ -166,6 +166,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	a := &App{LLM: client, dir: dir, host: host, emit: emit, builtin: builtin, web: newWebState(dir), push: newPushState(dir), view: newViewers()}
 	addMemoryTools(builtin, func() *service.Service { return svc })
 	addKnowledgeTool(builtin, func() *service.Service { return svc })
+	addReadFileTool(builtin, func() *service.Service { return svc })
 	addSkillTool(builtin, func() *service.Service { return svc })
 	a.addBuilderTools(builtin, func() *service.Service { return svc })
 	a.addSkillRoutineTools(builtin, func() *service.Service { return svc })

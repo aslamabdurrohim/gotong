@@ -290,6 +290,8 @@ server.
 - [ ] Paperclip (or paste, or drag): an image and a PDF go with a message; the image shows in the chat and opens big;
       the PDF is a chip you can save; the agent describes both
 - [ ] A file over 10 MB or of another type shows "Can't send" with the reason; × removes a chip
+- [ ] Send a file, then 4 more messages with files; ask the agent about the first file: it opens it again with
+      `read_file` (a "Read file" step) and answers from it
 - [ ] Your own message: the pencil edits it (Enter saves, Esc cancels; "edited" shows); the bin asks, then deletes it.
       A deleted message that started a thread stays as "This message was deleted"; agents' replies have no pencil
 

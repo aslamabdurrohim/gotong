@@ -425,6 +425,14 @@ func (s *DB) ListPinned(ctx context.Context, channelID string) ([]store.Message,
 	return out, rows.Err()
 }
 
+func (s *DB) FileInChannel(ctx context.Context, channelID, fileID string) (bool, error) {
+	// A message lists its files as JSON: [{"id":"file_…",…}].
+	var n int
+	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages
+		WHERE channel_id = ? AND files != '' AND instr(files, '"id":"' || ? || '"') > 0`, channelID, fileID).Scan(&n)
+	return n > 0, err
+}
+
 func (s *DB) DeleteUnsentFiles(ctx context.Context, before time.Time) (int, error) {
 	// A message lists its files as JSON: {"id":"file_…",…}.
 	res, err := s.db.ExecContext(ctx, `DELETE FROM files WHERE created_at < ? AND NOT EXISTS (

@@ -195,7 +195,10 @@ func fileLabel(f store.FileRef) string {
 	case strings.HasPrefix(f.Type, "text/") || f.Type == "application/json":
 		kind = "text file"
 	}
-	return fmt.Sprintf("%s (%s, %s)", f.Name, kind, humanSize(f.Size))
+	if f.ID == "" {
+		return fmt.Sprintf("%s (%s, %s)", f.Name, kind, humanSize(f.Size))
+	}
+	return fmt.Sprintf("%s (%s, %s, id %s)", f.Name, kind, humanSize(f.Size), f.ID)
 }
 
 func humanSize(n int64) string {
@@ -229,39 +232,40 @@ func (s *Service) fileParts(model string) func(store.Message) []llm.ContentPart 
 	return func(m store.Message) []llm.ContentPart {
 		var parts []llm.ContentPart
 		for _, ref := range m.Files {
-			f, err := s.st.GetFile(context.Background(), ref.ID)
-			if err != nil {
-				parts = append(parts, llm.ContentPart{Type: "text", Text: fmt.Sprintf("[%s: the file is gone]", ref.Name)})
-				continue
-			}
-			dataURL := "data:" + f.Type + ";base64," + base64.StdEncoding.EncodeToString(f.Data)
-			switch {
-			case strings.HasPrefix(f.Type, "image/"):
-				if images {
-					parts = append(parts, llm.ContentPart{Type: "image_url", ImageURL: &llm.ImageURL{URL: dataURL}})
-				} else {
-					parts = append(parts, llm.ContentPart{Type: "text", Text: fmt.Sprintf(
-						"[%s: your model can't see images. Say so, and suggest giving you a model that can.]", f.Name)})
-				}
-			case f.Type == "application/pdf":
-				if local {
-					parts = append(parts, llm.ContentPart{Type: "text", Text: fmt.Sprintf(
-						"[%s: PDFs can't be read with a local model. Say so.]", f.Name)})
-				} else {
-					parts = append(parts, llm.ContentPart{Type: "file", File: &llm.FileData{Filename: f.Name, FileData: dataURL}})
-				}
-			default:
-				text := string(f.Data)
-				cut := ""
-				if len(text) > fileTextChars {
-					text = cutString(text, fileTextChars)
-					cut = fmt.Sprintf("\n…(cut: the file has %s)", humanSize(f.Size))
-				}
-				parts = append(parts, llm.ContentPart{Type: "text", Text: fmt.Sprintf("File %s:\n%s%s", f.Name, text, cut)})
-			}
+			parts = append(parts, s.filePart(ref, images, local))
 		}
 		return parts
 	}
+}
+
+// filePart is one file as the model gets it (see fileParts).
+func (s *Service) filePart(ref store.FileRef, images, local bool) llm.ContentPart {
+	f, err := s.st.GetFile(context.Background(), ref.ID)
+	if err != nil {
+		return llm.ContentPart{Type: "text", Text: fmt.Sprintf("[%s: the file is gone]", ref.Name)}
+	}
+	dataURL := "data:" + f.Type + ";base64," + base64.StdEncoding.EncodeToString(f.Data)
+	switch {
+	case strings.HasPrefix(f.Type, "image/"):
+		if images {
+			return llm.ContentPart{Type: "image_url", ImageURL: &llm.ImageURL{URL: dataURL}}
+		}
+		return llm.ContentPart{Type: "text", Text: fmt.Sprintf(
+			"[%s: your model can't see images. Say so, and suggest giving you a model that can.]", f.Name)}
+	case f.Type == "application/pdf":
+		if local {
+			return llm.ContentPart{Type: "text", Text: fmt.Sprintf(
+				"[%s: PDFs can't be read with a local model. Say so.]", f.Name)}
+		}
+		return llm.ContentPart{Type: "file", File: &llm.FileData{Filename: f.Name, FileData: dataURL}}
+	}
+	text := string(f.Data)
+	cut := ""
+	if len(text) > fileTextChars {
+		text = cutString(text, fileTextChars)
+		cut = fmt.Sprintf("\n…(cut: the file has %s)", humanSize(f.Size))
+	}
+	return llm.ContentPart{Type: "text", Text: fmt.Sprintf("File %s:\n%s%s", f.Name, text, cut)}
 }
 
 // cutString shortens s to at most n bytes without splitting a character.
