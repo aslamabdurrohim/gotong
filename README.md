@@ -73,7 +73,8 @@ or use the web app, which does everything the desktop app does.
 
 ## Security
 
-Keys stay on the server and are set only on its local setup page. Devices join with a
+Keys stay on the server. You set them on its local setup page or from a paired device,
+which can never read them back. Devices join with a
 one-time code and can be removed at once. Agents' tools that act on the world (MCP
 servers) ask you before they run. See [SECURITY.md](SECURITY.md) for what a paired
 device can do, what backups contain, and how to report a problem privately.

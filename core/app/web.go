@@ -302,9 +302,23 @@ func (a *App) WebStatus() WebStatus {
 // SetTavilyKey saves the Tavily key (an empty key removes it) and turns
 // web_search on or off for agents.
 func (a *App) SetTavilyKey(key string) (WebStatus, error) {
+	if err := SaveTavilyKey(key); err != nil {
+		return a.WebStatus(), err
+	}
+	a.ReloadWebSearch()
+	return a.WebStatus(), nil
+}
+
+// SaveTavilyKey stores the Tavily key (an empty key removes it). It works
+// before the agents have started; a running App must then call
+// ReloadWebSearch (SetTavilyKey does both).
+func SaveTavilyKey(key string) error {
 	key = strings.TrimSpace(key)
 	if strings.ContainsAny(key, " \t\r\n") {
-		return a.WebStatus(), errors.New("the key should be one word, like tvly-…")
+		return errors.New("the key should be one word, like tvly-…")
+	}
+	if len(key) > 512 {
+		return errors.New("that is too long to be a key")
 	}
 	var err error
 	if key == "" {
@@ -313,10 +327,9 @@ func (a *App) SetTavilyKey(key string) (WebStatus, error) {
 		err = Keychain.Set(config.TavilyKeySecret, key)
 	}
 	if err != nil {
-		return a.WebStatus(), fmt.Errorf("could not save the key: %w", err)
+		return fmt.Errorf("could not save the key: %w", err)
 	}
-	a.ReloadWebSearch()
-	return a.WebStatus(), nil
+	return nil
 }
 
 // ReloadWebSearch re-reads the Tavily key (for example after TAVILY_API_KEY

@@ -88,7 +88,10 @@ const go = {
     setConnection: (url, token) => call("SetConnection", url, token),
     testConnection: (url, token) => call("TestConnection", url, token),
     webStatus: () => call("WebStatus"),
-    setTavilyKey: (key) => call("SetTavilyKey", key),
+    setTavilyKey: (key) => call("SetTavilyKey", key), // old: not callable over the network
+    keys: () => call("Keys"),
+    saveOpenRouterKey: (key) => call("SaveOpenRouterKey", key),
+    saveTavilyKey: (key) => call("SaveTavilyKey", key),
     testWebSearch: () => call("TestWebSearch"),
     setWebReadModel: (model) => call("SetWebReadModel", model),
     teamLimits: () => call("TeamLimits"),
@@ -175,9 +178,9 @@ async function initRemote() {
     if (conn.error && conn.mode === "remote") return showLogin(`Server: ${conn.error}. Enter a new pairing code.`);
     try {
         const st = await go.status();
-        if (!st.ready) return showConnError(st.needsKey
-            ? "The server is waiting for its OpenRouter key. On the server computer, run: gotong-server setup"
-            : `The server's core is not ready: ${st.error || "check the server"}`);
+        if (!st.ready) return st.needsKey
+            ? showNeedsKey()
+            : showConnError(`The server's core is not ready: ${st.error || "check the server"}`);
         showReady(st);
         const rs = await local("RemoteState");
         $("conn-state").classList.toggle("down", !rs.up);
@@ -271,10 +274,40 @@ $("refresh-btn").onclick = async () => {
     }
 };
 
-function showConnError(text) {
+function showConnError(text, title = "Server not reachable") {
+    $("ce-title").textContent = title;
     $("conn-error-text").textContent = text;
+    $("ce-key").classList.add("hidden");
     $("conn-error").classList.remove("hidden");
 }
+
+// The server runs but its agents wait for an OpenRouter key: take it here.
+function showNeedsKey() {
+    showConnError("The server is waiting for its OpenRouter key. Enter it here; it is kept on the server.",
+        "OpenRouter key needed");
+    $("ce-key").classList.remove("hidden");
+    $("ce-key-msg").textContent = "";
+    $("ce-key-input").value = "";
+}
+
+// An older server has no Keys, SaveOpenRouterKey or SaveTavilyKey.
+const oldServer = (err) => /no method/.test(errText(err));
+
+$("ce-key-save").onclick = async () => {
+    const key = $("ce-key-input").value.trim();
+    if (!key) return void ($("ce-key-msg").textContent = "Enter the key first.");
+    $("ce-key-msg").textContent = "Saving…";
+    try {
+        const st = await go.saveOpenRouterKey(key);
+        $("ce-key-input").value = "";
+        if (!st.ready) return void ($("ce-key-msg").textContent = st.error || "Saved, but the agents did not start. Check the server.");
+        location.reload();
+    } catch (err) {
+        $("ce-key-msg").textContent = oldServer(err)
+            ? "This server is too old to take the key from here. On the server computer, run: gotong-server setup"
+            : errText(err);
+    }
+};
 
 let updateNoted = false;
 function showReady(st) {
@@ -2936,17 +2969,17 @@ function showClaudeCode(c) {
     $("cc-cmd").value = c.command && c.command !== "claude" ? c.command : "";
     $("cc-shell").checked = !!c.allowShell;
     $("cc-min").value = c.minutes || 20;
-    const st = $("cc-status");
-    st.classList.remove("key-error");
-    if (!c.enabled) {
-        st.textContent = "Off.";
-    } else if (c.problem) {
-        st.textContent = c.problem;
-        st.classList.add("key-error");
-    } else {
-        st.textContent = `On: ${c.version || "claude"}.`;
-    }
+    showCCOptions();
+    $("cc-status").innerHTML = !c.enabled
+        ? `<span><span class="dot off"></span>Off</span>`
+        : c.problem
+            ? `<span class="key-error">${esc(c.problem)}</span>`
+            : `<span><span class="dot on"></span>On: ${esc(c.version || "claude")}</span>`;
 }
+
+// The program, commands and time limit only matter while Claude Code is on.
+const showCCOptions = () => $("cc-opts").classList.toggle("hidden", !$("cc-on").checked);
+$("cc-on").onchange = showCCOptions;
 
 $("cc-save").onclick = async () => {
     const msg = $("cc-msg");
@@ -3360,7 +3393,10 @@ async function openSettings() {
     const saved = await go.connection().catch(() => conn);
     $("cn-url").value = saved.url || "";
     $("cn-token").value = "";
-    loadWebSearch();
+    loadKeys().catch(() => null).then((ks) => {
+        loadOpenRouterKey(ks);
+        loadWebSearch();
+    });
     loadTeamLimits();
     loadLocalModels();
     loadProjects();
@@ -3538,17 +3574,67 @@ $("cn-forget").onclick = async () => {
 $("ce-retry").onclick = () => location.reload();
 $("ce-settings").onclick = () => { $("conn-error").classList.add("hidden"); openSettings(); };
 
+// ---------- settings: keys ----------
+
+// A paired device can set the server's keys but never read them: the server
+// only says whether each key is set. null = an older server without Keys.
+let keyInfo = null;
+
+async function loadKeys() {
+    try {
+        keyInfo = await go.keys();
+    } catch (err) {
+        keyInfo = null;
+        if (!oldServer(err)) throw err;
+    }
+    return keyInfo;
+}
+
+async function loadOpenRouterKey(ks) {
+    $("or-msg").textContent = "";
+    $("or-msg").classList.remove("ok");
+    $("or-key").value = "";
+    const settable = !!ks && !ks.openRouterFromEnv;
+    $("or-keyrow").classList.toggle("hidden", !settable);
+    $("or-save").classList.toggle("hidden", !settable);
+    showOpenRouterStatus(ks);
+}
+
+function showOpenRouterStatus(ks) {
+    $("or-status").innerHTML = !ks
+        ? `<span class="hint">To set the key here, update the server. Until then, set it on the server with <code>gotong-server setup</code>.</span>`
+        : (ks.openRouter
+            ? `<span><span class="dot on"></span>A key is set on the server</span>`
+            : `<span><span class="dot off"></span>No key: agents can use only local models</span>`) +
+          (ks.openRouterFromEnv ? `<span class="hint">The key comes from the OPENROUTER_API_KEY environment variable on the
+              server. Change it there and restart the server.</span>` : "");
+}
+
+$("or-save").onclick = async () => {
+    const key = $("or-key").value.trim();
+    const msg = (text, ok = false) => { $("or-msg").textContent = text; $("or-msg").classList.toggle("ok", ok); };
+    if (!key) return msg("Enter the new key first.");
+    try {
+        await go.saveOpenRouterKey(key);
+        $("or-key").value = "";
+        showOpenRouterStatus(await loadKeys());
+        msg("Saved. Agents use the new key from now on.", true);
+    } catch (err) {
+        msg(errText(err));
+    }
+};
+
 // ---------- settings: web search ----------
 
-// The key is set on the server only (its setup page or gotong-server
-// set-tavily-key), never over the network.
-const canSetSearchKey = () => false;
+// The search key can be set here when the server has SaveTavilyKey (and the
+// key does not come from TAVILY_API_KEY there).
+const canSetSearchKey = () => !!keyInfo && !keyInfo.tavilyFromEnv;
 
 async function loadWebSearch() {
     const local = canSetSearchKey();
     $("ws-keyrow").classList.toggle("hidden", !local);
     $("ws-remove").classList.toggle("hidden", !local);
-    $("ws-server").classList.toggle("hidden", local);
+    $("ws-server").classList.toggle("hidden", local || !!keyInfo); // keyInfo without local: key from TAVILY_API_KEY
     $("ws-msg").textContent = "";
     $("ws-msg").classList.remove("ok");
     $("ws-key").value = "";
@@ -3585,7 +3671,7 @@ $("ws-save").onclick = async () => {
     try {
         const key = $("ws-key").value.trim();
         let st;
-        if (key && canSetSearchKey()) st = await go.setTavilyKey(key);
+        if (key && canSetSearchKey()) await go.saveTavilyKey(key);
         const model = $("ws-model").value.trim();
         const current = st || await go.webStatus();
         if (model !== current.readModel) st = await go.setWebReadModel(model);
@@ -3617,7 +3703,8 @@ $("ws-remove").onclick = async () => {
         return;
     }
     try {
-        showWebStatus(await go.setTavilyKey(""));
+        await go.saveTavilyKey("");
+        showWebStatus(await go.webStatus());
         wsMessage("Key removed. Agents can no longer search the web.", true);
     } catch (err) {
         wsMessage(errText(err));

@@ -85,6 +85,13 @@ code() { curl -s -o "$TMP/body" -w '%{http_code}' "$@"; }
 [ "$(code -X POST -H "Authorization: Bearer $TOKEN" -d '["x"]' http://127.0.0.1:18787/v1/rpc/SetTavilyKey)" = 404 ] && ok "SetTavilyKey hidden → 404" || bad "SetTavilyKey hidden"
 [ "$(code -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/rpc/WebStatus)" = 200 ] && grep -q '"hasKey":false' "$TMP/body" && ok "RPC WebStatus" || bad "RPC WebStatus"
 [ "$(code -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/rpc/Status)" = 200 ] && grep -q '"ready":true' "$TMP/body" && ok "RPC Status" || bad "RPC Status"
+# A paired device can set the keys but never read them; changes are logged with the device's name.
+[ "$(code -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/rpc/Keys)" = 200 ] && grep -q '"openRouter":true' "$TMP/body" && grep -q '"tavily":false' "$TMP/body" && ok "RPC Keys says only whether keys are set" || { bad "RPC Keys"; cat "$TMP/body"; }
+[ "$(code -X POST -H "Authorization: Bearer $TOKEN" -d '["tvly-from-a-device"]' http://127.0.0.1:18787/v1/rpc/SaveTavilyKey)" = 200 ] && grep -q '"tavily":true' "$TMP/body" && ! grep -q "from-a-device" "$TMP/body" && ok "a device sets the Tavily key and never gets it back" || { bad "SaveTavilyKey"; cat "$TMP/body"; }
+[ "$(code -X POST -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/rpc/WebStatus)" = 200 ] && grep -q '"hasKey":true' "$TMP/body" && ok "web search is on at once" || bad "web search after SaveTavilyKey"
+[ "$(code -X POST -H "Authorization: Bearer $TOKEN" -d '["sk-or-v1-from-a-device"]' http://127.0.0.1:18787/v1/rpc/SaveOpenRouterKey)" = 200 ] && grep -q '"ready":true' "$TMP/body" && ! grep -q "from-a-device" "$TMP/body" && ok "a device replaces the OpenRouter key" || { bad "SaveOpenRouterKey"; cat "$TMP/body"; }
+grep -q 'SaveTavilyKey from device "mac"' "$TMP/serve.log" && grep -q 'SaveOpenRouterKey from device "mac"' "$TMP/serve.log" && ! grep -q "from-a-device" "$TMP/serve.log" && ok "key changes logged with the device, never the key" || bad "key change log"
+[ "$(code -X POST -H "Authorization: Bearer $TOKEN" -d '[""]' http://127.0.0.1:18787/v1/rpc/SaveTavilyKey)" = 200 ] && grep -q '"tavily":false' "$TMP/body" && ok "a device removes the Tavily key" || bad "remove Tavily key"
 curl -s -N -m 2 -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/events | grep -q "server:hello" && ok "events stream" || bad "events stream"
 [ "$(code -X OPTIONS http://127.0.0.1:18787/v1/rpc/Status)" = 204 ] && ok "CORS preflight" || bad "CORS preflight"
 [ "$(code http://127.0.0.1:18787/)" = 200 ] && grep -q "<title>Gotong" "$TMP/body" && ok "web app at /" || bad "web app at /"

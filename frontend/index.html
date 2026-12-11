@@ -452,6 +452,19 @@
             <div class="row"><span id="tl-msg" class="key-error"></span>
                 <button type="button" id="tl-save" class="small">Save</button></div>
             <hr/>
+            <div id="or-section">
+            <b>OpenRouter key</b>
+            <p class="hint">Agents use OpenRouter models with this key. It is sent to your server and kept there;
+                Gotong never shows it again.</p>
+            <div id="or-status" class="wh-info"></div>
+            <div id="or-keyrow" class="hidden">
+                <label>New key <input id="or-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"/></label>
+                <small class="hint">Get a key at <code>openrouter.ai/keys</code>.</small>
+            </div>
+            <div class="row"><span id="or-msg" class="key-error"></span>
+                <button type="button" id="or-save" class="small hidden">Save key</button></div>
+            <hr/>
+            </div>
             <div id="lm-section">
             <b>Local models</b>
             <p class="hint">Use models running on this computer or your network for free, with an OpenAI-compatible
@@ -478,21 +491,24 @@
                 <div class="row end"><button type="button" id="pj-cancel" class="small secondary-btn">Cancel</button>
                     <button type="button" id="pj-save" class="small">Save</button></div>
             </div>
-            <div class="row"><button type="button" id="proj-add" class="small">Add a project</button>
-                <span id="proj-msg" class="key-error"></span></div>
+            <div class="row"><span id="proj-msg" class="key-error"></span>
+                <button type="button" id="proj-add" class="small">Add a project</button></div>
+            <hr/>
+            </div>
             <div id="cc-section" class="hidden">
             <b>Claude Code</b>
             <p class="hint">Agents in coding tasks can hand a job to Claude Code (<code>claude -p</code>) with the
                 <code>claude_code</code> tool. It runs on the server, on the Claude subscription you signed in to there
                 with <code>claude</code>, works in the task's own folder, and its changes join the task's diff.</p>
-            <label class="check"><input id="cc-on" type="checkbox"/> Let agents use Claude Code</label>
-            <label>Program <input id="cc-cmd" placeholder="claude (or its full path, from: which claude)" autocomplete="off" spellcheck="false"/></label>
-            <label class="check"><input id="cc-shell" type="checkbox"/> Also let it run commands (builds, tests, git) in the task's folder</label>
-            <label>Time limit per job (minutes) <input id="cc-min" type="number" min="1" max="60" inputmode="numeric" placeholder="20"/></label>
-            <div id="cc-status" class="hint"></div>
-            <div class="row"><button type="button" id="cc-save" class="small">Save</button>
-                <span id="cc-msg" class="key-error"></span></div>
+            <div id="cc-status" class="wh-info"></div>
+            <label class="check"><input id="cc-on" type="checkbox"/><span>Let agents use Claude Code</span></label>
+            <div id="cc-opts" class="sub-fields">
+                <label>Program <input id="cc-cmd" placeholder="claude (or its full path, from: which claude)" autocomplete="off" spellcheck="false"/></label>
+                <label class="check"><input id="cc-shell" type="checkbox"/><span>Also let it run commands (builds, tests, git) in the task's folder</span></label>
+                <label>Time limit per job (minutes) <input id="cc-min" type="number" min="1" max="60" inputmode="numeric" placeholder="20"/></label>
             </div>
+            <div class="row"><span id="cc-msg" class="key-error"></span>
+                <button type="button" id="cc-save" class="small">Save</button></div>
             <hr/>
             </div>
             <div id="ws-section">
@@ -504,8 +520,8 @@
                 <label>Tavily key <input id="ws-key" type="password" autocomplete="off" spellcheck="false" placeholder="tvly-… (leave empty to keep the saved one)"/></label>
                 <small class="hint">Get a free key at <code>app.tavily.com</code>.</small>
             </div>
-            <p id="ws-server" class="hint hidden">The search key lives on the server. Set it there with
-                <code>gotong-server set-tavily-key</code>, then restart the server.</p>
+            <p id="ws-server" class="hint hidden">To set the search key here, update the server. Until then, set it on
+                the server with <code>gotong-server setup</code>.</p>
             <label>Helper model <small>(reads long web pages, and sums up the older part of long chats for the agents)</small>
                 <input id="ws-model" autocomplete="off" spellcheck="false" placeholder="openai/gpt-4o-mini"/></label>
             <div class="row"><span id="ws-msg" class="key-error"></span>
@@ -522,9 +538,16 @@
 
 <div id="conn-error" class="modal hidden">
     <div class="modal-box small-box">
-        <header class="modal-head"><b>Server not reachable</b></header>
+        <header class="modal-head"><b id="ce-title">Server not reachable</b></header>
         <div class="json-body">
             <p id="conn-error-text"></p>
+            <div id="ce-key" class="hidden">
+                <label>OpenRouter key <input id="ce-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"/></label>
+                <small class="hint">Get a key at <code>openrouter.ai/keys</code>. Or use only local models: on the server
+                    computer, run <code>gotong-server setup</code> and fill in the local models address.</small>
+                <div class="row"><span id="ce-key-msg" class="key-error"></span>
+                    <button type="button" id="ce-key-save" class="small">Save key</button></div>
+            </div>
             <div class="row">
                 <button type="button" id="ce-settings" class="small">Settings</button>
                 <button type="button" id="ce-retry" class="small">Retry</button>

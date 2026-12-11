@@ -46,7 +46,8 @@ agents, routines, tools groups), the create-agent card and "Open in editor", mak
 agent and its limits and tool settings, approvals and the approval bar, @you asks,
 loading and empty states, files (attach, errors, save), the model picker, editing and
 deleting messages, archiving and deleting channels, Settings (version, Back up now,
-local model servers and their warnings, fields that fit the screen), notices, cards for
+local model servers and their warnings, the OpenRouter and Tavily keys, fields that fit
+the screen), the key form when the server waits for a key, notices, cards for
 skills and routines made by an agent, and the "Gotong was updated" banner. The fake
 model answers words like `E2E slow`, `E2E markdown` or `E2E skill <name>` in a fixed
 way (see `e2e/fake-llm.mjs`). A failing test leaves a screenshot, notes and a trace in

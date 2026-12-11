@@ -599,6 +599,37 @@ func (c *Backend) SetTavilyKey(key string) (app.WebStatus, error) {
 	return a.SetTavilyKey(key)
 }
 
+// Keys says which keys are set on the server: only yes or no, never a key
+// or part of one. Callable over the network, so the apps can show it.
+func (c *Backend) Keys() app.KeyStatus {
+	return c.KeyStatus()
+}
+
+// SaveOpenRouterKey sets or replaces the OpenRouter key from an app. A
+// paired device is the owner (it can already add MCP servers, which run
+// programs here), so it may set the key; it can never read it back. When
+// the agents were waiting for a key, this starts them.
+func (c *Backend) SaveOpenRouterKey(key string) (Status, error) {
+	if c.KeyStatus().OpenRouterFromEnv {
+		return c.Status(), errors.New("the server gets its OpenRouter key from the OPENROUTER_API_KEY environment variable: change it there and restart the server")
+	}
+	return c.SetOpenRouterKey(key)
+}
+
+// SaveTavilyKey sets the Tavily (web search) key from an app; an empty key
+// removes it. Works before the agents have started, too.
+func (c *Backend) SaveTavilyKey(key string) (app.KeyStatus, error) {
+	if c.KeyStatus().TavilyFromEnv {
+		return c.KeyStatus(), errors.New("the server gets its Tavily key from the TAVILY_API_KEY environment variable: change it there and restart the server")
+	}
+	if a, err := c.appCore(); err == nil {
+		_, err := a.SetTavilyKey(key)
+		return c.KeyStatus(), err
+	}
+	err := app.SaveTavilyKey(key)
+	return c.KeyStatus(), err
+}
+
 // TestWebSearch runs one real search to check the key.
 func (c *Backend) TestWebSearch() (string, error) {
 	a, err := c.appCore()

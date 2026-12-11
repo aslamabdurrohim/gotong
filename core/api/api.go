@@ -28,14 +28,19 @@ import (
 )
 
 // Hidden methods of the backend are not callable over the network:
-// lifecycle and plumbing, plus desktop-only settings (keys are set with
-// "gotong-server set-key" and "set-tavily-key", and the server serves the
-// webhook itself).
+// lifecycle and plumbing, plus desktop-only settings (the server serves the
+// webhook itself). Apps set keys with SaveOpenRouterKey and SaveTavilyKey,
+// which refuse keys that come from the environment and are logged; the
+// older key methods stay hidden.
 var Hidden = map[string]bool{
 	"Start": true, "Close": true, "Svc": true, "App": true,
 	"SetAPIKey": true, "SetOpenRouterKey": true, "SetTavilyKey": true, "KeyStatus": true, "SetLocalModelsURL": true,
 	"Webhook": true, "SetWebhook": true, "RegenerateWebhookToken": true,
 }
+
+// Logged methods are written to the server log with the device that called
+// them (never their arguments): changes to the server's keys.
+var Logged = map[string]bool{"SaveOpenRouterKey": true, "SaveTavilyKey": true}
 
 // MaxRPCBody limits an RPC request. Knowledge files are sent through RPC:
 // the largest allowed (service.MaxDocumentChars, 2 million characters) can
@@ -190,6 +195,9 @@ func (s *Server) rpc(w http.ResponseWriter, r *http.Request, device string) {
 			return
 		}
 		args[i] = v.Elem()
+	}
+	if Logged[name] {
+		s.logf("%s from device %q", name, device)
 	}
 	var result any
 	for _, out := range m.Call(args) {

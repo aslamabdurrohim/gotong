@@ -76,8 +76,9 @@ an SSH tunnel: `ssh -L 8788:127.0.0.1:8788 <server>`, then run
 - **OpenRouter key** (needed): paste it and press Save. The agents start at once.
 - **Tavily key** (optional, web search): free plan, 1,000 searches a month.
 
-Keys can only be set here. Clients (the phone, the desktop app) can never see or
-change them. The setup page listens on this computer only, on its own port that
+You can also set or replace both keys from a paired device: **Settings → OpenRouter
+key** and **Settings → Web search** (server version with this feature). A device can
+never see a key, only whether it is set. The setup page listens on this computer only, on its own port that
 is never shared over Tailscale, and needs the sign-in link from
 `gotong-server setup`.
 
@@ -120,7 +121,7 @@ installer takes from the machine (check with `gotong-server info`).
 
 | Task | How |
 |---|---|
-| Set or replace a key | setup page (`gotong-server setup`) |
+| Set or replace a key | setup page (`gotong-server setup`), or a paired device: Settings → OpenRouter key / Web search |
 | Add a device | setup page → New pairing code, or `gotong-server pair [name]` |
 | Lost a device | setup page → Remove, or `gotong-server token revoke <name>` |
 | Backups | automatic once a day, newest 14 kept in `<data>/backups`. Make one now from any device (Settings → Backups → Back up now) or on the server (`gotong-server backup`). They stay on the server |
@@ -291,8 +292,9 @@ out. Use a folder such as `~/gotong-lab/<project>`.
 
 - **"Server not reachable" on a device:** is Tailscale on for both? Does
   `bash install.sh status` on the server say it is running?
-- **"The server is waiting for its OpenRouter key":** open the setup page and
-  save the key.
+- **"The server is waiting for its OpenRouter key":** enter the key in the form
+  the app shows, or open the setup page and save it there. To use only local
+  models, set the local models address on the setup page instead.
 - **"That pairing code is wrong or has expired":** make a new one. After 10
   wrong tries all open codes are dropped.
 - **An MCP server says `executable file not found in $PATH`:** the server
