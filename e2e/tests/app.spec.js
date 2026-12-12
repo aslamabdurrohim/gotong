@@ -356,7 +356,12 @@ test("unread counts: a reply in another channel shows a number; reading it on an
   await expect(page.locator("#channels li", { hasText: /^# main$/ }).locator(".unread-count")).toHaveCount(0);
   await openMenu(page, testInfo);
   await page.locator(".sidebar").screenshot({ path: testInfo.outputPath("unread-sidebar.png") });
-  if (isPhone(testInfo)) await page.locator("#nav-btn").tap(); // close the menu again
+  if (isPhone(testInfo)) {
+    // Close the menu again: tap the dimmed part on the right.
+    const vp = page.viewportSize();
+    await page.touchscreen.tap(vp.width - 8, vp.height / 2);
+    await expect(page.locator("body")).not.toHaveClass(/nav-open/);
+  }
 
   // Another device sees the same count (the server keeps it)...
   const other = await page.context().newPage();
