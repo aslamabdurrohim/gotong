@@ -6,6 +6,7 @@ package store
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
@@ -92,6 +93,21 @@ type FileRef struct {
 	Name string `json:"name"`
 	Type string `json:"type"` // MIME type, e.g. image/png
 	Size int64  `json:"size"` // bytes
+}
+
+// FileQuery picks messages for the file library. Empty fields match all.
+type FileQuery struct {
+	// Name: only messages with a file whose name contains this (any case).
+	Name      string
+	ChannelID string
+	// Before: only messages older than this (for the next page).
+	Before time.Time
+	Limit  int // default 50
+}
+
+// FileNameMatch reports whether a file name matches FileQuery.Name.
+func FileNameMatch(name, q string) bool {
+	return q == "" || strings.Contains(strings.ToLower(name), strings.ToLower(q))
 }
 
 // File is a stored file with its data.
@@ -347,6 +363,9 @@ type Store interface {
 	SetPinned(ctx context.Context, id string, at *time.Time) error
 	// ListPinned returns a channel's pinned messages, oldest pin first.
 	ListPinned(ctx context.Context, channelID string) ([]Message, error)
+	// MessagesWithFiles returns messages that have files, newest first
+	// (deleted ones left out), for the file library.
+	MessagesWithFiles(ctx context.Context, q FileQuery) ([]Message, error)
 	// FileInChannel reports whether a message in the channel has the file.
 	FileInChannel(ctx context.Context, channelID, fileID string) (bool, error)
 

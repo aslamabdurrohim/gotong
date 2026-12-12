@@ -859,3 +859,57 @@ func TestListMessagesBigLimit(t *testing.T) {
 		t.Errorf("limit 0 = %d messages, want 200", len(page))
 	}
 }
+
+func TestMessagesWithFiles(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Now()
+	for _, id := range []string{"c", "d"} {
+		db.CreateChannel(ctx, store.Channel{ID: id, Kind: store.KindChannel, Name: id, CreatedAt: now})
+	}
+	add := func(id, ch string, at time.Time, files ...string) {
+		var refs []store.FileRef
+		for _, n := range files {
+			refs = append(refs, store.FileRef{ID: "file_" + n, Name: n, Type: "text/plain", Size: 1})
+		}
+		if err := db.AddMessage(ctx, store.Message{ID: id, ChannelID: ch, AuthorType: "user", Author: "you", Status: "done", CreatedAt: at, Files: refs}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("m1", "c", now.Add(1*time.Second), "Report.PDF", "a.txt")
+	add("m2", "c", now.Add(2*time.Second))
+	add("m3", "d", now.Add(3*time.Second), "report-2.md")
+	add("m4", "d", now.Add(4*time.Second), "gone.md")
+	db.DeleteMessage(ctx, "m4")
+	ids := func(q store.FileQuery) string {
+		ms, err := db.MessagesWithFiles(ctx, q)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, m := range ms {
+			out = append(out, m.ID)
+		}
+		return strings.Join(out, ",")
+	}
+	for _, c := range []struct {
+		q    store.FileQuery
+		want string
+	}{
+		{store.FileQuery{}, "m3,m1"},
+		{store.FileQuery{Name: "report"}, "m3,m1"},
+		{store.FileQuery{Name: "a.TXT"}, "m1"},
+		{store.FileQuery{ChannelID: "c"}, "m1"},
+		{store.FileQuery{Before: now.Add(3 * time.Second)}, "m1"},
+		{store.FileQuery{Limit: 1}, "m3"},
+		{store.FileQuery{Name: "nothing"}, ""},
+	} {
+		if got := ids(c.q); got != c.want {
+			t.Errorf("%+v: got %q, want %q", c.q, got, c.want)
+		}
+	}
+}

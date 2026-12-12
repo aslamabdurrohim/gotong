@@ -447,6 +447,44 @@ func (s *DB) FileInChannel(ctx context.Context, channelID, fileID string) (bool,
 	return n > 0, err
 }
 
+func (s *DB) MessagesWithFiles(ctx context.Context, q store.FileQuery) ([]store.Message, error) {
+	if q.Limit <= 0 {
+		q.Limit = 50
+	}
+	where := []string{"m.files != ''", "m.status != ?"}
+	args := []any{store.StatusDeleted}
+	if q.ChannelID != "" {
+		where = append(where, "m.channel_id = ?")
+		args = append(args, q.ChannelID)
+	}
+	if !q.Before.IsZero() {
+		where = append(where, "m.created_at < ?")
+		args = append(args, ms(q.Before))
+	}
+	if q.Name != "" {
+		// A message lists its files as JSON: [{"id":…,"name":…},…].
+		where = append(where, `EXISTS (SELECT 1 FROM json_each(m.files) j
+			WHERE instr(lower(json_extract(j.value, '$.name')), lower(?)) > 0)`)
+		args = append(args, q.Name)
+	}
+	args = append(args, q.Limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT `+prefixed("m", messageCols)+` FROM messages m
+		WHERE `+strings.Join(where, " AND ")+` ORDER BY m.created_at DESC LIMIT ?`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []store.Message{}
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
 func (s *DB) DeleteUnsentFiles(ctx context.Context, before time.Time) (int, error) {
 	// A message lists its files as JSON: {"id":"file_…",…}.
 	res, err := s.db.ExecContext(ctx, `DELETE FROM files WHERE created_at < ? AND NOT EXISTS (

@@ -103,6 +103,34 @@ func (s *Mem) SetChannelArchived(_ context.Context, id string, archived bool) er
 	return nil
 }
 
+func (s *Mem) MessagesWithFiles(_ context.Context, q FileQuery) ([]Message, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if q.Limit <= 0 {
+		q.Limit = 50
+	}
+	out := []Message{}
+	for i := len(s.messages) - 1; i >= 0; i-- {
+		m := s.messages[i]
+		if len(m.Files) == 0 || m.Status == StatusDeleted || (q.ChannelID != "" && m.ChannelID != q.ChannelID) ||
+			(!q.Before.IsZero() && !m.CreatedAt.Before(q.Before)) {
+			continue
+		}
+		match := false
+		for _, f := range m.Files {
+			match = match || FileNameMatch(f.Name, q.Name)
+		}
+		if match {
+			out = append(out, m)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].CreatedAt.After(out[j].CreatedAt) })
+	if len(out) > q.Limit {
+		out = out[:q.Limit]
+	}
+	return out, nil
+}
+
 func (s *Mem) SetChannelProject(_ context.Context, id, project string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
