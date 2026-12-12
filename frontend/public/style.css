@@ -764,6 +764,8 @@ p.hint { margin: 0; }
 .library-body { padding: 8px 16px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .library-body .hint { margin: 0; }
 .library-filters { display: flex; gap: 8px; }
+.library-filters input, .library-filters select { background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 7px; font: inherit; font-size: 13px; }
 .library-filters input { flex: 1; min-width: 0; }
 .library-filters select { flex: 0 1 40%; min-width: 0; }
 .library-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
