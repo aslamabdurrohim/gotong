@@ -60,6 +60,11 @@ type Agent struct {
 	// agents after the user approves each change. Only the user can turn
 	// this on (agent editor); agents and team files cannot.
 	CanBuildAgents bool `json:"canBuildAgents,omitempty"`
+
+	// AllTools sends every tool on every step. Off (the default), large
+	// groups (each MCP server, the agent-builder tools) wait until the
+	// model loads them with load_tools, so each step sends fewer tokens.
+	AllTools bool `json:"allTools,omitempty"`
 }
 
 // CheckError is returned by Hooks.Approve when a tool call was checked and
@@ -358,6 +363,7 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 	rep := &repeats{limit: a.repeatLimit()}
 
 	var toolDefs []llm.Tool
+	var groups *toolGroups                // tools that wait until the model loads them
 	offered := map[string]time.Duration{} // only these may run, whatever the model asks for; value = the tool's own timeout
 	if a.UseTools && r.Tools != nil {
 		ts, err := r.Tools.List(ctx)
@@ -372,7 +378,7 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 				offered[t.Name] = t.Timeout
 			}
 		}
-		toolDefs = toLLMTools(allowed)
+		toolDefs, groups = splitTools(a, allowed)
 	}
 
 	msgs := append([]llm.Message(nil), history...)
@@ -452,6 +458,14 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 			var result tools.Result
 			if limit != "" {
 				result = tools.Result{Text: "Not run: the limit for this reply was reached.", IsError: true}
+			} else if call.Function.Name == ToolLoadTools && groups != nil {
+				if h.OnToolCall != nil {
+					h.OnToolCall(call)
+				}
+				toolDefs, result = groups.load(toolDefs, call.Function.Arguments)
+				if h.OnToolResult != nil {
+					h.OnToolResult(call, result)
+				}
 			} else {
 				result = r.runTool(ctx, call, offered, h)
 				if err := ctx.Err(); err != nil {

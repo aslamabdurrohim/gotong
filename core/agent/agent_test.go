@@ -341,3 +341,59 @@ func TestMeasurePrompt(t *testing.T) {
 		t.Errorf("no system, no tools: %+v", p)
 	}
 }
+
+func TestRun_ToolGroupsLoadOnDemand(t *testing.T) {
+	long := strings.Repeat("a long description ", 60)
+	fn := func(name string) func(context.Context, json.RawMessage) (string, error) {
+		return func(context.Context, json.RawMessage) (string, error) { return "ran " + name, nil }
+	}
+	host := tools.NewFuncHost(
+		tools.FuncTool{Tool: tools.Tool{Name: "echo"}, Fn: fn("echo")},
+		tools.FuncTool{Tool: tools.Tool{Name: "files__read", Description: long, Source: "files"}, Fn: fn("read")},
+		tools.FuncTool{Tool: tools.Tool{Name: "files__write", Description: long, Source: "files"}, Fn: fn("write")},
+		tools.FuncTool{Tool: tools.Tool{Name: "tiny__ping", Source: "tiny"}, Fn: fn("ping")},
+	)
+	names := func(req llm.Request) string {
+		var out []string
+		for _, t := range req.Tools {
+			out = append(out, t.Function.Name)
+		}
+		return strings.Join(out, ",")
+	}
+	fake := &scripted{results: []*llm.Result{
+		{ToolCalls: []llm.ToolCall{call("c1", ToolLoadTools, `{"group":"nope"}`), call("c2", ToolLoadTools, `{"group":"files"}`)}},
+		{ToolCalls: []llm.ToolCall{call("c3", "files__read", `{}`), call("c4", ToolLoadTools, `{"group":"files"}`)}},
+		{Content: "done"},
+	}}
+	var seen []string
+	out, err := (&Runner{LLM: fake, Tools: host}).Run(context.Background(), Agent{Model: "m", UseTools: true},
+		[]llm.Message{{Role: llm.RoleUser, Content: "go"}},
+		Hooks{OnToolResult: func(c llm.ToolCall, res tools.Result) { seen = append(seen, c.ID+"="+res.Text) }})
+	if err != nil || out.Final != "done" {
+		t.Fatalf("final %q, %v", out.Final, err)
+	}
+	// The big group waits; the small one is sent right away.
+	if got := names(fake.reqs[0]); got != "echo,tiny__ping,"+ToolLoadTools {
+		t.Errorf("first step tools = %s", got)
+	}
+	if d := fake.reqs[0].Tools[2].Function.Description; !strings.Contains(d, "- files: read, write") {
+		t.Errorf("load_tools description = %q", d)
+	}
+	if got := names(fake.reqs[1]); got != "echo,tiny__ping,"+ToolLoadTools+",files__read,files__write" {
+		t.Errorf("after loading = %s", got)
+	}
+	if len(seen) != 4 || !strings.Contains(seen[0], `No group named "nope"`) || !strings.Contains(seen[1], "Loaded 2 files tools") ||
+		seen[2] != "c3=ran read" || !strings.Contains(seen[3], "already loaded") {
+		t.Errorf("results = %v", seen)
+	}
+
+	// AllTools sends everything, and there is no load_tools.
+	fake = &scripted{results: []*llm.Result{{Content: "ok"}}}
+	if _, err := (&Runner{LLM: fake, Tools: host}).Run(context.Background(), Agent{Model: "m", UseTools: true, AllTools: true},
+		[]llm.Message{{Role: llm.RoleUser, Content: "go"}}, Hooks{}); err != nil {
+		t.Fatal(err)
+	}
+	if got := names(fake.reqs[0]); got != "echo,files__read,files__write,tiny__ping" {
+		t.Errorf("all tools = %s", got)
+	}
+}

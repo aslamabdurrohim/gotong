@@ -137,6 +137,13 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
 - **Tool settings per agent:** each tool runs without asking, asks first, or never runs.
   Tools from MCP servers ask first by default. Per server, "New tools from this server"
   sets what tools the server adds later do for that agent.
+- **Tools load when needed:** every step of a reply sends the tool list, so big groups
+  (each MCP server's tools, the agent-builder tools) wait. The agent sees their names and
+  calls `load_tools` with a group when it needs it; small groups are sent right away. Turn
+  on **Send all tools on every step** in the agent editor for a model that can't do this.
+- **Prompt cache:** Anthropic models get OpenRouter's prompt cache, so later steps of a
+  reply pay less for the same instructions and tools. The server log has one line per
+  model call with the size of the instructions, tools and chat, and the cached tokens.
 - **Skills:** reusable instructions with a "when to use it" description, given to chosen
   agents. Agents see only the descriptions and load a skill when a task matches. Import or
   copy them as `SKILL.md`. Skills are checked for signs of harm (download-and-run commands,

@@ -242,6 +242,31 @@ test("agent editor: 'New tools from this server' is saved, each tool keeps its o
   await expect(page.locator('#af-policies select[data-tool="gotools__go_mod_tidy"]')).toHaveCount(0);
 });
 
+test("agent editor: 'Send all tools on every step' is saved", async ({ page }, testInfo) => {
+  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator(`#agent-list li[data-h="${who}"]`).click();
+  const box = page.locator("#af-alltools");
+  await expect(box).not.toBeChecked(); // off by default: big tool groups load on demand
+  await box.check();
+  await box.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("agent-alltools.png") });
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator("#af-error")).toHaveText("Saved.");
+  await page.locator('#agent-list li[data-h=""]').click();
+  await expect(page.locator("#af-alltools")).not.toBeChecked(); // a new agent
+  await page.locator(`#agent-list li[data-h="${who}"]`).click();
+  await expect(page.locator("#af-handle")).toHaveValue(who);
+  await expect(box).toBeChecked();
+  // Back to the default, so other tests see the usual agent.
+  await box.uncheck();
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator("#af-error")).toHaveText("Saved.");
+});
+
 test("@you asks: Needs you shows plain text, and the DM link opens the agent's DM", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
