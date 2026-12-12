@@ -242,6 +242,66 @@ test("agent editor: 'New tools from this server' is saved, each tool keeps its o
   await expect(page.locator('#af-policies select[data-tool="gotools__go_mod_tidy"]')).toHaveCount(0);
 });
 
+test("telegram: give an agent a bot, link it with the code, chat from Telegram, remove it", async ({ page }, testInfo) => {
+  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
+  const id = String(Date.now()).slice(-9);
+  const token = `${id}:E2Etoken_${testInfo.project.name}_abcdefghij`;
+  const tg = "http://127.0.0.1:8798";
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator(`#agent-list li[data-h="${who}"]`).click();
+  const box = page.locator("#af-tg");
+  await expect(box).toBeVisible();
+  await expect(page.locator("#af-tg-status")).toHaveText("No bot yet.");
+
+  // A token that can't be right is refused before asking Telegram.
+  await page.locator("#af-tg-token").fill("not-a-token");
+  await press(page.locator("#af-tg-save"), testInfo);
+  await expect(page.locator("#af-tg-msg")).toContainText("copy the whole token from BotFather");
+
+  // A real (fake) token: the bot is ready and shows a code.
+  await page.locator("#af-tg-token").fill(token);
+  await press(page.locator("#af-tg-save"), testInfo);
+  await expect(page.locator("#af-tg-status")).toContainText(`@e2e${id}_bot is ready`);
+  await expect(page.locator("#af-tg-token")).toHaveValue(""); // never shown again
+  const code = (await page.locator("#af-tg-status .tg-code").textContent()).trim();
+  expect(code).toMatch(/^[A-Z2-9]{8}$/);
+  await expect(page.locator("#af-tg-status a")).toHaveAttribute("href", `https://t.me/e2e${id}_bot?start=${code}`);
+  await box.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("telegram-code.png") });
+
+  // You send the code from Telegram: the editor shows "Linked" by itself.
+  const user = Number(id.slice(-6));
+  const tgSend = (text) => page.request.post(`${tg}/test/send`, { data: { token, from: user, text } });
+  await tgSend(`/start ${code}`);
+  await expect(page.locator("#af-tg-status")).toContainText(`Linked to @aslam through @e2e${id}_bot`, { timeout: 10_000 });
+  await expect(page.locator("#af-tg-unlink")).toBeVisible();
+  await box.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("telegram-linked.png") });
+
+  // A message from Telegram goes to the agent's DM; its reply goes back.
+  await tgSend(`E2E echo tg${id}`);
+  await expect.poll(async () => (await (await page.request.get(`${tg}/test/sent?token=${encodeURIComponent(token)}`)).json())
+    .map((m) => m.text).join("\n"), { timeout: 10_000 }).toContain(`Echo: tg${id}`);
+  await press(page.locator("#agent-close"), testInfo);
+  await openMenu(page, testInfo);
+  await press(page.locator("#dms li", { hasText: `@${who}` }), testInfo);
+  await expect(page.locator(".msg.user", { hasText: `E2E echo tg${id}` })).toBeVisible();
+  await expect(page.locator(".msg.agent", { hasText: `Echo: tg${id}` })).toBeVisible();
+
+  // Remove the bot (tap twice): back to "No bot yet".
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator(`#agent-list li[data-h="${who}"]`).click();
+  await expect(page.locator("#af-tg-status")).toContainText("Linked to @aslam");
+  await press(page.locator("#af-tg-remove"), testInfo);
+  await expect(page.locator("#af-tg-remove")).toHaveText("Tap again to remove");
+  await press(page.locator("#af-tg-remove"), testInfo);
+  await expect(page.locator("#af-tg-status")).toHaveText("No bot yet.");
+});
+
 test("agent editor: 'Send all tools on every step' is saved", async ({ page }, testInfo) => {
   const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
   await page.goto("/");

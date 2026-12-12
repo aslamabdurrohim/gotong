@@ -27,6 +27,10 @@ const go = {
     archiveChannel: (id) => call("ArchiveChannel", id),
     unarchiveChannel: (id) => call("UnarchiveChannel", id),
     deleteChannel: (id) => call("DeleteChannel", id),
+    telegramStatus: (h) => call("TelegramStatus", h),
+    setTelegramBot: (h, token) => call("SetTelegramBot", h, token),
+    removeTelegramBot: (h) => call("RemoveTelegramBot", h),
+    unlinkTelegram: (h) => call("UnlinkTelegram", h),
     listFiles: (name, channelId, before) => call("ListFiles", name, channelId, before),
     markRead: (id) => call("MarkRead", id),
     unreadCounts: () => call("UnreadCounts"),
@@ -2365,6 +2369,7 @@ async function editAgent(handle) {
     $("af-tools").checked = !!a.useTools;
     $("af-build").checked = !!a.canBuildAgents;
     $("af-alltools").checked = !!a.allTools;
+    loadTelegram(handle);
     $("af-fallbacks").value = (a.fallbacks || []).join(", ");
     draftExtra = {};
     renderNotes(handle);
@@ -2378,6 +2383,90 @@ async function editAgent(handle) {
         : a.handle ? "No skills yet. Give it some in Skills." : "";
     showModelInfo();
 }
+
+// ---------- agent editor → Telegram ----------
+
+// Each agent can have its own Telegram bot; your private chat with it is
+// the agent's DM. The token is sent once and never comes back.
+let tgHandle = "", tgTimer = 0;
+async function loadTelegram(handle) {
+    clearTimeout(tgTimer);
+    tgHandle = handle;
+    $("af-tg-token").value = "";
+    $("af-tg-msg").textContent = "";
+    if (!handle) {
+        $("af-tg").classList.add("hidden"); // after the agent is saved
+        return;
+    }
+    try {
+        showTelegram(await go.telegramStatus(handle));
+        $("af-tg").classList.remove("hidden");
+    } catch {
+        $("af-tg").classList.add("hidden"); // an older server
+    }
+}
+
+function showTelegram(st) {
+    clearTimeout(tgTimer);
+    const box = $("af-tg-status");
+    const err = st.error ? `<span><span class="dot off"></span>${esc(st.error)}</span>` : "";
+    if (!st.bot) {
+        box.innerHTML = `<span><span class="dot idle"></span>No bot yet.</span>`;
+    } else if (st.linked) {
+        box.innerHTML = `<span><span class="dot on"></span>Linked to ${esc(st.name || "your account")} through @${esc(st.bot)}.</span>` + err;
+    } else {
+        box.innerHTML = `<span><span class="dot idle"></span>@${esc(st.bot)} is ready. Link your Telegram account:</span>` +
+            (st.code ? `<span><a href="${esc(st.link)}" target="_blank" rel="noopener">Open @${esc(st.bot)} in Telegram</a> and tap Start, ` +
+                `or send it this code: <span class="tg-code">${esc(st.code)}</span></span>` : "") + err;
+        // Wait for the code to arrive, then show "Linked".
+        tgTimer = setTimeout(async () => {
+            if (!tgHandle || $("agent-modal").classList.contains("hidden")) return;
+            try { showTelegram(await go.telegramStatus(tgHandle)); } catch { /* keep the last state */ }
+        }, 3000);
+    }
+    $("af-tg-save").textContent = st.bot ? "Change token" : "Save token";
+    $("af-tg-unlink").classList.toggle("hidden", !st.linked);
+    $("af-tg-remove").classList.toggle("hidden", !st.bot);
+}
+
+async function telegramAction(fn, done) {
+    $("af-tg-msg").textContent = "";
+    try {
+        showTelegram(await fn());
+        if (done) done();
+    } catch (err) {
+        $("af-tg-msg").textContent = errText(err);
+    }
+}
+$("af-tg-save").onclick = () => {
+    const token = $("af-tg-token").value.trim();
+    if (!token) {
+        $("af-tg-msg").textContent = "Paste the bot token from BotFather first.";
+        return;
+    }
+    telegramAction(() => go.setTelegramBot(tgHandle, token), () => { $("af-tg-token").value = ""; });
+};
+$("af-tg-token").addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+        e.preventDefault(); // not the agent form's Save
+        $("af-tg-save").click();
+    }
+});
+$("af-tg-unlink").onclick = () => telegramAction(() => go.unlinkTelegram(tgHandle));
+// Remove asks once more on the button itself (a second tap within 4 s).
+let tgRemoveAt = 0;
+$("af-tg-remove").onclick = () => {
+    const btn = $("af-tg-remove");
+    if (Date.now() - tgRemoveAt > 4000) {
+        tgRemoveAt = Date.now();
+        btn.textContent = "Tap again to remove";
+        setTimeout(() => { btn.textContent = "Remove bot"; }, 4000);
+        return;
+    }
+    tgRemoveAt = 0;
+    btn.textContent = "Remove bot";
+    telegramAction(() => go.removeTelegramBot(tgHandle));
+};
 
 // Color swatches. A new agent starts with none picked: the server gives it
 // the least used color.

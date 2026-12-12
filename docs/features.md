@@ -181,6 +181,23 @@ phone clears the number on the desktop too. After an upgrade every channel start
   cron job or phone shortcut starts it; what it sends reaches the agent as data.
 - **Webhook:** scripts with a device token can post a message and wake an agent.
 
+## Telegram
+
+Each agent can have its own Telegram bot, so you can chat with it from Telegram.
+
+1. In Telegram, open **@BotFather**, send `/newbot`, and copy the token it gives.
+2. In Gotong: Agents → the agent → **Telegram**: paste the token. Use a new bot for
+   each agent.
+3. Tap **Open in Telegram** and Start (or send the code shown) to link your account.
+   Only that account can use the bot.
+
+Your chat with the bot is the agent's direct message in Gotong: messages show in both.
+Telegram's **Reply** continues a thread. Photos and files up to 20 MB are sent to the
+agent. `/stop` stops the agent. The bot also sends you its **Needs you** questions from
+channels, **Allow / Deny** buttons when it asks before using a tool, and the results of
+its **scheduled tasks**. Replies in channels stay in Gotong (Telegram groups for channels
+come later). Bot chats are not end-to-end encrypted.
+
 ## Server and devices
 
 - **Gotong Server** runs agents, scheduled tasks, tools and chats in the background on a Mac or

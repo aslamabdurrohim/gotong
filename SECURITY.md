@@ -169,6 +169,23 @@ subscription can't make it call any other address. A notification holds
 the agent's name and the start of its message; the push service only
 sees it encrypted.
 
+## Telegram
+
+Each agent can have its own Telegram bot (`core/telegram`). The bot token is
+a secret like the OpenRouter key: it is kept in the keychain (or the secrets
+file), checked with Telegram's `getMe` before it is saved, and never sent back
+to an app; setting, removing and unlinking are logged with the device name.
+Errors never contain the token (it is part of every Bot API URL, so they are
+cleaned). The server long-polls Telegram, so it opens no port.
+
+A bot answers one Telegram account: the one that sent the bot's link code
+(8 letters, random, valid 30 minutes, used once). Everyone else gets "this is
+a private bot" at most once an hour and reaches nothing. Only private chats
+are read; groups are ignored. Approve/Deny buttons check the account too.
+Bot chats are not end-to-end encrypted: Telegram can read them, so the app
+says so. Files from Telegram are limited to 20 MB (the Bot API's limit) and
+go through the same checks as files sent in the app.
+
 ## Webhook
 
 The desktop app's webhook listens on `127.0.0.1` only and needs its own token

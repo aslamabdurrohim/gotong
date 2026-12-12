@@ -22,6 +22,7 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/secrets/oskeyring"
 	"github.com/aslamabdurrohim/gotong/core/service"
 	"github.com/aslamabdurrohim/gotong/core/store/sqlitestore"
+	"github.com/aslamabdurrohim/gotong/core/telegram"
 	"github.com/aslamabdurrohim/gotong/core/tools"
 	"github.com/aslamabdurrohim/gotong/core/webhook"
 )
@@ -49,6 +50,7 @@ type App struct {
 	builtin *tools.FuncHost
 	web     *webState
 	push    *pushState
+	tg      *telegram.Bridge
 	view    *viewers // which channel each open window shows (no push for those)
 
 	vision visionCache // which local models can see images
@@ -166,6 +168,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	var svc *service.Service // set below; the memory tools run only after that
 	builtin := tools.Builtins()
 	a := &App{LLM: client, dir: dir, host: host, emit: emit, builtin: builtin, web: newWebState(dir), push: newPushState(dir), view: newViewers()}
+	a.tg = newTelegram(a)
 	addMemoryTools(builtin, func() *service.Service { return svc })
 	addKnowledgeTool(builtin, func() *service.Service { return svc })
 	addReadFileTool(builtin, func() *service.Service { return svc })
@@ -197,7 +200,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	runner := &agent.Runner{LLM: client, Tools: host}
-	svc, err = service.New(runner, db, agentsFile.Agents, agentsFile.Default, a.pushEmitter(emit))
+	svc, err = service.New(runner, db, agentsFile.Agents, agentsFile.Default, a.pushEmitter(a.tg.Emitter(emit)))
 	if err != nil {
 		pool.Close()
 		db.Close()
@@ -207,6 +210,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 		for _, k := range open {
 			a.push.asks[k.ID] = true
 		}
+		a.tg.SeenAsks(open)
 	}
 	settings, err := config.LoadSettings(dir)
 	if err != nil {
@@ -224,6 +228,8 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	schedCtx, stop := context.WithCancel(context.Background())
 	a.stop = stop
 	svc.StartScheduler(schedCtx, 30*time.Second)
+	a.tg.Attach(svc)
+	a.tg.Start(schedCtx) // agents' Telegram bots
 	_ = a.applyWebhook() // an error is shown in Settings, not fatal
 	return a, nil
 }
@@ -237,6 +243,9 @@ func (a *App) Close() {
 		a.stop()
 	}
 	a.hook.Stop()
+	if a.tg != nil {
+		a.tg.Close()
+	}
 	if a.pool != nil {
 		a.pool.Close()
 	}

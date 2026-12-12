@@ -205,6 +205,10 @@ type Settings struct {
 	// ClaudeCode lets agents in coding tasks hand a job to Claude Code
 	// (claude -p) in the task's folder. Nil = off.
 	ClaudeCode *codeagent.Settings `json:"claudeCode,omitempty"`
+
+	// Telegram: per agent handle, its bot and the Telegram account linked
+	// to it. The bot tokens are secrets (TelegramTokenSecret), not here.
+	Telegram map[string]TelegramLink `json:"telegram,omitempty"`
 }
 
 // Project is a git folder agents can work on (checked in core/project).
@@ -302,3 +306,14 @@ func SaveSettings(dir string, s Settings) error {
 
 // WebhookTokenSecret is the name of the webhook token in the keychain.
 const WebhookTokenSecret = "webhook-token"
+
+// TelegramLink is an agent's Telegram bot and the account it answers.
+type TelegramLink struct {
+	Bot    string `json:"bot"`
+	UserID int64  `json:"userId,omitempty"`
+	ChatID int64  `json:"chatId,omitempty"`
+	Name   string `json:"name,omitempty"`
+}
+
+// TelegramTokenSecret is the secret name of an agent's bot token.
+func TelegramTokenSecret(handle string) string { return "telegram-bot-" + handle }

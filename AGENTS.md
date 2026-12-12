@@ -31,6 +31,7 @@ Read next, when you need them:
 | `core/backend` | Every RPC method the apps call (plain Go methods). |
 | `core/api`, `core/hub` | HTTP API, device tokens, pairing; events to clients. |
 | `core/project`, `core/codetools`, `core/codeagent` | Coding tasks: git worktrees, safe code tools, Claude Code hand-off. |
+| `core/telegram` | One Telegram bot per agent (long polling; the chat is the agent's DM). |
 | `core/mcphost`, `core/mcpserver` | MCP client (tools from `mcp.json`) and Gotong as an MCP server (`/v1/mcp`). |
 | `frontend/` | Plain JS UI (`src/main.js`, `index.html`, `public/style.css`), built with Vite. |
 | `e2e/` | Playwright UI tests and the fake model (`fake-llm.mjs`). |
