@@ -880,6 +880,8 @@ test("settings: Back up now makes a backup on the server", async ({ page }, test
   // Both screen sizes share one server: a second backup within a minute is refused.
   await expect(page.locator("#bk-msg")).toHaveText(/^Done \(|try again in a minute/);
   await expect(page.locator("#bk-list li").first()).not.toHaveText("No backups yet.");
+  // How much space the database and the backups use on the server.
+  await expect(page.locator("#bk-sizes")).toHaveText(/^Database: \d+(\.\d)? (KB|MB)\. All backups: \d+(\.\d)? (KB|MB)\.$/);
   await page.locator("#backup-section").screenshot({ path: testInfo.outputPath("backups.png") });
   // Download the newest one to this device.
   const [download] = await Promise.all([
