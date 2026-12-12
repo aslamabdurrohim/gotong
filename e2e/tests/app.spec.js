@@ -427,7 +427,7 @@ test("appearance: light theme from Settings, kept after a reload; System follows
   await page.screenshot({ path: testInfo.outputPath("theme-light-chat.png") });
   if (isPhone(testInfo)) {
     await openMenu(page, testInfo);
-    await page.screenshot({ path: testInfo.outputPath("theme-light-menu.png") });
+    await page.locator(".sidebar").screenshot({ path: testInfo.outputPath("theme-light-menu.png") });
     const vp = page.viewportSize();
     await page.touchscreen.tap(vp.width - 8, vp.height / 2);
   }
