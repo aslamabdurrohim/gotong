@@ -66,6 +66,7 @@ const go = {
     exportAgents: () => call("ExportAgents"),
     exportTeam: (name) => call("ExportTeam", name),
     importTeam: (md, apply) => call("ImportTeam", md, apply),
+    teamTemplates: () => call("TeamTemplates"),
     importAgents: (json) => call("ImportAgents", json),
     routines: () => call("Routines"),
     saveRoutine: (r) => call("SaveRoutine", r),
@@ -2591,7 +2592,32 @@ $("agents-export").onclick = async () => {
     openJSON("Export team", "", false);
     await refreshTeamExport();
 };
-$("agents-import").onclick = () => openJSON("Import team: open a team file or paste it", "", true);
+$("agents-import").onclick = () => {
+    openJSON("Import team: open a team file, paste it, or pick a ready-made team", "", true);
+    loadTemplates();
+};
+
+// Ready-made teams ship with the server; picking one fills the box and
+// checks it, like opening a team file. An older server has none.
+let teamTemplates = [];
+async function loadTemplates() {
+    const sel = $("team-template");
+    try {
+        teamTemplates = (await go.teamTemplates()) || [];
+    } catch {
+        teamTemplates = [];
+    }
+    sel.innerHTML = `<option value="">Ready-made team…</option>` +
+        teamTemplates.map((t) => `<option value="${esc(t.id)}" title="${esc(t.description)}">${esc(t.name)}</option>`).join("");
+    sel.value = "";
+    sel.classList.toggle("hidden", !teamTemplates.length);
+}
+$("team-template").onchange = () => {
+    const t = teamTemplates.find((x) => x.id === $("team-template").value);
+    if (!t) return;
+    $("json-text").value = t.file;
+    $("team-check").click();
+};
 $("json-close").onclick = () => $("json-modal").classList.add("hidden");
 
 function openJSON(title, text, importing) {
@@ -2603,6 +2629,7 @@ function openJSON(title, text, importing) {
     $("team-row").classList.remove("hidden");
     $("team-name").parentElement.classList.toggle("hidden", importing);
     $("team-file").classList.toggle("hidden", !importing);
+    $("team-template").classList.add("hidden"); // loadTemplates shows it when importing
     $("team-check").classList.toggle("hidden", !importing);
     $("json-apply").classList.toggle("hidden", !importing);
     $("json-apply").disabled = true; // Check first

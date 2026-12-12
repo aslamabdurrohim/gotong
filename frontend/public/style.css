@@ -760,6 +760,10 @@ p.hint { margin: 0; }
 .code-copy:hover { color: var(--text); }
 .code-copy.done { color: var(--ok); }
 
+/* Import team: the ready-made team list */
+#team-template { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px; font: inherit; font-size: 13px; max-width: 100%; }
+
 /* File library */
 .library-body { padding: 8px 16px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
 .library-body .hint { margin: 0; }

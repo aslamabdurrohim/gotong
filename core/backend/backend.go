@@ -217,6 +217,15 @@ func (c *Backend) UnreadCounts() (map[string]int, error) {
 	return s.UnreadCounts()
 }
 
+// TeamTemplates lists the ready-made teams (team files) Gotong ships with.
+func (c *Backend) TeamTemplates() ([]service.TeamTemplate, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.TeamTemplates()
+}
+
 // DeleteChannel removes a channel and all its messages for good.
 func (c *Backend) DeleteChannel(id string) error {
 	s, err := c.svc()

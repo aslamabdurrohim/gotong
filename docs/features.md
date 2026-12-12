@@ -105,6 +105,14 @@ phone clears the number on the desktop too. After an upgrade every channel start
   or update first; imported scheduled tasks are paused, MCP tools ask before running, and skills
   with warnings go to no agent.
 
+- **Ready-made teams:** Agents → Import team → "Ready-made team…" → **Coding team**: `@planner`
+  (spec and plan, reads the code, never changes files), `@coder` (builds the plan in the
+  coding task, runs checks), `@code-reviewer` (checks the diff against the plan), four skills
+  (`write-spec`, `make-plan`, `build-from-plan`, `review-checklist`) and a `#coding` channel.
+  Link `#coding` to a project, write what you want, then reply `@coder build the plan` and
+  `@coder`'s summary tells you to reply `@code-reviewer review`. The agents never start each
+  other, so you control the cost; each has its own limits. Check shows what will be added.
+
 ## Models
 
 - Any [OpenRouter](https://openrouter.ai) model that supports tools.

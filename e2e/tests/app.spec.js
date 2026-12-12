@@ -267,6 +267,28 @@ test("agent editor: 'Send all tools on every step' is saved", async ({ page }, t
   await expect(page.locator("#af-error")).toHaveText("Saved.");
 });
 
+test("import team: the ready-made Coding team fills the box and shows what it adds", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await press(page.locator("#agents-import"), testInfo);
+  const pick = page.locator("#team-template");
+  await expect(pick).toBeVisible();
+  await pick.selectOption({ label: "Coding team" });
+  await expect(page.locator("#json-text")).toHaveValue(/# Team: Coding team/);
+  const preview = page.locator("#team-preview");
+  await expect(preview).toContainText("Coding team");
+  for (const name of ["@planner", "@coder", "@code-reviewer", "write-spec", "make-plan", "review-checklist", "#coding"]) {
+    await expect(preview).toContainText(name);
+  }
+  await expect(page.locator("#json-apply")).toBeEnabled();
+  await page.locator("#json-modal .modal-box").screenshot({ path: testInfo.outputPath("template-preview.png") });
+  // Nothing changes until Import: close without importing.
+  await press(page.locator("#json-close"), testInfo);
+  await expect(page.locator('#agent-list li[data-h="planner"]')).toHaveCount(0);
+});
+
 test("@you asks: Needs you shows plain text, and the DM link opens the agent's DM", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
