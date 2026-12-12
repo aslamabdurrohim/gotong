@@ -758,3 +758,7 @@ p.hint { margin: 0; }
 .code-copy .icon { width: 14px; height: 14px; }
 .code-copy:hover { color: var(--text); }
 .code-copy.done { color: var(--ok); }
+
+/* Import team: the ready-made team list */
+#team-template { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+    padding: 6px; font: inherit; font-size: 13px; max-width: 100%; }
