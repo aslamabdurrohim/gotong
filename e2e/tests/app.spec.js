@@ -334,6 +334,56 @@ test.describe("message list states", () => {
   });
 });
 
+test("unread counts: a reply in another channel shows a number; reading it on another device clears it", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `unread-${testInfo.project.name}-${Date.now()}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-agent").selectOption("assistant");
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await send(page, "E2E slow");
+  await expect(page.locator(".msg.agent.running")).toContainText("Working on the slow job");
+
+  // Go to #main while the agent works; its reply then counts as new.
+  await openMenu(page, testInfo);
+  await press(page.locator("#channels li", { hasText: /^# main$/ }), testInfo);
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const item = page.locator("#channels li", { hasText: name });
+  await expect(item.locator(".unread-count")).toHaveText("1", { timeout: 15000 });
+  await expect(page.locator("#channels li", { hasText: /^# main$/ }).locator(".unread-count")).toHaveCount(0);
+  await openMenu(page, testInfo);
+  await page.locator(".sidebar").screenshot({ path: testInfo.outputPath("unread-sidebar.png") });
+  if (isPhone(testInfo)) {
+    // Close the menu again: tap the dimmed part on the right.
+    const vp = page.viewportSize();
+    await page.touchscreen.tap(vp.width - 8, vp.height / 2);
+    await expect(page.locator("body")).not.toHaveClass(/nav-open/);
+  }
+
+  // Another device sees the same count (the server keeps it)...
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await expect(other.locator("#chat-title")).toContainText("main");
+  const otherItem = other.locator("#channels li", { hasText: name });
+  await expect(otherItem.locator(".unread-count")).toHaveText("1");
+  // ...and reading the channel there clears it here too.
+  await openMenu(other, testInfo);
+  await press(otherItem, testInfo);
+  await expect(other.locator("#chat-title")).toContainText(name);
+  await expect(other.locator(".msg.agent", { hasText: "slow job finished." })).toHaveCount(1);
+  await expect(item.locator(".unread-count")).toHaveCount(0);
+  await other.close();
+
+  // After a reload it stays read.
+  await page.reload();
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await expect(page.locator("#channels li", { hasText: name })).toHaveCount(1);
+  await expect(page.locator("#channels li", { hasText: name }).locator(".unread-count")).toHaveCount(0);
+});
+
 test("an empty channel shows No messages yet", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");

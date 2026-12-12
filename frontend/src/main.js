@@ -28,6 +28,8 @@ const go = {
     unarchiveChannel: (id) => call("UnarchiveChannel", id),
     deleteChannel: (id) => call("DeleteChannel", id),
     listFiles: (name, channelId, before) => call("ListFiles", name, channelId, before),
+    markRead: (id) => call("MarkRead", id),
+    unreadCounts: () => call("UnreadCounts"),
     backupNow: () => call("BackupNow"),
     listBackups: () => call("ListBackups"),
     readBackup: (name, offset) => call("ReadBackup", name, offset),
@@ -120,7 +122,7 @@ const state = {
     channels: [],      // [{id, kind, name, dmAgent, defaultAgent}]
     current: null,     // channel id shown in the middle
     thread: null,      // root message id shown in the thread panel
-    unread: new Set(), // channel ids with new messages
+    unread: new Map(), // channel id → new agent messages since you read it (kept on the server)
     asks: [], // agent replies that wait for you (@you)
     runs: new Map(),   // runId -> {channelId, threadRootId, el, body, text, tools}
     cost: 0,
@@ -254,6 +256,7 @@ function refreshAfterReconnect(st) {
     renderSidebar();
     loadAsks();
     loadRoutineCount();
+    loadUnread();
     const thread = state.thread;
     if (state.current) return openChannel(state.current).then(() => thread && openThread(thread));
 }
@@ -328,6 +331,7 @@ function showReady(st) {
     loadAsks();
     loadRoutineCount();
     openChannel(state.channels.find((c) => c.kind === "channel")?.id || state.channels[0]?.id);
+    loadUnread();
 }
 
 // showBanner shows a notice above the messages. It has a close button and
@@ -473,10 +477,12 @@ function channelLabel(c) {
 
 function renderSidebar() {
     const item = (c) => {
-        const cls = [c.id === state.current ? "active" : "", state.unread.has(c.id) ? "unread" : "",
+        const n = state.unread.get(c.id) || 0;
+        const cls = [c.id === state.current ? "active" : "", n ? "unread" : "",
             state.asks.some((a) => a.channelId === c.id) ? "needs-you" : ""].join(" ");
         const bot = c.kind === "dm" ? botIcon(c.dmAgent) : "";
-        return `<li class="${cls}" data-id="${esc(c.id)}">${bot}${esc(channelLabel(c))}</li>`;
+        const badge = n ? `<span class="unread-count" title="${n} new">${n > 99 ? "99+" : n}</span>` : "";
+        return `<li class="${cls}" data-id="${esc(c.id)}">${badge}${bot}${esc(channelLabel(c))}</li>`;
     };
     // Archived channels are listed in Settings, not here.
     $("channels").innerHTML = state.channels.filter((c) => c.kind === "channel" && !c.archived).map(item).join("");
@@ -547,7 +553,7 @@ async function openChannel(id) {
     const seq = ++openSeq;
     if (id !== state.current) hideBanner(); // a notice belongs to the channel it came up in
     state.current = id;
-    state.unread.delete(id);
+    readChannel(id);
     closeThread();
     renderSidebar();
 
@@ -670,7 +676,11 @@ function reportViewing(again = false) {
     lastView = key;
     go.setViewing(viewerId, ch, ch ? state.thread || "" : "").catch(() => { lastView = null; });
 }
-document.addEventListener("visibilitychange", () => reportViewing());
+document.addEventListener("visibilitychange", () => {
+    reportViewing();
+    // Back on screen: what came in for this channel meanwhile is read now.
+    if (document.visibilityState === "visible" && state.current && state.unread.has(state.current)) readChannel(state.current);
+});
 window.addEventListener("pagehide", () => go.setViewing(viewerId, "", "").catch(() => {}));
 setInterval(() => document.visibilityState === "visible" && state.current && reportViewing(true), 30000);
 
@@ -703,11 +713,42 @@ function bumpReplies(rootId, by = 1) {
     root.querySelector(".replies").classList.remove("hidden");
 }
 
+// An agent message arrived. In the channel you are looking at it is read
+// at once; elsewhere (or while the app is in the background) it counts.
 function markUnread(channelId) {
-    if (channelId === state.current) return;
-    state.unread.add(channelId);
+    if (channelId === state.current && document.visibilityState === "visible") {
+        readChannel(channelId);
+        return;
+    }
+    state.unread.set(channelId, (state.unread.get(channelId) || 0) + 1);
     renderSidebar();
 }
+
+// readChannel clears a channel's count here and on the server (which tells
+// your other devices). Several calls in a row send one request.
+const readTimers = new Map();
+function readChannel(id) {
+    if (state.unread.delete(id)) renderSidebar();
+    clearTimeout(readTimers.get(id));
+    readTimers.set(id, setTimeout(() => {
+        readTimers.delete(id);
+        go.markRead(id).catch(() => {}); // an older server has no read state
+    }, 300));
+}
+
+async function loadUnread() {
+    try {
+        const counts = await go.unreadCounts();
+        state.unread = new Map(Object.entries(counts || {}).filter(([id]) => id !== state.current || document.visibilityState !== "visible"));
+        renderSidebar();
+    } catch {
+        // An older server: counts start at zero and come from live events.
+    }
+}
+
+on("chat:read", (ev) => {
+    if (state.unread.delete(ev.data?.channelId)) renderSidebar();
+});
 
 // ---------- events from Go ----------
 
@@ -1260,8 +1301,8 @@ on("chat:message", (ev) => {
         list.appendChild(messageEl(m, !m.threadRootId));
         scrollDown(list);
     }
+    // Your own messages (from another device too) are never unread.
     if (m.threadRootId) bumpReplies(m.threadRootId);
-    else if (!list) markUnread(m.channelId);
 });
 
 // A message you sent while an agent was working went to that agent, which
@@ -1391,8 +1432,9 @@ on("run:end", (ev) => {
         if (e.message) bumpReplies(run.threadRootId);
     } else if (e.message) {
         addThreadLinks(run.el, e.message); // a finished top-level reply can start a thread
-        if (!targetList(run.channelId, "")) markUnread(run.channelId);
     }
+    // Every agent message counts, thread replies too (like the server).
+    if (e.message && e.message.status !== "deleted") markUnread(run.channelId);
     if (e.message && !isArchived(e.message.channelId)) addEndReact(run.el, e.message);
     scrollIfShown(run);
 });

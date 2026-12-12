@@ -201,6 +201,11 @@ var migrations = []string{
 		created_at INTEGER NOT NULL,
 		updated_at INTEGER NOT NULL
 	 );`,
+
+	// 19: when you last read each channel, for unread counts. Existing
+	// channels start as read, so an upgrade shows no old messages as new.
+	`ALTER TABLE channels ADD COLUMN read_at INTEGER NOT NULL DEFAULT 0;
+	 UPDATE channels SET read_at = COALESCE((SELECT MAX(created_at) FROM messages WHERE channel_id = channels.id), 0);`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -498,6 +503,34 @@ func (s *DB) DeleteUnsentFiles(ctx context.Context, before time.Time) (int, erro
 
 func (s *DB) SetChannelArchived(ctx context.Context, id string, archived bool) error {
 	return mustAffect(s.db.ExecContext(ctx, `UPDATE channels SET archived = ? WHERE id = ?`, boolInt(archived), id))
+}
+
+// MarkRead moves a channel's read time forward to at (never back).
+func (s *DB) MarkRead(ctx context.Context, id string, at time.Time) error {
+	return mustAffect(s.db.ExecContext(ctx, `UPDATE channels SET read_at = MAX(read_at, ?) WHERE id = ?`, ms(at), id))
+}
+
+// UnreadCounts counts agent messages (replies in threads too) newer than
+// each channel's read time. Channels with none are left out.
+func (s *DB) UnreadCounts(ctx context.Context) (map[string]int, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT m.channel_id, COUNT(*) FROM messages m
+		JOIN channels c ON c.id = m.channel_id
+		WHERE m.created_at > c.read_at AND m.author_type = 'agent' AND m.status != ?
+		GROUP BY m.channel_id`, store.StatusDeleted)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := map[string]int{}
+	for rows.Next() {
+		var id string
+		var n int
+		if err := rows.Scan(&id, &n); err != nil {
+			return nil, err
+		}
+		out[id] = n
+	}
+	return out, rows.Err()
 }
 
 // DeleteChannel removes a channel and everything in it, in one transaction.
