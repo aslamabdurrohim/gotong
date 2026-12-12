@@ -746,8 +746,11 @@ func TestReactionsAndPins(t *testing.T) {
 	}
 }
 
-// undoLast undoes the last migration (18), so a test can run it again.
-var undoLast = []string{"DROP TABLE tasks", "ALTER TABLE channels DROP COLUMN project"}
+// undoLast undoes the last migration (19), so a test can run it again.
+var undoLast = []string{"ALTER TABLE channels DROP COLUMN read_at"}
+
+// undo18 undoes migration 18.
+var undo18 = []string{"DROP TABLE tasks", "ALTER TABLE channels DROP COLUMN project"}
 
 // undo17 undoes migration 17.
 var undo17 = []string{
@@ -756,8 +759,8 @@ var undo17 = []string{
 	"ALTER TABLE runs DROP COLUMN message_id", "ALTER TABLE runs DROP COLUMN thread_root_id",
 }
 
-// undoAfter14 undoes migrations 15 to 18.
-var undoAfter14 = append(append(append([]string(nil), undoLast...), undo17...),
+// undoAfter14 undoes migrations 15 to 19.
+var undoAfter14 = append(append(append(append([]string(nil), undoLast...), undo18...), undo17...),
 	"DROP INDEX messages_pinned", "ALTER TABLE messages DROP COLUMN pinned_at", "ALTER TABLE messages DROP COLUMN reactions")
 
 func TestFileInChannel(t *testing.T) {
@@ -857,5 +860,61 @@ func TestListMessagesBigLimit(t *testing.T) {
 	}
 	if page, _ := db.ListMessages(ctx, "c", 0); len(page) != 200 {
 		t.Errorf("limit 0 = %d messages, want 200", len(page))
+	}
+}
+
+func TestUnreadCounts(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Now()
+	for _, id := range []string{"c", "d"} {
+		if err := db.CreateChannel(ctx, store.Channel{ID: id, Kind: store.KindChannel, Name: id, CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add := func(id, ch, authorType, root, status string, at time.Time) {
+		if err := db.AddMessage(ctx, store.Message{ID: id, ChannelID: ch, ThreadRootID: root, AuthorType: authorType, Author: "x", Text: "t", Status: status, CreatedAt: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("u1", "c", "user", "", "done", now.Add(time.Second))
+	add("a1", "c", "agent", "", "done", now.Add(2*time.Second))
+	add("a2", "c", "agent", "u1", "done", now.Add(3*time.Second)) // a thread reply counts too
+	add("a3", "c", "agent", "", store.StatusDeleted, now.Add(4*time.Second))
+	add("a4", "d", "agent", "", "done", now.Add(5*time.Second))
+	got, err := db.UnreadCounts(ctx)
+	if err != nil || got["c"] != 2 || got["d"] != 1 || len(got) != 2 {
+		t.Fatalf("unread = %v, %v", got, err)
+	}
+	if err := db.MarkRead(ctx, "c", now.Add(2*time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	db.MarkRead(ctx, "c", now) // never moves back
+	if got, _ := db.UnreadCounts(ctx); got["c"] != 1 {
+		t.Errorf("after reading up to a1: %v", got)
+	}
+	db.MarkRead(ctx, "c", now.Add(time.Minute))
+	if got, _ := db.UnreadCounts(ctx); got["c"] != 0 || got["d"] != 1 {
+		t.Errorf("after reading all of c: %v", got)
+	}
+	if err := db.MarkRead(ctx, "nope", now); err == nil {
+		t.Error("no error for an unknown channel")
+	}
+
+	// An upgraded database starts with every channel read.
+	for _, q := range undoLast {
+		if _, err := db.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.db.Exec(migrations[len(migrations)-1]); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := db.UnreadCounts(ctx); len(got) != 0 {
+		t.Errorf("after the upgrade: %v", got)
 	}
 }

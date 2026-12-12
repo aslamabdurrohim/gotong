@@ -188,6 +188,24 @@ func (c *Backend) UnarchiveChannel(id string) (service.Channel, error) {
 	return s.UnarchiveChannel(id)
 }
 
+// MarkRead marks a channel as read (on every device).
+func (c *Backend) MarkRead(channelID string) error {
+	s, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return s.MarkRead(channelID)
+}
+
+// UnreadCounts returns new agent messages per channel since it was read.
+func (c *Backend) UnreadCounts() (map[string]int, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.UnreadCounts()
+}
+
 // DeleteChannel removes a channel and all its messages for good.
 func (c *Backend) DeleteChannel(id string) error {
 	s, err := c.svc()

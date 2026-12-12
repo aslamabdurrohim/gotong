@@ -248,6 +248,11 @@ type Store interface {
 	SetDefaultAgent(ctx context.Context, channelID, handle string) error
 	// SetChannelArchived archives (hides, read-only) or unarchives a channel.
 	SetChannelArchived(ctx context.Context, channelID string, archived bool) error
+	// MarkRead moves a channel's read time forward to at (never back).
+	MarkRead(ctx context.Context, channelID string, at time.Time) error
+	// UnreadCounts counts agent messages (thread replies too) newer than
+	// each channel's read time; channels with none are left out.
+	UnreadCounts(ctx context.Context) (map[string]int, error)
 	// SetChannelProject links a channel to a project ("" unlinks).
 	SetChannelProject(ctx context.Context, channelID, project string) error
 	// GetTask returns a thread's task (ErrNotFound if it has none);
