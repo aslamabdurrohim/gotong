@@ -3231,7 +3231,7 @@ function renderTask(t) {
     const kept = c.kept || [];
     const status = t.status === "open" ? (t.busy ? "agent working" : "open") : t.status;
     let h = `<div class="task-head"><span class="task-title" title="${esc(t.title)}">${esc(t.title)}</span>` +
-        `<span class="task-pill ${esc(t.status)}">${esc(status)}</span></div>` +
+        `<span class="task-pill ${esc(t.status)}${t.busy ? " busy" : ""}">${esc(status)}</span></div>` +
         `<div class="task-branch"><code>${esc(t.branch)}</code> <span class="hint">from ${esc(t.base || "")}</span></div>`;
     if (t.status === "merged") {
         h += `<p class="task-done">Merged into <b>${esc(t.base)}</b>. The task's folder and branch are removed.</p>`;

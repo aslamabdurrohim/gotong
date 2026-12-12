@@ -714,9 +714,14 @@ p.hint { margin: 0; }
     display: flex; flex-direction: column; gap: 6px; }
 .task-head { display: flex; align-items: center; gap: 8px; }
 .task-title { flex: 1; min-width: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.task-pill { flex: 0 0 auto; font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
-.task-pill.merged, .task-pill.pushed { color: var(--ok); border-color: var(--ok); }
-.task-pill.closed { color: var(--err); border-color: var(--err); }
+/* The task's state: a dot and a word, not a button (nothing to click). */
+.task-pill { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+.task-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--muted); }
+.task-pill.open::before { background: var(--accent); }
+.task-pill.busy::before { background: #e0a23a; }
+.task-pill.merged, .task-pill.pushed { color: var(--ok); }
+.task-pill.merged::before, .task-pill.pushed::before { background: var(--ok); }
+.task-pill.closed::before { background: var(--muted); opacity: .6; }
 .task-branch { font-size: 12px; overflow-wrap: anywhere; }
 .task-branch code { color: var(--accent); }
 .task-sub { margin: 4px 0 0; }

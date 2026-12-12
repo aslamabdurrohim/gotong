@@ -1304,6 +1304,9 @@ test("coding task: a task with no changes can be closed, then its channel can be
   await page.screenshot({ path: testInfo.outputPath("task-close-confirm.png") });
   await press(card.getByRole("button", { name: "Close task" }), testInfo);
   await expect(card.locator(".task-pill")).toHaveText("closed");
+  // The state is a dot and a word, not something that looks like a button.
+  expect(await card.locator(".task-pill").evaluate((el) => getComputedStyle(el).borderTopWidth)).toBe("0px");
+  await card.screenshot({ path: testInfo.outputPath("task-status.png") });
   await expect(card).toContainText("Closed. The changes were thrown away.");
 
   // Now the channel can be deleted.
