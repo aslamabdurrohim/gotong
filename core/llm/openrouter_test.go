@@ -230,3 +230,40 @@ func TestSetAPIKey(t *testing.T) {
 		t.Fatalf("auth headers = %v", got)
 	}
 }
+
+func TestStreamChat_PromptCache(t *testing.T) {
+	var bodies []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var m map[string]any
+		_ = json.NewDecoder(r.Body).Decode(&m)
+		bodies = append(bodies, m)
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprint(w, sse(
+			`{"id":"g","choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}`,
+			`{"id":"g","choices":[],"usage":{"prompt_tokens":1000,"completion_tokens":2,"total_tokens":1002,"cost":0.001,"prompt_tokens_details":{"cached_tokens":900,"cache_write_tokens":0}}}`,
+			"[DONE]",
+		))
+	}))
+	defer srv.Close()
+	c := &Client{BaseURL: srv.URL, APIKey: "k"}
+	var total Usage
+	for _, model := range []string{"anthropic/claude-sonnet-4.5", "~anthropic/claude-sonnet-latest", "openai/gpt-4o-mini"} {
+		res, err := c.StreamChat(context.Background(), Request{Model: model, Messages: []Message{{Role: RoleUser, Content: "hi"}}}, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		total = total.Add(res.Usage)
+	}
+	for i, want := range []bool{true, true, false} {
+		cc, ok := bodies[i]["cache_control"].(map[string]any)
+		if ok != want || (ok && cc["type"] != "ephemeral") {
+			t.Errorf("request %d: cache_control = %v, want %v", i, bodies[i]["cache_control"], want)
+		}
+	}
+	if total.Cached() != 2700 || total.PromptTokens != 3000 {
+		t.Errorf("usage = %+v cached %d", total, total.Cached())
+	}
+	if (Usage{}).Cached() != 0 || (Usage{}).Add(Usage{}).PromptDetails != nil {
+		t.Error("no cache details should stay nil")
+	}
+}

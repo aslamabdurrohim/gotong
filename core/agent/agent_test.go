@@ -326,3 +326,18 @@ func TestRun_ToolOwnTimeout(t *testing.T) {
 		t.Errorf("short tool: %q", got["c2"])
 	}
 }
+
+func TestMeasurePrompt(t *testing.T) {
+	msgs := []llm.Message{
+		{Role: llm.RoleSystem, Content: strings.Repeat("s", 2000)},
+		{Role: llm.RoleUser, Content: strings.Repeat("u", 500)},
+	}
+	ts := []llm.Tool{{Type: "function", Function: llm.ToolFunction{Name: "a", Description: strings.Repeat("d", 3000), Parameters: json.RawMessage(`{}`)}}}
+	p := MeasurePrompt(msgs, ts)
+	if p.System < 2000 || p.System > 2100 || p.Chat < 500 || p.Chat > 600 || p.Tools < 3000 || p.NumTools != 1 {
+		t.Errorf("sizes = %+v", p)
+	}
+	if p := MeasurePrompt(msgs[1:], nil); p.System != 0 || p.Tools != 0 || p.Chat == 0 {
+		t.Errorf("no system, no tools: %+v", p)
+	}
+}
