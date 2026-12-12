@@ -1,3 +1,5 @@
+<p align="center"><img src="build/appicon.png" width="128" alt="Gotong logo: five robot arms in a loop, each hand holding the next"/></p>
+
 # Gotong
 
 Your own team of AI agents, in a Slack-like chat.
@@ -13,7 +15,8 @@ The name comes from *gotong royong*, the Indonesian idea of working together.
 ## What it does
 
 - **Chat like Slack:** channels, DMs, threads, `@mentions`, files (images, PDFs, text). Replies
-  stream live, formatted, with cost. Edit or delete your own messages; archive or delete channels.
+  stream live, formatted, with cost. Reactions and pins; edit or delete your own messages;
+  archive or delete channels.
 - **Agents that help each other:** one agent hands work to another; agents ask **@you** when
   they need a decision.
 - **An agent that builds agents:** tell @assistant what you need; it writes the instructions,
@@ -21,6 +24,12 @@ The name comes from *gotong royong*, the Indonesian idea of working together.
   scheduled tasks for you, again only after you approve each one.
 - **Tools:** MCP servers, web search and page reading, skills, knowledge files and memory.
   Tools that act on the world ask you first.
+- **Coding help:** link a channel to a git project. Each message becomes a task with its own
+  branch and folder; agents read, write and test code there (or hand a job to Claude Code),
+  and you see the diff, keep or undo it, then merge or push.
+- **Works with your other tools:** Gotong is also an MCP server, so other AI apps (Claude
+  Code, Claude Desktop) can read channels and ask your agents; `gotong-cli` sends messages
+  from scripts.
 - **Scheduled tasks:** run agents at set times, once (a reminder), or from a link (a script,
   a phone shortcut).
 - **Local models:** use Ollama or LM Studio for free, on the server or on other computers
@@ -43,7 +52,9 @@ account for the models.
 
    It downloads `gotong-server`, checks its checksum, runs it as a background service
    and opens the setup page.
-2. **Add your OpenRouter key** on the setup page. The agents start at once.
+2. **Add your OpenRouter key** on the setup page (you can also change it later from the
+   app's Settings). The agents start at once. Only want free local models? Fill in the
+   local models address instead (for example Ollama), and no key is needed.
 3. **Connect a device:** install [Tailscale](https://tailscale.com) on the server and on
    your phone or laptop, press **New pairing code** on the setup page, open the server's
    address on the device and enter the code. On a phone, add it to the Home Screen.
@@ -97,6 +108,8 @@ wails3 dev                        # desktop app with hot reload
 scripts/build-server.sh           # gotong-server for Linux and macOS → dist/
 scripts/release.sh v0.9.0         # release files (binaries, SHA256SUMS, install.sh)
 go run ./cmd/gotong-cli local     # development: chat with a core running in the terminal
+python3 scripts/make-icons.py     # remake every icon from the logo (docs/icon-gen.py)
+scripts/readme-screenshot.sh      # remake docs/screenshot.png (demo server, scripted model)
 ```
 
 The desktop app asks for the server's address and a pairing code on first start; its
@@ -156,7 +169,7 @@ You can also manage it in the app (sidebar → Tools). Agents without a model us
 - Known vulnerabilities: `go run golang.org/x/vuln/cmd/govulncheck@latest ./...` and
   `npm audit --omit=dev` in `frontend`
 - UI tests on an iPhone-like and a desktop browser: `scripts/e2e.sh` (Playwright, a fake
-  model, 33 tests on each)
+  model, over 40 tests on each)
 - End-to-end smoke test: `go run ./cmd/gotong-smoke` (real OpenRouter calls, under $0.01)
 - `scripts/server-check.sh` and the manual checklists in [docs/TESTING.md](docs/TESTING.md)
 - Run `bash scripts/install-hooks.sh` once after cloning: a pre-commit hook stops commits
