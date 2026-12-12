@@ -1,7 +1,7 @@
 # Team: Coding team
 
 A ready-made Gotong team for code changes: spec → plan → build → review.
-To use it: Agents → Import team → Template "Coding team", Check, Import.
+To use it: Agents → Import team → Ready-made team → Coding team, then Import.
 
 How it works:
 
