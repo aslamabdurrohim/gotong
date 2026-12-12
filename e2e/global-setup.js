@@ -10,6 +10,7 @@ import { PORT } from "./playwright.config.js";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 export const FAKE_PORT = 8799; // not 8796: the server's setup page uses its port + 1
+export const TELEGRAM_PORT = 8798; // the fake Telegram Bot API
 
 async function waitFor(url, tries = 80) {
   for (let i = 0; i < tries; i++) {
@@ -46,7 +47,8 @@ async function start() {
     execFileSync("bash", ["scripts/build-web.sh"], { cwd: root, stdio: "inherit" });
     execFileSync("go", ["build", "-o", bin, "./cmd/gotong-server"], { cwd: root, stdio: "inherit" });
   }
-  const env = { ...process.env, GOTONG_HOME: data, GOTONG_NO_UPDATE_CHECK: "1" }; // no GitHub calls in tests
+  const env = { ...process.env, GOTONG_HOME: data, GOTONG_NO_UPDATE_CHECK: "1", // no GitHub calls in tests
+    GOTONG_TELEGRAM_API: `http://127.0.0.1:${TELEGRAM_PORT}` }; // bots talk to fake-telegram.mjs
   execFileSync(bin, ["set-key"], { env, input: "sk-or-v1-dummy-e2e-key\n" });
   const tokenOut = execFileSync(bin, ["token", "add", "e2e"], { env }).toString();
   const token = tokenOut.match(/gts_[0-9a-f]+/)?.[0];
@@ -55,10 +57,12 @@ async function start() {
   const fakeLog = fs.openSync(path.join(here, ".run", "fake-llm.log"), "w");
   const fake = spawn(process.execPath, [path.join(here, "fake-llm.mjs"), String(FAKE_PORT)],
     { stdio: ["ignore", fakeLog, fakeLog] });
+  const tg = spawn(process.execPath, [path.join(here, "fake-telegram.mjs"), String(TELEGRAM_PORT)],
+    { stdio: ["ignore", fakeLog, fakeLog] });
   const log = fs.openSync(path.join(here, ".run", "server.log"), "w");
   const server = spawn(bin, ["-addr", `127.0.0.1:${PORT}`], { env, stdio: ["ignore", log, log] });
   fs.writeFileSync(path.join(here, ".run", "state.json"),
-    JSON.stringify({ token, data, pids: [server.pid, fake.pid] }));
+    JSON.stringify({ token, data, pids: [server.pid, fake.pid, tg.pid] }));
   await waitFor(`http://127.0.0.1:${PORT}/healthz`);
   await waitFor(`http://127.0.0.1:${FAKE_PORT}/v1/models`);
 
