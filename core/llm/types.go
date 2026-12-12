@@ -157,6 +157,15 @@ type Request struct {
 	StreamOptions *StreamOptions `json:"stream_options,omitempty"`
 	// Plugins are OpenRouter plugins (the PDF reader for file parts).
 	Plugins []Plugin `json:"plugins,omitempty"`
+	// CacheControl turns on Anthropic's prompt caching (OpenRouter's
+	// automatic mode). StreamChat sets it for Anthropic models.
+	CacheControl *CacheControl `json:"cache_control,omitempty"`
+}
+
+// CacheControl asks the provider to cache the prompt so later steps of the
+// same reply read it at a lower price.
+type CacheControl struct {
+	Type string `json:"type"` // "ephemeral"
 }
 
 // Plugin is an OpenRouter plugin setting.
@@ -185,16 +194,43 @@ type Usage struct {
 	CompletionTokens int     `json:"completion_tokens"`
 	TotalTokens      int     `json:"total_tokens"`
 	Cost             float64 `json:"cost"`
+	// PromptDetails says how much of the prompt came from the provider's
+	// cache (cheaper) and how much was written to it.
+	PromptDetails *PromptDetails `json:"prompt_tokens_details,omitempty"`
+}
+
+// PromptDetails is OpenRouter's prompt_tokens_details.
+type PromptDetails struct {
+	CachedTokens     int `json:"cached_tokens"`
+	CacheWriteTokens int `json:"cache_write_tokens,omitempty"`
+}
+
+// Cached is the number of prompt tokens read from the cache.
+func (u Usage) Cached() int {
+	if u.PromptDetails == nil {
+		return 0
+	}
+	return u.PromptDetails.CachedTokens
 }
 
 // Add sums two usages.
 func (u Usage) Add(o Usage) Usage {
-	return Usage{
+	out := Usage{
 		PromptTokens:     u.PromptTokens + o.PromptTokens,
 		CompletionTokens: u.CompletionTokens + o.CompletionTokens,
 		TotalTokens:      u.TotalTokens + o.TotalTokens,
 		Cost:             u.Cost + o.Cost,
 	}
+	if u.PromptDetails != nil || o.PromptDetails != nil {
+		out.PromptDetails = &PromptDetails{}
+		for _, d := range []*PromptDetails{u.PromptDetails, o.PromptDetails} {
+			if d != nil {
+				out.PromptDetails.CachedTokens += d.CachedTokens
+				out.PromptDetails.CacheWriteTokens += d.CacheWriteTokens
+			}
+		}
+	}
+	return out
 }
 
 // Delta is one streamed piece of output, passed to the caller as it arrives.

@@ -2320,6 +2320,7 @@ async function editAgent(handle) {
     $("af-temp").value = a.temperature ?? "";
     $("af-tools").checked = !!a.useTools;
     $("af-build").checked = !!a.canBuildAgents;
+    $("af-alltools").checked = !!a.allTools;
     $("af-fallbacks").value = (a.fallbacks || []).join(", ");
     draftExtra = {};
     renderNotes(handle);
@@ -2424,6 +2425,7 @@ $("agent-form").onsubmit = async (e) => {
         temperature: temp === "" ? null : Number(temp),
         useTools: $("af-tools").checked,
         canBuildAgents: $("af-build").checked,
+        allTools: $("af-alltools").checked,
         toolPolicy: policy,
         fallbacks: $("af-fallbacks").value.split(",").map((x) => x.trim()).filter(Boolean),
         color: $("af-colors").querySelector("input:checked")?.value || old.color || "",

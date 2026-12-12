@@ -259,6 +259,9 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 			}
 		}
 		req.Models = keep
+		if req.CacheControl == nil && UsesPromptCache(req.Model) {
+			req.CacheControl = &CacheControl{Type: "ephemeral"}
+		}
 	}
 	body, err := json.Marshal(req)
 	if err != nil {
@@ -292,6 +295,15 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 			return nil, err
 		}
 	}
+}
+
+// UsesPromptCache reports whether StreamChat turns on prompt caching for
+// model. Anthropic models cache only when asked; a reply in several steps
+// sends the same instructions and tools each time, so later steps read
+// them from the cache at a tenth of the price. OpenAI, Gemini and DeepSeek
+// cache by themselves.
+func UsesPromptCache(model string) bool {
+	return strings.HasPrefix(strings.TrimPrefix(model, "~"), "anthropic/")
 }
 
 // streamOnce makes one request, watched by an idle timer that cancels it
