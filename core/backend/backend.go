@@ -188,6 +188,35 @@ func (c *Backend) UnarchiveChannel(id string) (service.Channel, error) {
 	return s.UnarchiveChannel(id)
 }
 
+// ListFiles returns one page of the file library: files sent in any
+// channel (or channelID), newest first, filtered by name. before is the
+// previous page's Next (0 for the first page).
+func (c *Backend) ListFiles(name, channelID string, before int64) (service.FilePage, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.FilePage{}, err
+	}
+	return s.ListFiles(name, channelID, before)
+}
+
+// MarkRead marks a channel as read (on every device).
+func (c *Backend) MarkRead(channelID string) error {
+	s, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return s.MarkRead(channelID)
+}
+
+// UnreadCounts returns new agent messages per channel since it was read.
+func (c *Backend) UnreadCounts() (map[string]int, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.UnreadCounts()
+}
+
 // TeamTemplates lists the ready-made teams (team files) Gotong ships with.
 func (c *Backend) TeamTemplates() ([]service.TeamTemplate, error) {
 	s, err := c.svc()

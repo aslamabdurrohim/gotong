@@ -173,7 +173,8 @@ pre code { background: none; padding: 0; }
 .nav li:hover { background: #26262c; color: var(--text); }
 .nav li.active { background: #26262c; color: var(--text); }
 .nav li.unread { color: var(--text); font-weight: 600; }
-.nav li.unread::after { content: " •"; color: var(--accent); }
+.nav li .unread-count { float: right; margin-left: 6px; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--accent);
+    color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .hint { color: var(--muted); font-weight: 400; font-size: 12px; }
 .chat-header .hint, .modal-head .hint, h2 .hint { margin-left: 6px; }
 
@@ -762,3 +763,23 @@ p.hint { margin: 0; }
 /* Import team: the ready-made team list */
 #team-template { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
     padding: 6px; font: inherit; font-size: 13px; max-width: 100%; }
+
+/* File library */
+.library-body { padding: 8px 16px 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.library-body .hint { margin: 0; }
+.library-filters { display: flex; gap: 8px; }
+.library-filters input, .library-filters select { background: var(--bg); color: var(--text); border: 1px solid var(--line);
+    border-radius: 6px; padding: 7px; font: inherit; font-size: 13px; }
+.library-filters input { flex: 1; min-width: 0; }
+.library-filters select { flex: 0 1 40%; min-width: 0; }
+.library-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.library-list li { display: flex; align-items: center; gap: 10px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+.library-list li.empty { color: var(--muted); border: 0; }
+.library-list .lib-icon { flex: none; width: 32px; height: 32px; border-radius: 7px; display: grid; place-items: center;
+    background: #26262c; color: var(--muted); }
+.library-list .lib-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.library-list .lib-name { all: unset; cursor: pointer; color: var(--text); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.library-list .lib-name:hover, .library-list .lib-name:focus-visible { text-decoration: underline; }
+.library-list .lib-meta { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.library-list .lib-show { flex: none; }
+#library-more { align-self: center; }

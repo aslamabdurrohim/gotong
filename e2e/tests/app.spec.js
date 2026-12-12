@@ -356,6 +356,56 @@ test.describe("message list states", () => {
   });
 });
 
+test("unread counts: a reply in another channel shows a number; reading it on another device clears it", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `unread-${testInfo.project.name}-${Date.now()}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-agent").selectOption("assistant");
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await send(page, "E2E slow");
+  await expect(page.locator(".msg.agent.running")).toContainText("Working on the slow job");
+
+  // Go to #main while the agent works; its reply then counts as new.
+  await openMenu(page, testInfo);
+  await press(page.locator("#channels li", { hasText: /^# main$/ }), testInfo);
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const item = page.locator("#channels li", { hasText: name });
+  await expect(item.locator(".unread-count")).toHaveText("1", { timeout: 15000 });
+  await expect(page.locator("#channels li", { hasText: /^# main$/ }).locator(".unread-count")).toHaveCount(0);
+  await openMenu(page, testInfo);
+  await page.locator(".sidebar").screenshot({ path: testInfo.outputPath("unread-sidebar.png") });
+  if (isPhone(testInfo)) {
+    // Close the menu again: tap the dimmed part on the right.
+    const vp = page.viewportSize();
+    await page.touchscreen.tap(vp.width - 8, vp.height / 2);
+    await expect(page.locator("body")).not.toHaveClass(/nav-open/);
+  }
+
+  // Another device sees the same count (the server keeps it)...
+  const other = await page.context().newPage();
+  await other.goto("/");
+  await expect(other.locator("#chat-title")).toContainText("main");
+  const otherItem = other.locator("#channels li", { hasText: name });
+  await expect(otherItem.locator(".unread-count")).toHaveText("1");
+  // ...and reading the channel there clears it here too.
+  await openMenu(other, testInfo);
+  await press(otherItem, testInfo);
+  await expect(other.locator("#chat-title")).toContainText(name);
+  await expect(other.locator(".msg.agent", { hasText: "slow job finished." })).toHaveCount(1);
+  await expect(item.locator(".unread-count")).toHaveCount(0);
+  await other.close();
+
+  // After a reload it stays read.
+  await page.reload();
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await expect(page.locator("#channels li", { hasText: name })).toHaveCount(1);
+  await expect(page.locator("#channels li", { hasText: name }).locator(".unread-count")).toHaveCount(0);
+});
+
 test("an empty channel shows No messages yet", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
@@ -464,6 +514,56 @@ test("an empty answer from the model is shown, not dropped", async ({ page }) =>
 
 // A 1x1 PNG.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+
+test("file library: every file is listed, search and channel filter work, Show opens the message", async ({ page }, testInfo) => {
+  const u = `${testInfo.project.name}-${Date.now()}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `lib-${u}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await page.locator("#composer .file-input").setInputFiles([
+    { name: `pic-${u}.png`, mimeType: "image/png", buffer: PNG },
+    { name: `notes-${u}.md`, mimeType: "text/markdown", buffer: Buffer.from("library notes") },
+  ]);
+  await expect(page.locator("#composer .att-chip.ready")).toHaveCount(2);
+  await send(page, "two files for the library");
+  await expect(page.locator(".msg.user").last().locator(".att-file")).toContainText(`notes-${u}.md`);
+  await openMenu(page, testInfo);
+  await press(page.locator("#channels li", { hasText: /^# main$/ }), testInfo);
+  await expect(page.locator("#chat-title")).toContainText("main");
+
+  await openMenu(page, testInfo);
+  await press(page.locator("#library-btn"), testInfo);
+  const list = page.locator("#library-list");
+  await expect(list.locator("li", { hasText: `notes-${u}.md` })).toBeVisible();
+  // Search by name (any case): only this test's files.
+  await page.locator("#library-search").fill(u.toUpperCase());
+  await expect(list.locator("li")).toHaveCount(2);
+  await expect(list.locator("li").first()).toContainText(`pic-${u}.png`);
+  await expect(list.locator("li").first()).toContainText(`# ${name}`);
+  await expect(list.locator("li").first()).toContainText("you");
+  await page.locator("#library-modal .modal-box").screenshot({ path: testInfo.outputPath("library-list.png") });
+  // Another channel has none of them.
+  await page.locator("#library-channel").selectOption({ label: "# main" });
+  await expect(list.locator("li.empty")).toHaveText("No file names match.");
+  await page.locator("#library-channel").selectOption({ label: `# ${name}` });
+  await expect(list.locator("li")).toHaveCount(2);
+  // The picture opens big.
+  await press(list.locator("li", { hasText: `pic-${u}.png` }).locator(".lib-name"), testInfo);
+  await expect(page.locator("#viewer")).toBeVisible();
+  await expect(page.locator("#viewer-name")).toHaveText(`pic-${u}.png`);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#viewer")).toBeHidden();
+  // Show opens the channel at the message.
+  await press(list.locator("li", { hasText: `notes-${u}.md` }).locator(".lib-show"), testInfo);
+  await expect(page.locator("#library-modal")).toBeHidden();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await expect(page.locator(".msg.user", { hasText: "two files for the library" })).toBeVisible();
+});
 
 test("files: attach an image and a text file, the agent gets them, the image opens big", async ({ page }, testInfo) => {
   await page.goto("/");

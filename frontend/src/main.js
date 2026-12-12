@@ -27,6 +27,9 @@ const go = {
     archiveChannel: (id) => call("ArchiveChannel", id),
     unarchiveChannel: (id) => call("UnarchiveChannel", id),
     deleteChannel: (id) => call("DeleteChannel", id),
+    listFiles: (name, channelId, before) => call("ListFiles", name, channelId, before),
+    markRead: (id) => call("MarkRead", id),
+    unreadCounts: () => call("UnreadCounts"),
     backupNow: () => call("BackupNow"),
     listBackups: () => call("ListBackups"),
     readBackup: (name, offset) => call("ReadBackup", name, offset),
@@ -120,7 +123,7 @@ const state = {
     channels: [],      // [{id, kind, name, dmAgent, defaultAgent}]
     current: null,     // channel id shown in the middle
     thread: null,      // root message id shown in the thread panel
-    unread: new Set(), // channel ids with new messages
+    unread: new Map(), // channel id → new agent messages since you read it (kept on the server)
     asks: [], // agent replies that wait for you (@you)
     runs: new Map(),   // runId -> {channelId, threadRootId, el, body, text, tools}
     cost: 0,
@@ -254,6 +257,7 @@ function refreshAfterReconnect(st) {
     renderSidebar();
     loadAsks();
     loadRoutineCount();
+    loadUnread();
     const thread = state.thread;
     if (state.current) return openChannel(state.current).then(() => thread && openThread(thread));
 }
@@ -328,6 +332,7 @@ function showReady(st) {
     loadAsks();
     loadRoutineCount();
     openChannel(state.channels.find((c) => c.kind === "channel")?.id || state.channels[0]?.id);
+    loadUnread();
 }
 
 // showBanner shows a notice above the messages. It has a close button and
@@ -473,10 +478,12 @@ function channelLabel(c) {
 
 function renderSidebar() {
     const item = (c) => {
-        const cls = [c.id === state.current ? "active" : "", state.unread.has(c.id) ? "unread" : "",
+        const n = state.unread.get(c.id) || 0;
+        const cls = [c.id === state.current ? "active" : "", n ? "unread" : "",
             state.asks.some((a) => a.channelId === c.id) ? "needs-you" : ""].join(" ");
         const bot = c.kind === "dm" ? botIcon(c.dmAgent) : "";
-        return `<li class="${cls}" data-id="${esc(c.id)}">${bot}${esc(channelLabel(c))}</li>`;
+        const badge = n ? `<span class="unread-count" title="${n} new">${n > 99 ? "99+" : n}</span>` : "";
+        return `<li class="${cls}" data-id="${esc(c.id)}">${badge}${bot}${esc(channelLabel(c))}</li>`;
     };
     // Archived channels are listed in Settings, not here.
     $("channels").innerHTML = state.channels.filter((c) => c.kind === "channel" && !c.archived).map(item).join("");
@@ -547,7 +554,7 @@ async function openChannel(id) {
     const seq = ++openSeq;
     if (id !== state.current) hideBanner(); // a notice belongs to the channel it came up in
     state.current = id;
-    state.unread.delete(id);
+    readChannel(id);
     closeThread();
     renderSidebar();
 
@@ -670,7 +677,11 @@ function reportViewing(again = false) {
     lastView = key;
     go.setViewing(viewerId, ch, ch ? state.thread || "" : "").catch(() => { lastView = null; });
 }
-document.addEventListener("visibilitychange", () => reportViewing());
+document.addEventListener("visibilitychange", () => {
+    reportViewing();
+    // Back on screen: what came in for this channel meanwhile is read now.
+    if (document.visibilityState === "visible" && state.current && state.unread.has(state.current)) readChannel(state.current);
+});
 window.addEventListener("pagehide", () => go.setViewing(viewerId, "", "").catch(() => {}));
 setInterval(() => document.visibilityState === "visible" && state.current && reportViewing(true), 30000);
 
@@ -703,11 +714,42 @@ function bumpReplies(rootId, by = 1) {
     root.querySelector(".replies").classList.remove("hidden");
 }
 
+// An agent message arrived. In the channel you are looking at it is read
+// at once; elsewhere (or while the app is in the background) it counts.
 function markUnread(channelId) {
-    if (channelId === state.current) return;
-    state.unread.add(channelId);
+    if (channelId === state.current && document.visibilityState === "visible") {
+        readChannel(channelId);
+        return;
+    }
+    state.unread.set(channelId, (state.unread.get(channelId) || 0) + 1);
     renderSidebar();
 }
+
+// readChannel clears a channel's count here and on the server (which tells
+// your other devices). Several calls in a row send one request.
+const readTimers = new Map();
+function readChannel(id) {
+    if (state.unread.delete(id)) renderSidebar();
+    clearTimeout(readTimers.get(id));
+    readTimers.set(id, setTimeout(() => {
+        readTimers.delete(id);
+        go.markRead(id).catch(() => {}); // an older server has no read state
+    }, 300));
+}
+
+async function loadUnread() {
+    try {
+        const counts = await go.unreadCounts();
+        state.unread = new Map(Object.entries(counts || {}).filter(([id]) => id !== state.current || document.visibilityState !== "visible"));
+        renderSidebar();
+    } catch {
+        // An older server: counts start at zero and come from live events.
+    }
+}
+
+on("chat:read", (ev) => {
+    if (state.unread.delete(ev.data?.channelId)) renderSidebar();
+});
 
 // ---------- events from Go ----------
 
@@ -1260,8 +1302,8 @@ on("chat:message", (ev) => {
         list.appendChild(messageEl(m, !m.threadRootId));
         scrollDown(list);
     }
+    // Your own messages (from another device too) are never unread.
     if (m.threadRootId) bumpReplies(m.threadRootId);
-    else if (!list) markUnread(m.channelId);
 });
 
 // A message you sent while an agent was working went to that agent, which
@@ -1391,8 +1433,9 @@ on("run:end", (ev) => {
         if (e.message) bumpReplies(run.threadRootId);
     } else if (e.message) {
         addThreadLinks(run.el, e.message); // a finished top-level reply can start a thread
-        if (!targetList(run.channelId, "")) markUnread(run.channelId);
     }
+    // Every agent message counts, thread replies too (like the server).
+    if (e.message && e.message.status !== "deleted") markUnread(run.channelId);
     if (e.message && !isArchived(e.message.channelId)) addEndReact(run.el, e.message);
     scrollIfShown(run);
 });
@@ -2675,6 +2718,107 @@ $("json-apply").onclick = async () => {
 // ---------- usage ----------
 
 $("usage-btn").onclick = openUsage;
+
+// ---------- file library ----------
+
+// showMessage opens a message where it was sent and flashes it. A reply
+// opens its thread; a message older than the loaded ones opens as a thread.
+async function showMessage(channelId, threadRootId, messageId) {
+    await openChannel(channelId);
+    const flash = (el) => {
+        el.scrollIntoView({block: "center"});
+        el.classList.add("flash");
+        setTimeout(() => el.classList.remove("flash"), 1600);
+    };
+    if (threadRootId) {
+        await openThread(threadRootId);
+        const el = $("thread-messages").querySelector(`.msg[data-id="${CSS.escape(messageId)}"]`);
+        if (el) flash(el);
+        return;
+    }
+    const el = $("messages").querySelector(`.msg[data-id="${CSS.escape(messageId)}"]`);
+    if (el) flash(el);
+    else openThread(messageId);
+}
+
+let libFiles = [], libNext = 0, libSeq = 0;
+async function loadLibrary(more = false) {
+    const seq = ++libSeq;
+    $("library-msg").textContent = "";
+    if (!more) {
+        libFiles = [];
+        libNext = 0;
+        $("library-list").innerHTML = `<li class="empty">Loading…</li>`;
+    }
+    try {
+        const page = await go.listFiles($("library-search").value.trim(), $("library-channel").value, more ? libNext : 0);
+        if (seq !== libSeq) return; // a newer search started
+        libFiles = libFiles.concat(page.files || []);
+        libNext = page.next || 0;
+    } catch (err) {
+        if (seq !== libSeq) return;
+        $("library-msg").textContent = errText(err);
+    }
+    drawLibrary();
+}
+
+function drawLibrary() {
+    const q = $("library-search").value.trim();
+    $("library-more").classList.toggle("hidden", !libNext);
+    if (!libFiles.length) {
+        $("library-list").innerHTML = `<li class="empty">${q ? "No file names match." : "No files yet. Files you or your agents send show up here."}</li>`;
+        return;
+    }
+    $("library-list").innerHTML = libFiles.map((f, i) => {
+        const c = state.channels.find((x) => x.id === f.channelId);
+        const where = c ? channelLabel(c) : "a deleted channel";
+        const who = f.authorType === "agent" ? `@${f.author}` : f.author === "you" ? "you" : f.author;
+        const img = IMAGE_TYPES.has(f.type);
+        return `<li data-i="${i}"><span class="lib-icon">${icon(img ? "image" : "file")}</span>` +
+            `<span class="lib-main"><button type="button" class="lib-name" title="${img ? "Open" : "Save"} ${esc(f.name)}">${esc(f.name)}</button>` +
+            `<span class="lib-meta">${sizeText(f.size)} · ${esc(where)}${f.threadRootId ? " (thread)" : ""} · ${esc(who)} · ${esc(shortWhen(new Date(f.createdAt)))}</span></span>` +
+            `<button type="button" class="icon-btn lib-save" title="Save ${esc(f.name)}" aria-label="Save">${icon("download")}</button>` +
+            (c ? `<button type="button" class="lib-show">Show</button>` : "") + `</li>`;
+    }).join("");
+}
+
+$("library-list").onclick = (e) => {
+    const li = e.target.closest("li[data-i]");
+    if (!li) return;
+    const f = libFiles[Number(li.dataset.i)];
+    if (e.target.closest(".lib-save")) return saveFile(f.id);
+    if (e.target.closest(".lib-name")) return IMAGE_TYPES.has(f.type) ? openViewer(f.id) : saveFile(f.id);
+    if (e.target.closest(".lib-show")) {
+        closeLibrary();
+        closeNav();
+        showMessage(f.channelId, f.threadRootId || "", f.messageId);
+    }
+};
+
+function openLibrary() {
+    const opt = (c) => `<option value="${esc(c.id)}">${esc(channelLabel(c))}${c.archived ? " (archived)" : ""}</option>`;
+    const keep = $("library-channel").value;
+    $("library-channel").innerHTML = `<option value="">All channels</option>` +
+        state.channels.filter((c) => c.kind === "channel").map(opt).join("") +
+        state.channels.filter((c) => c.kind === "dm").map(opt).join("");
+    if (keep && state.channels.some((c) => c.id === keep)) $("library-channel").value = keep;
+    $("library-modal").classList.remove("hidden");
+    loadLibrary();
+}
+const closeLibrary = () => $("library-modal").classList.add("hidden");
+let libTimer = 0;
+$("library-search").oninput = () => {
+    clearTimeout(libTimer);
+    libTimer = setTimeout(() => loadLibrary(), 250);
+};
+$("library-channel").onchange = () => loadLibrary();
+$("library-more").onclick = () => loadLibrary(true);
+$("library-btn").onclick = openLibrary;
+$("library-close").onclick = closeLibrary;
+$("library-modal").addEventListener("keydown", (e) => {
+    // Escape closes a picture opened from here first.
+    if (e.key === "Escape" && $("viewer").classList.contains("hidden")) closeLibrary();
+});
 $("cost").onclick = openUsage;
 $("usage-close").onclick = () => $("usage-modal").classList.add("hidden");
 
