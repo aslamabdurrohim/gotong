@@ -67,6 +67,9 @@ func TestServerBackups(t *testing.T) {
 	if len(l.List) != 3 || l.List[0].Name != made.Name || l.Keep != 2 {
 		t.Fatalf("list = %+v", l)
 	}
+	if l.BackupsSize != made.Size+2 || l.DBSize < made.Size {
+		t.Errorf("sizes: backups %d (want %d), database %d", l.BackupsSize, made.Size+2, l.DBSize)
+	}
 	b.last = time.Time{}
 	if _, err := b.Now(); err != nil {
 		t.Fatal(err)

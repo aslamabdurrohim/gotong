@@ -152,7 +152,7 @@ func (s *serverBackups) Now() (backend.Backup, error) {
 }
 
 func (s *serverBackups) List() (backend.Backups, error) {
-	out := backend.Backups{Folder: s.dir, Keep: s.keep}
+	out := backend.Backups{Folder: s.dir, Keep: s.keep, DBSize: dbSize(s.dataDir)}
 	names, err := listBackups(s.dir)
 	if err != nil && !os.IsNotExist(err) {
 		return out, err
@@ -160,9 +160,22 @@ func (s *serverBackups) List() (backend.Backups, error) {
 	for i := len(names) - 1; i >= 0; i-- {
 		if b, err := backupInfo(s.dir, names[i]); err == nil {
 			out.List = append(out.List, b)
+			out.BackupsSize += b.Size
 		}
 	}
 	return out, nil
+}
+
+// dbSize is the database file plus its write-ahead log (-wal), which holds
+// recent changes until SQLite copies them into the file.
+func dbSize(dataDir string) int64 {
+	var n int64
+	for _, p := range []string{config.DBPath(dataDir), config.DBPath(dataDir) + "-wal"} {
+		if fi, err := os.Stat(p); err == nil {
+			n += fi.Size()
+		}
+	}
+	return n
 }
 
 func backupInfo(dir, name string) (backend.Backup, error) {

@@ -10,7 +10,7 @@ const local = (method, ...args) => Call.ByName(`main.ChatService.${method}`, ...
 // (ChatService.RemoteCall), and Go relays the server's live events as the
 // same window events. These calls always stay on this device:
 const LOCAL_ONLY = new Set(["Connection", "SetConnection", "TestConnection", "RemoteCall", "RemoteState",
-    "Pair", "Disconnect"]);
+    "Pair", "Disconnect", "SaveStart", "SaveWrite", "SaveEnd", "SaveCancel"]);
 // The desktop app is a client of a gotong-server: mode "remote" (set up) or
 // "setup" (no server yet: show the connect screen). The web app is "web".
 let conn = {mode: "setup"}; // from Connection()
@@ -784,6 +784,7 @@ function fillChannelOpts(c) {
     if (canManage(c)) fillProjectSelect(c);
     $("co-confirm").classList.add("hidden");
     $("co-msg").textContent = "";
+    $("co-msg").classList.remove("ok");
     for (const b of $("channel-opts-modal").querySelectorAll("button")) b.disabled = false;
 }
 
@@ -812,14 +813,12 @@ $("co-export").onclick = async () => {
     b.disabled = true;
     b.textContent = "Exporting…";
     $("co-msg").textContent = "";
+    $("co-msg").classList.remove("ok");
     try {
         const md = await go.exportChannel(c.id);
-        const url = URL.createObjectURL(new Blob([md], {type: "text/markdown;charset=utf-8"}));
-        const a = Object.assign(document.createElement("a"), {href: url, download: exportFileName(c)});
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        const path = await saveDownload(exportFileName(c), async (put) => put(textToB64(md)));
+        $("co-msg").textContent = savedText(path);
+        $("co-msg").classList.add("ok");
     } catch (err) {
         $("co-msg").textContent = errText(err);
     }
@@ -851,6 +850,7 @@ $("co-delete").onclick = () => {
     const c = coChannel;
     if (!c) return;
     $("co-msg").textContent = "";
+    $("co-msg").classList.remove("ok");
     $("co-confirm-text").textContent = `Delete #${c.name} and everything in it? This can't be undone.`;
     $("co-confirm").classList.remove("hidden");
 };
@@ -2097,18 +2097,49 @@ function wireFiles(el) {
     for (const b of el.querySelectorAll(".att-file")) b.onclick = () => saveFile(b.dataset.file);
 }
 
+// saveDownload saves a file on this device. write(put) calls put(base64)
+// for each piece. The desktop web view ignores <a download> links, so there
+// Go shows the normal Save window first and writes the pieces; the web app
+// collects them and uses a download link. Returns where the file went on
+// desktop, "" for the web app, or null if the Save window was cancelled.
+async function saveDownload(name, write) {
+    if (platform === "desktop") {
+        const id = await local("SaveStart", name);
+        if (!id) return null;
+        try {
+            await write((b64) => local("SaveWrite", id, b64));
+            return await local("SaveEnd", id);
+        } catch (err) {
+            local("SaveCancel", id).catch(() => {});
+            throw err;
+        }
+    }
+    const parts = [];
+    await write((b64) => { parts.push(b64ToBytes(b64)); });
+    // Always a plain download: a file saved with its own type (text/html)
+    // could open as a page inside the app on some browsers.
+    const url = URL.createObjectURL(new Blob(parts, {type: "application/octet-stream"}));
+    const a = Object.assign(document.createElement("a"), {href: url, download: name});
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return "";
+}
+
+function textToB64(text) {
+    const bytes = new TextEncoder().encode(text);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+}
+
+const savedText = (path) => path ? `Saved to ${path}.` : "";
+
 async function saveFile(id) {
     try {
         const f = await getFileCached(id);
-        const bytes = Uint8Array.from(atob(f.data), (c) => c.charCodeAt(0));
-        // Always a plain download: a file saved with its own type (text/html)
-        // could open as a page inside the app on some browsers.
-        const url = URL.createObjectURL(new Blob([bytes], {type: "application/octet-stream"}));
-        const a = Object.assign(document.createElement("a"), {href: url, download: f.name});
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 10000);
+        await saveDownload(f.name, async (put) => put(f.data));
     } catch (err) {
         showBanner(errText(err));
     }
@@ -2547,14 +2578,13 @@ async function refreshTeamExport() {
 }
 $("team-name").onchange = refreshTeamExport;
 
-$("team-download").onclick = () => {
+$("team-download").onclick = async () => {
     const name = ($("team-name").value.trim() || "my-team").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    const url = URL.createObjectURL(new Blob([$("json-text").value], {type: "text/markdown"}));
-    const a = Object.assign(document.createElement("a"), {href: url, download: `team-${name || "export"}.md`});
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    try {
+        await saveDownload(`team-${name || "export"}.md`, async (put) => put(textToB64($("json-text").value)));
+    } catch (err) {
+        showBanner(errText(err));
+    }
 };
 
 $("team-file").onclick = () => $("team-file-input").click();
@@ -3154,6 +3184,7 @@ $("co-project").onchange = async () => {
     const sel = $("co-project");
     sel.disabled = true;
     $("co-msg").textContent = "";
+    $("co-msg").classList.remove("ok");
     try {
         setChannel(await go.setChannelProject(c.id, sel.value));
         showChannelState(state.channels.find((x) => x.id === c.id));
@@ -3383,6 +3414,8 @@ $("archived-list").onclick = async (e) => {
 function showBackups(b) {
     const keep = b.keep ? `The server makes one every day and keeps the newest ${b.keep}.` : "Daily backups are off; backups you make here are all kept.";
     $("bk-about").innerHTML = `${keep} They stay on the server computer, in <code>${esc(b.folder)}</code>. Download saves a copy on this device.`;
+    // Older servers don't send sizes.
+    $("bk-sizes").textContent = b.db_size ? `Database: ${sizeText(b.db_size)}. All backups: ${sizeText(b.backups_size || 0)}.` : "";
     const list = b.list || [];
     $("bk-list").innerHTML = list.length
         ? list.slice(0, 5).map((x) => `<li><b title="${esc(new Date(x.at).toLocaleString())}">${esc(friendlyWhen(new Date(x.at)))}</b>` +
@@ -3410,24 +3443,20 @@ $("bk-list").onclick = async (e) => {
     const name = b.dataset.name;
     b.disabled = true;
     try {
-        const parts = [];
-        let offset = 0, size = 1;
-        while (offset < size) {
-            const c = await go.readBackup(name, offset);
-            size = c.size;
-            const bytes = Uint8Array.from(atob(c.data || ""), (ch) => ch.charCodeAt(0));
-            if (!bytes.length && offset < size) throw new Error("the download stopped early");
-            parts.push(bytes);
-            offset += bytes.length;
-            msg.textContent = `Downloading… ${Math.round((offset / size) * 100)}%`;
-        }
-        const url = URL.createObjectURL(new Blob(parts, {type: "application/octet-stream"}));
-        const a = Object.assign(document.createElement("a"), {href: url, download: name});
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        setTimeout(() => URL.revokeObjectURL(url), 60000);
-        msg.textContent = `Downloaded ${name}.`;
+        const path = await saveDownload(name, async (put) => {
+            let offset = 0, size = 1;
+            while (offset < size) {
+                const c = await go.readBackup(name, offset);
+                size = c.size;
+                const n = b64ToBytes(c.data || "").length;
+                if (!n && offset < size) throw new Error("the download stopped early");
+                await put(c.data || "");
+                offset += n;
+                msg.textContent = `Downloading… ${Math.round((offset / size) * 100)}%`;
+            }
+        });
+        if (path === null) msg.textContent = "";
+        else msg.textContent = path ? savedText(path) : `Downloaded ${name}.`;
     } catch (err) {
         msg.textContent = errText(err);
     }
