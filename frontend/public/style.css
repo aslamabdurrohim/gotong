@@ -173,7 +173,8 @@ pre code { background: none; padding: 0; }
 .nav li:hover { background: #26262c; color: var(--text); }
 .nav li.active { background: #26262c; color: var(--text); }
 .nav li.unread { color: var(--text); font-weight: 600; }
-.nav li.unread::after { content: " •"; color: var(--accent); }
+.nav li .unread-count { float: right; margin-left: 6px; min-width: 18px; padding: 0 6px; border-radius: 9px; background: var(--accent);
+    color: #fff; font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 .hint { color: var(--muted); font-weight: 400; font-size: 12px; }
 .chat-header .hint, .modal-head .hint, h2 .hint { margin-left: 6px; }
 

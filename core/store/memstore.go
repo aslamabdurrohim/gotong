@@ -16,8 +16,9 @@ import (
 type Mem struct {
 	mu       sync.Mutex
 	channels map[string]Channel
-	order    []string  // channel IDs in insert order
-	messages []Message // in insert order
+	order    []string             // channel IDs in insert order
+	messages []Message            // in insert order
+	readAt   map[string]time.Time // channel ID → read time (MarkRead)
 	agents   []agent.Agent
 	runs     []Run
 	notes    []Note
@@ -101,6 +102,39 @@ func (s *Mem) SetChannelArchived(_ context.Context, id string, archived bool) er
 	c.Archived = archived
 	s.channels[id] = c
 	return nil
+}
+
+func (s *Mem) MarkRead(_ context.Context, id string, at time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.channels[id]; !ok {
+		return ErrNotFound
+	}
+	if s.readAt == nil {
+		s.readAt = map[string]time.Time{}
+	}
+	if at.After(s.readAt[id]) {
+		s.readAt[id] = at
+	}
+	return nil
+}
+
+func (s *Mem) UnreadCounts(context.Context) (map[string]int, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[string]int{}
+	for _, m := range s.messages {
+		if m.AuthorType != "agent" || m.Status == StatusDeleted {
+			continue
+		}
+		if _, ok := s.channels[m.ChannelID]; !ok {
+			continue
+		}
+		if m.CreatedAt.After(s.readAt[m.ChannelID]) {
+			out[m.ChannelID]++
+		}
+	}
+	return out, nil
 }
 
 func (s *Mem) SetChannelProject(_ context.Context, id, project string) error {

@@ -65,6 +65,10 @@ Channels, then **Agents** (tap one to chat with it; the button on the heading op
 agent editor), then **Scheduled** (your scheduled tasks; tap one to open it), then **Needs you** (when an agent
 waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
 
+**Unread counts:** a channel or DM shows how many agent messages (thread replies too) came
+since you last opened it. The server keeps the read state, so reading a channel on the
+phone clears the number on the desktop too. After an upgrade every channel starts as read.
+
 ## Agents
 
 - **Editor:** instructions, model (searchable picker with prices), temperature, limits
