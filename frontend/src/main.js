@@ -3412,6 +3412,8 @@ $("archived-list").onclick = async (e) => {
 function showBackups(b) {
     const keep = b.keep ? `The server makes one every day and keeps the newest ${b.keep}.` : "Daily backups are off; backups you make here are all kept.";
     $("bk-about").innerHTML = `${keep} They stay on the server computer, in <code>${esc(b.folder)}</code>. Download saves a copy on this device.`;
+    // Older servers don't send sizes.
+    $("bk-sizes").textContent = b.db_size ? `Database: ${sizeText(b.db_size)}. All backups: ${sizeText(b.backups_size || 0)}.` : "";
     const list = b.list || [];
     $("bk-list").innerHTML = list.length
         ? list.slice(0, 5).map((x) => `<li><b title="${esc(new Date(x.at).toLocaleString())}">${esc(friendlyWhen(new Date(x.at)))}</b>` +

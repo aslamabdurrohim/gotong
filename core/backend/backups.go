@@ -17,6 +17,10 @@ type Backups struct {
 	Folder string   `json:"folder"` // where they are, on the server
 	Keep   int      `json:"keep"`   // how many are kept (0 = all)
 	List   []Backup `json:"list"`   // newest first
+	// DBSize is the database's size now (with its write-ahead log), and
+	// BackupsSize all backups together, in bytes. 0 from older servers.
+	DBSize      int64 `json:"db_size,omitempty"`
+	BackupsSize int64 `json:"backups_size,omitempty"`
 }
 
 // Backuper makes, lists and reads the server's database backups.
