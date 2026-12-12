@@ -69,6 +69,9 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
 first, by you or by agents. Search by file name, pick one channel, open a picture, save any
 file, or tap **Show** to open the message it came with. Files of deleted messages are gone.
 
+**Appearance:** Settings → Appearance: System (follows the computer's or phone's light or
+dark mode), Light or Dark. The choice is saved on each device.
+
 **Unread counts:** a channel or DM shows how many agent messages (thread replies too) came
 since you last opened it. The server keeps the read state, so reading a channel on the
 phone clears the number on the desktop too. After an upgrade every channel starts as read.
