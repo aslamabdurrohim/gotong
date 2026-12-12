@@ -886,4 +886,5 @@ p.hint { margin: 0; }
 .tg-box { border-top: 1px solid var(--line); padding-top: 10px; margin-top: 6px; display: flex; flex-direction: column; gap: 8px; }
 .tg-box .hint { margin: 0; }
 .tg-token-row input { flex: 1; min-width: 0; }
+.tg-box .row .key-error { flex: 1; } /* buttons go to the right */
 .tg-code { font-size: 18px; font-weight: 700; letter-spacing: 2px; user-select: all; -webkit-user-select: all; }
