@@ -215,6 +215,17 @@ func (c *Backend) Thread(rootID string) ([]service.Message, error) {
 	return s.Thread(rootID)
 }
 
+// ExportChannel returns a channel or DM as Markdown, with all its messages
+// and threads (channel options → Export to Markdown). The app saves it as
+// a .md file.
+func (c *Backend) ExportChannel(channelID string) (string, error) {
+	s, err := c.svc()
+	if err != nil {
+		return "", err
+	}
+	return s.ExportChannel(channelID)
+}
+
 // Send posts a message to a channel, or to a thread when threadRootID is
 // set. Replies arrive as events.
 func (c *Backend) Send(channelID, threadRootID, text string) (service.SendResult, error) {

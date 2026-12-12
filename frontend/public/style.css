@@ -547,6 +547,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 .channel-opts .co-item .hint { margin: 4px 0 0; display: block; }
 .channel-opts .co-item button.small { flex: 0 0 auto; min-width: 84px; min-height: 32px; }
 .channel-opts hr, #backup-section hr { width: 100%; }
+.channel-opts .co-manage { display: flex; flex-direction: column; gap: 8px; } /* archive, project, delete: not for #main or DMs */
 button.small.danger { background: #3b1d1d; color: var(--err); }
 button.small.danger:hover { background: #4a2222; }
 .bk-about { margin: 0; display: block; }

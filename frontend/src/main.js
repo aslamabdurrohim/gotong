@@ -31,6 +31,7 @@ const go = {
     listBackups: () => call("ListBackups"),
     readBackup: (name, offset) => call("ReadBackup", name, offset),
     history: (channelId) => call("History", channelId),
+    exportChannel: (channelId) => call("ExportChannel", channelId),
     needsYou: () => call("NeedsYou"),
     dismissAsk: (id) => call("DismissAsk", id),
     thread: (rootId) => call("Thread", rootId),
@@ -716,10 +717,11 @@ on("chat:channel", (ev) => addChannel(ev.data));
 const isArchived = (id) => !!state.channels.find((c) => c.id === id)?.archived;
 
 // showChannelState fits the screen to the open channel: the options button
-// (not for #main or DMs), and no composer in an archived channel.
+// (every channel and DM can be exported), and no composer in an archived
+// channel.
 function showChannelState(c) {
     const archived = !!c?.archived;
-    $("channel-opts-btn").classList.toggle("hidden", !c || c.kind !== "channel" || c.id === "main");
+    $("channel-opts-btn").classList.toggle("hidden", !c);
     $("composer").classList.toggle("hidden", archived);
     $("thread-composer").classList.toggle("hidden", archived);
     $("archived-bar").classList.toggle("hidden", !archived);
@@ -766,15 +768,20 @@ const closeChannelOpts = () => {
     $("channel-opts-modal").classList.add("hidden");
 };
 
+// canManage: #main and DMs can't be archived, deleted or get a project;
+// they only get Export.
+const canManage = (c) => c.kind === "channel" && c.id !== "main";
+
 function fillChannelOpts(c) {
     coChannel = c;
-    $("co-title").textContent = `#${c.name}`;
+    $("co-title").textContent = c.kind === "dm" ? `@${c.name}` : `#${c.name}`;
+    $("co-manage").classList.toggle("hidden", !canManage(c));
     $("co-archive-title").textContent = c.archived ? "Unarchive channel" : "Archive channel";
     $("co-archive-hint").textContent = c.archived
         ? "Shows the channel in the list again, so you and agents can write in it."
         : "Hides the channel from the list and makes it read-only. Messages stay and search still finds them. You can unarchive it any time.";
     $("co-archive").textContent = c.archived ? "Unarchive" : "Archive";
-    fillProjectSelect(c);
+    if (canManage(c)) fillProjectSelect(c);
     $("co-confirm").classList.add("hidden");
     $("co-msg").textContent = "";
     for (const b of $("channel-opts-modal").querySelectorAll("button")) b.disabled = false;
@@ -787,6 +794,38 @@ $("channel-opts-btn").onclick = () => {
     $("channel-opts-modal").classList.remove("hidden");
 };
 $("co-close").onclick = closeChannelOpts;
+
+// exportFileName: <channel-name>-<YYYY-MM-DD>.md, with this device's date.
+function exportFileName(c, now = new Date()) {
+    const name = (c.name || "channel").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "") || "channel";
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${name}-${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}.md`;
+}
+
+// Export to Markdown: the server writes the text; save it the same way as
+// Settings → Backups → Download, so it works in the web app on iPhone and
+// on desktop.
+$("co-export").onclick = async () => {
+    const c = coChannel;
+    if (!c) return;
+    const b = $("co-export");
+    b.disabled = true;
+    b.textContent = "Exporting…";
+    $("co-msg").textContent = "";
+    try {
+        const md = await go.exportChannel(c.id);
+        const url = URL.createObjectURL(new Blob([md], {type: "text/markdown;charset=utf-8"}));
+        const a = Object.assign(document.createElement("a"), {href: url, download: exportFileName(c)});
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+        $("co-msg").textContent = errText(err);
+    }
+    b.textContent = "Export to Markdown";
+    b.disabled = false;
+};
 
 async function setArchived(c, archived, msgEl) {
     try {

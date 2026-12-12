@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -824,5 +825,37 @@ func TestTasksAndChannelProject(t *testing.T) {
 	}
 	if _, err := db.GetTask(ctx, "m1"); err != store.ErrNotFound {
 		t.Errorf("task after channel delete: %v", err)
+	}
+}
+
+// Export to Markdown asks for every message with a very big limit; a limit
+// of 0 still means the newest 200.
+func TestListMessagesBigLimit(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if err := db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "long"}); err != nil {
+		t.Fatal(err)
+	}
+	t0 := time.UnixMilli(1_700_000_000_000)
+	for i := 0; i < 250; i++ {
+		err := db.AddMessage(ctx, store.Message{ID: fmt.Sprintf("m%03d", i), ChannelID: "c", AuthorType: "user",
+			Author: "you", Text: "x", Status: "done", CreatedAt: t0.Add(time.Duration(i) * time.Second)})
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	all, err := db.ListMessages(ctx, "c", math.MaxInt32)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(all) != 250 || all[0].ID != "m000" || all[249].ID != "m249" {
+		t.Errorf("got %d messages, first %s", len(all), all[0].ID)
+	}
+	if page, _ := db.ListMessages(ctx, "c", 0); len(page) != 200 {
+		t.Errorf("limit 0 = %d messages, want 200", len(page))
 	}
 }
