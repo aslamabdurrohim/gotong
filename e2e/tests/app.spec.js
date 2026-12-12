@@ -1258,6 +1258,60 @@ async function projectChannel(page, testInfo, u) {
   return { repo, git, pname };
 }
 
+test("coding task: a task with no changes can be closed, then its channel can be deleted", async ({ page }, testInfo) => {
+  const u = `close-${testInfo.project.name}-${Date.now()}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await page.locator("#proj-add").scrollIntoViewIfNeeded();
+  const { pname } = await projectChannel(page, testInfo, u);
+  await press(page.locator("#settings-close"), testInfo);
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `close-${u}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await press(page.locator("#channel-opts-btn"), testInfo);
+  await page.locator("#co-project").selectOption(pname);
+  await expect(page.locator("#co-msg")).toBeEmpty();
+  await press(page.locator("#co-close"), testInfo);
+
+  // The agent answers without changing a file: the task has nothing to keep.
+  await send(page, `@assistant E2E echo ${u}`);
+  await expect(page.locator("#thread")).toBeVisible();
+  const card = page.locator("#task-card");
+  await expect(card).toContainText("No changes yet.");
+  // An open task stops the channel from being deleted.
+  await press(page.locator("#thread-close"), testInfo);
+  await press(page.locator("#channel-opts-btn"), testInfo);
+  await press(page.locator("#co-delete"), testInfo);
+  await press(page.locator("#co-confirm-delete"), testInfo);
+  await expect(page.locator("#co-msg")).toContainText("open coding task");
+  await press(page.locator("#co-close"), testInfo);
+  const root = await mine(page, testInfo, `E2E echo ${u}`);
+  await press(root.locator(".thread-links .reply"), testInfo);
+  await expect(page.locator("#thread")).toBeVisible();
+
+  // Close task asks first, then closes (this did nothing before).
+  await press(card.getByRole("button", { name: "Close task" }), testInfo);
+  await expect(card).toContainText("Close the task and throw away its branch?");
+  await page.screenshot({ path: testInfo.outputPath("task-close-confirm.png") });
+  await press(card.getByRole("button", { name: "Close task" }), testInfo);
+  await expect(card.locator(".task-pill")).toHaveText("closed");
+  await expect(card).toContainText("Closed. The changes were thrown away.");
+
+  // Now the channel can be deleted.
+  await press(page.locator("#thread-close"), testInfo);
+  await press(page.locator("#channel-opts-btn"), testInfo);
+  await press(page.locator("#co-delete"), testInfo);
+  await press(page.locator("#co-confirm-delete"), testInfo);
+  await expect(page.locator("#chat-title")).not.toContainText(name);
+  await openMenu(page, testInfo);
+  await expect(page.locator("#channels li", { hasText: name })).toHaveCount(0);
+});
+
 test("Claude Code: turn it on in Settings, an agent in a coding task hands it a job; its change joins the task", async ({ page }, testInfo) => {
   const u = `cc-${testInfo.project.name}-${Date.now()}`;
   // A fake claude: --version, and a job that writes hello.go in its folder.
