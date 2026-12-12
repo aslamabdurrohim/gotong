@@ -20,7 +20,7 @@ Read next, when you need them:
 | Path | What |
 |---|---|
 | `cmd/gotong-server` | The server: core + HTTP API + embedded web app + setup page. Sub-commands (`setup`, `pair`, `token`, `backup`, `gotools`, …). |
-| `main.go`, `chatservice.go` | The Wails desktop app (a client only). |
+| `main.go`, `chatservice.go`, `savefile.go` | The Wails desktop app (a client only); `savefile.go` saves files with the normal Save window. |
 | `cmd/gotong-cli` | Terminal client (`pair`, chat, `send`); `gotong-cli local` runs the core in-process. |
 | `cmd/gotong-smoke` | End-to-end checks with real OpenRouter calls. |
 | `core/app` | `Start` wires everything; built-in tools (`FuncTool`s); settings-backed features. |
