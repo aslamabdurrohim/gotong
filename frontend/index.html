@@ -11,6 +11,7 @@
     <link rel="manifest" href="/manifest.webmanifest"/>
     <link rel="icon" href="/icon-192.png?v=3"/>
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3"/>
+    <script src="/theme.js"></script>
     <link rel="stylesheet" href="/style.css"/>
     <title>Gotong</title>
 </head>
@@ -391,6 +392,16 @@
         <header class="modal-head"><b>Settings</b>
             <button id="settings-close" class="icon-btn" title="Close" data-icon="close"></button></header>
         <div class="json-body">
+            <div id="theme-section">
+                <b>Appearance</b>
+                <p class="hint">Saved on this device only. System follows your computer's or phone's light or dark mode.</p>
+                <div class="theme-pick" role="radiogroup" aria-label="Theme">
+                    <label><input type="radio" name="theme" value="system"/> System</label>
+                    <label><input type="radio" name="theme" value="light"/> Light</label>
+                    <label><input type="radio" name="theme" value="dark"/> Dark</label>
+                </div>
+                <hr/>
+            </div>
             <div id="version-section">
                 <b>Version</b>
                 <div id="version-info" class="wh-info"><span class="hint">Checking…</span></div>

@@ -406,6 +406,50 @@ test("unread counts: a reply in another channel shows a number; reading it on an
   await expect(page.locator("#channels li", { hasText: name }).locator(".unread-count")).toHaveCount(0);
 });
 
+test("appearance: light theme from Settings, kept after a reload; System follows the device", async ({ page }, testInfo) => {
+  const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  expect(await bg()).toBe("rgb(24, 24, 27)"); // dark: the test browser asks for dark
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await expect(page.locator('input[name="theme"][value="system"]')).toBeChecked();
+  await press(page.locator(".theme-pick label", { hasText: "Light" }), testInfo);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  expect(await bg()).toBe("rgb(255, 255, 255)");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#ffffff");
+  await page.locator("#settings-modal .modal-box").screenshot({ path: testInfo.outputPath("theme-settings.png") });
+  await press(page.locator("#settings-close"), testInfo);
+
+  // Some messages to look at, in the light theme.
+  await send(page, "@assistant E2E markdown");
+  await expect(page.locator(".msg.agent").last().locator("table")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("theme-light-chat.png") });
+  if (isPhone(testInfo)) {
+    await openMenu(page, testInfo);
+    await page.locator(".sidebar").screenshot({ path: testInfo.outputPath("theme-light-menu.png") });
+    const vp = page.viewportSize();
+    await page.touchscreen.tap(vp.width - 8, vp.height / 2);
+  }
+
+  // Kept on this device after a reload, without a dark flash first.
+  await page.reload();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
+  expect(await bg()).toBe("rgb(255, 255, 255)");
+
+  // System: follows the device again (dark here, light when the device is light).
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await expect(page.locator('input[name="theme"][value="light"]')).toBeChecked();
+  await press(page.locator(".theme-pick label", { hasText: "System" }), testInfo);
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.*/);
+  expect(await bg()).toBe("rgb(24, 24, 27)");
+  await page.emulateMedia({ colorScheme: "light" });
+  expect(await bg()).toBe("rgb(255, 255, 255)");
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await bg()).toBe("rgb(24, 24, 27)");
+});
+
 test("an empty channel shows No messages yet", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");

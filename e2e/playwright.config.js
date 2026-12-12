@@ -19,6 +19,9 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
+    // The app follows the system theme; tests use dark (the look most
+    // screenshots were checked in). The light theme has its own test.
+    colorScheme: "dark",
   },
   projects: [
     { name: "iphone", use: { ...devices["iPhone 13"] } },          // WebKit, 390×664, touch
