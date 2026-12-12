@@ -131,7 +131,11 @@ func (b *Bridge) init() {
 		b.asks = map[string]bool{}
 		b.approvals = map[string]sentApproval{}
 		b.events = make(chan event, 512)
-		b.threads = loadThreads(filepath.Join(b.Dir, "telegram-threads.json"))
+		path := ""
+		if b.Dir != "" { // no data folder (tests): threads stay in memory
+			path = filepath.Join(b.Dir, "telegram-threads.json")
+		}
+		b.threads = loadThreads(path)
 	}
 }
 
