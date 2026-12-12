@@ -3267,13 +3267,14 @@ function renderTask(t) {
         } else if (!kept.length) {
             h += `<p class="hint task-sub">No changes yet.</p>`;
         }
+        const closeConfirm = `<div class="confirm-delete"><span>Close the task and throw away its branch?</span>` +
+            `<button type="button" class="small secondary-btn" data-act="cancel">Cancel</button>` +
+            `<button type="button" class="small danger" data-act="close-yes">Close task</button></div>`;
         if (kept.length) {
             h += `<div class="task-sub"><b>Kept:</b> ${kept.length} commit${kept.length > 1 ? "s" : ""} on the branch</div>` +
                 `<ul class="task-files">${kept.slice(0, 5).map((k) => `<li><code>${esc(k.slice(0, 7))}</code> ${esc(k.slice(8))}</li>`).join("")}</ul>`;
             if (taskConfirm === "close") {
-                h += `<div class="confirm-delete"><span>Close the task and throw away its branch?</span>` +
-                    `<button type="button" class="small secondary-btn" data-act="cancel">Cancel</button>` +
-                    `<button type="button" class="small danger" data-act="close-yes">Close task</button></div>`;
+                h += closeConfirm;
             } else {
                 const blocked = dis || (files.length || c.merging ? " disabled" : "");
                 h += `<div class="task-actions"><button type="button" class="small" data-act="merge"${blocked}>Merge into ${esc(t.base)}</button>` +
@@ -3282,7 +3283,11 @@ function renderTask(t) {
                 if (files.length) h += `<p class="hint">Keep or undo the new changes before you merge or push.</p>`;
             }
         } else if (!files.length) {
-            h += `<div class="task-actions"><button type="button" class="small danger" data-act="close"${dis}>Close task</button></div>`;
+            // Nothing kept and nothing new: closing is the only thing left
+            // (it needs the same confirm as above, or the button did nothing).
+            h += taskConfirm === "close"
+                ? closeConfirm
+                : `<div class="task-actions"><button type="button" class="small danger" data-act="close"${dis}>Close task</button></div>`;
         }
         if (t.busy) h += `<p class="hint">An agent is working in this task. The buttons work again when it finishes.</p>`;
     }
