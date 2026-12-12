@@ -784,6 +784,7 @@ function fillChannelOpts(c) {
     if (canManage(c)) fillProjectSelect(c);
     $("co-confirm").classList.add("hidden");
     $("co-msg").textContent = "";
+    $("co-msg").classList.remove("ok");
     for (const b of $("channel-opts-modal").querySelectorAll("button")) b.disabled = false;
 }
 
@@ -812,10 +813,12 @@ $("co-export").onclick = async () => {
     b.disabled = true;
     b.textContent = "Exporting…";
     $("co-msg").textContent = "";
+    $("co-msg").classList.remove("ok");
     try {
         const md = await go.exportChannel(c.id);
         const path = await saveDownload(exportFileName(c), async (put) => put(textToB64(md)));
         $("co-msg").textContent = savedText(path);
+        $("co-msg").classList.add("ok");
     } catch (err) {
         $("co-msg").textContent = errText(err);
     }
@@ -847,6 +850,7 @@ $("co-delete").onclick = () => {
     const c = coChannel;
     if (!c) return;
     $("co-msg").textContent = "";
+    $("co-msg").classList.remove("ok");
     $("co-confirm-text").textContent = `Delete #${c.name} and everything in it? This can't be undone.`;
     $("co-confirm").classList.remove("hidden");
 };
@@ -3178,6 +3182,7 @@ $("co-project").onchange = async () => {
     const sel = $("co-project");
     sel.disabled = true;
     $("co-msg").textContent = "";
+    $("co-msg").classList.remove("ok");
     try {
         setChannel(await go.setChannelProject(c.id, sel.value));
         showChannelState(state.channels.find((x) => x.id === c.id));
