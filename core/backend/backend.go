@@ -188,6 +188,17 @@ func (c *Backend) UnarchiveChannel(id string) (service.Channel, error) {
 	return s.UnarchiveChannel(id)
 }
 
+// ListFiles returns one page of the file library: files sent in any
+// channel (or channelID), newest first, filtered by name. before is the
+// previous page's Next (0 for the first page).
+func (c *Backend) ListFiles(name, channelID string, before int64) (service.FilePage, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.FilePage{}, err
+	}
+	return s.ListFiles(name, channelID, before)
+}
+
 // MarkRead marks a channel as read (on every device).
 func (c *Backend) MarkRead(channelID string) error {
 	s, err := c.svc()

@@ -493,6 +493,56 @@ test("an empty answer from the model is shown, not dropped", async ({ page }) =>
 // A 1x1 PNG.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
 
+test("file library: every file is listed, search and channel filter work, Show opens the message", async ({ page }, testInfo) => {
+  const u = `${testInfo.project.name}-${Date.now()}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `lib-${u}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await page.locator("#composer .file-input").setInputFiles([
+    { name: `pic-${u}.png`, mimeType: "image/png", buffer: PNG },
+    { name: `notes-${u}.md`, mimeType: "text/markdown", buffer: Buffer.from("library notes") },
+  ]);
+  await expect(page.locator("#composer .att-chip.ready")).toHaveCount(2);
+  await send(page, "two files for the library");
+  await expect(page.locator(".msg.user").last().locator(".att-file")).toContainText(`notes-${u}.md`);
+  await openMenu(page, testInfo);
+  await press(page.locator("#channels li", { hasText: /^# main$/ }), testInfo);
+  await expect(page.locator("#chat-title")).toContainText("main");
+
+  await openMenu(page, testInfo);
+  await press(page.locator("#library-btn"), testInfo);
+  const list = page.locator("#library-list");
+  await expect(list.locator("li", { hasText: `notes-${u}.md` })).toBeVisible();
+  // Search by name (any case): only this test's files.
+  await page.locator("#library-search").fill(u.toUpperCase());
+  await expect(list.locator("li")).toHaveCount(2);
+  await expect(list.locator("li").first()).toContainText(`pic-${u}.png`);
+  await expect(list.locator("li").first()).toContainText(`# ${name}`);
+  await expect(list.locator("li").first()).toContainText("you");
+  await page.locator("#library-modal .modal-box").screenshot({ path: testInfo.outputPath("library-list.png") });
+  // Another channel has none of them.
+  await page.locator("#library-channel").selectOption({ label: "# main" });
+  await expect(list.locator("li.empty")).toHaveText("No file names match.");
+  await page.locator("#library-channel").selectOption({ label: `# ${name}` });
+  await expect(list.locator("li")).toHaveCount(2);
+  // The picture opens big.
+  await press(list.locator("li", { hasText: `pic-${u}.png` }).locator(".lib-name"), testInfo);
+  await expect(page.locator("#viewer")).toBeVisible();
+  await expect(page.locator("#viewer-name")).toHaveText(`pic-${u}.png`);
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#viewer")).toBeHidden();
+  // Show opens the channel at the message.
+  await press(list.locator("li", { hasText: `notes-${u}.md` }).locator(".lib-show"), testInfo);
+  await expect(page.locator("#library-modal")).toBeHidden();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await expect(page.locator(".msg.user", { hasText: "two files for the library" })).toBeVisible();
+});
+
 test("files: attach an image and a text file, the agent gets them, the image opens big", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");

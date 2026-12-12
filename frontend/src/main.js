@@ -27,6 +27,7 @@ const go = {
     archiveChannel: (id) => call("ArchiveChannel", id),
     unarchiveChannel: (id) => call("UnarchiveChannel", id),
     deleteChannel: (id) => call("DeleteChannel", id),
+    listFiles: (name, channelId, before) => call("ListFiles", name, channelId, before),
     markRead: (id) => call("MarkRead", id),
     unreadCounts: () => call("UnreadCounts"),
     backupNow: () => call("BackupNow"),
@@ -2690,6 +2691,107 @@ $("json-apply").onclick = async () => {
 // ---------- usage ----------
 
 $("usage-btn").onclick = openUsage;
+
+// ---------- file library ----------
+
+// showMessage opens a message where it was sent and flashes it. A reply
+// opens its thread; a message older than the loaded ones opens as a thread.
+async function showMessage(channelId, threadRootId, messageId) {
+    await openChannel(channelId);
+    const flash = (el) => {
+        el.scrollIntoView({block: "center"});
+        el.classList.add("flash");
+        setTimeout(() => el.classList.remove("flash"), 1600);
+    };
+    if (threadRootId) {
+        await openThread(threadRootId);
+        const el = $("thread-messages").querySelector(`.msg[data-id="${CSS.escape(messageId)}"]`);
+        if (el) flash(el);
+        return;
+    }
+    const el = $("messages").querySelector(`.msg[data-id="${CSS.escape(messageId)}"]`);
+    if (el) flash(el);
+    else openThread(messageId);
+}
+
+let libFiles = [], libNext = 0, libSeq = 0;
+async function loadLibrary(more = false) {
+    const seq = ++libSeq;
+    $("library-msg").textContent = "";
+    if (!more) {
+        libFiles = [];
+        libNext = 0;
+        $("library-list").innerHTML = `<li class="empty">Loading…</li>`;
+    }
+    try {
+        const page = await go.listFiles($("library-search").value.trim(), $("library-channel").value, more ? libNext : 0);
+        if (seq !== libSeq) return; // a newer search started
+        libFiles = libFiles.concat(page.files || []);
+        libNext = page.next || 0;
+    } catch (err) {
+        if (seq !== libSeq) return;
+        $("library-msg").textContent = errText(err);
+    }
+    drawLibrary();
+}
+
+function drawLibrary() {
+    const q = $("library-search").value.trim();
+    $("library-more").classList.toggle("hidden", !libNext);
+    if (!libFiles.length) {
+        $("library-list").innerHTML = `<li class="empty">${q ? "No file names match." : "No files yet. Files you or your agents send show up here."}</li>`;
+        return;
+    }
+    $("library-list").innerHTML = libFiles.map((f, i) => {
+        const c = state.channels.find((x) => x.id === f.channelId);
+        const where = c ? channelLabel(c) : "a deleted channel";
+        const who = f.authorType === "agent" ? `@${f.author}` : f.author === "you" ? "you" : f.author;
+        const img = IMAGE_TYPES.has(f.type);
+        return `<li data-i="${i}"><span class="lib-icon">${icon(img ? "image" : "file")}</span>` +
+            `<span class="lib-main"><button type="button" class="lib-name" title="${img ? "Open" : "Save"} ${esc(f.name)}">${esc(f.name)}</button>` +
+            `<span class="lib-meta">${sizeText(f.size)} · ${esc(where)}${f.threadRootId ? " (thread)" : ""} · ${esc(who)} · ${esc(shortWhen(new Date(f.createdAt)))}</span></span>` +
+            `<button type="button" class="icon-btn lib-save" title="Save ${esc(f.name)}" aria-label="Save">${icon("download")}</button>` +
+            (c ? `<button type="button" class="lib-show">Show</button>` : "") + `</li>`;
+    }).join("");
+}
+
+$("library-list").onclick = (e) => {
+    const li = e.target.closest("li[data-i]");
+    if (!li) return;
+    const f = libFiles[Number(li.dataset.i)];
+    if (e.target.closest(".lib-save")) return saveFile(f.id);
+    if (e.target.closest(".lib-name")) return IMAGE_TYPES.has(f.type) ? openViewer(f.id) : saveFile(f.id);
+    if (e.target.closest(".lib-show")) {
+        closeLibrary();
+        closeNav();
+        showMessage(f.channelId, f.threadRootId || "", f.messageId);
+    }
+};
+
+function openLibrary() {
+    const opt = (c) => `<option value="${esc(c.id)}">${esc(channelLabel(c))}${c.archived ? " (archived)" : ""}</option>`;
+    const keep = $("library-channel").value;
+    $("library-channel").innerHTML = `<option value="">All channels</option>` +
+        state.channels.filter((c) => c.kind === "channel").map(opt).join("") +
+        state.channels.filter((c) => c.kind === "dm").map(opt).join("");
+    if (keep && state.channels.some((c) => c.id === keep)) $("library-channel").value = keep;
+    $("library-modal").classList.remove("hidden");
+    loadLibrary();
+}
+const closeLibrary = () => $("library-modal").classList.add("hidden");
+let libTimer = 0;
+$("library-search").oninput = () => {
+    clearTimeout(libTimer);
+    libTimer = setTimeout(() => loadLibrary(), 250);
+};
+$("library-channel").onchange = () => loadLibrary();
+$("library-more").onclick = () => loadLibrary(true);
+$("library-btn").onclick = openLibrary;
+$("library-close").onclick = closeLibrary;
+$("library-modal").addEventListener("keydown", (e) => {
+    // Escape closes a picture opened from here first.
+    if (e.key === "Escape" && $("viewer").classList.contains("hidden")) closeLibrary();
+});
 $("cost").onclick = openUsage;
 $("usage-close").onclick = () => $("usage-modal").classList.add("hidden");
 

@@ -18,7 +18,7 @@
 <div class="app" id="app">
     <div id="nav-scrim" class="nav-scrim"></div>
     <aside class="sidebar">
-        <div class="brand"><span class="brand-name"><img class="brand-mark" src="/icon-192.png?v=3" alt=""/>Gotong <span id="conn-state" class="conn-state hidden" title="Connected to your Gotong server">server</span></span><span><button id="usage-btn" class="icon-btn" title="Usage and cost" data-icon="usage"></button><button id="settings-btn" class="icon-btn" title="Settings" data-icon="settings"></button></span></div>
+        <div class="brand"><span class="brand-name"><img class="brand-mark" src="/icon-192.png?v=3" alt=""/>Gotong <span id="conn-state" class="conn-state hidden" title="Connected to your Gotong server">server</span></span><span><button id="library-btn" class="icon-btn" title="Files" data-icon="folder"></button><button id="usage-btn" class="icon-btn" title="Usage and cost" data-icon="usage"></button><button id="settings-btn" class="icon-btn" title="Settings" data-icon="settings"></button></span></div>
         <form id="search-form" class="search"><input id="search-input" placeholder="Search messages" autocomplete="off"/></form>
 
 
@@ -573,6 +573,23 @@
         <header class="modal-head"><b id="activity-title">Activity</b>
             <button id="activity-close" class="icon-btn" title="Close" data-icon="close"></button></header>
         <div id="activity-body" class="json-body activity-body"></div>
+    </div>
+</div>
+
+<div id="library-modal" class="modal hidden">
+    <div class="modal-box small-box library-box">
+        <header class="modal-head"><b>Files</b>
+            <button id="library-close" class="icon-btn" title="Close" data-icon="close"></button></header>
+        <div class="library-body">
+            <p class="hint">Every file sent in your channels and DMs, newest first.</p>
+            <div class="library-filters">
+                <input id="library-search" type="search" placeholder="Search file names" autocomplete="off" aria-label="Search file names"/>
+                <select id="library-channel" aria-label="Channel"></select>
+            </div>
+            <ul id="library-list" class="library-list"></ul>
+            <p id="library-msg" class="key-error"></p>
+            <button id="library-more" type="button" class="hidden">Show more</button>
+        </div>
     </div>
 </div>
 
