@@ -1278,10 +1278,14 @@ test("coding task: a task with no changes can be closed, then its channel can be
   await expect(page.locator("#co-msg")).toBeEmpty();
   await press(page.locator("#co-close"), testInfo);
 
-  // The agent answers without changing a file: the task has nothing to keep.
-  await send(page, `@assistant E2E echo ${u}`);
+  // The agent writes a file, you undo it: the task is open with nothing in it
+  // (like a Claude Code job you didn't want).
+  await send(page, `@assistant E2E write notes/${u}.md`);
   await expect(page.locator("#thread")).toBeVisible();
   const card = page.locator("#task-card");
+  await expect(card).toContainText("Not kept yet: 1 file");
+  await press(card.getByRole("button", { name: "Undo" }), testInfo);
+  await press(card.getByRole("button", { name: "Undo changes" }), testInfo);
   await expect(card).toContainText("No changes yet.");
   // An open task stops the channel from being deleted.
   await press(page.locator("#thread-close"), testInfo);
@@ -1290,7 +1294,7 @@ test("coding task: a task with no changes can be closed, then its channel can be
   await press(page.locator("#co-confirm-delete"), testInfo);
   await expect(page.locator("#co-msg")).toContainText("open coding task");
   await press(page.locator("#co-close"), testInfo);
-  const root = await mine(page, testInfo, `E2E echo ${u}`);
+  const root = await mine(page, testInfo, `E2E write notes/${u}.md`);
   await press(root.locator(".thread-links .reply"), testInfo);
   await expect(page.locator("#thread")).toBeVisible();
 
