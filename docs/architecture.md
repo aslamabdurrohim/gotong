@@ -162,7 +162,8 @@ dropped and reconnects (`core/hub`).
    runs the tools the model asks for, feeds the results back, and repeats until a final
    answer or a limit (steps, cost, time, repeated calls).
 5. Tool calls follow the agent's tool policy: `auto`, `ask` or `deny`. Built-in tools
-   default to `auto`; other tools (MCP) default to `ask`, which shows an approval card
+   default to `auto`, except `run_go`, `claude_code`, `write_file`, `edit_file`,
+   `delete_file` and `remember`, which default to `ask`; other tools (MCP) default to `ask`, which shows an approval card
    (`run:approval`) and waits for you.
 6. If the reply @mentions another agent in a channel, the service hands the work over,
    within the chain limits (hops and cost). An @you mention records an open ask.

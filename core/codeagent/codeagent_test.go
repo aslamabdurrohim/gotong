@@ -63,7 +63,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"num_turns":4,"resul
 		t.Errorf("job on stdin = %q", got)
 	}
 	args := read(t, filepath.Join(log, "args"))
-	for _, want := range []string{"-p", "json", "acceptEdits", "Read,Glob,Grep,LS,Edit,MultiEdit,Write,NotebookEdit", "WebFetch,WebSearch,Bash",
+	for _, want := range []string{"-p", "json", "acceptEdits", "Read(./**),Glob,Grep,LS,Edit(./**)",
 		// The folder's own .claude/settings.json and .mcp.json are not used.
 		"--setting-sources\nuser", "--strict-mcp-config", "--no-session-persistence"} {
 		if !strings.Contains(args, want+"\n") {
@@ -80,12 +80,41 @@ echo '{"type":"result","subtype":"success","is_error":false,"num_turns":4,"resul
 
 func TestShellOnlyWhenAllowed(t *testing.T) {
 	a := strings.Join(Args(Settings{AllowShell: true}), " ")
-	if !strings.Contains(a, "NotebookEdit,Bash") || strings.Contains(a, "WebSearch,Bash") {
+	if !strings.Contains(a, "Edit(./**),Bash") || strings.Contains(a, "WebSearch,Bash") {
 		t.Errorf("shell allowed: %s", a)
 	}
 	a = strings.Join(Args(Settings{}), " ")
-	if strings.Contains(a, "NotebookEdit,Bash") || !strings.Contains(a, "WebSearch,Bash") {
+	if strings.Contains(a, "Edit(./**),Bash") || !strings.Contains(a, "WebSearch,Bash") {
 		t.Errorf("shell not allowed: %s", a)
+	}
+}
+
+// File tools are limited to the task's folder (a bare "Read" would allow
+// every path), and private folders are denied, Gotong's data folder too.
+func TestFileToolsStayInFolder(t *testing.T) {
+	args := Args(Settings{}, "/Users/me/Library/Application Support/Gotong Server", "relative/skipped", "")
+	allowed, denied := "", ""
+	for i, a := range args {
+		switch a {
+		case "--allowedTools":
+			allowed = args[i+1]
+		case "--disallowedTools":
+			denied = args[i+1]
+		}
+	}
+	for _, tool := range strings.Split(allowed, ",") {
+		if tool == "Read" || tool == "Edit" || tool == "Write" || tool == "MultiEdit" {
+			t.Errorf("bare %s allows every path: %s", tool, allowed)
+		}
+	}
+	for _, want := range []string{"Read(~/.ssh/**)", "Edit(~/.claude/**)", "Read(~/.gotong/**)",
+		"Read(//Users/me/Library/Application?Support/Gotong?Server/**)", "Edit(//Users/me/Library/Application?Support/Gotong?Server/**)"} {
+		if !strings.Contains(","+denied+",", ","+want+",") {
+			t.Errorf("denied lacks %s: %s", want, denied)
+		}
+	}
+	if strings.Contains(denied, " ") || strings.Contains(denied, "relative") {
+		t.Errorf("denied = %s", denied)
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"math/big"
+	"mime"
 	"net/http"
 	"regexp"
 	"strings"
@@ -22,6 +23,9 @@ const (
 	pairCodeLen      = 8
 	pairCodeAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789" // no 0/O, 1/I
 	maxPairFailures  = 10                                 // wrong codes before all open codes are dropped
+	// pairFailureForget: one wrong code is forgotten after this long, so a
+	// few typos spread over days don't add up.
+	pairFailureForget = time.Minute
 )
 
 // Errors from pairing, worded for the person entering the code.
@@ -45,6 +49,7 @@ type Pairing struct {
 	codes    map[string]PairCode // by code without the dash
 	inUse    map[string]PairCode // codes being used right now (their device is being saved)
 	failures int
+	lastFail time.Time
 }
 
 func (p *Pairing) now() time.Time {
@@ -145,7 +150,11 @@ func (p *Pairing) Pair(code, device string) (name, token string, err error) {
 		}
 	}
 	if !ok {
+		if n := int(p.now().Sub(p.lastFail) / pairFailureForget); n > 0 {
+			p.failures = max(0, p.failures-n)
+		}
 		p.failures++
+		p.lastFail = p.now()
 		if p.failures >= maxPairFailures { // someone is guessing: close all doors
 			p.codes, p.inUse, p.failures = map[string]PairCode{}, map[string]PairCode{}, 0
 		}
@@ -208,6 +217,12 @@ func (s *Server) handlePair(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.Pairing == nil {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": "pairing is not available on this server"})
+		return
+	}
+	// JSON only: a form on another website can post text/plain or form
+	// data without asking the browser first, but not JSON.
+	if mt, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type")); mt != "application/json" {
+		writeJSON(w, http.StatusUnsupportedMediaType, map[string]string{"error": "send JSON with Content-Type: application/json"})
 		return
 	}
 	var in struct {

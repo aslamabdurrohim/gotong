@@ -80,7 +80,9 @@ You can also set or replace both keys from a paired device: **Settings → OpenR
 key** and **Settings → Web search** (server version with this feature). A device can
 never see a key, only whether it is set. The setup page listens on this computer only, on its own port that
 is never shared over Tailscale, and needs the sign-in link from
-`gotong-server setup`.
+`gotong-server setup`. The link works once, for 2 minutes; run the command again
+for a new one. After signing in, the page stays open for 24 hours, or until the
+server restarts.
 
 ## 3. Connect your devices
 

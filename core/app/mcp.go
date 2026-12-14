@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/netip"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -82,8 +84,25 @@ func validateMCP(name string, sc mcphost.ServerConfig) error {
 		return errors.New("give either a program to run (command) or a URL, not both")
 	case sc.URL != "" && !strings.HasPrefix(sc.URL, "https://") && !strings.HasPrefix(sc.URL, "http://"):
 		return errors.New("the URL must start with https:// (or http:// for a server on this machine)")
+	case strings.HasPrefix(sc.URL, "http://") && !loopbackURL(sc.URL):
+		// Plain http sends the server's headers (often a token) unencrypted.
+		return errors.New("URL: use https://; http:// is only for a server on this machine (localhost or 127.0.0.1)")
 	}
 	return nil
+}
+
+// loopbackURL reports whether raw points to this machine.
+func loopbackURL(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	h := strings.ToLower(u.Hostname())
+	if h == "localhost" {
+		return true
+	}
+	ip, err := netip.ParseAddr(h)
+	return err == nil && ip.Zone() == "" && ip.Unmap().IsLoopback()
 }
 
 // SaveMCPServer adds (isNew) or changes a server in mcp.json and

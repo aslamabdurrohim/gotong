@@ -25,15 +25,25 @@ issue. Include what you found and how to reproduce it.
   (`Authorization: Bearer gts_…`). The server stores only a SHA-256 hash of
   each token. A device gets its token by pairing: a one-time 8-character code
   from the setup page, valid for 10 minutes. After 10 wrong codes, all open
-  codes are cancelled.
+  codes are cancelled (one wrong code is forgotten after a minute, so only
+  many tries in a short time count). Pairing only accepts JSON.
+- **Other websites** can't use the API from a browser: the server sends no
+  CORS headers, so a page on another site can't read its answers. The web
+  app is served by the server itself, and the desktop app sends its
+  requests from Go, so neither needs CORS.
 - **A paired device is the owner.** It can do everything the desktop app can,
   including adding MCP servers. An MCP server is a program the server starts,
   so **a paired device can run programs on the server**. Pair only your own
   devices, and revoke a device you lose (setup page → Devices).
 - **The setup page** (keys, pairing, devices, backups) listens only on
   `127.0.0.1`, on its own port, which is never shared through Tailscale. It
-  needs the admin token from the data folder, and it checks the Host and
-  Origin headers so other websites and DNS rebinding cannot use it.
+  checks the Host and Origin headers and the browser's Sec-Fetch-Site
+  header, so other websites (also other ports on the same computer) and DNS
+  rebinding cannot use it. `gotong-server setup` prints a sign-in link with a
+  one-time code that works once, for 2 minutes; it never contains the admin
+  token. Signing in gives the browser a random session cookie for 24 hours
+  (kept in memory: after the server restarts, run `gotong-server setup`
+  again). Every action on the page is a POST.
 - **Network.** By default the server listens on `127.0.0.1` and is reached
   from other devices through `tailscale serve` (HTTPS, only inside your
   tailnet). Do not put it on the public internet (for example with Tailscale
@@ -60,11 +70,21 @@ issue. Include what you found and how to reproduce it.
 
 An agent can only use the tools you give it.
 
-- **Built-in tools** (time, notes, knowledge, web search, reading web pages)
-  run without asking. They cannot change anything outside Gotong. The page
-  reader only opens public internet addresses: it refuses localhost, private
-  networks, Tailscale addresses and cloud metadata addresses, also after
-  redirects and DNS lookups.
+- **Built-in tools that only read** (time, knowledge, web search, reading web
+  pages, reading files in a task) run without asking. The page reader only
+  opens public internet addresses: it refuses localhost, private networks,
+  Tailscale addresses, cloud metadata addresses and IPv6 addresses with a
+  zone, also after redirects and DNS lookups.
+- **Built-in tools that change things ask first** by default: `run_go`,
+  `claude_code`, `write_file`, `edit_file`, `delete_file` (coding tasks) and
+  `remember` (notes). `run_go` runs code in the task's folder with your
+  user's permissions; it gets a short list of environment variables (PATH,
+  HOME, Go settings, proxies), not your keys. The "Coding team" template lets
+  its coder write and edit files in its task without asking; running code and
+  Claude Code still ask. You can change each tool per agent.
+- **Saved notes are facts, not instructions.** Agents are told never to act
+  only because a note says so. A note can still be wrong, which is one more
+  reason `remember` asks first.
 - **Agents that can build agents** (on for @assistant only; only you can turn
   it on) can also create and change agents, skills and routines. Each of
   those changes shows you a card every time, and a skill with risky text is
@@ -74,7 +94,8 @@ An agent can only use the tools you give it.
   per agent and per tool. Change it any time in the agent's tool settings.
 - **Text from outside can contain instructions** (prompt injection): a web
   page, a file, a webhook message or an MCP tool result may try to make an
-  agent do something you did not ask for. This is why MCP tools ask first.
+  agent do something you did not ask for. This is why MCP tools, and the
+  built-in tools that change things, ask first.
   Think before you choose "Always allow" for a tool that writes files, sends
   messages, or runs code.
 - **`gotong-server gotools`** (go_build, go_test, go_vet, go_mod_tidy, gofmt,
@@ -85,9 +106,21 @@ An agent can only use the tools you give it.
   machine or user account that holds nothing else important.
 - **Claude Code in coding tasks** (Settings → Projects → Claude Code, off by
   default) runs `claude -p` in a task's folder with your user's permissions and
-  your Claude subscription. Gotong lets it read and edit files there; with
-  "Also let it run commands" it can run any shell command, like gotools. An
-  agent writes the job, so text the agent read can reach Claude Code too.
+  your Claude subscription. Gotong lets it read and edit files in that
+  folder only (`Read(./**)`, `Edit(./**)`), and denies Gotong's data folder
+  and folders with keys such as `~/.ssh`, `~/.aws` and `~/.claude`. With
+  "Also let it run commands" it can run any shell command, like gotools, and
+  then these limits don't hold. An agent writes the job, so text the agent
+  read can reach Claude Code too; this is why `claude_code` asks first.
+- **MCP servers over the network** must use `https://`, except on this
+  computer (`localhost`, `127.0.0.1`, `::1`). Headers you set for a server
+  (tokens) are only sent to that server's own address, never to another host
+  it redirects to. Servers saved before this rule are not checked again:
+  look at Settings → MCP servers and change any `http://` address that is
+  not local.
+- **Telegram approval cards** show the whole tool input. When it is too long
+  for a Telegram message, the card has only Deny: open Gotong to see it all
+  and allow it there.
 - **Team limits** (Settings → Agent teams) stop agents that keep handing work
   to each other: a maximum number of hand-offs and a maximum cost per message.
 

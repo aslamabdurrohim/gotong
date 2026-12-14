@@ -77,6 +77,8 @@ Rules:
   "maxMinutes": 15,
   "skills": ["build-from-plan"],
   "toolPolicy": {
+    "builtin__write_file": "auto",
+    "builtin__edit_file": "auto",
     "builtin__claude_code": "ask"
   }
 }

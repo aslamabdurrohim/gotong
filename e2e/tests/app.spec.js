@@ -1464,6 +1464,8 @@ test("coding task: a project channel, the agent writes a file in its own branch;
   // A message starts a task: its thread opens and the agent works there.
   await send(page, "@assistant E2E write notes/hello.md");
   await expect(page.locator("#thread")).toBeVisible();
+  // Writing files asks first (built-in project tools are "ask" by default).
+  await press(page.locator("#thread .approval").last().getByRole("button", { name: "Allow once" }), testInfo);
   const card = page.locator("#task-card");
   await expect(card).toContainText("Not kept yet: 1 file");
   await expect(card).toContainText("notes/hello.md");
@@ -1535,6 +1537,7 @@ test("coding task: a task with no changes can be closed, then its channel can be
   // (like a Claude Code job you didn't want).
   await send(page, `@assistant E2E write notes/${u}.md`);
   await expect(page.locator("#thread")).toBeVisible();
+  await press(page.locator("#thread .approval").last().getByRole("button", { name: "Allow once" }), testInfo);
   const card = page.locator("#task-card");
   await expect(card).toContainText("Not kept yet: 1 file");
   await press(card.getByRole("button", { name: "Undo" }), testInfo);
@@ -1631,6 +1634,7 @@ test("Claude Code: turn it on in Settings, an agent in a coding task hands it a 
 
   await send(page, "@assistant E2E claude add a hello function in hello.go");
   await expect(page.locator("#thread")).toBeVisible();
+  await press(page.locator("#thread .approval").last().getByRole("button", { name: "Allow once" }), testInfo);
   const card = page.locator("#task-card");
   await expect(card).toContainText("hello.go", { timeout: 20000 });
   await expect(card).toContainText("Not kept yet: 1 file");

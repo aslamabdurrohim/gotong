@@ -1063,6 +1063,11 @@ const BUILDER_TOOLS = ["builtin__agent_design_guide", "builtin__list_models", "b
     "builtin__list_routines", "builtin__create_routine", "builtin__update_routine"];
 const SKILL_ROUTINE_TOOLS = ["builtin__create_skill", "builtin__update_skill", "builtin__create_routine", "builtin__update_routine"];
 const AGENT_CHANGE_TOOLS = ["builtin__create_agent", "builtin__update_agent"];
+// Built-in tools that ask first unless set otherwise; keep in sync with
+// askFirstBuiltins in core/agent/agent.go.
+const ASK_FIRST_BUILTINS = ["builtin__run_go", "builtin__claude_code", "builtin__write_file",
+    "builtin__edit_file", "builtin__delete_file", "builtin__remember"];
+const defaultPolicy = (t) => t.startsWith("builtin__") && !ASK_FIRST_BUILTINS.includes(t) ? "auto" : "ask";
 
 // agentFromSpec turns create_agent / update_agent arguments into an agent
 // as the editor knows it, on top of base (the current agent for updates).
@@ -2495,7 +2500,7 @@ function renderPolicies(policy) {
         const head = `<div class="pol-source">${esc(source)}${ro}</div>` + setAll + (wild
             ? `<div class="pol pol-new"><span>New tools from this server</span>${select(wild, policy[wild] || "ask", "New tools from " + source, ' data-wild="1"')}</div>` : "");
         return head + ids.map((t) => {
-            const cur = policy[t] || (wild && policy[wild]) || (builtin ? "auto" : "ask");
+            const cur = policy[t] || (wild && policy[wild]) || defaultPolicy(t);
             return `<div class="pol"><span title="${esc(t)}">${esc(toolName(t))}</span>${select(t, cur, toolName(t))}</div>`;
         }).join("");
     }).join("");
@@ -2537,7 +2542,7 @@ $("agent-form").onsubmit = async (e) => {
     }
     for (const sel of $("af-policies").querySelectorAll("select[data-tool]:not([data-wild])")) {
         const t = sel.dataset.tool;
-        const def = t.startsWith("builtin__") ? "auto" : "ask";
+        const def = defaultPolicy(t);
         // With a server setting, each tool keeps its own value explicitly,
         // so it doesn't follow the server's setting by accident.
         const wild = t.startsWith("builtin__") ? "" : t.slice(0, t.indexOf("__")) + "__*";

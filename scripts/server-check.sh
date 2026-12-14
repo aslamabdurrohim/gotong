@@ -36,19 +36,26 @@ acode() { curl -s -o "$TMP/abody" -w '%{http_code}' "$@"; }
 [ "$(acode http://127.0.0.1:18798/)" = 403 ] && grep -q "gotong-server setup" "$TMP/abody" && ok "setup page needs the sign-in link" || bad "setup page signed out"
 [ "$(acode -H "X-Admin-Token: $ADM" -H 'Host: evil.example:18798' http://127.0.0.1:18798/api/state)" = 403 ] && ok "setup page: wrong Host refused (DNS rebinding)" || bad "setup page Host check"
 [ "$(acode -X POST -H "X-Admin-Token: $ADM" -H 'Origin: http://evil.example' -d '{}' http://127.0.0.1:18798/api/pair)" = 403 ] && ok "setup page: other website refused (Origin)" || bad "setup page Origin check"
-[ "$(acode -c "$TMP/cj" "http://127.0.0.1:18798/login?t=$ADM")" = 303 ] && [ "$(acode -b "$TMP/cj" http://127.0.0.1:18798/)" = 200 ] && grep -q "Gotong Server" "$TMP/abody" && ok "sign-in link opens the setup page" || bad "setup page sign-in"
-GOTONG_HOME="$H2" "$BIN" setup -print | grep -q "login?t=$ADM" && ok "setup command prints the sign-in link" || bad "setup command"
+[ "$(acode "http://127.0.0.1:18798/login?t=$ADM")" = 403 ] && ok "setup page: the admin token is not a sign-in link" || bad "token sign-in link"
+[ "$(acode -H "X-Admin-Token: $ADM" http://127.0.0.1:18798/api/login-code)" = 405 ] && ok "setup page: actions need POST" || bad "setup page GET action"
+LCODE=$(curl -s -X POST -H "X-Admin-Token: $ADM" http://127.0.0.1:18798/api/login-code | grep -o '"code":"[0-9a-f]*"' | cut -d'"' -f4)
+[ "$(acode -c "$TMP/cj" "http://127.0.0.1:18798/login?c=$LCODE")" = 303 ] && [ "$(acode -b "$TMP/cj" http://127.0.0.1:18798/)" = 200 ] && grep -q "Gotong Server" "$TMP/abody" && ! grep -q "$ADM" "$TMP/cj" && ok "sign-in link opens the setup page (cookie is not the token)" || bad "setup page sign-in"
+[ "$(acode "http://127.0.0.1:18798/login?c=$LCODE")" = 403 ] && ok "a sign-in link works once" || bad "sign-in link reuse"
+[ "$(acode -b "$TMP/cj" -H 'Sec-Fetch-Site: same-site' http://127.0.0.1:18798/api/state)" = 403 ] && ok "setup page: other ports of this computer refused" || bad "setup page same-site"
+SLINK=$(GOTONG_HOME="$H2" "$BIN" setup -print | grep -o 'http://[^ ]*')
+echo "$SLINK" | grep -q "login?c=" && ! echo "$SLINK" | grep -q "$ADM" && ok "setup command prints a one-time sign-in link" || bad "setup command"
 [ "$(acode -b "$TMP/cj" -X POST -d '{"key":"sk-or-v1-not-a-real-key"}' http://127.0.0.1:18798/api/openrouter)" = 200 ] && sleep 1 && curl -s http://127.0.0.1:18797/healthz | grep -q '"ready":true' && ok "OpenRouter key from the setup page starts the agents (no restart)" || { bad "key from setup page"; cat "$TMP/abody"; }
 grep -q "sk-or-v1-not-a-real-key" "$TMP/nokey.log" && bad "key not in the log" || ok "key not in the log"
 acode -b "$TMP/cj" http://127.0.0.1:18798/api/state >/dev/null; grep -q '"openRouter":true' "$TMP/abody" && ! grep -q "not-a-real-key" "$TMP/abody" && ok "setup page shows the key is set, never the key" || bad "setup page key status"
 PAIR=$(GOTONG_HOME="$H2" "$BIN" pair laptop | grep -o '[A-Z0-9]\{4\}-[A-Z0-9]\{4\}')
 [ -n "$PAIR" ] && ok "pair command makes a code" || bad "pair command"
 pairbody() { printf '{"code":"%s","device":"%s"}' "$1" "$2"; } # (bash 3.2 mangles \" inside "$(...)")
-[ "$(acode -X POST -d "$(pairbody WRONG-CODE x)" http://127.0.0.1:18797/v1/pair)" = 401 ] && ok "wrong pairing code → 401" || bad "wrong pairing code"
-[ "$(acode -X POST -d "$(pairbody "$PAIR" ignored)" http://127.0.0.1:18797/v1/pair)" = 200 ] && grep -q '"device":"laptop"' "$TMP/abody" && ok "pairing gives the device a token" || { bad "pairing"; cat "$TMP/abody"; }
+[ "$(acode -X POST -d "$(pairbody WRONG-CODE x)" http://127.0.0.1:18797/v1/pair)" = 415 ] && ok "pairing without JSON → 415" || bad "pairing without JSON"
+[ "$(acode -X POST -H 'Content-Type: application/json' -d "$(pairbody WRONG-CODE x)" http://127.0.0.1:18797/v1/pair)" = 401 ] && ok "wrong pairing code → 401" || bad "wrong pairing code"
+[ "$(acode -X POST -H 'Content-Type: application/json' -d "$(pairbody "$PAIR" ignored)" http://127.0.0.1:18797/v1/pair)" = 200 ] && grep -q '"device":"laptop"' "$TMP/abody" && ok "pairing gives the device a token" || { bad "pairing"; cat "$TMP/abody"; }
 PTOK=$(grep -o 'gts_[0-9a-f]*' "$TMP/abody")
 [ "$(acode -X POST -H "Authorization: Bearer $PTOK" http://127.0.0.1:18797/v1/rpc/Status)" = 200 ] && ok "paired device can use the API" || bad "paired token"
-[ "$(acode -X POST -d "$(pairbody "$PAIR" again)" http://127.0.0.1:18797/v1/pair)" = 401 ] && ok "a pairing code works once" || bad "pairing code reuse"
+[ "$(acode -X POST -H 'Content-Type: application/json' -d "$(pairbody "$PAIR" again)" http://127.0.0.1:18797/v1/pair)" = 401 ] && ok "a pairing code works once" || bad "pairing code reuse"
 [ "$(acode -X POST -H "Authorization: Bearer $PTOK" -d '["x"]' http://127.0.0.1:18797/v1/rpc/SetOpenRouterKey)" = 404 ] && ok "SetOpenRouterKey hidden → 404" || bad "SetOpenRouterKey hidden"
 [ "$(acode -b "$TMP/cj" -X POST -d '{"name":"laptop"}' http://127.0.0.1:18798/api/devices/revoke)" = 200 ] && [ "$(acode -X POST -H "Authorization: Bearer $PTOK" http://127.0.0.1:18797/v1/rpc/Status)" = 401 ] && ok "removing a device on the setup page signs it out" || bad "setup page revoke"
 kill -TERM $PID; wait $PID 2>/dev/null; PID=""
@@ -93,7 +100,7 @@ code() { curl -s -o "$TMP/body" -w '%{http_code}' "$@"; }
 grep -q 'SaveTavilyKey from device "mac"' "$TMP/serve.log" && grep -q 'SaveOpenRouterKey from device "mac"' "$TMP/serve.log" && ! grep -q "from-a-device" "$TMP/serve.log" && ok "key changes logged with the device, never the key" || bad "key change log"
 [ "$(code -X POST -H "Authorization: Bearer $TOKEN" -d '[""]' http://127.0.0.1:18787/v1/rpc/SaveTavilyKey)" = 200 ] && grep -q '"tavily":false' "$TMP/body" && ok "a device removes the Tavily key" || bad "remove Tavily key"
 curl -s -N -m 2 -H "Authorization: Bearer $TOKEN" http://127.0.0.1:18787/v1/events | grep -q "server:hello" && ok "events stream" || bad "events stream"
-[ "$(code -X OPTIONS http://127.0.0.1:18787/v1/rpc/Status)" = 204 ] && ok "CORS preflight" || bad "CORS preflight"
+[ "$(code -X OPTIONS http://127.0.0.1:18787/v1/rpc/Status)" = 204 ] && ! curl -s -D - -o /dev/null -X OPTIONS -H "Origin: https://example.com" http://127.0.0.1:18787/v1/rpc/Status | grep -qi "access-control-allow-origin" && ok "no CORS for other websites" || bad "CORS headers"
 [ "$(code http://127.0.0.1:18787/)" = 200 ] && grep -q "<title>Gotong" "$TMP/body" && ok "web app at /" || bad "web app at /"
 [ "$(code http://127.0.0.1:18787/manifest.webmanifest)" = 200 ] && grep -q standalone "$TMP/body" && ok "web app manifest" || bad "manifest"
 [ "$(code http://127.0.0.1:18787/sw.js)" = 200 ] && ok "service worker file" || bad "sw.js"

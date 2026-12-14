@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -85,25 +86,55 @@ func (s Settings) Timeout() time.Duration {
 	return time.Duration(n.Minutes) * time.Minute
 }
 
-// readTools are always allowed; editTools change files in the folder.
+// The tools Claude Code may use without asking. A bare tool name ("Read")
+// allows that tool on every path, so file tools are limited to the task's
+// folder ("./**"). Editing tools (Write, MultiEdit, NotebookEdit) follow the
+// Edit rule. Glob, Grep and LS only list and search; Claude Code applies
+// the Read deny rules below to them too.
 var (
-	readTools  = []string{"Read", "Glob", "Grep", "LS"}
-	editTools  = []string{"Edit", "MultiEdit", "Write", "NotebookEdit"}
+	readTools  = []string{"Read(./**)", "Glob", "Grep", "LS"}
+	editTools  = []string{"Edit(./**)"}
 	shellTools = []string{"Bash"}
 	// neverTools are refused even with AllowShell: nothing leaves the
 	// folder or the machine on Claude Code's own initiative.
 	neverTools = []string{"WebFetch", "WebSearch"}
+	// privateDirs are never read or changed, even if a rule above is wider
+	// than meant: keys, Claude Code's own settings (a hook there would run
+	// commands on the next job), and Gotong's program folder.
+	privateDirs = []string{"~/.ssh", "~/.claude", "~/.gotong", "~/.aws", "~/.config/gotong", "~/.gnupg"}
 )
 
 // Args returns the claude arguments for one job. The job itself goes in on
 // standard input, so a job that starts with "-" can't be read as a flag.
-func Args(s Settings) []string {
+// private are more folders to keep Claude Code out of (Gotong's data
+// folder, which holds secrets.json).
+func Args(s Settings, private ...string) []string {
 	allowed := append(append([]string(nil), readTools...), editTools...)
 	denied := append([]string(nil), neverTools...)
 	if s.AllowShell {
 		allowed = append(allowed, shellTools...)
 	} else {
 		denied = append(denied, shellTools...)
+	}
+	dirs := append([]string(nil), privateDirs...)
+	for _, d := range private {
+		if d == "" || !filepath.IsAbs(d) {
+			continue
+		}
+		// "//" starts an absolute path in Claude Code's rules. The rule list
+		// is split on spaces and commas, so those (and brackets) become "?",
+		// which matches any one character.
+		d = "/" + filepath.ToSlash(filepath.Clean(d))
+		d = strings.Map(func(r rune) rune {
+			if strings.ContainsRune(" ,\t\n()[]", r) {
+				return '?'
+			}
+			return r
+		}, d)
+		dirs = append(dirs, d)
+	}
+	for _, d := range dirs {
+		denied = append(denied, "Read("+d+"/**)", "Edit("+d+"/**)")
 	}
 	args := []string{
 		"-p",
@@ -239,7 +270,7 @@ func Run(ctx context.Context, s Settings, dir, job string) (Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.Timeout())
 	defer cancel()
 	start := time.Now()
-	cmd := exec.CommandContext(ctx, path, Args(s)...)
+	cmd := exec.CommandContext(ctx, path, Args(s, os.Getenv("GOTONG_HOME"))...)
 	cmd.Dir = dir
 	cmd.Env = Env(os.Environ())
 	cmd.Stdin = strings.NewReader(job)

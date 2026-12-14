@@ -154,7 +154,9 @@ phone clears the number on the desktop too. After an upgrade every channel start
   out of the folder are refused). `gotools -readonly <folder>` is for
   reviewers: no `go_mod_tidy`, and `gofmt` only lists files.
 - **Tool settings per agent:** each tool runs without asking, asks first, or never runs.
-  Tools from MCP servers ask first by default. Per server, "New tools from this server"
+  Tools from MCP servers ask first by default, and so do the built-in tools that change
+  things or run code (`run_go`, `claude_code`, `write_file`, `edit_file`, `delete_file`,
+  `remember`). Per server, "New tools from this server"
   sets what tools the server adds later do for that agent.
 - **Tools load when needed:** every step of a reply sends the tool list, so big groups
   (each MCP server's tools, the agent-builder tools) wait. The agent sees their names and

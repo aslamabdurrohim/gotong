@@ -871,17 +871,8 @@ func (b *Bridge) approvalAsked(ctx context.Context, r service.ApprovalRequest) {
 	if !ok {
 		return
 	}
-	args := r.Args
-	if len(args) > 600 {
-		args = args[:600] + "…"
-	}
-	text := "<b>@" + escape(r.Agent) + " wants to use " + escape(toolLabel(r.Tool)) + escape(b.where(r.ChannelID)) + "</b>"
-	if strings.TrimSpace(args) != "" && args != "{}" {
-		text += "\n<pre>" + escape(args) + "</pre>"
-	}
-	m, err := b.sendWithRetry(ctx, bt, Send{ChatID: l.ChatID, Text: text, Keyboard: &Keyboard{Rows: [][]Button{{
-		{Text: "Allow", Data: "ap:" + r.ID + ":1"}, {Text: "Deny", Data: "ap:" + r.ID + ":0"},
-	}}}})
+	text, buttons := approvalCard(r, b.where(r.ChannelID))
+	m, err := b.sendWithRetry(ctx, bt, Send{ChatID: l.ChatID, Text: text, Keyboard: &Keyboard{Rows: [][]Button{buttons}}})
 	if err != nil {
 		log.Printf("telegram: @%s: %v", r.Agent, err)
 		return
@@ -889,6 +880,30 @@ func (b *Bridge) approvalAsked(ctx context.Context, r service.ApprovalRequest) {
 	b.mu.Lock()
 	b.approvals[r.ID] = sentApproval{handle: r.Agent, chatID: l.ChatID, msgID: m.MessageID, text: text}
 	b.mu.Unlock()
+}
+
+// approvalArgsMax is how much of a tool's input an approval card shows.
+const approvalArgsMax = 600
+
+// approvalCard is the text and buttons of an approval card. When the input
+// is too long to show in full, the card has no Allow button: you can't
+// approve what you can't see, so you review it in the app (or Deny here).
+func approvalCard(r service.ApprovalRequest, where string) (string, []Button) {
+	args := r.Args
+	cut := len(args) > approvalArgsMax
+	if cut {
+		args = strings.ToValidUTF8(args[:approvalArgsMax], "") + "…"
+	}
+	text := "<b>@" + escape(r.Agent) + " wants to use " + escape(toolLabel(r.Tool)) + escape(where) + "</b>"
+	if strings.TrimSpace(args) != "" && args != "{}" {
+		text += "\n<pre>" + escape(args) + "</pre>"
+	}
+	deny := Button{Text: "Deny", Data: "ap:" + r.ID + ":0"}
+	if cut {
+		text += "\nThe input is too long to show here. Open Gotong to see all of it and allow it there."
+		return text, []Button{deny}
+	}
+	return text, []Button{{Text: "Allow", Data: "ap:" + r.ID + ":1"}, deny}
 }
 
 // toolLabel: "builtin__web_search" → "web search", "github__create_issue"

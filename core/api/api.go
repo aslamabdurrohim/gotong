@@ -121,17 +121,15 @@ func (s *Server) Handler() http.Handler {
 		}
 		webhook.MessageHandler(svc)(w, r)
 	}))
-	return cors(mux)
+	return noCORS(mux)
 }
 
-// cors lets the desktop app's web view and a browser call the API. Auth is a
-// header token (no cookies), so allowing any origin does not open CSRF.
-func cors(next http.Handler) http.Handler {
+// noCORS answers preflight requests without allowing any other origin. The
+// web app is served by this server (same origin) and the desktop app sends
+// its requests from Go, so no other website needs to call the API; without
+// CORS headers a page on another site can't read answers or send JSON.
+func noCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		h := w.Header()
-		h.Set("Access-Control-Allow-Origin", "*")
-		h.Set("Access-Control-Allow-Headers", "Authorization, Content-Type, Mcp-Protocol-Version, Mcp-Session-Id")
-		h.Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return

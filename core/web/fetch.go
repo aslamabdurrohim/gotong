@@ -77,12 +77,13 @@ var blockedPrefixes = func() []netip.Prefix {
 		"224.0.0.0/4",       // multicast
 		"240.0.0.0/4",       // reserved, broadcast
 		"::/128", "::1/128", // unspecified, loopback
-		"fc00::/7",     // unique local, includes Tailscale's fd7a:115c:a1e0::/48
-		"fe80::/10",    // link-local
-		"ff00::/8",     // multicast
-		"64:ff9b::/96", // NAT64, can reach private IPv4
-		"::/96",        // IPv4-compatible (old), can carry a private IPv4
-		"2002::/16",    // 6to4, can carry a private IPv4
+		"fc00::/7",       // unique local, includes Tailscale's fd7a:115c:a1e0::/48
+		"fe80::/10",      // link-local
+		"ff00::/8",       // multicast
+		"64:ff9b::/96",   // NAT64, can reach private IPv4
+		"64:ff9b:1::/48", // local-use NAT64 (RFC 8215), can reach private IPv4
+		"::/96",          // IPv4-compatible (old), can carry a private IPv4
+		"2002::/16",      // 6to4, can carry a private IPv4
 	} {
 		out = append(out, netip.MustParsePrefix(s))
 	}
@@ -91,6 +92,12 @@ var blockedPrefixes = func() []netip.Prefix {
 
 // PublicAddr reports whether ip is a public internet address.
 func PublicAddr(ip netip.Addr) bool {
+	// An address with a zone (fe80::1%eth0) is never public, and
+	// netip.Prefix.Contains says false for every zoned address, so without
+	// this check ::1%lo or fd7a:...%x would pass as public.
+	if ip.Zone() != "" {
+		return false
+	}
 	ip = ip.Unmap()
 	if !ip.IsValid() {
 		return false
