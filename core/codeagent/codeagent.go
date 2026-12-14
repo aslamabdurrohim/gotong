@@ -109,6 +109,14 @@ var (
 // private are more folders to keep Claude Code out of (Gotong's data
 // folder, which holds secrets.json).
 func Args(s Settings, private ...string) []string {
+	return ArgsIn(s, "", private...)
+}
+
+// ArgsIn is Args for a job that works in the folder cwd. A task's folder
+// is inside Gotong's data folder (data/worktrees/…), so a private folder
+// that holds cwd is not denied whole: everything in it is, except the
+// path down to cwd (see privateRules).
+func ArgsIn(s Settings, cwd string, private ...string) []string {
 	allowed := append(append([]string(nil), readTools...), editTools...)
 	denied := append([]string(nil), neverTools...)
 	if s.AllowShell {
@@ -116,25 +124,25 @@ func Args(s Settings, private ...string) []string {
 	} else {
 		denied = append(denied, shellTools...)
 	}
-	dirs := append([]string(nil), privateDirs...)
-	for _, d := range private {
+	home, _ := os.UserHomeDir()
+	dirs := append([]string(nil), private...)
+	for _, d := range privateDirs {
+		if home != "" {
+			d = filepath.Join(home, strings.TrimPrefix(d, "~/"))
+		}
+		dirs = append(dirs, d)
+	}
+	seen := map[string]bool{}
+	for _, d := range dirs {
 		if d == "" || !filepath.IsAbs(d) {
 			continue
 		}
-		// "//" starts an absolute path in Claude Code's rules. The rule list
-		// is split on spaces and commas, so those (and brackets) become "?",
-		// which matches any one character.
-		d = "/" + filepath.ToSlash(filepath.Clean(d))
-		d = strings.Map(func(r rune) rune {
-			if strings.ContainsRune(" ,\t\n()[]", r) {
-				return '?'
+		for _, p := range privateRules(filepath.Clean(d), cwd) {
+			if !seen[p] {
+				seen[p] = true
+				denied = append(denied, "Read("+p+")", "Edit("+p+")")
 			}
-			return r
-		}, d)
-		dirs = append(dirs, d)
-	}
-	for _, d := range dirs {
-		denied = append(denied, "Read("+d+"/**)", "Edit("+d+"/**)")
+		}
 	}
 	args := []string{
 		"-p",
@@ -159,6 +167,45 @@ func Args(s Settings, private ...string) []string {
 		args = append(args, "--model", s.Model)
 	}
 	return args
+}
+
+// privateRules are the path patterns that keep Claude Code out of dir. When
+// cwd (the task's folder) is inside dir, each step down to cwd allows only
+// that one folder: its files and the other folders next to it are denied.
+// Deny rules win over allow rules, so a whole-folder deny would also block
+// the task itself.
+func privateRules(dir, cwd string) []string {
+	cwd = filepath.Clean(cwd)
+	rel, err := filepath.Rel(dir, cwd)
+	if cwd == "." || err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return []string{rulePath(dir) + "/**"}
+	}
+	var out []string
+	cur := dir
+	for _, step := range strings.Split(filepath.ToSlash(rel), "/") {
+		entries, _ := os.ReadDir(cur)
+		out = append(out, rulePath(cur)+"/*") // files here, also ones made later
+		for _, e := range entries {
+			if e.Name() != step && e.IsDir() {
+				out = append(out, rulePath(filepath.Join(cur, e.Name()))+"/**")
+			}
+		}
+		cur = filepath.Join(cur, step)
+	}
+	return out
+}
+
+// rulePath writes an absolute path for Claude Code's rules: "//" starts an
+// absolute path there, and the rule list is split on spaces and commas, so
+// those (and brackets) become "?", which matches any one character.
+func rulePath(p string) string {
+	p = "/" + filepath.ToSlash(p)
+	return strings.Map(func(r rune) rune {
+		if strings.ContainsRune(" ,\t\n()[]", r) {
+			return '?'
+		}
+		return r
+	}, p)
 }
 
 // privateEnv are removed from Claude Code's environment: Gotong's own keys,
@@ -272,7 +319,7 @@ func Run(ctx context.Context, s Settings, dir, job string, private ...string) (R
 	ctx, cancel := context.WithTimeout(ctx, s.Timeout())
 	defer cancel()
 	start := time.Now()
-	cmd := exec.CommandContext(ctx, path, Args(s, append(private, os.Getenv("GOTONG_HOME"))...)...)
+	cmd := exec.CommandContext(ctx, path, ArgsIn(s, dir, append(private, os.Getenv("GOTONG_HOME"))...)...)
 	cmd.Dir = dir
 	cmd.Env = Env(os.Environ())
 	cmd.Stdin = strings.NewReader(job)

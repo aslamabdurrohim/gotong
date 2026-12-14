@@ -107,7 +107,8 @@ func TestFileToolsStayInFolder(t *testing.T) {
 			t.Errorf("bare %s allows every path: %s", tool, allowed)
 		}
 	}
-	for _, want := range []string{"Read(~/.ssh/**)", "Edit(~/.claude/**)", "Read(~/.gotong/**)",
+	home, _ := os.UserHomeDir()
+	for _, want := range []string{"Read(/" + home + "/.ssh/**)", "Edit(/" + home + "/.claude/**)", "Read(/" + home + "/.gotong/**)",
 		"Read(//Users/me/Library/Application?Support/Gotong?Server/**)", "Edit(//Users/me/Library/Application?Support/Gotong?Server/**)"} {
 		if !strings.Contains(","+denied+",", ","+want+",") {
 			t.Errorf("denied lacks %s: %s", want, denied)
@@ -115,6 +116,42 @@ func TestFileToolsStayInFolder(t *testing.T) {
 	}
 	if strings.Contains(denied, " ") || strings.Contains(denied, "relative") {
 		t.Errorf("denied = %s", denied)
+	}
+}
+
+// A task's folder is inside Gotong's data folder (data/worktrees/…): the
+// data folder is denied around it, never the task itself.
+func TestPrivateFolderAroundTheTask(t *testing.T) {
+	data := filepath.Join(t.TempDir(), "Gotong Server")
+	task := filepath.Join(data, "worktrees", "proj", "task-1")
+	for _, d := range []string{task, filepath.Join(data, "worktrees", "proj", "task-2"), filepath.Join(data, "worktrees", "other"), filepath.Join(data, "backups")} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.WriteFile(filepath.Join(data, "secrets.json"), []byte("{}"), 0o600)
+	var denied string
+	args := ArgsIn(Settings{}, task, data)
+	for i, a := range args {
+		if a == "--disallowedTools" {
+			denied = "," + args[i+1] + ","
+		}
+	}
+	d := rulePath(data)
+	for _, want := range []string{d + "/*", d + "/backups/**", d + "/worktrees/*", d + "/worktrees/other/**",
+		d + "/worktrees/proj/*", d + "/worktrees/proj/task-2/**"} {
+		if !strings.Contains(denied, ",Read("+want+"),") || !strings.Contains(denied, ",Edit("+want+"),") {
+			t.Errorf("denied lacks %s:\n%s", want, denied)
+		}
+	}
+	for _, bad := range []string{d + "/**", d + "/worktrees/**", d + "/worktrees/proj/**", d + "/worktrees/proj/task-1"} {
+		if strings.Contains(denied, "("+bad+")") || strings.Contains(denied, "("+bad+"/") {
+			t.Errorf("the task's own folder is denied by %s:\n%s", bad, denied)
+		}
+	}
+	// A task folder outside: the data folder is denied whole.
+	if r := privateRules(data, t.TempDir()); len(r) != 1 || r[0] != d+"/**" {
+		t.Errorf("outside: %v", r)
 	}
 }
 
