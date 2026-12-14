@@ -122,7 +122,8 @@ func TestFileToolsStayInFolder(t *testing.T) {
 // A task's folder is inside Gotong's data folder (data/worktrees/…): the
 // data folder is denied around it, never the task itself.
 func TestPrivateFolderAroundTheTask(t *testing.T) {
-	data := filepath.Join(t.TempDir(), "Gotong Server")
+	// realPath: on a Mac the temp folder (/var/…) is itself a link.
+	data := filepath.Join(realPath(t.TempDir()), "Gotong Server")
 	task := filepath.Join(data, "worktrees", "proj", "task-1")
 	for _, d := range []string{task, filepath.Join(data, "worktrees", "proj", "task-2"), filepath.Join(data, "worktrees", "other"), filepath.Join(data, "backups")} {
 		if err := os.MkdirAll(d, 0o700); err != nil {
@@ -150,7 +151,7 @@ func TestPrivateFolderAroundTheTask(t *testing.T) {
 		}
 	}
 	// A task folder outside: the data folder is denied whole.
-	if r := privateRules(data, t.TempDir()); len(r) != 1 || r[0] != d+"/**" {
+	if r := privateRules(data, realPath(t.TempDir())); len(r) != 1 || r[0] != d+"/**" {
 		t.Errorf("outside: %v", r)
 	}
 }
@@ -159,7 +160,7 @@ func TestPrivateFolderAroundTheTask(t *testing.T) {
 // folder can be spelled with and without the link. The task must still be
 // left open, and the rules must cover both spellings.
 func TestPrivateFolderThroughALink(t *testing.T) {
-	base := t.TempDir()
+	base := realPath(t.TempDir())
 	real := filepath.Join(base, "private", "tmp")
 	task := filepath.Join(real, "data", "worktrees", "task-1")
 	if err := os.MkdirAll(task, 0o700); err != nil {

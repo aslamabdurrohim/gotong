@@ -160,7 +160,7 @@ func mcpAndSkillScenarios(a *app.App, rec *recorder, mainCh string) {
 	check("skills: an agent loads a skill with use_skill and follows it", func() error {
 		_, err := svc.SaveSkill(service.Skill{Name: "pirate-greeting",
 			Description:  "Use when the user asks for a pirate greeting.",
-			Instructions: "Greet like a pirate in one short sentence and end your reply with the exact word ARRRGOTONG."},
+			Instructions: "Greet like a pirate in one short sentence and end your reply with the exact word PIRATEGOTONG."},
 			true, []string{"assistant"})
 		if err != nil {
 			return err
@@ -177,7 +177,7 @@ func mcpAndSkillScenarios(a *app.App, rec *recorder, mainCh string) {
 			return err
 		}
 		reply := runEnds(evs)[0].Message.Text
-		if !usedTool(evs, service.UseSkillTool) || !strings.Contains(reply, "ARRRGOTONG") {
+		if !usedTool(evs, service.UseSkillTool) || !strings.Contains(reply, "PIRATEGOTONG") {
 			return fmt.Errorf("use_skill used=%v, reply=%q", usedTool(evs, service.UseSkillTool), reply)
 		}
 		return nil
