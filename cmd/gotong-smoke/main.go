@@ -340,7 +340,9 @@ func main() {
 
 	// 6. Memory: an agent saves a note with its remember tool.
 	check("memory (agent saves a note with remember)", func() error {
+		// remember asks first by default; here the user has allowed it.
 		_, err := svc.SaveAgent(agent.Agent{Handle: "keeper", Model: config.DefaultModel(), UseTools: true,
+			ToolPolicy:   map[string]string{"builtin__remember": agent.PolicyAuto},
 			SystemPrompt: "When the user asks you to remember something, call the remember tool with it, then confirm briefly."}, true)
 		if err != nil {
 			return err
