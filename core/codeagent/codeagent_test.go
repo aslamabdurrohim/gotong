@@ -139,17 +139,13 @@ func TestPrivateFolderAroundTheTask(t *testing.T) {
 		}
 	}
 	d := rulePath(data)
-	for _, want := range []string{d + "/*", d + "/backups/**", d + "/worktrees/*", d + "/worktrees/other/**",
-		d + "/worktrees/proj/*", d + "/worktrees/proj/task-2/**"} {
+	for _, want := range []string{d + "/secrets.json", d + "/backups/**", d + "/worktrees/other/**",
+		d + "/worktrees/proj/task-2/**"} {
 		if !strings.Contains(denied, ",Read("+want+"),") || !strings.Contains(denied, ",Edit("+want+"),") {
 			t.Errorf("denied lacks %s:\n%s", want, denied)
 		}
 	}
-	for _, bad := range []string{d + "/**", d + "/worktrees/**", d + "/worktrees/proj/**", d + "/worktrees/proj/task-1"} {
-		if strings.Contains(denied, "("+bad+")") || strings.Contains(denied, "("+bad+"/") {
-			t.Errorf("the task's own folder is denied by %s:\n%s", bad, denied)
-		}
-	}
+	checkTaskOpen(t, privateRules(data, task), task)
 	// A task folder outside: the data folder is denied whole.
 	if r := privateRules(data, realPath(t.TempDir())); len(r) != 1 || r[0] != d+"/**" {
 		t.Errorf("outside: %v", r)
@@ -181,11 +177,25 @@ func TestPrivateFolderThroughALink(t *testing.T) {
 			if strings.Contains(all, ","+d+"/**,") {
 				t.Errorf("%s: the whole data folder is denied: %v", c.name, rules)
 			}
-			for _, want := range []string{d + "/*", d + "/backups/**", d + "/worktrees/*"} {
+			for _, want := range []string{d + "/backups", d + "/backups/**"} {
 				if !strings.Contains(all, ","+want+",") {
 					t.Errorf("%s: lacks %s: %v", c.name, want, rules)
 				}
 			}
+		}
+		checkTaskOpen(t, rules, task)
+	}
+}
+
+// checkTaskOpen fails when a rule could deny the task folder. Claude Code
+// reads rules like .gitignore: a rule that matches the task folder or a
+// folder above it (also with "*") denies everything in the task.
+func checkTaskOpen(t *testing.T, rules []string, task string) {
+	t.Helper()
+	tp := rulePath(task)
+	for _, r := range rules {
+		if strings.HasSuffix(r, "/*") || r == tp || strings.HasPrefix(tp+"/", strings.TrimSuffix(r, "**")) {
+			t.Errorf("rule %s can deny the task folder %s", r, tp)
 		}
 	}
 }

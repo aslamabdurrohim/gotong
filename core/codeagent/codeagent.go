@@ -171,9 +171,9 @@ func ArgsIn(s Settings, cwd string, private ...string) []string {
 
 // privateRules are the path patterns that keep Claude Code out of dir. When
 // cwd (the task's folder) is inside dir, each step down to cwd allows only
-// that one folder: its files and the other folders next to it are denied.
-// Deny rules win over allow rules, so a whole-folder deny would also block
-// the task itself.
+// that one folder: the files and folders next to it are denied by name, as
+// they are when the job starts. Deny rules win over allow rules, so a
+// whole-folder deny would also block the task itself.
 //
 // Links are resolved first (on a Mac /tmp is /private/tmp), so the two paths
 // compare as they are on disk. The rules are written for the real path and
@@ -215,11 +215,18 @@ func rulesIn(dir, cwd string) []string {
 	var out []string
 	cur := dir
 	for _, step := range strings.Split(filepath.ToSlash(rel), "/") {
+		// Each other file and folder here by name. Not "cur/*": Claude
+		// Code reads rules like .gitignore, where a denied folder denies
+		// everything in it, so "*" would also deny the task's own folder.
 		entries, _ := os.ReadDir(cur)
-		out = append(out, rulePath(cur)+"/*") // files here, also ones made later
 		for _, e := range entries {
-			if e.Name() != step && e.IsDir() {
-				out = append(out, rulePath(filepath.Join(cur, e.Name()))+"/**")
+			if e.Name() == step {
+				continue
+			}
+			p := rulePath(filepath.Join(cur, e.Name()))
+			out = append(out, p)
+			if e.IsDir() {
+				out = append(out, p+"/**")
 			}
 		}
 		cur = filepath.Join(cur, step)
