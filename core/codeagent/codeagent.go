@@ -16,6 +16,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"sync"
@@ -85,25 +86,63 @@ func (s Settings) Timeout() time.Duration {
 	return time.Duration(n.Minutes) * time.Minute
 }
 
-// readTools are always allowed; editTools change files in the folder.
+// The tools Claude Code may use without asking. A bare tool name ("Read")
+// allows that tool on every path, so file tools are limited to the task's
+// folder ("./**"). Editing tools (Write, MultiEdit, NotebookEdit) follow the
+// Edit rule. Glob, Grep and LS only list and search; Claude Code applies
+// the Read deny rules below to them too.
 var (
-	readTools  = []string{"Read", "Glob", "Grep", "LS"}
-	editTools  = []string{"Edit", "MultiEdit", "Write", "NotebookEdit"}
+	readTools  = []string{"Read(./**)", "Glob", "Grep", "LS"}
+	editTools  = []string{"Edit(./**)"}
 	shellTools = []string{"Bash"}
 	// neverTools are refused even with AllowShell: nothing leaves the
 	// folder or the machine on Claude Code's own initiative.
 	neverTools = []string{"WebFetch", "WebSearch"}
+	// privateDirs are never read or changed, even if a rule above is wider
+	// than meant: keys, Claude Code's own settings (a hook there would run
+	// commands on the next job), and Gotong's program folder.
+	privateDirs = []string{"~/.ssh", "~/.claude", "~/.gotong", "~/.aws", "~/.config/gotong", "~/.gnupg"}
 )
 
 // Args returns the claude arguments for one job. The job itself goes in on
 // standard input, so a job that starts with "-" can't be read as a flag.
-func Args(s Settings) []string {
+// private are more folders to keep Claude Code out of (Gotong's data
+// folder, which holds secrets.json).
+func Args(s Settings, private ...string) []string {
+	return ArgsIn(s, "", private...)
+}
+
+// ArgsIn is Args for a job that works in the folder cwd. A task's folder
+// is inside Gotong's data folder (data/worktrees/…), so a private folder
+// that holds cwd is not denied whole: everything in it is, except the
+// path down to cwd (see privateRules).
+func ArgsIn(s Settings, cwd string, private ...string) []string {
 	allowed := append(append([]string(nil), readTools...), editTools...)
 	denied := append([]string(nil), neverTools...)
 	if s.AllowShell {
 		allowed = append(allowed, shellTools...)
 	} else {
 		denied = append(denied, shellTools...)
+	}
+	home, _ := os.UserHomeDir()
+	dirs := append([]string(nil), private...)
+	for _, d := range privateDirs {
+		if home != "" {
+			d = filepath.Join(home, strings.TrimPrefix(d, "~/"))
+		}
+		dirs = append(dirs, d)
+	}
+	seen := map[string]bool{}
+	for _, d := range dirs {
+		if d == "" || !filepath.IsAbs(d) {
+			continue
+		}
+		for _, p := range privateRules(filepath.Clean(d), cwd) {
+			if !seen[p] {
+				seen[p] = true
+				denied = append(denied, "Read("+p+")", "Edit("+p+")")
+			}
+		}
 	}
 	args := []string{
 		"-p",
@@ -128,6 +167,84 @@ func Args(s Settings) []string {
 		args = append(args, "--model", s.Model)
 	}
 	return args
+}
+
+// privateRules are the path patterns that keep Claude Code out of dir. When
+// cwd (the task's folder) is inside dir, each step down to cwd allows only
+// that one folder: the files and folders next to it are denied by name, as
+// they are when the job starts. Deny rules win over allow rules, so a
+// whole-folder deny would also block the task itself.
+//
+// Links are resolved first (on a Mac /tmp is /private/tmp), so the two paths
+// compare as they are on disk. The rules are written for the real path and
+// also for dir as it was given.
+func privateRules(dir, cwd string) []string {
+	rdir := realPath(dir)
+	out := rulesIn(rdir, realPath(cwd))
+	if given := filepath.Clean(dir); given != rdir {
+		real := rulePath(rdir)
+		for _, r := range append([]string(nil), out...) {
+			out = append(out, rulePath(given)+strings.TrimPrefix(r, real))
+		}
+	}
+	return out
+}
+
+// realPath is p with links resolved. A path that is not there yet keeps
+// its resolved parent.
+func realPath(p string) string {
+	p = filepath.Clean(p)
+	if p == "." || p == "" {
+		return p
+	}
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	parent := filepath.Dir(p)
+	if parent == p {
+		return p
+	}
+	return filepath.Join(realPath(parent), filepath.Base(p))
+}
+
+func rulesIn(dir, cwd string) []string {
+	rel, err := filepath.Rel(dir, cwd)
+	if cwd == "." || err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return []string{rulePath(dir) + "/**"}
+	}
+	var out []string
+	cur := dir
+	for _, step := range strings.Split(filepath.ToSlash(rel), "/") {
+		// Each other file and folder here by name. Not "cur/*": Claude
+		// Code reads rules like .gitignore, where a denied folder denies
+		// everything in it, so "*" would also deny the task's own folder.
+		entries, _ := os.ReadDir(cur)
+		for _, e := range entries {
+			if e.Name() == step {
+				continue
+			}
+			p := rulePath(filepath.Join(cur, e.Name()))
+			out = append(out, p)
+			if e.IsDir() {
+				out = append(out, p+"/**")
+			}
+		}
+		cur = filepath.Join(cur, step)
+	}
+	return out
+}
+
+// rulePath writes an absolute path for Claude Code's rules: "//" starts an
+// absolute path there, and the rule list is split on spaces and commas, so
+// those (and brackets) become "?", which matches any one character.
+func rulePath(p string) string {
+	p = "/" + filepath.ToSlash(p)
+	return strings.Map(func(r rune) rune {
+		if strings.ContainsRune(" ,\t\n()[]", r) {
+			return '?'
+		}
+		return r
+	}, p)
 }
 
 // privateEnv are removed from Claude Code's environment: Gotong's own keys,
@@ -209,7 +326,9 @@ var ErrOff = errors.New("Claude Code is turned off. The user can turn it on in S
 
 // Run runs one job in dir and waits for it (up to the settings' time limit
 // or ctx). The caller checks dir is the task's own folder.
-func Run(ctx context.Context, s Settings, dir, job string) (Result, error) {
+// private are folders Claude Code must never read or change, like Gotong's
+// data folder (its default place depends on how the server was started).
+func Run(ctx context.Context, s Settings, dir, job string, private ...string) (Result, error) {
 	if !s.Enabled {
 		return Result{}, ErrOff
 	}
@@ -239,7 +358,7 @@ func Run(ctx context.Context, s Settings, dir, job string) (Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.Timeout())
 	defer cancel()
 	start := time.Now()
-	cmd := exec.CommandContext(ctx, path, Args(s)...)
+	cmd := exec.CommandContext(ctx, path, ArgsIn(s, dir, append(private, os.Getenv("GOTONG_HOME"))...)...)
 	cmd.Dir = dir
 	cmd.Env = Env(os.Environ())
 	cmd.Stdin = strings.NewReader(job)

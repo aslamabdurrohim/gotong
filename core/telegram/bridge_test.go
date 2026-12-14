@@ -9,6 +9,7 @@ import (
 	"sync"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/llm"
@@ -504,5 +505,24 @@ func TestToolLabel(t *testing.T) {
 		if got := toolLabel(in); got != want {
 			t.Errorf("%s: %s", in, got)
 		}
+	}
+}
+
+// A card whose input is cut has no Allow button: you allow it in the app,
+// where you can see all of it.
+func TestApprovalCardLongInput(t *testing.T) {
+	short := service.ApprovalRequest{ID: "a1", Agent: "coder", Tool: "builtin__run_go", Args: `{"command":"test"}`}
+	text, buttons := approvalCard(short, " in #main")
+	if len(buttons) != 2 || buttons[0].Text != "Allow" || strings.Contains(text, "too long") {
+		t.Errorf("short card: %q %+v", text, buttons)
+	}
+	long := short
+	long.Args = `{"content":"` + strings.Repeat("é", 400) + `"}`
+	text, buttons = approvalCard(long, "")
+	if len(buttons) != 1 || buttons[0].Text != "Deny" || buttons[0].Data != "ap:a1:0" {
+		t.Errorf("long card buttons = %+v", buttons)
+	}
+	if !strings.Contains(text, "too long to show here") || !utf8.ValidString(text) {
+		t.Errorf("long card text = %q", text)
 	}
 }

@@ -48,6 +48,7 @@ func (g Dir) Run(ctx context.Context, argv ...string) (text string, failed bool)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = g.Path
+	cmd.Env = RunEnv(os.Environ())
 	var out bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &out
 	start := g.now()
@@ -382,4 +383,50 @@ func PartialTestNote(pkgs, run string) string {
 		what += " (tests matching " + run + ")"
 	}
 	return "\n\nNote: this ran " + what + ". Before you say the tests pass, run go_test with no packages and no run filter (all tests)."
+}
+
+// runEnvKeys are the variables go, gofmt and git need. Commands get only
+// these (and GO*, CGO_*, LC_*), because go test runs code an agent may have
+// written: it must not see API keys or other secrets in the server's
+// environment.
+var runEnvKeys = map[string]bool{
+	"PATH": true, "HOME": true, "USER": true, "LOGNAME": true, "SHELL": true,
+	"TMPDIR": true, "TMP": true, "TEMP": true, "LANG": true, "TZ": true,
+	"XDG_CACHE_HOME": true, "XDG_CONFIG_HOME": true,
+	"CC": true, "CXX": true, "PKG_CONFIG_PATH": true,
+	// go downloads modules; some networks need a proxy or their own CA.
+	"HTTP_PROXY": true, "HTTPS_PROXY": true, "NO_PROXY": true, "ALL_PROXY": true,
+	"SSL_CERT_FILE": true, "SSL_CERT_DIR": true,
+	// Windows
+	"SYSTEMROOT": true, "SYSTEMDRIVE": true, "WINDIR": true, "COMSPEC": true, "PATHEXT": true,
+	"USERPROFILE": true, "APPDATA": true, "LOCALAPPDATA": true, "PROGRAMDATA": true,
+	"HOMEDRIVE": true, "HOMEPATH": true,
+}
+
+// goVar reports whether k is one of Go's own settings (GOPATH, GOFLAGS,
+// GO111MODULE…). Their names have no "_", so GOOGLE_API_KEY or
+// GOTONG_HOME are not Go settings.
+func goVar(k string) bool {
+	return strings.HasPrefix(k, "GO") && !strings.Contains(k, "_")
+}
+
+// RunEnv is the environment for the commands Run starts: only the
+// variables in runEnvKeys, plus Go's settings (goVar), CGO_* and LC_*.
+func RunEnv(parent []string) []string {
+	out := make([]string, 0, len(runEnvKeys))
+	for _, kv := range parent {
+		k, _, ok := strings.Cut(kv, "=")
+		if !ok {
+			continue
+		}
+		u := strings.ToUpper(k)
+		switch {
+		case runEnvKeys[u],
+			goVar(u),
+			strings.HasPrefix(u, "CGO_"),
+			strings.HasPrefix(u, "LC_"):
+			out = append(out, kv)
+		}
+	}
+	return out
 }

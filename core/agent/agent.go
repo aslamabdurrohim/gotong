@@ -153,10 +153,32 @@ const (
 	PolicyDeny = "deny" // never run; the tool is not even offered to the model
 )
 
+// askFirstBuiltins are built-in tools that ask before they run unless the
+// user chose otherwise (Always allow, or a policy on the agent):
+//   - run_go builds and runs code the agent may have written (go test runs
+//     test files, TestMain, init), and claude_code hands a job to Claude
+//     Code. Both can run code on the server.
+//   - write_file, edit_file and delete_file change the task's files, which
+//     run_go and Claude Code then run.
+//   - remember saves a note that goes into every later run, so one bad web
+//     page could leave a lasting instruction (you see the note on the card).
+var askFirstBuiltins = map[string]bool{
+	"builtin__run_go":      true,
+	"builtin__claude_code": true,
+	"builtin__write_file":  true,
+	"builtin__edit_file":   true,
+	"builtin__delete_file": true,
+	"builtin__remember":    true,
+}
+
 // DefaultPolicy is used for tools an agent has no explicit policy for:
-// Gotong's own built-in tools are harmless and run automatically; tools
-// from MCP servers can act on the outside world, so they ask first.
+// Gotong's own built-in tools run automatically, except the ones that can
+// run code, change files or save memory (askFirstBuiltins); tools from MCP
+// servers can act on the outside world, so they ask first.
 func DefaultPolicy(tool string) string {
+	if askFirstBuiltins[tool] {
+		return PolicyAsk
+	}
 	if strings.HasPrefix(tool, "builtin__") {
 		return PolicyAuto
 	}

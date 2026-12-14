@@ -280,7 +280,8 @@ func TestServerWildcardPolicy(t *testing.T) {
 		"tasks__delete_task": PolicyAsk,  // its own setting wins
 		"files__write_file":  PolicyDeny,
 		"mail__send":         PolicyAsk, // no setting: default
-		"builtin__remember":  PolicyAuto,
+		"builtin__remember":  PolicyAsk, // saves to memory: asks by default
+		"builtin__read_page": PolicyAuto,
 	}
 	for tool, want := range cases {
 		if got := a.PolicyFor(tool); got != want {
@@ -395,5 +396,26 @@ func TestRun_ToolGroupsLoadOnDemand(t *testing.T) {
 	}
 	if got := names(fake.reqs[0]); got != "echo,files__read,files__write,tiny__ping" {
 		t.Errorf("all tools = %s", got)
+	}
+}
+
+// Built-in tools that can run code, change files or save memory ask first
+// by default; the others run on their own. An agent's own setting wins.
+func TestDefaultPolicyBuiltins(t *testing.T) {
+	for _, tool := range []string{"builtin__run_go", "builtin__claude_code", "builtin__write_file",
+		"builtin__edit_file", "builtin__delete_file", "builtin__remember"} {
+		if got := DefaultPolicy(tool); got != PolicyAsk {
+			t.Errorf("DefaultPolicy(%s) = %s, want ask", tool, got)
+		}
+	}
+	for _, tool := range []string{"builtin__read_lines", "builtin__list_files", "builtin__search_code",
+		"builtin__task_diff", "builtin__read_page", "builtin__forget_note"} {
+		if got := DefaultPolicy(tool); got != PolicyAuto {
+			t.Errorf("DefaultPolicy(%s) = %s, want auto", tool, got)
+		}
+	}
+	a := Agent{ToolPolicy: map[string]string{"builtin__run_go": PolicyAuto}}
+	if a.PolicyFor("builtin__run_go") != PolicyAuto || a.PolicyFor("builtin__write_file") != PolicyAsk {
+		t.Error("the agent's own policy should win over the default")
 	}
 }

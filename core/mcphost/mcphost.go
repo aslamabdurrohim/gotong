@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"sort"
@@ -87,7 +88,11 @@ func Connect(ctx context.Context, name string, cfg ServerConfig) (*Server, error
 	case cfg.URL != "":
 		hc := &http.Client{}
 		if len(cfg.Headers) > 0 {
-			hc.Transport = headerTransport{headers: cfg.Headers, base: http.DefaultTransport}
+			u, err := url.Parse(cfg.URL)
+			if err != nil {
+				return nil, fmt.Errorf("mcp server %q: url: %w", name, err)
+			}
+			hc.Transport = headerTransport{headers: cfg.Headers, scheme: u.Scheme, host: u.Host, base: http.DefaultTransport}
 		}
 		transport = &mcp.StreamableClientTransport{Endpoint: cfg.URL, HTTPClient: hc}
 	default:
@@ -315,12 +320,19 @@ func (p *Pool) Close() {
 	}
 }
 
+// headerTransport adds the server's own headers (often a Bearer token)
+// only to requests for the configured scheme and host, so a redirect to
+// another host (or from https to http) doesn't get the token.
 type headerTransport struct {
-	headers map[string]string
-	base    http.RoundTripper
+	headers      map[string]string
+	scheme, host string
+	base         http.RoundTripper
 }
 
 func (t headerTransport) RoundTrip(r *http.Request) (*http.Response, error) {
+	if !strings.EqualFold(r.URL.Scheme, t.scheme) || !strings.EqualFold(r.URL.Host, t.host) {
+		return t.base.RoundTrip(r)
+	}
 	r = r.Clone(r.Context())
 	for k, v := range t.headers {
 		r.Header.Set(k, v)

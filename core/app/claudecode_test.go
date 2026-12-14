@@ -64,7 +64,7 @@ func TestClaudeCodeTool(t *testing.T) {
 
 	cs := codeagent.Settings{}
 	h := tools.NewFuncHost()
-	addClaudeCodeTool(h, func() *service.Service { return svc }, func() codeagent.Settings { return cs })
+	addClaudeCodeTool(h, func() *service.Service { return svc }, func() codeagent.Settings { return cs }, t.TempDir())
 	offered := func(ctx context.Context) bool {
 		ts, _ := h.List(ctx)
 		return len(ts) == 1 && ts[0].Name == ClaudeCodeTool

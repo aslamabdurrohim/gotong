@@ -30,7 +30,8 @@ func (g Dir) inside(rel string, forWrite bool) (string, string, error) {
 	}
 	clean = filepath.ToSlash(clean)
 	for _, seg := range strings.Split(clean, "/") {
-		if seg == ".git" {
+		// EqualFold: macOS and Windows treat .GIT as .git.
+		if strings.EqualFold(seg, ".git") {
 			return "", "", errors.New("path: files in .git can't be changed or read")
 		}
 	}

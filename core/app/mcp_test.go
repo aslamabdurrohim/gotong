@@ -43,6 +43,17 @@ func TestValidateMCP(t *testing.T) {
 	if validateMCP("x", mcphost.ServerConfig{URL: "ftp://x"}) == nil {
 		t.Error("ftp URL accepted")
 	}
+	// http:// only for this machine; the token would go out unencrypted.
+	for _, u := range []string{"http://localhost:3000/mcp", "http://127.0.0.1:8080/mcp", "http://[::1]:9/mcp"} {
+		if err := validateMCP("x", mcphost.ServerConfig{URL: u}); err != nil {
+			t.Errorf("%s refused: %v", u, err)
+		}
+	}
+	for _, u := range []string{"http://example.com/mcp", "http://100.64.1.2/mcp", "http://localhost.evil.com/mcp", "http://[::1%25lo]/mcp"} {
+		if validateMCP("x", mcphost.ServerConfig{URL: u}) == nil {
+			t.Errorf("%s accepted", u)
+		}
+	}
 }
 
 func TestMCPServerLifecycle(t *testing.T) {

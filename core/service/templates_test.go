@@ -48,7 +48,11 @@ func TestCodingTeamTemplate(t *testing.T) {
 			}
 		}
 	}
-	if coder.PolicyFor("builtin__write_file") != agent.PolicyAuto || coder.PolicyFor("builtin__claude_code") != agent.PolicyAsk {
+	// The coder edits files in its own task without a card, but asks before
+	// it runs code (run_go) or deletes a file.
+	if coder.PolicyFor("builtin__write_file") != agent.PolicyAuto || coder.PolicyFor("builtin__edit_file") != agent.PolicyAuto ||
+		coder.PolicyFor("builtin__claude_code") != agent.PolicyAsk || coder.PolicyFor("builtin__run_go") != agent.PolicyAsk ||
+		coder.PolicyFor("builtin__delete_file") != agent.PolicyAsk {
 		t.Errorf("coder policies = %+v", coder.ToolPolicy)
 	}
 	// The agents never start each other: handles in their text are in

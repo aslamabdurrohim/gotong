@@ -25,6 +25,12 @@ func TestPublicAddr(t *testing.T) {
 		"::7f00:1":         false, // IPv4-compatible loopback
 		"2002:a9fe:a9fe::": false, // 6to4 around 169.254.169.254
 		"fd00:ec2::254":    false, // AWS metadata over IPv6
+		// Zoned addresses: netip.Prefix.Contains is false for all of them.
+		"fe80::1%eth0":        false,
+		"::1%lo":              false,
+		"fd7a:115c:a1e0::1%x": false,
+		"2606:4700::1%x":      false, // a zone never belongs on a public address
+		"64:ff9b:1::a00:1":    false, // local-use NAT64 to 10.0.0.1
 	} {
 		if got := PublicAddr(netip.MustParseAddr(addr)); got != want {
 			t.Errorf("PublicAddr(%s) = %v, want %v", addr, got, want)
@@ -43,6 +49,7 @@ func TestFetchBlocksLocal(t *testing.T) {
 		"http://localhost/", "http://[::1]/", "http://10.0.0.1/", "http://100.100.100.100/",
 		"http://myserver/", "https://mac.tail1234.ts.net/", "file:///etc/passwd", "ftp://example.com/",
 		"http://user:pass@example.com/", "http://169.254.169.254/latest/meta-data/",
+		"http://[::1%25lo]/", "http://[fe80::1%25eth0]:8080/",
 	} {
 		if _, err := f.Fetch(context.Background(), u); err == nil {
 			t.Errorf("Fetch(%s) should be refused", u)

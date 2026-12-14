@@ -63,7 +63,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"num_turns":4,"resul
 		t.Errorf("job on stdin = %q", got)
 	}
 	args := read(t, filepath.Join(log, "args"))
-	for _, want := range []string{"-p", "json", "acceptEdits", "Read,Glob,Grep,LS,Edit,MultiEdit,Write,NotebookEdit", "WebFetch,WebSearch,Bash",
+	for _, want := range []string{"-p", "json", "acceptEdits", "Read(./**),Glob,Grep,LS,Edit(./**)",
 		// The folder's own .claude/settings.json and .mcp.json are not used.
 		"--setting-sources\nuser", "--strict-mcp-config", "--no-session-persistence"} {
 		if !strings.Contains(args, want+"\n") {
@@ -80,12 +80,123 @@ echo '{"type":"result","subtype":"success","is_error":false,"num_turns":4,"resul
 
 func TestShellOnlyWhenAllowed(t *testing.T) {
 	a := strings.Join(Args(Settings{AllowShell: true}), " ")
-	if !strings.Contains(a, "NotebookEdit,Bash") || strings.Contains(a, "WebSearch,Bash") {
+	if !strings.Contains(a, "Edit(./**),Bash") || strings.Contains(a, "WebSearch,Bash") {
 		t.Errorf("shell allowed: %s", a)
 	}
 	a = strings.Join(Args(Settings{}), " ")
-	if strings.Contains(a, "NotebookEdit,Bash") || !strings.Contains(a, "WebSearch,Bash") {
+	if strings.Contains(a, "Edit(./**),Bash") || !strings.Contains(a, "WebSearch,Bash") {
 		t.Errorf("shell not allowed: %s", a)
+	}
+}
+
+// File tools are limited to the task's folder (a bare "Read" would allow
+// every path), and private folders are denied, Gotong's data folder too.
+func TestFileToolsStayInFolder(t *testing.T) {
+	args := Args(Settings{}, "/Users/me/Library/Application Support/Gotong Server", "relative/skipped", "")
+	allowed, denied := "", ""
+	for i, a := range args {
+		switch a {
+		case "--allowedTools":
+			allowed = args[i+1]
+		case "--disallowedTools":
+			denied = args[i+1]
+		}
+	}
+	for _, tool := range strings.Split(allowed, ",") {
+		if tool == "Read" || tool == "Edit" || tool == "Write" || tool == "MultiEdit" {
+			t.Errorf("bare %s allows every path: %s", tool, allowed)
+		}
+	}
+	home, _ := os.UserHomeDir()
+	for _, want := range []string{"Read(/" + home + "/.ssh/**)", "Edit(/" + home + "/.claude/**)", "Read(/" + home + "/.gotong/**)",
+		"Read(//Users/me/Library/Application?Support/Gotong?Server/**)", "Edit(//Users/me/Library/Application?Support/Gotong?Server/**)"} {
+		if !strings.Contains(","+denied+",", ","+want+",") {
+			t.Errorf("denied lacks %s: %s", want, denied)
+		}
+	}
+	if strings.Contains(denied, " ") || strings.Contains(denied, "relative") {
+		t.Errorf("denied = %s", denied)
+	}
+}
+
+// A task's folder is inside Gotong's data folder (data/worktrees/…): the
+// data folder is denied around it, never the task itself.
+func TestPrivateFolderAroundTheTask(t *testing.T) {
+	// realPath: on a Mac the temp folder (/var/…) is itself a link.
+	data := filepath.Join(realPath(t.TempDir()), "Gotong Server")
+	task := filepath.Join(data, "worktrees", "proj", "task-1")
+	for _, d := range []string{task, filepath.Join(data, "worktrees", "proj", "task-2"), filepath.Join(data, "worktrees", "other"), filepath.Join(data, "backups")} {
+		if err := os.MkdirAll(d, 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	os.WriteFile(filepath.Join(data, "secrets.json"), []byte("{}"), 0o600)
+	var denied string
+	args := ArgsIn(Settings{}, task, data)
+	for i, a := range args {
+		if a == "--disallowedTools" {
+			denied = "," + args[i+1] + ","
+		}
+	}
+	d := rulePath(data)
+	for _, want := range []string{d + "/secrets.json", d + "/backups/**", d + "/worktrees/other/**",
+		d + "/worktrees/proj/task-2/**"} {
+		if !strings.Contains(denied, ",Read("+want+"),") || !strings.Contains(denied, ",Edit("+want+"),") {
+			t.Errorf("denied lacks %s:\n%s", want, denied)
+		}
+	}
+	checkTaskOpen(t, privateRules(data, task), task)
+	// A task folder outside: the data folder is denied whole.
+	if r := privateRules(data, realPath(t.TempDir())); len(r) != 1 || r[0] != d+"/**" {
+		t.Errorf("outside: %v", r)
+	}
+}
+
+// On a Mac /tmp is a link to /private/tmp: the data folder and the task
+// folder can be spelled with and without the link. The task must still be
+// left open, and the rules must cover both spellings.
+func TestPrivateFolderThroughALink(t *testing.T) {
+	base := realPath(t.TempDir())
+	real := filepath.Join(base, "private", "tmp")
+	task := filepath.Join(real, "data", "worktrees", "task-1")
+	if err := os.MkdirAll(task, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	os.MkdirAll(filepath.Join(real, "data", "backups"), 0o700)
+	link := filepath.Join(base, "tmp")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip("no links here:", err)
+	}
+	for _, c := range []struct{ name, data, cwd string }{
+		{"data via link", filepath.Join(link, "data"), task},
+		{"task via link", filepath.Join(real, "data"), filepath.Join(link, "data", "worktrees", "task-1")},
+	} {
+		rules := privateRules(c.data, c.cwd)
+		all := "," + strings.Join(rules, ",") + ","
+		for _, d := range []string{rulePath(filepath.Join(real, "data")), rulePath(filepath.Clean(c.data))} {
+			if strings.Contains(all, ","+d+"/**,") {
+				t.Errorf("%s: the whole data folder is denied: %v", c.name, rules)
+			}
+			for _, want := range []string{d + "/backups", d + "/backups/**"} {
+				if !strings.Contains(all, ","+want+",") {
+					t.Errorf("%s: lacks %s: %v", c.name, want, rules)
+				}
+			}
+		}
+		checkTaskOpen(t, rules, task)
+	}
+}
+
+// checkTaskOpen fails when a rule could deny the task folder. Claude Code
+// reads rules like .gitignore: a rule that matches the task folder or a
+// folder above it (also with "*") denies everything in the task.
+func checkTaskOpen(t *testing.T, rules []string, task string) {
+	t.Helper()
+	tp := rulePath(task)
+	for _, r := range rules {
+		if strings.HasSuffix(r, "/*") || r == tp || strings.HasPrefix(tp+"/", strings.TrimSuffix(r, "**")) {
+			t.Errorf("rule %s can deny the task folder %s", r, tp)
+		}
 	}
 }
 

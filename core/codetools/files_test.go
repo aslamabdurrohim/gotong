@@ -49,7 +49,7 @@ func TestWriteEditDelete(t *testing.T) {
 	os.Symlink(outside, filepath.Join(root, "out"))
 	os.WriteFile(filepath.Join(outside, "secret"), []byte("s"), 0o644)
 	os.Symlink(filepath.Join(outside, "secret"), filepath.Join(root, "link"))
-	for _, bad := range []string{"../x", "/etc/passwd", "out/new.txt", "out/secret", "link", ".git/config", "a/.git/x", "-rf", ""} {
+	for _, bad := range []string{"../x", "/etc/passwd", "out/new.txt", "out/secret", "link", ".git/config", "a/.git/x", ".GIT/config", "a/.Git/hooks/x", "-rf", ""} {
 		if _, err := g.WriteFile(bad, "x"); err == nil {
 			t.Errorf("write %q accepted", bad)
 		}

@@ -19,6 +19,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/api"
@@ -32,10 +33,13 @@ import (
 // shared over Tailscale: "tailscale serve" forwards outside visitors through
 // 127.0.0.1 too, so the main port cannot tell them apart from local ones.
 //
-// Opening it needs the admin token (data folder/admin-token), which
-// "gotong-server setup" puts in the link; the page then keeps it in a cookie.
-// Host and Origin checks stop other websites open in the same browser from
-// using it.
+// Opening it needs the admin token (data folder/admin-token). "gotong-server
+// setup" uses the token to get a one-time sign-in code and puts only that
+// code in the link (so the token is never in a process list or the browser
+// history). The page then keeps a random session value in a cookie, not the
+// token: cookies for 127.0.0.1 go to every port on this computer. Host,
+// Origin and Sec-Fetch-Site checks stop other websites, also ones on another
+// port of this computer, from using it, and actions need POST.
 
 // DefaultAdminAddr is the setup page's address.
 const DefaultAdminAddr = "127.0.0.1:8788"
@@ -58,6 +62,10 @@ const (
 	adminTokenFile = "admin-token"
 	adminAddrFile  = "admin-addr" // where the running server's setup page is
 	adminCookie    = "gotong_admin"
+	// loginCodeTTL is how long a sign-in link from "gotong-server setup"
+	// works (once); sessionTTL is how long the page stays signed in.
+	loginCodeTTL = 2 * time.Minute
+	sessionTTL   = 24 * time.Hour
 )
 
 //go:embed admin.html
@@ -71,6 +79,65 @@ type adminServer struct {
 	b       *backend.Backend
 	tokens  *api.Tokens
 	pairing *api.Pairing
+
+	mu       sync.Mutex
+	codes    map[string]time.Time // one-time sign-in codes → expiry
+	sessions map[string]time.Time // cookie values → expiry
+	now      func() time.Time     // tests; default time.Now
+}
+
+func (a *adminServer) clock() time.Time {
+	if a.now != nil {
+		return a.now()
+	}
+	return time.Now()
+}
+
+func randomHex(n int) (string, error) {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	return hex.EncodeToString(b), nil
+}
+
+// issue stores a new random value in m (codes or sessions) until ttl.
+func (a *adminServer) issue(m *map[string]time.Time, ttl time.Duration) (string, error) {
+	v, err := randomHex(24)
+	if err != nil {
+		return "", err
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if *m == nil {
+		*m = map[string]time.Time{}
+	}
+	now := a.clock()
+	for k, exp := range *m { // forget old ones
+		if now.After(exp) {
+			delete(*m, k)
+		}
+	}
+	(*m)[v] = now.Add(ttl)
+	return v, nil
+}
+
+// check reports whether v is in m and not expired; once removes it.
+func (a *adminServer) check(m *map[string]time.Time, v string, once bool) bool {
+	if v == "" {
+		return false
+	}
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	exp, ok := (*m)[v]
+	if !ok {
+		return false
+	}
+	live := !a.clock().After(exp)
+	if once || !live {
+		delete(*m, v)
+	}
+	return live
 }
 
 // adminToken reads or creates the admin token.
@@ -102,7 +169,8 @@ func (a *adminServer) handler() http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/login", a.login)
 	mux.HandleFunc("/", a.page)
-	mux.HandleFunc("/api/state", a.authed(a.state))
+	mux.HandleFunc("/api/state", a.authedRead(a.state))
+	mux.HandleFunc("/api/login-code", a.authed(a.loginCode))
 	mux.HandleFunc("/api/openrouter", a.authed(a.setOpenRouter))
 	mux.HandleFunc("/api/tavily", a.authed(a.setTavily))
 	mux.HandleFunc("/api/local", a.authed(a.setLocal))
@@ -111,7 +179,7 @@ func (a *adminServer) handler() http.Handler {
 	mux.HandleFunc("/api/pair/cancel", a.authed(a.cancelPairCode))
 	mux.HandleFunc("/api/devices/revoke", a.authed(a.revoke))
 	mux.HandleFunc("/api/tailscale/serve", a.authed(a.tailscaleServe))
-	mux.HandleFunc("/api/export", a.authed(a.export))
+	mux.HandleFunc("/api/export", a.authedRead(a.export)) // a download: the button opens it
 	return a.guard(mux)
 }
 
@@ -129,8 +197,14 @@ func (a *adminServer) guard(next http.Handler) http.Handler {
 			http.Error(w, "wrong origin", http.StatusForbidden)
 			return
 		}
-		if s := r.Header.Get("Sec-Fetch-Site"); s == "cross-site" {
-			http.Error(w, "cross-site request", http.StatusForbidden)
+		// Browsers say where a request comes from. Only this page itself
+		// ("same-origin") or a link you opened ("none") may use it: a page
+		// on another port of this computer is "same-site", not
+		// same-origin. Programs like curl and gotong-server send none.
+		switch r.Header.Get("Sec-Fetch-Site") {
+		case "", "same-origin", "none":
+		default:
+			http.Error(w, "request from another site", http.StatusForbidden)
 			return
 		}
 		h := w.Header()
@@ -151,17 +225,32 @@ func (a *adminServer) signedIn(r *http.Request) bool {
 		return true
 	}
 	c, err := r.Cookie(adminCookie)
-	return err == nil && a.valid(c.Value)
+	return err == nil && a.check(&a.sessions, c.Value, false)
 }
 
+// login signs the browser in with a one-time code from "gotong-server
+// setup" and gives it a session cookie.
 func (a *adminServer) login(w http.ResponseWriter, r *http.Request) {
-	if !a.valid(r.URL.Query().Get("t")) {
-		http.Error(w, "This link has an old or wrong token. Run: gotong-server setup", http.StatusForbidden)
+	if !a.check(&a.codes, r.URL.Query().Get("c"), true) {
+		http.Error(w, "This sign-in link is old or was used already. Run gotong-server setup again for a new one.", http.StatusForbidden)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: adminCookie, Value: a.token, Path: "/", HttpOnly: true,
-		SameSite: http.SameSiteStrictMode, MaxAge: 30 * 24 * 3600})
-	http.Redirect(w, r, "/", http.StatusSeeOther) // drops the token from the address bar
+	sid, err := a.issue(&a.sessions, sessionTTL)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	http.SetCookie(w, &http.Cookie{Name: adminCookie, Value: sid, Path: "/", HttpOnly: true,
+		SameSite: http.SameSiteStrictMode, MaxAge: int(sessionTTL.Seconds())})
+	http.Redirect(w, r, "/", http.StatusSeeOther) // drops the code from the address bar
+}
+
+// loginCode makes a one-time sign-in code (for "gotong-server setup").
+func (a *adminServer) loginCode(w http.ResponseWriter, r *http.Request) {
+	c, err := a.issue(&a.codes, loginCodeTTL)
+	if reply(w, err) {
+		writeJSON(w, http.StatusOK, map[string]string{"code": c})
+	}
 }
 
 func (a *adminServer) page(w http.ResponseWriter, r *http.Request) {
@@ -182,17 +271,30 @@ func (a *adminServer) page(w http.ResponseWriter, r *http.Request) {
 	_, _ = w.Write(adminPage)
 }
 
+// authed is for actions: signed in, and POST only, so a link or an <img>
+// can't start one.
 func (a *adminServer) authed(next func(http.ResponseWriter, *http.Request)) http.HandlerFunc {
+	return a.signedInOnly(next, http.MethodPost)
+}
+
+// authedRead is for reading (the state, the backup download): GET or POST.
+func (a *adminServer) authedRead(next func(http.ResponseWriter, *http.Request)) http.HandlerFunc {
+	return a.signedInOnly(next, http.MethodGet, http.MethodPost)
+}
+
+func (a *adminServer) signedInOnly(next func(http.ResponseWriter, *http.Request), methods ...string) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if !a.signedIn(r) {
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "not signed in; run gotong-server setup"})
 			return
 		}
-		if r.Method != http.MethodGet && r.Method != http.MethodPost {
-			writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use GET or POST"})
-			return
+		for _, m := range methods {
+			if r.Method == m {
+				next(w, r)
+				return
+			}
 		}
-		next(w, r)
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use " + strings.Join(methods, " or ")})
 	}
 }
 
@@ -480,11 +582,23 @@ func setupCmd(dir string, args []string) {
 	if err != nil {
 		fatal(err)
 	}
-	if _, err := http.Get(base + "/"); err != nil {
+	// The link holds a one-time code, not the token: the link is passed to
+	// "open" (other users can see it in the process list) and stays in the
+	// browser history.
+	req, _ := http.NewRequest(http.MethodPost, base+"/api/login-code", nil)
+	req.Header.Set("X-Admin-Token", token)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
 		fatal(fmt.Errorf("the server is not running (%v). Start it first (it starts by itself after install.sh)", err))
 	}
-	link := base + "/login?t=" + token
-	fmt.Println("Gotong Server setup page (keep this link private):")
+	defer resp.Body.Close()
+	var lc struct{ Code string }
+	raw, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &lc) != nil || lc.Code == "" {
+		fatal(fmt.Errorf("could not get a sign-in link: %s: %s", resp.Status, strings.TrimSpace(string(raw))))
+	}
+	link := base + "/login?c=" + lc.Code
+	fmt.Printf("Gotong Server setup page (works once, for %d minutes; keep it private):\n", int(loginCodeTTL.Minutes()))
 	fmt.Println("  " + link)
 	noOpen := len(args) > 0 && args[0] == "-print"
 	if !noOpen {

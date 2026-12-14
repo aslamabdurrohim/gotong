@@ -75,8 +75,30 @@ func TestPairEndpoint(t *testing.T) {
 
 	post := func(body string) *httptest.ResponseRecorder {
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/v1/pair", bytes.NewBufferString(body)))
+		req := httptest.NewRequest(http.MethodPost, "/v1/pair", bytes.NewBufferString(body))
+		req.Header.Set("Content-Type", "application/json; charset=utf-8")
+		h.ServeHTTP(rec, req)
 		return rec
+	}
+	// Only JSON is read: form posts from other websites are turned away.
+	for _, ct := range []string{"", "text/plain", "application/x-www-form-urlencoded"} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/v1/pair", bytes.NewBufferString(`{"code":"`+pc.Code+`","device":"x"}`))
+		if ct != "" {
+			req.Header.Set("Content-Type", ct)
+		}
+		h.ServeHTTP(rec, req)
+		if rec.Code != http.StatusUnsupportedMediaType {
+			t.Fatalf("content type %q: %d", ct, rec.Code)
+		}
+	}
+	// No CORS headers: other websites can't read the answers.
+	rec0 := httptest.NewRecorder()
+	req0 := httptest.NewRequest(http.MethodOptions, "/v1/pair", nil)
+	req0.Header.Set("Origin", "https://example.com")
+	h.ServeHTTP(rec0, req0)
+	if got := rec0.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Fatalf("CORS header sent: %q", got)
 	}
 	if rec := post(`{"code":"WRONG-CODE","device":"x"}`); rec.Code != http.StatusUnauthorized {
 		t.Fatalf("wrong code: %d", rec.Code)
@@ -194,5 +216,24 @@ func TestPairSameNameAtOnce(t *testing.T) {
 	}
 	if len(p.Open()) != 0 {
 		t.Errorf("codes left: %v", p.Open())
+	}
+}
+
+// Wrong codes are forgotten slowly, so typos spread over a long time don't
+// close the codes, but many guesses in a short time still do.
+func TestPairFailuresFade(t *testing.T) {
+	tok := &Tokens{Path: filepath.Join(t.TempDir(), "devices.json")}
+	now := time.Now()
+	p := &Pairing{Tokens: tok, Now: func() time.Time { return now }}
+	for i := 0; i < maxPairFailures+5; i++ { // one typo a minute for a while
+		_, _, _ = p.Pair("AAAA-AAAA", "x")
+		now = now.Add(pairFailureForget)
+	}
+	pc, _ := p.New("")
+	for i := 0; i < maxPairFailures-2; i++ { // then a few quick ones
+		_, _, _ = p.Pair("AAAA-AAAA", "x")
+	}
+	if _, _, err := p.Pair(pc.Code, "x"); err != nil {
+		t.Fatalf("slow typos closed the codes: %v", err)
 	}
 }
