@@ -15,14 +15,15 @@ func TestRunEnv(t *testing.T) {
 		"PATH=/bin", "HOME=/h", "GOPATH=/g", "GOFLAGS=-mod=mod", "CGO_ENABLED=0", "LC_ALL=C",
 		"OPENROUTER_API_KEY=sk-1", "TAVILY_API_KEY=tv", "ANTHROPIC_API_KEY=a", "GOTONG_HOME=/x",
 		"AWS_SECRET_ACCESS_KEY=s", "GITHUB_TOKEN=t", "SSH_AUTH_SOCK=/s", "Path=C:\\w",
+		"GOOGLE_API_KEY=g", "GOOGLE_APPLICATION_CREDENTIALS=/k.json", "GO111MODULE=on", "GOPROXY=https://p",
 	})
 	got := strings.Join(env, "\n")
-	for _, keep := range []string{"PATH=/bin", "HOME=/h", "GOPATH=/g", "GOFLAGS=-mod=mod", "CGO_ENABLED=0", "LC_ALL=C", "Path=C:\\w"} {
+	for _, keep := range []string{"PATH=/bin", "HOME=/h", "GOPATH=/g", "GOFLAGS=-mod=mod", "CGO_ENABLED=0", "LC_ALL=C", "Path=C:\\w", "GO111MODULE=on", "GOPROXY=https://p"} {
 		if !strings.Contains(got, keep) {
 			t.Errorf("%s was dropped", keep)
 		}
 	}
-	for _, drop := range []string{"OPENROUTER", "TAVILY", "ANTHROPIC", "GOTONG", "AWS", "GITHUB", "SSH_AUTH"} {
+	for _, drop := range []string{"OPENROUTER", "TAVILY", "ANTHROPIC", "GOTONG", "AWS", "GITHUB", "SSH_AUTH", "GOOGLE"} {
 		if strings.Contains(got, drop) {
 			t.Errorf("%s was passed on:\n%s", drop, got)
 		}

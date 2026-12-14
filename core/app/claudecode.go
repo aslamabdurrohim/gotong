@@ -83,7 +83,9 @@ func (a *App) SetClaudeCode(ctx context.Context, s codeagent.Settings) (ClaudeCo
 // addClaudeCodeTool adds claude_code: an agent in a coding task gives a job
 // to Claude Code, which works in the task's own folder. Offered only in
 // project threads and only while Claude Code is on.
-func addClaudeCodeTool(h *tools.FuncHost, svc func() *service.Service, settings func() codeagent.Settings) {
+// dataDir is Gotong's data folder; Claude Code may never read or change it
+// (it holds secrets.json and the database).
+func addClaudeCodeTool(h *tools.FuncHost, svc func() *service.Service, settings func() codeagent.Settings, dataDir string) {
 	h.Add(tools.FuncTool{
 		Tool: tools.Tool{
 			Name: ClaudeCodeTool,
@@ -125,7 +127,7 @@ func addClaudeCodeTool(h *tools.FuncHost, svc func() *service.Service, settings 
 			if err != nil {
 				return "", err
 			}
-			r, err := codeagent.Run(ctx, cs, w.Dir, in.Job)
+			r, err := codeagent.Run(ctx, cs, w.Dir, in.Job, dataDir)
 			files := changedFiles(ctx, w)
 			if err != nil {
 				if files != "" {

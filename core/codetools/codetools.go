@@ -403,9 +403,15 @@ var runEnvKeys = map[string]bool{
 	"HOMEDRIVE": true, "HOMEPATH": true,
 }
 
+// goVar reports whether k is one of Go's own settings (GOPATH, GOFLAGS,
+// GO111MODULE…). Their names have no "_", so GOOGLE_API_KEY or
+// GOTONG_HOME are not Go settings.
+func goVar(k string) bool {
+	return strings.HasPrefix(k, "GO") && !strings.Contains(k, "_")
+}
+
 // RunEnv is the environment for the commands Run starts: only the
-// variables in runEnvKeys, plus the Go settings (GO*, but not GOTONG_*),
-// CGO_* and LC_*.
+// variables in runEnvKeys, plus Go's settings (goVar), CGO_* and LC_*.
 func RunEnv(parent []string) []string {
 	out := make([]string, 0, len(runEnvKeys))
 	for _, kv := range parent {
@@ -416,7 +422,7 @@ func RunEnv(parent []string) []string {
 		u := strings.ToUpper(k)
 		switch {
 		case runEnvKeys[u],
-			strings.HasPrefix(u, "GO") && !strings.HasPrefix(u, "GOTONG"),
+			goVar(u),
 			strings.HasPrefix(u, "CGO_"),
 			strings.HasPrefix(u, "LC_"):
 			out = append(out, kv)

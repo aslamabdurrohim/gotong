@@ -240,7 +240,9 @@ var ErrOff = errors.New("Claude Code is turned off. The user can turn it on in S
 
 // Run runs one job in dir and waits for it (up to the settings' time limit
 // or ctx). The caller checks dir is the task's own folder.
-func Run(ctx context.Context, s Settings, dir, job string) (Result, error) {
+// private are folders Claude Code must never read or change, like Gotong's
+// data folder (its default place depends on how the server was started).
+func Run(ctx context.Context, s Settings, dir, job string, private ...string) (Result, error) {
 	if !s.Enabled {
 		return Result{}, ErrOff
 	}
@@ -270,7 +272,7 @@ func Run(ctx context.Context, s Settings, dir, job string) (Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, s.Timeout())
 	defer cancel()
 	start := time.Now()
-	cmd := exec.CommandContext(ctx, path, Args(s, os.Getenv("GOTONG_HOME"))...)
+	cmd := exec.CommandContext(ctx, path, Args(s, append(private, os.Getenv("GOTONG_HOME"))...)...)
 	cmd.Dir = dir
 	cmd.Env = Env(os.Environ())
 	cmd.Stdin = strings.NewReader(job)
