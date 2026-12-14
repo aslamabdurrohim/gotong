@@ -174,8 +174,40 @@ func ArgsIn(s Settings, cwd string, private ...string) []string {
 // that one folder: its files and the other folders next to it are denied.
 // Deny rules win over allow rules, so a whole-folder deny would also block
 // the task itself.
+//
+// Links are resolved first (on a Mac /tmp is /private/tmp), so the two paths
+// compare as they are on disk. The rules are written for the real path and
+// also for dir as it was given.
 func privateRules(dir, cwd string) []string {
-	cwd = filepath.Clean(cwd)
+	rdir := realPath(dir)
+	out := rulesIn(rdir, realPath(cwd))
+	if given := filepath.Clean(dir); given != rdir {
+		real := rulePath(rdir)
+		for _, r := range append([]string(nil), out...) {
+			out = append(out, rulePath(given)+strings.TrimPrefix(r, real))
+		}
+	}
+	return out
+}
+
+// realPath is p with links resolved. A path that is not there yet keeps
+// its resolved parent.
+func realPath(p string) string {
+	p = filepath.Clean(p)
+	if p == "." || p == "" {
+		return p
+	}
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	parent := filepath.Dir(p)
+	if parent == p {
+		return p
+	}
+	return filepath.Join(realPath(parent), filepath.Base(p))
+}
+
+func rulesIn(dir, cwd string) []string {
 	rel, err := filepath.Rel(dir, cwd)
 	if cwd == "." || err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
 		return []string{rulePath(dir) + "/**"}

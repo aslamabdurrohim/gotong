@@ -155,6 +155,40 @@ func TestPrivateFolderAroundTheTask(t *testing.T) {
 	}
 }
 
+// On a Mac /tmp is a link to /private/tmp: the data folder and the task
+// folder can be spelled with and without the link. The task must still be
+// left open, and the rules must cover both spellings.
+func TestPrivateFolderThroughALink(t *testing.T) {
+	base := t.TempDir()
+	real := filepath.Join(base, "private", "tmp")
+	task := filepath.Join(real, "data", "worktrees", "task-1")
+	if err := os.MkdirAll(task, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	os.MkdirAll(filepath.Join(real, "data", "backups"), 0o700)
+	link := filepath.Join(base, "tmp")
+	if err := os.Symlink(real, link); err != nil {
+		t.Skip("no links here:", err)
+	}
+	for _, c := range []struct{ name, data, cwd string }{
+		{"data via link", filepath.Join(link, "data"), task},
+		{"task via link", filepath.Join(real, "data"), filepath.Join(link, "data", "worktrees", "task-1")},
+	} {
+		rules := privateRules(c.data, c.cwd)
+		all := "," + strings.Join(rules, ",") + ","
+		for _, d := range []string{rulePath(filepath.Join(real, "data")), rulePath(filepath.Clean(c.data))} {
+			if strings.Contains(all, ","+d+"/**,") {
+				t.Errorf("%s: the whole data folder is denied: %v", c.name, rules)
+			}
+			for _, want := range []string{d + "/*", d + "/backups/**", d + "/worktrees/*"} {
+				if !strings.Contains(all, ","+want+",") {
+					t.Errorf("%s: lacks %s: %v", c.name, want, rules)
+				}
+			}
+		}
+	}
+}
+
 func TestRunOffAndErrors(t *testing.T) {
 	if _, err := Run(context.Background(), Settings{}, t.TempDir(), "x"); err != ErrOff {
 		t.Errorf("off: %v", err)
