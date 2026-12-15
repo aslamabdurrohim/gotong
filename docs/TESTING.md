@@ -46,7 +46,7 @@ stops it afterwards. Tests are in `e2e/tests/app.spec.js` (about 40, each run on
 sizes): sending a message and formatted replies with times, the side menu (channels,
 agents, routines, tools groups), the create-agent card and "Open in editor", making an
 agent and its limits and tool settings, approvals and the approval bar, @you asks,
-loading and empty states, files (attach, errors, save), the model picker, editing and
+loading and empty states, files (attach, errors, save), the Agent files tab, the model picker, editing and
 deleting messages, archiving and deleting channels, Settings (version, Back up now,
 local model servers and their warnings, the OpenRouter and Tavily keys, fields that fit
 the screen), the key form when the server waits for a key, notices, cards for
@@ -109,12 +109,13 @@ PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservi
 | `core/config` | Config folder, API key loading (Keychain → file fallback), settings |
 | `core/schedule` | Routine schedule parsing and next-run times |
 | `core/service` | Mentions, threads, agent chains, hop limit, cost cap, approvals, routines, knowledge files, files, editing and deleting messages, archiving and deleting channels, unsent files |
-| `core/store/sqlitestore` | SQLite migrations 1–18, FTS5 search, reactions and pins, runs, tasks, routines, documents, files, deleting a channel, the copy before an upgrade |
-| `core/app` | Builder tools (agents, skills, routines), local model servers and settings, MCP servers, limits, push, web tools |
+| `core/store/sqlitestore` | SQLite migrations 1–19, FTS5 search, reactions and pins, runs, tasks, routines, documents, files, deleting a channel, the copy before an upgrade |
+| `core/app` | Builder tools (agents, skills, routines), agents' folders for Agent files, local model servers and settings, MCP servers, limits, push, web tools |
 | `core/backend` | Update check (once a day, release tags only) |
 | `core/webhook` | Token check, channel lookup, 127.0.0.1 listener |
 | `core/project` | Projects check; worktree per task; changes and diff (new files too); keep, undo, merge, push; conflicts and sync with base |
 | `core/codeagent` | Claude Code jobs (fake `claude` program): arguments, job on stdin, API keys removed, time limit, failed and error answers, `--version` |
+| `core/agentfiles` | Agent files: listing (newest first, hidden files and links left out, limits), reading only inside a listed folder, no links, file types, the 10 MB limit |
 | `core/codetools` | Safe write, edit, delete and list (never outside the folder, never `.git`, no links) |
 | `core/mcpserver` | MCP tools over streamable HTTP with a real MCP client: list, read, send, ask_agent waits for the reply |
 | `core/api` | RPC dispatch and hidden methods, SSE events, device tokens, pairing, revoke closes streams, Probe |
@@ -315,6 +316,9 @@ server.
       `read_file` (a "Read file" step) and answers from it
 - [ ] Your own message: the pencil edits it (Enter saves, Esc cancels; "edited" shows); the bin asks, then deletes it.
       A deleted message that started a thread stays as "This message was deleted"; agents' replies have no pencil
+- [ ] Files → Agent files: files from a project and an open coding task show by folder, newest first;
+      hidden files and `node_modules` don't show; search by name; a text file and a picture open in the app,
+      a PDF opens in a new tab (the desktop app saves it), Save works; on the iPhone too
 
 **Reactions and pins**
 - [ ] The smiley on an agent's reply shows 8 emoji; one tap adds it under the message; tapping it there removes it

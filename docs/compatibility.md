@@ -1,0 +1,67 @@
+# Compatibility: what stays the same after v1.0
+
+From v1.0.0 on, Gotong keeps working with its own older data, files and apps.
+Think of it like a house: you can add new rooms, but you don't move the walls
+that people already lean on. So every format below may **only grow**. Nothing in
+it is renamed, removed or changed to mean something else.
+
+If a change needs to break one of these, stop and ask the owner first. Don't find
+a way around this list.
+
+## The rules, by format
+
+| Format | Where | Rule |
+|---|---|---|
+| Database | `core/store/sqlitestore/sqlite.go`, the `migrations` list | Migrations **1–19** never change. New ones are only appended. A server refuses a database that is newer than it, and makes a copy of the database before each upgrade (`backups/before-upgrade-*.db`). |
+| RPC methods | `core/backend` (every exported method, minus `api.Hidden`) | Only add methods and fields. Don't rename or remove one, and don't change what a field means. A new field must have a safe empty value, because older apps don't send it. |
+| Events | `chat:*`, `run:*`, `task:update` | Only add event names and fields. |
+| `settings.json` | `core/config` (`Settings`) | Only add fields, each with `omitempty` and a safe empty value. `localModelsUrl` stays the first local server (older versions read only it); `localServers` holds all of them. |
+| `agents.json` (agent JSON) | `core/config`, `core/agent` | Only add fields. Old files load without them. |
+| `mcp.json` | `core/mcphost` | Keep the usual `mcpServers` shape that other MCP apps use. |
+| MCP server tools | `core/mcpserver` (`/v1/mcp`) | Only add tools and optional arguments. |
+| Model IDs | `core/llm` | `local/<model>`, `local@<name>/<model>` and OpenRouter IDs keep their form. |
+| Team file | `ExportTeam`, `ImportTeam` | New Gotong versions read every older team file. Only add sections and fields. |
+| `SKILL.md` | `core/service/skills.go` | New versions read every older skill file. |
+| Schedules | routines | Older schedule texts keep working. `once YYYY-MM-DD HH:MM` was added in #91. |
+| Device storage | the browser's `localStorage` | `gotong.theme` keeps its values: `"light"`, `"dark"`, or missing for System. |
+| Setup page | `cmd/gotong-server` | The one-time login link (`login?c=...`, 2 minutes), the 24-hour session, POST-only actions, and `POST /api/login-code` with `X-Admin-Token` keep working. |
+
+## What is in each list today
+
+Use this as the starting point. When you add something, add it here too.
+
+- **Migrations:** 1–19. Number 19 added `channels.read_at` for unread counts.
+- **Events:** `chat:agents`, `chat:asks`, `chat:channel`, `chat:message`,
+  `chat:notes`, `chat:notice`, `chat:read`, `chat:routines`, `chat:skills`,
+  `chat:tools`, `run:approval`, `run:delta`, `run:end`, `run:start`, `run:steer`,
+  `run:tool`, `task:update`.
+- **MCP server tools:** `list_channels`, `list_agents`, `read_messages`,
+  `send_message`, `ask_agent`.
+- **`settings.json` fields:** `webhookEnabled`, `webhookPort`, `mode`,
+  `remoteUrl`, `webReadModel`, `maxHops`, `chainCostCapUsd`, `monthlyCapUsd`,
+  `localModelsUrl`, `localServers`, `projects`, `claudeCode` (with `model`),
+  `telegram`.
+- **RPC methods:** every exported method of `core/backend.Backend` that is not in
+  `api.Hidden`. The key methods the apps use are `Keys`, `SaveOpenRouterKey` and
+  `SaveTavilyKey` (set only, never read back). The older key methods stay hidden
+  and stay in the code. `LocalModels` keeps its top-level fields (the first
+  server) next to `servers`. Added before v1.0: `ExportChannel`, `MarkRead`,
+  `UnreadCounts`, `ListFiles`, `TeamTemplates`, `TelegramStatus`,
+  `SetTelegramBot`, `RemoveTelegramBot`, `UnlinkTelegram`, `ListAgentFiles`,
+  `GetAgentFile`. `ListBackups` gained `db_size` and `backups_size`.
+
+## The name "routine"
+
+"Routine" stays the name in every format: code, RPC, API, MCP tools, tool names,
+the team file and `settings.json`. Only the app's UI text says "Scheduled" or
+"scheduled task". Don't rename it. New UI text says "Scheduled".
+
+## How to add something safely
+
+1. Add, don't change. A new optional field, a new method, a new event or a new
+   migration at the end of the list.
+2. Give every new field a safe empty value, so an older app or file that doesn't
+   have it still works.
+3. Add a test that reads the old shape (an old file, an old request) and still
+   gets the right result.
+4. Add the new name to the lists above in the same pull request.

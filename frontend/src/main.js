@@ -32,6 +32,8 @@ const go = {
     removeTelegramBot: (h) => call("RemoveTelegramBot", h),
     unlinkTelegram: (h) => call("UnlinkTelegram", h),
     listFiles: (name, channelId, before) => call("ListFiles", name, channelId, before),
+    listAgentFiles: (name) => call("ListAgentFiles", name),
+    getAgentFile: (folder, path) => call("GetAgentFile", folder, path),
     markRead: (id) => call("MarkRead", id),
     unreadCounts: () => call("UnreadCounts"),
     backupNow: () => call("BackupNow"),
@@ -2202,19 +2204,43 @@ async function openViewer(id) {
     try {
         const f = await getFileCached(id);
         if (!IMAGE_TYPES.has(f.type)) return saveFile(id);
-        $("viewer-img").src = `data:${f.type};base64,${f.data}`;
-        $("viewer-img").alt = f.name;
-        $("viewer-name").textContent = f.name;
-        $("viewer-save").onclick = () => saveFile(id);
-        $("viewer").classList.remove("hidden");
+        showInViewer(f, () => saveFile(id));
     } catch (err) {
         showBanner(errText(err));
     }
 }
 
+// TEXT_PREVIEW is how much of a text file the viewer shows (characters).
+const TEXT_PREVIEW = 200000;
+
+// showInViewer shows a picture, or a text file as plain text (never as a
+// web page), big over the app. save is the Download button.
+function showInViewer(f, save) {
+    const img = IMAGE_TYPES.has(f.type);
+    $("viewer-img").classList.toggle("hidden", !img);
+    $("viewer-text").classList.toggle("hidden", img);
+    if (img) {
+        $("viewer-img").src = `data:${f.type};base64,${f.data}`;
+        $("viewer-img").alt = f.name;
+        $("viewer-text").textContent = "";
+    } else {
+        $("viewer-img").removeAttribute("src");
+        let text = new TextDecoder().decode(b64ToBytes(f.data));
+        if (text.length > TEXT_PREVIEW) {
+            text = text.slice(0, TEXT_PREVIEW) + "\n\n… Only the start of this file is shown. Save it to see all of it.";
+        }
+        $("viewer-text").textContent = text;
+        $("viewer-text").scrollTop = 0;
+    }
+    $("viewer-name").textContent = f.name;
+    $("viewer-save").onclick = save;
+    $("viewer").classList.remove("hidden");
+}
+
 function closeViewer() {
     $("viewer").classList.add("hidden");
     $("viewer-img").removeAttribute("src");
+    $("viewer-text").textContent = "";
 }
 $("viewer-close").onclick = closeViewer;
 $("viewer").onclick = (e) => { if (e.target.id === "viewer") closeViewer(); };
@@ -2937,8 +2963,131 @@ function openLibrary() {
         state.channels.filter((c) => c.kind === "dm").map(opt).join("");
     if (keep && state.channels.some((c) => c.id === keep)) $("library-channel").value = keep;
     $("library-modal").classList.remove("hidden");
-    loadLibrary();
+    setLibraryTab(libTab);
 }
+
+// The Files window has two tabs: files sent in chat, and files your agents
+// wrote in their folders. The last tab you picked opens next time.
+let libTab = "chat";
+function setLibraryTab(tab) {
+    libTab = tab;
+    for (const [t, btn, pane] of [["chat", "lib-tab-chat", "lib-chat"], ["agent", "lib-tab-agent", "lib-agent"]]) {
+        $(btn).classList.toggle("on", t === tab);
+        $(btn).setAttribute("aria-selected", String(t === tab));
+        $(pane).classList.toggle("hidden", t !== tab);
+    }
+    if (tab === "agent") loadAgentFiles();
+    else loadLibrary();
+}
+$("lib-tab-chat").onclick = () => setLibraryTab("chat");
+$("lib-tab-agent").onclick = () => setLibraryTab("agent");
+
+// ---------- agent files ----------
+
+// AGENT_FILE_MAX is the biggest agent file the app opens or saves
+// (agentfiles.MaxRead on the server).
+const AGENT_FILE_MAX = 10 << 20;
+const IMAGE_NAME = /\.(png|jpe?g|gif|webp)$/i;
+const FOLDER_KIND = {workspace: "MCP folder", project: "Project", task: "Coding task"};
+let afGroups = [], afSeq = 0, afTimer = 0;
+
+async function loadAgentFiles() {
+    const seq = ++afSeq;
+    $("agent-files-msg").textContent = "";
+    if (!afGroups.length) $("agent-files").innerHTML = `<p class="empty">Loading…</p>`;
+    try {
+        const groups = await go.listAgentFiles($("agent-files-search").value.trim());
+        if (seq !== afSeq) return; // a newer search started
+        afGroups = groups || [];
+    } catch (err) {
+        if (seq !== afSeq) return;
+        afGroups = [];
+        $("agent-files-msg").textContent = errText(err);
+    }
+    drawAgentFiles();
+}
+
+function drawAgentFiles() {
+    const box = $("agent-files");
+    const q = $("agent-files-search").value.trim();
+    if (!afGroups.length) {
+        box.innerHTML = `<p class="empty">${q ? "No file names match."
+            : "No agent folders yet. Files show up here when an agent works in a project (Settings → Projects) or an MCP server works in a folder."}</p>`;
+        return;
+    }
+    box.innerHTML = afGroups.map((g, gi) => {
+        const rows = (g.files || []).map((f, fi) => {
+            const big = f.size > AGENT_FILE_MAX;
+            const dir = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/") + 1) : "";
+            const name = big
+                ? `<span class="lib-name" title="${esc(f.path)}">${esc(f.name)}</span>`
+                : `<button type="button" class="lib-name" title="Open ${esc(f.path)}">${esc(f.name)}</button>`;
+            return `<li data-g="${gi}" data-f="${fi}"><span class="lib-icon">${icon(IMAGE_NAME.test(f.name) ? "image" : "file")}</span>` +
+                `<span class="lib-main">${name}<span class="lib-meta">${dir ? `${esc(dir)} · ` : ""}${sizeText(f.size)}` +
+                `${big ? " · too big to open here" : ""} · ${esc(shortWhen(new Date(f.modified)))}</span></span>` +
+                (big ? "" : `<button type="button" class="icon-btn lib-save" title="Save ${esc(f.name)}" aria-label="Save">${icon("download")}</button>`) +
+                `</li>`;
+        }).join("");
+        const notes = [];
+        if (g.error) notes.push(g.error);
+        else if (!g.files?.length) notes.push("No files yet.");
+        if (g.more) notes.push(`${g.more} older ${g.more === 1 ? "file is" : "files are"} not shown. Search to find ${g.more === 1 ? "it" : "them"}.`);
+        if (g.partial) notes.push("This folder is very big, so only part of it was looked at.");
+        return `<section class="af-group"><div class="af-head"><span class="af-kind">${FOLDER_KIND[g.kind] || "Folder"}</span>` +
+            `<b>${esc(g.label || g.path)}</b></div><div class="af-path" title="${esc(g.path)}">${esc(g.path)}</div>` +
+            (rows ? `<ul class="library-list">${rows}</ul>` : "") +
+            notes.map((n) => `<p class="hint">${esc(n)}</p>`).join("") + `</section>`;
+    }).join("");
+}
+
+$("agent-files").onclick = (e) => {
+    const li = e.target.closest("li[data-g]");
+    if (!li) return;
+    const g = afGroups[Number(li.dataset.g)];
+    const f = g?.files?.[Number(li.dataset.f)];
+    if (!f) return;
+    if (e.target.closest(".lib-save")) return saveAgentFile(g.path, f.path);
+    if (e.target.closest("button.lib-name")) return openAgentFile(g.path, f.path);
+};
+
+async function saveAgentFile(folder, path, f) {
+    $("agent-files-msg").textContent = "";
+    try {
+        f = f || await go.getAgentFile(folder, path);
+        await saveDownload(f.name, async (put) => put(f.data));
+    } catch (err) {
+        $("agent-files-msg").textContent = errText(err);
+    }
+}
+
+// openAgentFile shows a picture or text file in the viewer. A PDF opens in
+// a new browser tab (the web app; the page's rules don't allow it inside
+// the app). Anything else, or when the tab can't open, is saved.
+async function openAgentFile(folder, path) {
+    $("agent-files-msg").textContent = "";
+    try {
+        const f = await go.getAgentFile(folder, path);
+        const save = () => saveAgentFile(folder, path, f);
+        if (IMAGE_TYPES.has(f.type) || f.type === "text/plain") return showInViewer(f, save);
+        if (f.type === "application/pdf" && platform !== "desktop") {
+            const url = URL.createObjectURL(new Blob([b64ToBytes(f.data)], {type: "application/pdf"}));
+            const w = window.open(url, "_blank");
+            setTimeout(() => URL.revokeObjectURL(url), 60000);
+            if (w) {
+                w.opener = null;
+                return;
+            }
+        }
+        return save();
+    } catch (err) {
+        $("agent-files-msg").textContent = errText(err);
+    }
+}
+
+$("agent-files-search").oninput = () => {
+    clearTimeout(afTimer);
+    afTimer = setTimeout(() => loadAgentFiles(), 250);
+};
 const closeLibrary = () => $("library-modal").classList.add("hidden");
 let libTimer = 0;
 $("library-search").oninput = () => {
