@@ -339,3 +339,16 @@ func TestWriteWorkspaceEntryStaysInside(t *testing.T) {
 		t.Error("a link entry was accepted")
 	}
 }
+
+func TestKnownBackupFile(t *testing.T) {
+	for _, n := range []string{"gotong.db", "settings.json", "mcp.json", "web-usage.json"} {
+		if got, ok := knownBackupFile(n); !ok || got != n {
+			t.Errorf("%s: %q %v", n, got, ok)
+		}
+	}
+	for _, n := range []string{"", "../gotong.db", "/etc/passwd", "secrets.json", "workspace/0/x"} {
+		if _, ok := knownBackupFile(n); ok {
+			t.Errorf("%q was accepted", n)
+		}
+	}
+}

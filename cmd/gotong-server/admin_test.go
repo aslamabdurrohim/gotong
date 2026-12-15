@@ -66,7 +66,7 @@ func TestAdminSignInAndChecks(t *testing.T) {
 		t.Fatalf("login: %d %s", w.Code, w.Body)
 	}
 	cookie := w.Result().Cookies()[0]
-	if cookie.Value == a.token || strings.Contains(cookie.Value, a.token) || !cookie.HttpOnly {
+	if cookie.Value == a.token || strings.Contains(cookie.Value, a.token) || !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode {
 		t.Errorf("cookie = %+v", cookie)
 	}
 	// The code works once.
