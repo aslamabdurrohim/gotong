@@ -600,7 +600,12 @@ func unpackBackup(file, dir string) (backupManifest, error) {
 		if !ok || got[hdr.Name] || hdr.Typeflag != tar.TypeReg || hdr.Size != mf.Size || hdr.Size > maxBackupFileLen {
 			return m, fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
 		}
-		out, err := os.OpenFile(filepath.Join(dir, hdr.Name), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
+		// Write under Gotong's own copy of the name, not the archive's.
+		name, ok := knownBackupFile(hdr.Name)
+		if !ok {
+			return m, fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
+		}
+		out, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
 		if err != nil {
 			return m, err
 		}
@@ -633,6 +638,17 @@ func unpackBackup(file, dir string) (backupManifest, error) {
 
 // workspaceEntry splits "workspace/<i>/<rel>" and checks that rel stays
 // inside the workspace.
+// knownBackupFile returns the fixed name of a top-level backup file
+// (gotong.db or one of backupFiles) that equals n.
+func knownBackupFile(n string) (string, bool) {
+	for _, f := range append([]string{"gotong.db"}, backupFiles...) {
+		if f == n {
+			return f, true
+		}
+	}
+	return "", false
+}
+
 // inFolder reports whether p is base or inside it.
 func inFolder(base, p string) bool {
 	r, err := filepath.Rel(base, p)
