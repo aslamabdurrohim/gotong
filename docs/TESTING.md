@@ -13,8 +13,10 @@ There are three levels:
 | 2c. UI tests | `scripts/e2e.sh`: Playwright on an iPhone-like and a desktop browser, with a fake model | free | ~2 min |
 | 3. Manual UI check | Click through the installed app and the phone (checklist below) | ~$0.001 | ~10 min |
 
-GitHub Actions is **not** used (it costs money). All tests run on a real
-machine.
+GitHub Actions is **not** used for builds or tests (it can cost money). All
+tests run on a real machine. The one exception is CodeQL code scanning
+(`.github/workflows/codeql.yml`): it only reads the code and is free while the
+repo is public.
 
 ---
 

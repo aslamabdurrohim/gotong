@@ -76,7 +76,10 @@ Say which checks you could not run.
 
 **Process**
 
-- **No GitHub Actions**, ever (it costs money). Checks run on a real machine.
+- **No GitHub Actions**, with one exception: `.github/workflows/codeql.yml`
+  (CodeQL code scanning, added in #121). It only reads the code and is free because
+  the repo is public; if the repo ever goes private, remove it first. Builds, tests
+  and releases run on a real machine. Don't add other workflows.
 - Branch from `main`, one pull request per feature. A PR body says Before, After,
   How, Tested, and **Not tested** (be honest about what you could not run).
 - Releases, tags and rewriting `main`'s history need the owner's OK.
@@ -100,6 +103,9 @@ Say which checks you could not run.
 - RPC methods, `settings.json` fields, events (`chat:*`, `run:*`, `task:update`),
   MCP server tools, the team file and `SKILL.md`: **only add**; never rename or
   remove. Old clients and files must keep working.
+- **"Routine" stays the name in every format** (code, RPC, API, MCP tools, tool
+  names, the team file, `settings.json`). Only the app's UI text says
+  "Scheduled" / "scheduled task". Don't rename it; new UI text says "Scheduled".
 
 **Security** (see SECURITY.md)
 
