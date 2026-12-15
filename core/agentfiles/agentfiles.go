@@ -49,6 +49,32 @@ type Folder struct {
 	Kind  string `json:"kind"`
 	Label string `json:"label"` // the project name, the task title, or the folder's name
 	Path  string `json:"path"`  // the full path on the server
+	// Hide are folders that are never listed or opened when they are inside
+	// this one: Gotong's own data folder, for example when a project is the
+	// whole home folder. Never sent to the app.
+	Hide []string `json:"-"`
+}
+
+// hidden reports whether p (a real path inside root, the folder's real
+// path) is in one of f.Hide. A Hide folder that holds root itself (a task
+// worktree inside the data folder) hides nothing.
+func (f Folder) hidden(root, p string) bool {
+	for _, h := range f.Hide {
+		if h == "" {
+			continue
+		}
+		if r, err := filepath.EvalSymlinks(h); err == nil {
+			h = r
+		}
+		h = filepath.Clean(h)
+		if !Inside(h, root) {
+			continue
+		}
+		if p == h || Inside(p, h) {
+			return true
+		}
+	}
+	return false
 }
 
 // File is one file in a folder.
@@ -145,7 +171,7 @@ func scan(f Folder, q string) FolderFiles {
 			out.Partial = true
 			return fs.SkipAll
 		}
-		if skipName(d.Name()) {
+		if skipName(d.Name()) || f.hidden(root, p) {
 			if d.IsDir() {
 				return fs.SkipDir
 			}
@@ -234,6 +260,9 @@ func Read(folders []Folder, folder, rel string) (Content, error) {
 	}
 	if real != full {
 		return Content{}, fmt.Errorf("path: %s is a link or inside one, and Gotong does not open links here", clean)
+	}
+	if f.hidden(root, full) {
+		return Content{}, fmt.Errorf("path: %s is in Gotong's own data folder, which is not shown here", clean)
 	}
 	// os.Root opens the file in a way that can't leave the folder, even if
 	// something changes between the check above and the open.

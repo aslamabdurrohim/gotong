@@ -23,7 +23,7 @@ func (a *App) AgentFolders() []agentfiles.Folder {
 			return
 		}
 		seen[dir] = true
-		out = append(out, agentfiles.Folder{Kind: kind, Label: label, Path: dir})
+		out = append(out, agentfiles.Folder{Kind: kind, Label: label, Path: dir, Hide: []string{a.dir}})
 	}
 	if a.Service != nil {
 		if ts, err := a.Service.OpenTasks(); err == nil {

@@ -85,4 +85,31 @@ func TestAgentFolders(t *testing.T) {
 	if _, err := a.GetAgentFile(wt, "../../settings.json"); err == nil {
 		t.Error("a path out of a task folder")
 	}
+
+	// A project that is the whole home folder holds the data folder: the
+	// data folder is left out of the list and can't be opened, but the
+	// task worktrees inside it still show as their own folders.
+	a.settings.Projects = []config.Project{{Name: "home", Dir: home}}
+	os.WriteFile(filepath.Join(home, "notes.txt"), []byte("hi"), 0o644)
+	for _, ff := range a.ListAgentFiles("") {
+		if ff.Path != home {
+			continue
+		}
+		var names []string
+		for _, f := range ff.Files {
+			names = append(names, f.Path)
+			if strings.HasPrefix(f.Path, "gotong-data/") {
+				t.Errorf("the data folder is listed: %s", f.Path)
+			}
+		}
+		if !strings.Contains(strings.Join(names, ","), "notes.txt") {
+			t.Errorf("home files: %v", names)
+		}
+	}
+	if _, err := a.GetAgentFile(home, "gotong-data/settings.json"); err == nil || !strings.Contains(err.Error(), "data folder") {
+		t.Errorf("data folder through a project: %v", err)
+	}
+	if _, err := a.GetAgentFile(wt, "login.go"); err != nil {
+		t.Errorf("the task still opens: %v", err)
+	}
 }
