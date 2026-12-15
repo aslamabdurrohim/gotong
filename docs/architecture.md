@@ -247,7 +247,8 @@ workspaces) to move a server; it leaves out keys and paired devices.
   `Dockerfile.cross`), reached through `build/Taskfile.yml`. The README and
   server-setup guide don't use them; the documented way to run the server is
   `install.sh`.
-- **CI:** there are no GitHub Actions on purpose. Checks run on a real machine before
+- **CI:** no GitHub Actions for builds or tests, on purpose; the only workflow is
+  CodeQL code scanning (free for a public repo). Checks run on a real machine before
   each merge (`scripts/server-check.sh`, unit tests, UI tests, `govulncheck`,
   `npm audit`), and a pre-commit hook (`scripts/git-hooks/pre-commit`) stops commits
   that contain keys or tokens.
