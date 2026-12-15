@@ -401,3 +401,19 @@ func taskHint(p project.Project, t *store.Task) string {
 		"The user sees your changes as a diff and chooses Keep (commit) or Undo, then Merge or Push: " +
 		"never say your changes are committed, merged or pushed. Before you finish, run the checks and look at task_diff."
 }
+
+// OpenTasks returns the open coding tasks, newest first. Each has a
+// worktree on the server (Files → Agent files shows its files).
+func (s *Service) OpenTasks() ([]store.Task, error) {
+	ts, err := s.st.ListTasks(context.Background())
+	if err != nil {
+		return nil, err
+	}
+	out := []store.Task{}
+	for _, t := range ts {
+		if t.Status == store.TaskOpen && t.Dir != "" {
+			out = append(out, t)
+		}
+	}
+	return out, nil
+}

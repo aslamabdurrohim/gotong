@@ -69,6 +69,12 @@ waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
 first, by you or by agents. Search by file name, pick one channel, open a picture, save any
 file, or tap **Show** to open the message it came with. Files of deleted messages are gone.
 
+**Agent files** (the second tab on the Files page): files your agents wrote in their work
+folders: MCP folders from `mcp.json`, your projects, and open coding tasks. They are grouped
+by folder, newest first, with a name search. Open text and pictures in the app, open a PDF
+in a new browser tab, or save any file (up to 10 MB). You can't change files here. Hidden
+files (names that start with a dot), `node_modules` and links are not shown.
+
 **Appearance:** Settings → Appearance: System (follows the computer's or phone's light or
 dark mode), Light or Dark. The choice is saved on each device.
 

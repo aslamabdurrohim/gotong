@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
+	"github.com/aslamabdurrohim/gotong/core/agentfiles"
 	"github.com/aslamabdurrohim/gotong/core/app"
 	"github.com/aslamabdurrohim/gotong/core/config"
 	"github.com/aslamabdurrohim/gotong/core/mcphost"
@@ -197,6 +198,30 @@ func (c *Backend) ListFiles(name, channelID string, before int64) (service.FileP
 		return service.FilePage{}, err
 	}
 	return s.ListFiles(name, channelID, before)
+}
+
+// ListAgentFiles lists the files your agents wrote in their work folders
+// (MCP workspace folders, project folders and coding tasks' worktrees),
+// newest first and grouped by folder. name filters by file name (any
+// case). Hidden files, .git and node_modules are left out, and links are
+// never followed (Files → Agent files).
+func (c *Backend) ListAgentFiles(name string) ([]agentfiles.FolderFiles, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return nil, err
+	}
+	return a.ListAgentFiles(name), nil
+}
+
+// GetAgentFile returns one file from an agent folder (folder is the
+// folder's path from ListAgentFiles, path is the file's path in it), to
+// show or save it, up to 10 MB. It only reads.
+func (c *Backend) GetAgentFile(folder, path string) (agentfiles.Content, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return agentfiles.Content{}, err
+	}
+	return a.GetAgentFile(folder, path)
 }
 
 // MarkRead marks a channel as read (on every device).

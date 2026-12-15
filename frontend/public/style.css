@@ -14,7 +14,7 @@
     --on-accent: #111;      /* text on accent and green buttons */
     --err-bg: #3b1d1d;
     --err-bg-2: #4a2222;
-    --warn: var(--warn);
+    --warn: #e5b85c;
     --warn-line: #6b5b1f;
     --warn-bg: #2a2412;
     --mark: #4a3f12;        /* search hits */
@@ -24,7 +24,7 @@
     --ok-text: #7fd18b;
     --ok-line: #2f5f37;
     --line-soft: #222228;
-    --viewer-bg: var(--viewer-bg);
+    --viewer-bg: rgba(12, 12, 14, 0.97);
     color-scheme: dark;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 14px;
@@ -222,6 +222,9 @@ pre code { background: none; padding: 0; }
 .viewer-bar span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .viewer-bar .icon { width: 20px; height: 20px; }
 .viewer img { flex: 1; min-height: 0; object-fit: contain; max-width: 100%; margin: auto; padding: 0 8px 12px; }
+.viewer-text { flex: 1; min-height: 0; overflow: auto; margin: 0 8px 12px; padding: 12px; background: var(--panel); color: var(--text);
+    border: 1px solid var(--line); border-radius: 8px; font-size: 12px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+    user-select: text; -webkit-user-select: text; }
 .composer textarea { flex: 1; resize: none; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; outline: none; }
 .composer textarea:focus { border-color: var(--accent); }
 .composer button { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px; padding: 0 16px; font-weight: 600; cursor: pointer; }
@@ -873,6 +876,20 @@ p.hint { margin: 0; }
 .library-list .lib-meta { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .library-list .lib-show { flex: none; }
 #library-more { align-self: center; }
+.library-box { height: min(640px, 85vh); } /* the same size on both tabs */
+.library-box .library-body { flex: 1 1 auto; min-height: 0; }
+.library-tabs { display: flex; gap: 4px; padding: 0 16px; border-bottom: 1px solid var(--line); }
+.lib-tab { all: unset; cursor: pointer; padding: 8px 10px; font-size: 13px; color: var(--muted); border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.lib-tab.on { color: var(--text); border-bottom-color: var(--accent); }
+.lib-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 4px; }
+.agent-files { display: flex; flex-direction: column; gap: 16px; }
+.agent-files .empty { color: var(--muted); margin: 0; }
+.af-group { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.af-head { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 14px; }
+.af-head b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.af-kind { flex: none; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 1px 6px; }
+.af-path { color: var(--muted); font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.af-group .hint { margin: 4px 0 0; }
 
 /* Settings → Appearance */
 .theme-pick { display: inline-flex; width: fit-content; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin: 4px 0 6px; }

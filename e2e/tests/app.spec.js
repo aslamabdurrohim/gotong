@@ -669,6 +669,82 @@ test("file library: every file is listed, search and channel filter work, Show o
   await expect(page.locator(".msg.user", { hasText: "two files for the library" })).toBeVisible();
 });
 
+test("agent files: a project's files are listed by folder, hidden ones and links are not, text and pictures open, files save", async ({ page }, testInfo) => {
+  const u = `af-${testInfo.project.name}-${Date.now()}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await page.locator("#proj-add").scrollIntoViewIfNeeded();
+  const { repo, pname } = await projectChannel(page, testInfo, u);
+  await press(page.locator("#settings-close"), testInfo);
+
+  // Files an agent could have written in the project folder (the server
+  // runs on this machine), plus ones the tab must never show.
+  const outside = fs.mkdtempSync(path.join(os.tmpdir(), "gotong-e2e-outside-"));
+  fs.writeFileSync(path.join(outside, `secret-${u}.txt`), "outside the folder");
+  fs.mkdirSync(path.join(repo, "notes"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "notes", `plan-${u}.md`), `# Plan ${u}\n<b>not bold</b>`);
+  fs.writeFileSync(path.join(repo, `pic-${u}.png`), PNG);
+  fs.writeFileSync(path.join(repo, `.env-${u}`), "KEY=secret");
+  fs.mkdirSync(path.join(repo, "node_modules"), { recursive: true });
+  fs.writeFileSync(path.join(repo, "node_modules", `dep-${u}.js`), "js");
+  fs.symlinkSync(path.join(outside, `secret-${u}.txt`), path.join(repo, `link-${u}.txt`));
+
+  await openMenu(page, testInfo);
+  await press(page.locator("#library-btn"), testInfo);
+  await expect(page.locator("#lib-tab-chat")).toHaveAttribute("aria-selected", "true");
+  await press(page.locator("#lib-tab-agent"), testInfo);
+  await expect(page.locator("#lib-agent")).toBeVisible();
+  await expect(page.locator("#lib-chat")).toBeHidden();
+  await page.locator("#agent-files-search").fill(u.toUpperCase());
+  const group = page.locator("#agent-files .af-group", { hasText: pname });
+  await expect(group.locator(".af-kind")).toHaveText("Project");
+  await expect(group.locator("li")).toHaveCount(2);
+  await expect(group.locator("li", { hasText: `plan-${u}.md` })).toContainText("notes/");
+  await expect(page.locator("#agent-files")).not.toContainText(`.env-${u}`);
+  await expect(page.locator("#agent-files")).not.toContainText(`dep-${u}.js`);
+  await expect(page.locator("#agent-files")).not.toContainText(`link-${u}.txt`);
+  await page.locator("#library-modal .modal-box").screenshot({ path: testInfo.outputPath("agent-files.png") });
+  // The window fits the screen.
+  const box = await page.locator("#library-modal .modal-box").boundingBox();
+  expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
+
+  // A text file opens as plain text (never as a web page).
+  await press(group.locator("li", { hasText: `plan-${u}.md` }).locator(".lib-name"), testInfo);
+  await expect(page.locator("#viewer")).toBeVisible();
+  await expect(page.locator("#viewer-name")).toHaveText(`plan-${u}.md`);
+  await expect(page.locator("#viewer-text")).toContainText(`<b>not bold</b>`);
+  await expect(page.locator("#viewer-text b")).toHaveCount(0);
+  await expect(page.locator("#viewer-img")).toBeHidden();
+  await page.screenshot({ path: testInfo.outputPath("agent-file-text.png") });
+  await press(page.locator("#viewer-close"), testInfo);
+  await expect(page.locator("#viewer")).toBeHidden();
+  // A picture opens big.
+  await press(group.locator("li", { hasText: `pic-${u}.png` }).locator(".lib-name"), testInfo);
+  await expect(page.locator("#viewer-img")).toHaveAttribute("src", /^data:image\/png;base64,/);
+  await expect(page.locator("#viewer-text")).toBeHidden();
+  await page.keyboard.press("Escape");
+  await expect(page.locator("#viewer")).toBeHidden();
+  // Save downloads the file as it is.
+  const [download] = await Promise.all([page.waitForEvent("download"),
+    press(group.locator("li", { hasText: `plan-${u}.md` }).locator(".lib-save"), testInfo)]);
+  expect(download.suggestedFilename()).toBe(`plan-${u}.md`);
+  expect(fs.readFileSync(await download.path(), "utf8")).toContain(`# Plan ${u}`);
+  await expect(page.locator("#agent-files-msg")).toBeEmpty();
+
+  // A name nothing has.
+  await page.locator("#agent-files-search").fill(`nothing-${u}`);
+  await expect(page.locator("#agent-files .empty")).toHaveText("No file names match.");
+  // The tab you picked opens next time.
+  await press(page.locator("#library-close"), testInfo);
+  await openMenu(page, testInfo);
+  await press(page.locator("#library-btn"), testInfo);
+  await expect(page.locator("#lib-tab-agent")).toHaveAttribute("aria-selected", "true");
+  await press(page.locator("#lib-tab-chat"), testInfo);
+  await expect(page.locator("#lib-chat")).toBeVisible();
+});
+
 test("files: attach an image and a text file, the agent gets them, the image opens big", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");

@@ -12,6 +12,7 @@ Read next, when you need them:
 - [docs/architecture.md](docs/architecture.md): how the parts fit, the message flow, storage.
 - [docs/features.md](docs/features.md): what the app does today.
 - [docs/TESTING.md](docs/TESTING.md): every check, the UI tests, manual checklists.
+- [docs/compatibility.md](docs/compatibility.md): the formats that may only grow after v1.0.
 - [SECURITY.md](SECURITY.md): the security rules the code keeps.
 - [docs/server-setup.md](docs/server-setup.md): running the server, projects, Claude Code, MCP.
 
@@ -32,6 +33,7 @@ Read next, when you need them:
 | `core/api`, `core/hub` | HTTP API, device tokens, pairing; events to clients. |
 | `core/project`, `core/codetools`, `core/codeagent` | Coding tasks: git worktrees, safe code tools, Claude Code hand-off. |
 | `core/telegram` | One Telegram bot per agent (long polling; the chat is the agent's DM). |
+| `core/agentfiles` | The Files page's Agent files tab: lists and reads files in agents' folders, read only, no links. |
 | `core/mcphost`, `core/mcpserver` | MCP client (tools from `mcp.json`) and Gotong as an MCP server (`/v1/mcp`). |
 | `frontend/` | Plain JS UI (`src/main.js`, `index.html`, `public/style.css`), built with Vite. |
 | `e2e/` | Playwright UI tests and the fake model (`fake-llm.mjs`). |
@@ -96,6 +98,9 @@ Say which checks you could not run.
 - Comments explain *why*, not *what*.
 
 **Compatibility (v1.0 freeze)**
+
+The full list, with what each format holds today, is in
+[docs/compatibility.md](docs/compatibility.md). Keep it up to date when you add something.
 
 - Database: migrations in `core/store/sqlitestore/sqlite.go` are a numbered list.
   **Never edit an old one; only append.** When a test runs older migrations again,

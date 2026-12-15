@@ -605,7 +605,11 @@
     <div class="modal-box small-box library-box">
         <header class="modal-head"><b>Files</b>
             <button id="library-close" class="icon-btn" title="Close" data-icon="close"></button></header>
-        <div class="library-body">
+        <div class="library-tabs" role="tablist" aria-label="Which files">
+            <button type="button" id="lib-tab-chat" class="lib-tab on" role="tab" aria-selected="true" aria-controls="lib-chat">Chat files</button>
+            <button type="button" id="lib-tab-agent" class="lib-tab" role="tab" aria-selected="false" aria-controls="lib-agent">Agent files</button>
+        </div>
+        <div id="lib-chat" class="library-body" role="tabpanel" aria-labelledby="lib-tab-chat">
             <p class="hint">Every file sent in your channels and DMs, newest first.</p>
             <div class="library-filters">
                 <input id="library-search" type="search" placeholder="Search file names" autocomplete="off" aria-label="Search file names"/>
@@ -614,6 +618,14 @@
             <ul id="library-list" class="library-list"></ul>
             <p id="library-msg" class="key-error"></p>
             <button id="library-more" type="button" class="hidden">Show more</button>
+        </div>
+        <div id="lib-agent" class="library-body hidden" role="tabpanel" aria-labelledby="lib-tab-agent">
+            <p class="hint">Files your agents wrote in their work folders and coding tasks, newest first. You can open or save them here, but not change them.</p>
+            <div class="library-filters">
+                <input id="agent-files-search" type="search" placeholder="Search file names" autocomplete="off" aria-label="Search agent file names"/>
+            </div>
+            <div id="agent-files" class="agent-files"></div>
+            <p id="agent-files-msg" class="key-error"></p>
         </div>
     </div>
 </div>
@@ -627,11 +639,12 @@
 </div>
 
 <script type="module" src="/src/main.js"></script>
-<div id="viewer" class="viewer hidden" role="dialog" aria-label="Image">
+<div id="viewer" class="viewer hidden" role="dialog" aria-label="File">
     <div class="viewer-bar"><span id="viewer-name"></span>
         <button type="button" id="viewer-save" class="icon-btn" title="Download" data-icon="download"></button>
         <button type="button" id="viewer-close" class="icon-btn" title="Close" data-icon="close"></button></div>
     <img id="viewer-img" alt=""/>
+    <pre id="viewer-text" class="viewer-text hidden"></pre>
 </div>
 </body>
 </html>
