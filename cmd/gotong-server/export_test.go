@@ -285,3 +285,57 @@ func TestWorkspaceAllowed(t *testing.T) {
 		t.Error("backups folder allowed")
 	}
 }
+
+func TestInFolder(t *testing.T) {
+	base := filepath.Join(t.TempDir(), "workspace", "0")
+	for p, want := range map[string]bool{
+		base:                                    true,
+		filepath.Join(base, "a", "b.txt"):       true,
+		filepath.Join(base, "a..b"):             true,
+		filepath.Join(base, ".."):               false,
+		filepath.Join(base, "..", "1", "x"):     false,
+		filepath.Join(filepath.Dir(base), "0x"): false,
+	} {
+		if got := inFolder(base, p); got != want {
+			t.Errorf("inFolder(%s) = %v, want %v", p, got, want)
+		}
+	}
+}
+
+// A file in a backup can't be written through a link that points out of
+// the workspace folder (os.Root refuses it), and can't replace a file.
+func TestWriteWorkspaceEntryStaysInside(t *testing.T) {
+	tmp := t.TempDir()
+	base := filepath.Join(tmp, "workspace", "0")
+	outside := filepath.Join(tmp, "outside")
+	os.MkdirAll(base, 0o755)
+	os.MkdirAll(outside, 0o755)
+	if err := os.Symlink(outside, filepath.Join(base, "link")); err != nil {
+		t.Skip("no links here:", err)
+	}
+	file := func(name, body string) (*tar.Header, *strings.Reader) {
+		return &tar.Header{Name: "workspace/0/" + name, Typeflag: tar.TypeReg, Mode: 0o644, Size: int64(len(body))}, strings.NewReader(body)
+	}
+	h, r := file("link/x.txt", "bad")
+	if err := writeWorkspaceEntry(base, filepath.Join("link", "x.txt"), h, r); err == nil {
+		t.Error("wrote through a link out of the folder")
+	}
+	if _, err := os.Stat(filepath.Join(outside, "x.txt")); err == nil {
+		t.Error("a file appeared outside the workspace folder")
+	}
+	h, r = file("a/b.txt", "ok")
+	if err := writeWorkspaceEntry(base, filepath.Join("a", "b.txt"), h, r); err != nil {
+		t.Fatalf("a normal file: %v", err)
+	}
+	if b, _ := os.ReadFile(filepath.Join(base, "a", "b.txt")); string(b) != "ok" {
+		t.Errorf("content %q", b)
+	}
+	h, r = file("a/b.txt", "again")
+	if err := writeWorkspaceEntry(base, filepath.Join("a", "b.txt"), h, r); err == nil {
+		t.Error("a second entry replaced a file")
+	}
+	h = &tar.Header{Name: "workspace/0/l", Typeflag: tar.TypeSymlink, Linkname: "/etc"}
+	if err := writeWorkspaceEntry(base, "l", h, strings.NewReader("")); err == nil {
+		t.Error("a link entry was accepted")
+	}
+}
