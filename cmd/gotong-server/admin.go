@@ -240,7 +240,10 @@ func (a *adminServer) login(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	http.SetCookie(w, &http.Cookie{Name: adminCookie, Value: sid, Path: "/", HttpOnly: true,
+	// Secure, though the page is plain http on 127.0.0.1: browsers treat
+	// 127.0.0.1 as a secure origin and keep the cookie (checked in Chromium,
+	// Brave, WebKit and Safari).
+	http.SetCookie(w, &http.Cookie{Name: adminCookie, Value: sid, Path: "/", HttpOnly: true, Secure: true,
 		SameSite: http.SameSiteStrictMode, MaxAge: int(sessionTTL.Seconds())})
 	http.Redirect(w, r, "/", http.StatusSeeOther) // drops the code from the address bar
 }
