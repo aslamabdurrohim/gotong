@@ -78,8 +78,8 @@ You can set a cost limit per message and per month (Settings → Agent teams).
 
 Gotong is a personal project; the latest release is 0.11, and 1.0 is close. It is used
 every day on macOS and on an iPhone (web app on the Home Screen). The Linux
-server, the Windows desktop app and Android are written but not yet tested on real
-machines. There is no ready-made desktop app download yet: build it from source (below)
+server, the Windows desktop app and the web app on Android are written but not yet
+tested on real machines. There is no ready-made desktop app download yet: build it from source (below)
 or use the web app, which does everything the desktop app does.
 
 ## Security
