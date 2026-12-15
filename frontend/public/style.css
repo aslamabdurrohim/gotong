@@ -14,7 +14,7 @@
     --on-accent: #111;      /* text on accent and green buttons */
     --err-bg: #3b1d1d;
     --err-bg-2: #4a2222;
-    --warn: var(--warn);
+    --warn: #e5b85c;
     --warn-line: #6b5b1f;
     --warn-bg: #2a2412;
     --mark: #4a3f12;        /* search hits */
@@ -24,7 +24,7 @@
     --ok-text: #7fd18b;
     --ok-line: #2f5f37;
     --line-soft: #222228;
-    --viewer-bg: var(--viewer-bg);
+    --viewer-bg: rgba(12, 12, 14, 0.97);
     color-scheme: dark;
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     font-size: 14px;
