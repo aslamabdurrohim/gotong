@@ -580,32 +580,19 @@ func unpackBackup(file, dir string) (backupManifest, error) {
 			if !ok {
 				return m, fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
 			}
-			dst := filepath.Join(dir, "workspace", strconv.Itoa(idx), filepath.FromSlash(rel))
-			mode := fs.FileMode(hdr.Mode).Perm() | 0o600
-			switch hdr.Typeflag {
-			case tar.TypeDir:
-				if err := os.MkdirAll(dst, mode|0o700); err != nil {
-					return m, err
-				}
-			case tar.TypeReg:
-				if hdr.Size < 0 || hdr.Size > maxBackupFileLen {
-					return m, fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
-				}
-				if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-					return m, err
-				}
-				out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_EXCL, mode)
-				if err != nil {
-					return m, err
-				}
-				_, err = io.CopyN(out, tr, hdr.Size)
-				out.Close()
-				if err != nil {
-					return m, fmt.Errorf("read %s: %w", hdr.Name, err)
-				}
-				wsFiles[idx]++
-			default:
+			// workspaceEntry already refuses "..", "/" and "\\". Check again
+			// that the path stays in the workspace folder, and write through
+			// os.Root, which can't leave that folder (not even by a link).
+			base := filepath.Join(dir, "workspace", strconv.Itoa(idx))
+			local := filepath.FromSlash(rel)
+			if !inFolder(base, filepath.Join(base, local)) {
 				return m, fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
+			}
+			if err := writeWorkspaceEntry(base, local, hdr, tr); err != nil {
+				return m, err
+			}
+			if hdr.Typeflag == tar.TypeReg {
+				wsFiles[idx]++
 			}
 			continue
 		}
@@ -646,6 +633,53 @@ func unpackBackup(file, dir string) (backupManifest, error) {
 
 // workspaceEntry splits "workspace/<i>/<rel>" and checks that rel stays
 // inside the workspace.
+// inFolder reports whether p is base or inside it.
+func inFolder(base, p string) bool {
+	r, err := filepath.Rel(base, p)
+	if err != nil || filepath.IsAbs(r) {
+		return false
+	}
+	return r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
+}
+
+// writeWorkspaceEntry writes one folder or file of a backup's workspace
+// into base. local is the entry's path inside base, already checked.
+func writeWorkspaceEntry(base, local string, hdr *tar.Header, r io.Reader) error {
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	mode := fs.FileMode(hdr.Mode).Perm() | 0o600
+	switch hdr.Typeflag {
+	case tar.TypeDir:
+		return root.MkdirAll(local, mode|0o700)
+	case tar.TypeReg:
+		if hdr.Size < 0 || hdr.Size > maxBackupFileLen {
+			return fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
+		}
+		if d := filepath.Dir(local); d != "." {
+			if err := root.MkdirAll(d, 0o755); err != nil {
+				return err
+			}
+		}
+		out, err := root.OpenFile(local, os.O_CREATE|os.O_WRONLY|os.O_EXCL, mode)
+		if err != nil {
+			return err
+		}
+		_, err = io.CopyN(out, r, hdr.Size)
+		if cerr := out.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return fmt.Errorf("read %s: %w", hdr.Name, err)
+		}
+		return nil
+	default:
+		return fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
+	}
+}
+
 func workspaceEntry(name string, n int) (int, string, bool) {
 	rest := strings.TrimPrefix(name, "workspace/")
 	i := strings.IndexByte(rest, '/')
