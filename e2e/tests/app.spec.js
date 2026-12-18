@@ -1231,6 +1231,8 @@ test("agent replies show formatting (links, headings, lists, tables) and a time"
   const reply = page.locator(".msg.agent", { hasText: "Summary" }).last();
   const body = reply.locator(".body");
   await expect(body.locator(".md-h2")).toHaveText("Summary");
+  // Screen readers get it as a heading (## is level 4, under the page's own).
+  await expect(body.getByRole("heading", { name: "Summary", level: 4 })).toBeVisible();
   const link = body.locator('a[href="https://example.com/report?a=1&b=2"]');
   await expect(link).toHaveText("the report");
   await expect(link).toHaveAttribute("target", "_blank");
