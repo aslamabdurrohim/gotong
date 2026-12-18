@@ -68,6 +68,17 @@ bash scripts/e2e.sh                    # Playwright, iPhone + desktop, fake mode
 
 Build only the server: `bash scripts/build-server.sh` (static, `CGO_ENABLED=0`).
 
+**Playwright MCP:** `.mcp.json` adds the Playwright MCP server
+(`scripts/playwright-mcp.sh`: headless, a fresh profile each time, Chrome if
+installed, else Playwright's Chromium, `--no-sandbox` only as root). Use it to
+look at the running web app while you work: start a local server (for example
+`bash scripts/e2e.sh` or the fake-model server from `e2e/`), then open
+`http://127.0.0.1:<port>`. Only open local test servers: never the owner's real
+server or a page that needs his logins. It does not replace the Playwright
+tests in `e2e/`: a UI change still needs a test on both sizes. Without Chrome,
+the first run needs Playwright's Chromium (the `browser_install` tool, or
+`npx playwright install chromium`).
+
 If your Go is older and you have no module downloads (some sandboxes), the core
 packages that don't need the MCP SDK or Wails still test with a temporary mod file:
 `sed -e 's/^go 1.26.0/go 1.24/' -e '/^toolchain/d' go.mod > /tmp/go.tmp.mod` and
