@@ -1895,7 +1895,9 @@ function mdBlocks(src) {
             flush();
         } else if ((m = line.match(/^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/))) {
             flush();
-            out.push(`<div class="md-h md-h${Math.min(m[1].length, 4)}">${mdInline(m[2])}</div>`);
+            // A real heading for screen readers, below the page's own
+            // (level 2 sidebar sections): "#" is level 3, "##" level 4, …
+            out.push(`<div class="md-h md-h${Math.min(m[1].length, 4)}" role="heading" aria-level="${Math.min(m[1].length + 2, 6)}">${mdInline(m[2])}</div>`);
         } else if (/^\s{0,3}([-*_])(\s*\1){2,}\s*$/.test(line)) {
             flush();
             out.push("<hr>");
