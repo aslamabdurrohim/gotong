@@ -34,14 +34,21 @@ func WorkspaceFolders(dataDir, home string) []string {
 			return
 		}
 		if !st.IsDir() {
+			// A data file (a memory server's memory.json, a database):
+			// its folder is the work folder. A program or script is not:
+			// its folder holds the server's own files.
+			if isProgram(p, st) {
+				return
+			}
 			p = filepath.Dir(p)
 		}
 		if WorkspaceAllowed(p, home, dataDir) == nil {
 			out = append(out, p)
 		}
 	}
+	// The command is the server's program (for the built-in tools, the
+	// gotong-server binary itself), never a work folder.
 	for _, sc := range cfg.MCPServers {
-		add(sc.Command)
 		for _, a := range sc.Args {
 			add(a)
 		}
@@ -50,6 +57,20 @@ func WorkspaceFolders(dataDir, home string) []string {
 		}
 	}
 	return out
+}
+
+// isProgram reports whether the file p is a program or script rather than
+// data: it can be run, or its name says it is code.
+func isProgram(p string, st os.FileInfo) bool {
+	if st.Mode()&0o111 != 0 {
+		return true
+	}
+	switch strings.ToLower(filepath.Ext(p)) {
+	case ".js", ".mjs", ".cjs", ".ts", ".mts", ".cts", ".py", ".rb", ".pl", ".php",
+		".sh", ".bash", ".zsh", ".ps1", ".bat", ".cmd", ".exe", ".jar", ".go", ".lua":
+		return true
+	}
+	return false
 }
 
 // WorkspaceAllowed reports whether p may be used as a workspace: a folder
