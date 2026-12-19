@@ -727,6 +727,15 @@ p.hint { margin: 0; }
 .bk-list li { align-items: center; }
 .bk-list li span { margin-left: auto; }
 .bk-list li .bk-download { min-height: 26px; padding: 3px 10px; font-size: 12px; }
+/* Settings → Devices */
+.dv-list li .dv-remove { min-height: 26px; padding: 3px 10px; font-size: 12px; }
+.dv-list li .dv-this { color: var(--muted); font-style: italic; }
+.dv-code { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 10px 12px;
+    border: 1px solid var(--line); border-radius: 8px; font-size: 12px; }
+.dv-code code { word-break: break-all; }
+.dv-code .dv-pin { font-size: 22px; letter-spacing: 0.12em; font-weight: 600; user-select: all; -webkit-user-select: all; }
+.dv-code .dv-left { color: var(--muted); }
+#dv-section .row { margin-top: 6px; }
 
 /* Reactions and pins */
 .reactions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; align-items: center; }
