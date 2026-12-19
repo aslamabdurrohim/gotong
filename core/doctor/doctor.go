@@ -66,7 +66,7 @@ type Env struct {
 const LastGoodDir = "last-good"
 
 // Files whose last good copy is kept.
-var lastGoodFiles = []string{"settings.json", "mcp.json"}
+var lastGoodFiles = []string{"settings.json", "mcp.json", "agents.json"}
 
 func (e Env) now() time.Time {
 	if e.Now != nil {
@@ -140,7 +140,7 @@ func checkSettings(e Env) (config.Settings, Finding) {
 	f := Finding{ID: "settings-json", Title: "Settings file (settings.json)"}
 	s, err := config.LoadSettings(e.Dir)
 	if err != nil {
-		f.Status, f.Detail = Problem, err.Error()+". The server can't start with it."
+		f.Status, f.Detail = Problem, err.Error()+". The server ignores it and runs with default settings (limits, local models, Telegram, webhook), and saving a setting in the app would replace the file."
 		f.Fix = restoreFix(e, "settings.json")
 		return config.Settings{}, f
 	}
@@ -248,14 +248,11 @@ func checkAgentsFile(e Env) Finding {
 		return f
 	}
 	if _, err := config.LoadAgents(e.Dir); err != nil {
-		f.Status, f.Detail = Problem, err.Error()
-		if _, dbErr := os.Stat(config.DBPath(e.Dir)); dbErr == nil {
-			f.Status = Warn
-			f.Detail += ". It is only read on the very first start, so a server with a database doesn't need it."
-		}
+		f.Status, f.Detail = Problem, err.Error()+". The server can't start with it."
+		f.Fix = restoreFix(e, "agents.json")
 		return f
 	}
-	f.Status, f.Detail = OK, "only read on the very first start"
+	f.Status, f.Detail = OK, "agents for the very first start (later the agents live in the database)"
 	return f
 }
 

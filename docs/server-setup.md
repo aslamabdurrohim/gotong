@@ -308,12 +308,12 @@ plain words. It works even when the server won't start. On Linux run it as
 `sudo gotong-server doctor` (the server's own user).
 
 - `gotong-server doctor -fix` offers each repair it knows and asks y/N first:
-  put back the last `settings.json` or `mcp.json` that worked (a copy is saved
+  put back the last `settings.json`, `mcp.json` or `agents.json` that worked (a copy is saved
   after every good start in `<data>/last-good/`), move a broken file aside, make
   the data folder private.
 - **Every repair backs up first:** the files it changes are copied to
   `<data>/doctor-backups/<time>/` with a note of what was done.
-  `gotong-server doctor -undo` puts back the last repair (and can be undone too).
+  `gotong-server doctor -undo` puts back the last repair; run it again to undo the undo.
 - **A repair that breaks the start is put back by itself:** if the server fails to
   start right after a repair, it puts the backed-up files back, says so in its
   log and tries again.

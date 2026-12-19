@@ -39,6 +39,9 @@ func parses(dir, name string, b []byte) bool {
 	case "mcp.json":
 		var m mcpFile
 		return json.Unmarshal(b, &m) == nil
+	case "agents.json":
+		var a config.AgentsFile
+		return json.Unmarshal(b, &a) == nil
 	}
 	return true
 }
@@ -56,8 +59,11 @@ func restoreFix(e Env, name string) *Fix {
 			Change: fmt.Sprintf("%s → the copy saved at the last good start%s. The broken file is backed up first (doctor-backups/).", name, when)}
 	}
 	what := "defaults (no settings changed in the app)"
-	if name == "mcp.json" {
+	switch name {
+	case "mcp.json":
 		what = "no MCP servers"
+	case "agents.json":
+		what = "its agents from the database (a new server: only @assistant)"
 	}
 	return &Fix{ID: "aside:" + name, Label: "Move the broken " + name + " aside",
 		Change: fmt.Sprintf("%s is removed (backed up first in doctor-backups/); the server starts with %s. No good copy was saved before.", name, what)}
@@ -200,8 +206,8 @@ func writeAtomic(path string, b []byte) error {
 }
 
 // Undo puts back the files from the newest change that wasn't undone
-// yet. The files as they are now are backed up first, so an undo can be
-// undone too.
+// yet. That change can itself be an undo or an automatic revert: the files
+// as they are now are backed up first, so -undo again undoes the undo.
 func Undo(e Env) (string, error) {
 	bdirs, err := Changes(e.Dir)
 	if err != nil {
@@ -209,7 +215,7 @@ func Undo(e Env) (string, error) {
 	}
 	for _, bdir := range bdirs {
 		c, err := readChange(bdir)
-		if err != nil || c.Undone != "" || strings.HasPrefix(c.Fix, "undo:") {
+		if err != nil || c.Undone != "" {
 			continue
 		}
 		return undoOne(e, bdir, c, "undo:"+filepath.Base(bdir))

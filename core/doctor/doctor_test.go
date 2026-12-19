@@ -202,8 +202,8 @@ func TestOtherChecks(t *testing.T) {
 	if f := find(t, fs, "database"); f.Status != Problem || f.Fix != nil {
 		t.Errorf("db: %+v", f)
 	}
-	if f := find(t, fs, "agents-json"); f.Status != Warn {
-		t.Errorf("agents.json with a database is only a warning: %+v", f)
+	if f := find(t, fs, "agents-json"); f.Status != Problem || f.Fix == nil || f.Fix.ID != "aside:agents.json" {
+		t.Errorf("a broken agents.json stops the start: %+v", f)
 	}
 	if f := find(t, fs, "backups"); f.Status != Warn {
 		t.Errorf("no backups: %+v", f)
@@ -227,5 +227,43 @@ func TestSaveLastGoodSkipsBrokenFiles(t *testing.T) {
 	b, _ := os.ReadFile(filepath.Join(e.Dir, LastGoodDir, "settings.json"))
 	if string(b) != `{"maxHops":3}` {
 		t.Fatalf("last good overwritten with a broken file: %q", b)
+	}
+}
+
+// -undo again and again switches between the two versions.
+func TestUndoTheUndo(t *testing.T) {
+	e := env(t)
+	write(t, e, "mcp.json", `{"mcpServers":{}}`)
+	SaveLastGood(e.Dir)
+	write(t, e, "mcp.json", `{bad`)
+	if _, err := Apply(e, "restore:mcp.json"); err != nil {
+		t.Fatal(err)
+	}
+	ConfirmPending(e.Dir)
+	want := []string{`{bad`, `{"mcpServers":{}}`, `{bad`}
+	for i, w := range want {
+		if _, err := Undo(e); err != nil {
+			t.Fatalf("undo %d: %v", i+1, err)
+		}
+		if got := read(t, e, "mcp.json"); got != w {
+			t.Fatalf("undo %d: %q, want %q", i+1, got, w)
+		}
+	}
+}
+
+func TestAgentsFileRestore(t *testing.T) {
+	e := env(t)
+	write(t, e, "agents.json", `{"agents":[{"handle":"assistant"}]}`)
+	SaveLastGood(e.Dir)
+	write(t, e, "agents.json", `{"agents":[`)
+	f := find(t, Run(e), "agents-json")
+	if f.Status != Problem || f.Fix == nil || f.Fix.ID != "restore:agents.json" {
+		t.Fatalf("finding %+v", f)
+	}
+	if _, err := Apply(e, f.Fix.ID); err != nil {
+		t.Fatal(err)
+	}
+	if find(t, Run(e), "agents-json").Status != OK {
+		t.Fatal("still broken")
 	}
 }
