@@ -115,7 +115,9 @@ An agent can only use the tools you give it.
 - **MCP servers over the network** must use `https://`, except on this
   computer (`localhost`, `127.0.0.1`, `::1`). Headers you set for a server
   (tokens) are only sent to that server's own address, never to another host
-  it redirects to.
+  it redirects to. Servers saved before this rule are not checked again:
+  look at Settings → MCP servers and change any `http://` address that is
+  not local.
 - **MCP servers' tokens** (a header or environment value whose name has
   auth, token, key, secret, password, cookie, credential or session in it) are
   kept with the keys: the keychain, or `secrets.json` on the server. `mcp.json`
@@ -123,9 +125,7 @@ An agent can only use the tools you give it.
   or doctor's copies, and devices never get them back (the form shows
   `••••••••`; typing a new value replaces it). Tokens that were in `mcp.json`
   before #135 are moved at the next start; export files made before that still
-  have them. Servers saved before this rule are not checked again:
-  look at Settings → MCP servers and change any `http://` address that is
-  not local.
+  have them.
 - **Telegram approval cards** show the whole tool input. When it is too long
   for a Telegram message, the card has only Deny: open Gotong to see it all
   and allow it there.
