@@ -3,6 +3,29 @@
 // "E2E files" says which files it got; "E2E readfile <name>" opens that file with read_file and quotes it; "E2E write <path>" writes a file with write_file (in a project task); "E2E claude <job>" hands the job to claude_code; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
 // result it answers, so an agent with 1 step stops at its limit).
 import http from "node:http";
+import zlib from "node:zlib";
+
+// A tiny tar writer, for the fake GitHub tarball (install_skills).
+function tarGz(files) {
+  const blocks = [];
+  for (const [name, body] of Object.entries(files)) {
+    const data = Buffer.from(body);
+    const h = Buffer.alloc(512);
+    h.write(name, 0, 100);
+    h.write("0000644\0", 100); h.write("0000000\0", 108); h.write("0000000\0", 116);
+    h.write(data.length.toString(8).padStart(11, "0") + "\0", 124);
+    h.write("00000000000\0", 136);
+    h.write("        ", 148); // checksum: spaces while summing
+    h.write("0", 156);
+    h.write("ustar\0" + "00", 257);
+    let sum = 0;
+    for (const b of h) sum += b;
+    h.write(sum.toString(8).padStart(6, "0") + "\0 ", 148);
+    blocks.push(h, data, Buffer.alloc((512 - (data.length % 512)) % 512));
+  }
+  blocks.push(Buffer.alloc(1024));
+  return zlib.gzipSync(Buffer.concat(blocks));
+}
 
 const port = Number(process.argv[2] || 8799);
 const send = (res, model, delta, finish) => {
@@ -13,6 +36,16 @@ const send = (res, model, delta, finish) => {
 };
 
 http.createServer((req, res) => {
+  // Fake GitHub (GOTONG_GITHUB_API): repo e2e/<name> holds one skill named <name>.
+  const gh = req.method === "GET" && req.url.match(/^\/repos\/e2e\/([a-z0-9-]+)\/tarball$/);
+  if (gh) {
+    const name = gh[1], top = `e2e-${name}-abc1234/`;
+    res.writeHead(200, { "Content-Type": "application/gzip" });
+    return res.end(tarGz({
+      [`${top}skills/${name}/SKILL.md`]: `---\nname: ${name}\ndescription: Use when the UI test asks for ${name}\n---\nSay hello. See references/more.md.`,
+      [`${top}skills/${name}/references/more.md`]: "More details for the test.",
+    }));
+  }
   if (req.method === "GET" && req.url === "/api/ps") {
     // Like Ollama: the loaded model runs with a small context.
     res.writeHead(200, { "Content-Type": "application/json" });
@@ -73,6 +106,12 @@ http.createServer((req, res) => {
     if (fx) {
       return send(res, r.model, { tool_calls: [{ index: 0, id: "fx1", type: "function",
         function: { name: "builtin__fix_issue", arguments: JSON.stringify({ fix: fx[1] }) } }] }, "tool_calls");
+    }
+    // "E2E install <name>": install_skills from the fake GitHub repo e2e/<name>.
+    const inst = text.match(/E2E install ([a-z0-9-]+)/);
+    if (inst) {
+      return send(res, r.model, { tool_calls: [{ index: 0, id: "in1", type: "function",
+        function: { name: "builtin__install_skills", arguments: JSON.stringify({ source: `https://github.com/e2e/${inst[1]}` }) } }] }, "tool_calls");
     }
     // "E2E fail": the model refuses (like a model that no longer exists).
     if (text.includes("E2E fail")) {

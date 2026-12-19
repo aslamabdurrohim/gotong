@@ -905,6 +905,10 @@ func (b *Bridge) approvalAsked(ctx context.Context, r service.ApprovalRequest) {
 // approvalArgsMax is how much of a tool's input an approval card shows.
 const approvalArgsMax = 600
 
+// approvalDetailMax is how much of an approval's detail a card shows
+// (Telegram messages hold 4096 characters).
+const approvalDetailMax = 3000
+
 // approvalCard is the text and buttons of an approval card. When the input
 // is too long to show in full, the card has no Allow button: you can't
 // approve what you can't see, so you review it in the app (or Deny here).
@@ -915,7 +919,16 @@ func approvalCard(r service.ApprovalRequest, where string) (string, []Button) {
 		args = strings.ToValidUTF8(args[:approvalArgsMax], "") + "…"
 	}
 	text := "<b>@" + escape(r.Agent) + " wants to use " + escape(toolLabel(r.Tool)) + escape(where) + "</b>"
-	if strings.TrimSpace(args) != "" && args != "{}" {
+	if r.Detail != "" {
+		// The server's words for the change (a repair, the skills to
+		// install) say more than the raw input.
+		detail := r.Detail
+		cut = len(detail) > approvalDetailMax
+		if cut {
+			detail = strings.ToValidUTF8(detail[:approvalDetailMax], "") + "…"
+		}
+		text += "\n" + escape(detail)
+	} else if strings.TrimSpace(args) != "" && args != "{}" {
 		text += "\n<pre>" + escape(args) + "</pre>"
 	}
 	deny := Button{Text: "Deny", Data: "ap:" + r.ID + ":0"}

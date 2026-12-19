@@ -972,7 +972,7 @@ on("chat:notice", (ev) => {
 // A tool call waits for you: show a card inside the agent's reply.
 function addApprovalCard(run, a) {
     if ($(`approval-${a.id}`)) return;
-    const card = a.tool === "builtin__fix_issue" ? fixApprovalCard(a)
+    const card = DETAIL_CARDS[a.tool] ? detailApprovalCard(a, DETAIL_CARDS[a.tool])
         : AGENT_CHANGE_TOOLS.includes(a.tool) ? agentApprovalCard(a)
         : SKILL_ROUTINE_TOOLS.includes(a.tool) ? specApprovalCard(a) : toolApprovalCard(a);
     card.dataset.agent = a.agent;
@@ -1036,22 +1036,29 @@ on("run:approval", (ev) => {
     if (!targetList(a.channelId, a.threadRootId || "")) markUnread(a.channelId);
 });
 
-// fixApprovalCard: an agent wants to repair Gotong's own files (fix_issue).
-// It asks every time, so there are no "Always" buttons.
-function fixApprovalCard(a) {
-    let fix = "";
-    try { fix = JSON.parse(a.args || "{}").fix || ""; } catch { /* shown raw below */ }
+// Tools whose card shows the server's description of the change (detail)
+// and asks every time, so there are no "Always" buttons.
+const DETAIL_CARDS = {
+    "builtin__fix_issue": {cls: "fix-approval", head: "wants to repair Gotong", yes: "Repair", arg: "fix",
+        hint: `The files it changes are backed up first. You can undo it: ask the agent, or run <code>gotong-server doctor -undo</code>.`},
+    "builtin__install_skills": {cls: "install-approval", head: "wants to install skills", yes: "Install", arg: "source",
+        hint: "Skills are instructions your agents follow. Install only from sources you trust, and read the warnings."},
+};
+
+function detailApprovalCard(a, kind) {
+    let what = "";
+    try { what = JSON.parse(a.args || "{}")[kind.arg] || ""; } catch { /* shown raw below */ }
     const card = document.createElement("div");
-    card.className = "approval fix-approval";
+    card.className = `approval ${kind.cls}`;
     card.id = `approval-${a.id}`;
-    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to repair Gotong</span></div>
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> ${esc(kind.head)}</span></div>
         <p class="fix-detail"></p>
-        <p class="hint">The files it changes are backed up first. You can undo it: ask the agent, or run <code>gotong-server doctor -undo</code>.</p>
+        <p class="hint">${kind.hint}</p>
         <div class="buttons">
-            <button class="allow" data-allow="1">Repair</button>
+            <button class="allow" data-allow="1">${esc(kind.yes)}</button>
             <button class="deny" data-allow="0">Deny</button>
         </div>`;
-    card.querySelector(".fix-detail").textContent = a.detail || `Repair: ${fix || a.args}`;
+    card.querySelector(".fix-detail").textContent = a.detail || `${kind.yes}: ${what || a.args}`;
     for (const b of card.querySelectorAll("button")) {
         b.onclick = async () => {
             card.querySelectorAll("button").forEach((x) => (x.disabled = true));
@@ -1100,7 +1107,7 @@ const BUILDER_TOOLS = ["builtin__agent_design_guide", "builtin__list_models", "b
     "builtin__list_tools", "builtin__create_agent", "builtin__update_agent",
     "builtin__list_skills", "builtin__create_skill", "builtin__update_skill",
     "builtin__list_routines", "builtin__create_routine", "builtin__update_routine",
-    "builtin__diagnose", "builtin__fix_issue"];
+    "builtin__diagnose", "builtin__fix_issue", "builtin__install_skills"];
 const SKILL_ROUTINE_TOOLS = ["builtin__create_skill", "builtin__update_skill", "builtin__create_routine", "builtin__update_routine"];
 const AGENT_CHANGE_TOOLS = ["builtin__create_agent", "builtin__update_agent"];
 // Built-in tools that ask first unless set otherwise; keep in sync with
@@ -4800,6 +4807,10 @@ function showSkillWarnings(warnings, imported) {
 
 function fillSkillForm(k, agents) {
     showSkillWarnings(k.warnings, false);
+    const fs = k.files || [];
+    $("sf-files").classList.toggle("hidden", !fs.length);
+    $("sf-files").innerHTML = fs.length ? `Comes with ${fs.length} file(s) the agent can read: ` +
+        fs.map((f) => `<code>${esc(f.path)}</code>`).join(", ") : "";
     $("sf-name").value = k.name || "";
     $("sf-desc").value = k.description || "";
     $("sf-instr").value = k.instructions || "";

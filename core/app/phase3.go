@@ -158,13 +158,16 @@ func (a *App) applyWebhook() error {
 func addSkillTool(h *tools.FuncHost, svc func() *service.Service) {
 	h.Add(tools.FuncTool{
 		Tool: tools.Tool{
-			Name:        "use_skill",
-			Description: "Load one of your skills by name and get its instructions. Do this before a task that matches a skill's description.",
-			InputSchema: json.RawMessage(`{"type":"object","properties":{"name":{"type":"string","description":"The skill's name"}},"required":["name"]}`),
+			Name: "use_skill",
+			Description: "Load one of your skills by name and get its instructions. Do this before a task that matches a skill's description. " +
+				"With file: read one of the files that come with the skill (its instructions list them).",
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"name":{"type":"string","description":"The skill's name"},` +
+				`"file":{"type":"string","description":"Optional: a file of the skill, by its path, e.g. references/steps.md"}},"required":["name"]}`),
 		},
 		Fn: func(ctx context.Context, args json.RawMessage) (string, error) {
 			var in struct {
 				Name string `json:"name"`
+				File string `json:"file"`
 			}
 			if err := json.Unmarshal(args, &in); err != nil {
 				return "", err
@@ -172,6 +175,9 @@ func addSkillTool(h *tools.FuncHost, svc func() *service.Service) {
 			s, handle := svc(), agent.AgentFrom(ctx)
 			if s == nil || handle == "" {
 				return "", errors.New("skills are only available to agents")
+			}
+			if strings.TrimSpace(in.File) != "" {
+				return s.LoadSkillFile(handle, in.Name, in.File)
 			}
 			return s.LoadSkill(handle, in.Name)
 		},

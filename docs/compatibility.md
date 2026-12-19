@@ -31,7 +31,8 @@ a way around this list.
 
 Use this as the starting point. When you add something, add it here too.
 
-- **Migrations:** 1–19. Number 19 added `channels.read_at` for unread counts.
+- **Migrations:** 1–20. Number 19 added `channels.read_at` for unread counts; 20 added
+  `skill_files` (files that came with an installed skill).
 - **Events:** `chat:agents`, `chat:asks`, `chat:channel`, `chat:message`,
   `chat:notes`, `chat:notice`, `chat:read`, `chat:routines`, `chat:skills`,
   `chat:tools`, `run:approval`, `run:delta`, `run:end`, `run:start`, `run:steer`,
@@ -52,7 +53,9 @@ Use this as the starting point. When you add something, add it here too.
   `GetAgentFile`, `Health` (doctor findings; #133). `ListBackups` gained `db_size` and `backups_size`.
   `run:approval` gained `detail` (#133).
 - **Built-in tool names** (agents' tool settings refer to them): the doctor tools
-  `builtin__diagnose` and `builtin__fix_issue` were added in #133.
+  `builtin__diagnose` and `builtin__fix_issue` were added in #133; `builtin__install_skills`
+  in #134. `use_skill` gained an optional `file` argument. Skills (`Skills` RPC, `chat:skills`)
+  gained `files` (path and size).
 - **Server RPC methods** (`api.ServerMethods`, answered by the API server itself,
   not the backend): `Devices`, `NewPairCode`, `RemoveDevice`. Same rule: only add.
 

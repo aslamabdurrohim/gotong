@@ -176,6 +176,15 @@ phone clears the number on the desktop too. After an upgrade every channel start
   copy them as `SKILL.md`. Skills are checked for signs of harm (download-and-run commands,
   encoded blobs, hidden characters, attempts to override instructions, secret files); an
   imported skill with warnings goes to no agent until you choose.
+- **Install skills from GitHub:** ask @assistant, for example "install the skills from
+  github.com/obra/superpowers". It downloads the public repo once (`install_skills`) and finds every
+  folder with a `SKILL.md`; a card lists each skill, the agents that get it (default: the
+  agent that installs), the skills it replaces and any warnings. **Install** saves exactly
+  that download. Text files next to a `SKILL.md` (references, templates, scripts) come along:
+  the agent reads one with `use_skill` and its path, and Gotong never runs them. Installing
+  again updates skills with the same name; the agents that used them keep them. Binary files
+  and files over 200 KB are left out (the card says which). A team file keeps skills'
+  instructions but not their files.
 
 ## Automation
 

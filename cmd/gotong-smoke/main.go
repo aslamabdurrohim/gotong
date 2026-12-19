@@ -631,6 +631,18 @@ func main() {
 
 	serverScenarios()
 
+	// Last: 15 installed skills would change how @assistant answers above.
+	check("skills: @assistant installs skills from github.com/obra/superpowers after the card", func() error {
+		os.Setenv("GOTONG_HOME", home) // serverScenarios used its own
+		rec := newRecorder()
+		a, err := app.Start(context.Background(), rec)
+		if err != nil {
+			return err
+		}
+		defer a.Close()
+		return installSkillsCheck(a.Service, rec)
+	}())
+
 	if failures > 0 {
 		fmt.Printf("\nSMOKE: %d FAILED\n", failures)
 		os.Exit(1)

@@ -746,8 +746,11 @@ func TestReactionsAndPins(t *testing.T) {
 	}
 }
 
-// undoLast undoes the last migration (19), so a test can run it again.
-var undoLast = []string{"ALTER TABLE channels DROP COLUMN read_at"}
+// undoLast undoes the last migration (20), so a test can run it again.
+var undoLast = []string{"DROP TABLE skill_files"}
+
+// undo19 undoes migration 19.
+var undo19 = []string{"ALTER TABLE channels DROP COLUMN read_at"}
 
 // undo18 undoes migration 18.
 var undo18 = []string{"DROP TABLE tasks", "ALTER TABLE channels DROP COLUMN project"}
@@ -759,8 +762,8 @@ var undo17 = []string{
 	"ALTER TABLE runs DROP COLUMN message_id", "ALTER TABLE runs DROP COLUMN thread_root_id",
 }
 
-// undoAfter14 undoes migrations 15 to 19.
-var undoAfter14 = append(append(append(append([]string(nil), undoLast...), undo18...), undo17...),
+// undoAfter14 undoes migrations 15 to 20.
+var undoAfter14 = append(append(append(append(append([]string(nil), undoLast...), undo19...), undo18...), undo17...),
 	"DROP INDEX messages_pinned", "ALTER TABLE messages DROP COLUMN pinned_at", "ALTER TABLE messages DROP COLUMN reactions")
 
 func TestFileInChannel(t *testing.T) {
@@ -906,12 +909,12 @@ func TestUnreadCounts(t *testing.T) {
 	}
 
 	// An upgraded database starts with every channel read.
-	for _, q := range undoLast {
+	for _, q := range undo19 {
 		if _, err := db.db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.db.Exec(migrations[len(migrations)-1]); err != nil {
+	if _, err := db.db.Exec(migrations[18]); err != nil { // 19: read_at
 		t.Fatal(err)
 	}
 	if got, _ := db.UnreadCounts(ctx); len(got) != 0 {
@@ -970,5 +973,37 @@ func TestMessagesWithFiles(t *testing.T) {
 		if got := ids(c.q); got != c.want {
 			t.Errorf("%+v: got %q, want %q", c.q, got, c.want)
 		}
+	}
+}
+
+func TestSkillFiles(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	db.SaveSkill(ctx, store.Skill{ID: "s1", Name: "a", Description: "d", Instructions: "i", CreatedAt: time.Now()})
+	files := []store.SkillFile{{Path: "references/b.md", Content: "bé"}, {Path: "a.md", Content: "aaa"}}
+	if err := db.SetSkillFiles(ctx, "s1", files); err != nil {
+		t.Fatal(err)
+	}
+	list, _ := db.ListSkillFiles(ctx, "s1")
+	if len(list) != 2 || list[0].Path != "a.md" || list[1].Size != 3 || list[0].Content != "" {
+		t.Fatalf("list = %+v", list)
+	}
+	if f, err := db.SkillFile(ctx, "s1", "references/b.md"); err != nil || f.Content != "bé" {
+		t.Fatalf("file = %+v, %v", f, err)
+	}
+	if _, err := db.SkillFile(ctx, "s1", "nope.md"); !errors.Is(err, store.ErrNotFound) {
+		t.Errorf("missing file: %v", err)
+	}
+	db.SetSkillFiles(ctx, "s1", []store.SkillFile{{Path: "c.md", Content: "c"}}) // replaces all
+	if list, _ := db.ListSkillFiles(ctx, "s1"); len(list) != 1 || list[0].Path != "c.md" {
+		t.Errorf("after replace: %+v", list)
+	}
+	db.DeleteSkill(ctx, "s1")
+	if list, _ := db.ListSkillFiles(ctx, "s1"); len(list) != 0 {
+		t.Errorf("files kept after the skill was deleted: %+v", list)
 	}
 }

@@ -300,8 +300,10 @@ pre code { background: none; padding: 0; }
 .approval { margin: 6px 0; padding: 10px; border: 1px solid var(--warn-line); background: var(--warn-bg); border-radius: 8px; font-size: 13px; }
 .approval pre { margin: 6px 0; }
 .approval .buttons { display: flex; gap: 6px; flex-wrap: wrap; }
-.fix-approval .fix-detail { margin: 6px 0; overflow-wrap: anywhere; }
-.fix-approval .hint { margin: 0 0 8px; }
+.fix-approval .fix-detail, .install-approval .fix-detail { margin: 6px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.install-approval .fix-detail { max-height: 340px; overflow-y: auto; }
+.fix-approval .hint, .install-approval .hint { margin: 0 0 8px; }
+.sf-files { margin: 0; overflow-wrap: anywhere; }
 .diagnose-btn { display: block; margin-top: 6px; }
 .approval button { border: 0; border-radius: 6px; padding: 4px 10px; cursor: pointer; font-weight: 600; background: var(--hover); color: var(--text); }
 .approval button.allow { background: var(--ok); color: var(--on-accent); }

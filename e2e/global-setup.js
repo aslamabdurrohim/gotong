@@ -48,7 +48,8 @@ async function start() {
     execFileSync("go", ["build", "-o", bin, "./cmd/gotong-server"], { cwd: root, stdio: "inherit" });
   }
   const env = { ...process.env, GOTONG_HOME: data, GOTONG_NO_UPDATE_CHECK: "1", // no GitHub calls in tests
-    GOTONG_TELEGRAM_API: `http://127.0.0.1:${TELEGRAM_PORT}` }; // bots talk to fake-telegram.mjs
+    GOTONG_TELEGRAM_API: `http://127.0.0.1:${TELEGRAM_PORT}`, // bots talk to fake-telegram.mjs
+    GOTONG_GITHUB_API: `http://127.0.0.1:${FAKE_PORT}` }; // install_skills downloads from fake-llm.mjs
   execFileSync(bin, ["set-key"], { env, input: "sk-or-v1-dummy-e2e-key\n" });
   const tokenOut = execFileSync(bin, ["token", "add", "e2e"], { env }).toString();
   const token = tokenOut.match(/gts_[0-9a-f]+/)?.[0];

@@ -584,3 +584,16 @@ func TestBridge_FailureDiagnose(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 }
+
+func TestApprovalCardDetail(t *testing.T) {
+	text, buttons := approvalCard(service.ApprovalRequest{ID: "a2", Agent: "assistant", Tool: "builtin__install_skills",
+		Args: `{"source":"obra/superpowers"}`, Detail: "Install 2 skill(s) <from> github.com/obra/superpowers"}, "")
+	if !strings.Contains(text, "Install 2 skill(s) &lt;from&gt;") || strings.Contains(text, "<pre>") || len(buttons) != 2 {
+		t.Errorf("card = %q %v", text, buttons)
+	}
+	_, buttons = approvalCard(service.ApprovalRequest{ID: "a3", Agent: "assistant", Tool: "builtin__install_skills",
+		Detail: strings.Repeat("x", approvalDetailMax+1)}, "")
+	if len(buttons) != 1 || buttons[0].Text != "Deny" {
+		t.Errorf("long detail: %v", buttons)
+	}
+}

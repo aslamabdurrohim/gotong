@@ -95,12 +95,15 @@ const (
 	// one named repair (always asks, backs up first).
 	ToolDiagnose = "builtin__diagnose"
 	ToolFixIssue = "builtin__fix_issue"
+
+	// ToolInstallSkills installs skills from a GitHub repo (always asks).
+	ToolInstallSkills = "builtin__install_skills"
 )
 
 // BuilderTools are the tools that need CanBuildAgents.
 var BuilderTools = []string{ToolDesignGuide, ToolListModels, ToolListAgents, ToolListTools, ToolCreateAgent, ToolUpdateAgent,
 	ToolListSkills, ToolCreateSkill, ToolUpdateSkill, ToolListRoutines, ToolCreateRoutine, ToolUpdateRoutine,
-	ToolDiagnose, ToolFixIssue}
+	ToolDiagnose, ToolFixIssue, ToolInstallSkills}
 
 // IsBuilderTool reports whether tool is one of BuilderTools.
 func IsBuilderTool(tool string) bool {
@@ -117,7 +120,7 @@ func IsBuilderTool(tool string) bool {
 // that change agents, skills, routines or Gotong's own files (fix_issue).
 func AlwaysAsk(tool string) bool {
 	switch tool {
-	case ToolCreateAgent, ToolUpdateAgent, ToolCreateSkill, ToolUpdateSkill, ToolCreateRoutine, ToolUpdateRoutine, ToolFixIssue:
+	case ToolCreateAgent, ToolUpdateAgent, ToolCreateSkill, ToolUpdateSkill, ToolCreateRoutine, ToolUpdateRoutine, ToolFixIssue, ToolInstallSkills:
 		return true
 	}
 	return false

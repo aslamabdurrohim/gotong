@@ -201,6 +201,9 @@ func (a *App) checkFix(args json.RawMessage) (doctor.Fix, error) {
 
 // describeCall fills an approval card's detail for fix_issue.
 func (a *App) describeCall(call llm.ToolCall) string {
+	if call.Function.Name == agent.ToolInstallSkills {
+		return a.describeInstall(call)
+	}
 	if call.Function.Name != agent.ToolFixIssue {
 		return ""
 	}

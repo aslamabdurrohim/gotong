@@ -33,6 +33,7 @@ Read next, when you need them:
 | `core/api`, `core/hub` | HTTP API, device tokens, pairing; events to clients. |
 | `core/project`, `core/codetools`, `core/codeagent` | Coding tasks: git worktrees, safe code tools, Claude Code hand-off. |
 | `core/telegram` | One Telegram bot per agent (long polling; the chat is the agent's DM). |
+| `core/skillsource` | Finds skills (`SKILL.md` folders and their text files) in a public GitHub repo's tarball, in memory, for `install_skills`. |
 | `core/agentfiles` | The Files page's Agent files tab: lists and reads files in agents' folders, read only, no links. |
 | `core/mcphost`, `core/mcpserver` | MCP client (tools from `mcp.json`) and Gotong as an MCP server (`/v1/mcp`). |
 | `frontend/` | Plain JS UI (`src/main.js`, `index.html`, `public/style.css`), built with Vite. |
@@ -148,7 +149,8 @@ The full list, with what each format holds today, is in
   unique name (`testInfo.project.name` + `Date.now()`).
 - The fake model (`e2e/fake-llm.mjs`) answers fixed phrases, for example `E2E echo
   <word>`, `E2E write <path>`, `E2E claude <job>`, `E2E slow`, `E2E approve`,
-  `E2E fix <repair>`, `E2E fail`. Add a
+  `E2E fix <repair>`, `E2E fail`, `E2E install <name>` (the fake model also serves a fake
+  GitHub tarball through `GOTONG_GITHUB_API`). Add a
   phrase when a test needs the model to call a new tool.
 
 ## Common changes
