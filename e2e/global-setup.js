@@ -76,6 +76,9 @@ async function start() {
     return j?.result ?? j;
   };
   await rpc("SetLocalModels", `http://127.0.0.1:${FAKE_PORT}/v1`);
+  // A new server has only @assistant; the tests also use a second agent.
+  await rpc("SaveAgent", { id: "writer", handle: "writer", name: "Writer", model: "local/fake",
+    systemPrompt: "You turn notes into clear, simple English." }, true);
   for (const a of (await rpc("Status")).agents) {
     await rpc("SaveAgent", { ...a, model: "local/fake", fallbacks: [] }, false);
   }

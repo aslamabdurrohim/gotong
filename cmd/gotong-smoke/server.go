@@ -66,6 +66,10 @@ func serverScenarios() {
 	}
 	defer os.RemoveAll(home)
 	os.Setenv("GOTONG_HOME", home)
+	if err := writeTestAgents(home); err != nil {
+		check("server start", err)
+		return
+	}
 
 	h := &hub.Hub{}
 	b := &backend.Backend{}

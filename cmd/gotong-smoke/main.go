@@ -14,6 +14,7 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -26,6 +27,21 @@ import (
 )
 
 const stepTimeout = 120 * time.Second
+
+// writeTestAgents gives the smoke home the default agents plus @writer (a
+// second agent without tools). A new server starts with @assistant only, but
+// the scenarios need two agents for threads, hand-offs, routines and webhooks.
+func writeTestAgents(home string) error {
+	af := config.DefaultAgents()
+	af.Agents = append(af.Agents, agent.Agent{ID: "writer", Handle: "writer", Name: "Writer",
+		SystemPrompt: "You turn notes and facts from the chat into clear, simple English. " +
+			"Short sentences, no jargon. You do not call tools."})
+	b, err := json.MarshalIndent(af, "", "  ")
+	if err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(home, "agents.json"), b, 0o600)
+}
 
 // recorder keeps every event and lets scenarios wait for one.
 type recorder struct {
@@ -134,6 +150,10 @@ func main() {
 	os.Setenv("GOTONG_HOME", home)
 	os.Setenv("GOTONG_MODEL", config.DefaultModel())
 	fmt.Println("smoke home:", home)
+	if err := writeTestAgents(home); err != nil {
+		fmt.Println("FAIL  agents.json:", err)
+		os.Exit(1)
+	}
 
 	rec := newRecorder()
 	a, err := app.Start(context.Background(), rec)
