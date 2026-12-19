@@ -176,6 +176,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	addClaudeCodeTool(builtin, func() *service.Service { return svc }, a.claudeCode, dir)
 	addSkillTool(builtin, func() *service.Service { return svc })
 	a.addBuilderTools(builtin, func() *service.Service { return svc })
+	a.addDoctorTools(builtin, func() *service.Service { return svc })
 	a.addSkillRoutineTools(builtin, func() *service.Service { return svc })
 	a.addWebTools()
 	host.Add("builtin", builtin)
@@ -225,6 +226,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	svc.SetPrecheck(func(ctx context.Context, _ string, call llm.ToolCall) error {
 		return a.checkBuilderCall(ctx, func() *service.Service { return svc }, call)
 	})
+	svc.SetDescribe(a.describeCall)
 	schedCtx, stop := context.WithCancel(context.Background())
 	a.stop = stop
 	svc.StartScheduler(schedCtx, 30*time.Second)

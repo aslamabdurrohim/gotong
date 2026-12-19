@@ -223,6 +223,13 @@ come later). Bot chats are not end-to-end encrypted.
   file aside) and asks first; every repair backs up the files it changes, `-undo`
   puts them back, and a repair that stops the server from starting is put back
   by itself.
+- **Diagnose in the app:** agents with **Can build agents** (normally @assistant) have
+  `diagnose` (the same checks, plus MCP servers that failed; never a key) and
+  `fix_issue` (one of doctor's named repairs, or `undo`). A repair always shows a
+  card that says what it changes (**Repair** / **Deny**, never "Always"), and backs
+  up first. A failed reply has a **Diagnose** button that opens @assistant's DM with
+  the error ready to send; when the server finds a problem in itself, the app shows
+  a notice to tap. On Telegram, a failed reply has a Diagnose button too.
 - **Safe updates:** before a new version changes the database, it copies it to
   `backups/before-upgrade-…db` (the newest 3 kept), so an update can be undone; an
   older server refuses a newer database. Settings → Version shows the server's version

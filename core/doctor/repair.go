@@ -339,3 +339,32 @@ func SaveLastGood(dir string) error {
 	}
 	return nil
 }
+
+// UndoFixID is the repair name for putting back the newest change
+// (gotong-server doctor -undo).
+const UndoFixID = "undo"
+
+// UndoFix describes what Undo would put back, or nil when there is no
+// change to undo.
+func UndoFix(dir string) *Fix {
+	bdirs, err := Changes(dir)
+	if err != nil {
+		return nil
+	}
+	for _, bdir := range bdirs {
+		c, err := readChange(bdir)
+		if err != nil || c.Undone != "" {
+			continue
+		}
+		what := strings.Join(append(append([]string{}, c.Files...), c.Missing...), ", ")
+		if c.Perm != "" {
+			if what != "" {
+				what += " and "
+			}
+			what += "the data folder permissions (" + c.Perm + ")"
+		}
+		return &Fix{ID: UndoFixID, Label: "Undo the last repair",
+			Change: fmt.Sprintf("Put back %s as they were before %q (%s). The files as they are now are backed up first.", what, c.Fix, c.Time)}
+	}
+	return nil
+}

@@ -49,7 +49,10 @@ Use this as the starting point. When you add something, add it here too.
   server) next to `servers`. Added before v1.0: `ExportChannel`, `MarkRead`,
   `UnreadCounts`, `ListFiles`, `TeamTemplates`, `TelegramStatus`,
   `SetTelegramBot`, `RemoveTelegramBot`, `UnlinkTelegram`, `ListAgentFiles`,
-  `GetAgentFile`. `ListBackups` gained `db_size` and `backups_size`.
+  `GetAgentFile`, `Health` (doctor findings; #133). `ListBackups` gained `db_size` and `backups_size`.
+  `run:approval` gained `detail` (#133).
+- **Built-in tool names** (agents' tool settings refer to them): the doctor tools
+  `builtin__diagnose` and `builtin__fix_issue` were added in #133.
 - **Server RPC methods** (`api.ServerMethods`, answered by the API server itself,
   not the backend): `Devices`, `NewPairCode`, `RemoveDevice`. Same rule: only add.
 

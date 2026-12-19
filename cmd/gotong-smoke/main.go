@@ -627,6 +627,8 @@ func main() {
 		return nil
 	}())
 
+	check("doctor: @assistant finds a broken settings.json and repairs it after the card", doctorCheck(home))
+
 	serverScenarios()
 
 	if failures > 0 {

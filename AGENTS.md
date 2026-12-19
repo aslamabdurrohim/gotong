@@ -147,7 +147,8 @@ The full list, with what each format holds today, is in
 - Both sizes run at the same time on one test server: give everything a test makes a
   unique name (`testInfo.project.name` + `Date.now()`).
 - The fake model (`e2e/fake-llm.mjs`) answers fixed phrases, for example `E2E echo
-  <word>`, `E2E write <path>`, `E2E claude <job>`, `E2E slow`, `E2E approve`. Add a
+  <word>`, `E2E write <path>`, `E2E claude <job>`, `E2E slow`, `E2E approve`,
+  `E2E fix <repair>`, `E2E fail`. Add a
   phrase when a test needs the model to call a new tool.
 
 ## Common changes

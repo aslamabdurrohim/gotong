@@ -26,6 +26,9 @@ type ApprovalRequest struct {
 	Agent        string `json:"agent"`
 	Tool         string `json:"tool"`
 	Args         string `json:"args"`
+	// Detail says in words what the call will change, when the server can
+	// say it better than the arguments (fix_issue: the repair, before → after).
+	Detail string `json:"detail,omitempty"`
 }
 
 // ApprovalDone is the payload of EvApprovalDone.
@@ -69,12 +72,16 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 	// Calls that change agents are checked first, so you never approve a
 	// card that then fails (a misspelled model ID, an unknown tool).
 	s.mu.Lock()
-	check := s.precheck
+	check, describe := s.precheck, s.describe
 	s.mu.Unlock()
 	if check != nil && agent.AlwaysAsk(call.Function.Name) {
 		if err := check(ctx, a.Handle, call); err != nil {
 			return false, &agent.CheckError{Err: err}
 		}
+	}
+	detail := ""
+	if describe != nil {
+		detail = describe(call)
 	}
 
 	id := s.newID("appr")
@@ -91,7 +98,7 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 
 	s.emit.Emit(EvApproval, ApprovalRequest{
 		ID: id, RunID: runID, ChannelID: ch.ID, ThreadRootID: threadRootID,
-		Agent: a.Handle, Tool: call.Function.Name, Args: call.Function.Arguments,
+		Agent: a.Handle, Tool: call.Function.Name, Args: call.Function.Arguments, Detail: detail,
 	})
 	if timeout <= 0 {
 		timeout = DefaultLimits.ApprovalTimeout
@@ -180,6 +187,13 @@ func (s *Service) rememberPolicy(handle, tool string, allow bool) {
 		s.emit.Emit(EvNotice, Message{AuthorType: "system", Author: "gotong",
 			Text: fmt.Sprintf("Could not save the tool setting for @%s: %v", handle, err)})
 	}
+}
+
+// SetDescribe sets what fills ApprovalRequest.Detail ("" for none).
+func (s *Service) SetDescribe(f func(call llm.ToolCall) string) {
+	s.mu.Lock()
+	s.describe = f
+	s.mu.Unlock()
 }
 
 // SetPrecheck sets the check run before an approval card for tools that

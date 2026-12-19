@@ -1,11 +1,12 @@
 // Gotong web app: the flows people use most and the ones that broke before.
 // Runs twice: "iphone" (WebKit, touch, 390 px wide) and "desktop" (Chromium).
-import { test, expect, isPhone, openMenu, press, send } from "./helpers.js";
+import { test, expect, isPhone, openMenu, press, send, state } from "./helpers.js";
 import { test as plain } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
 plain("connect screen without a token; a wrong code shows an error", async ({ page }) => {
   await page.goto("/");
@@ -1791,4 +1792,71 @@ test("devices: pair a new device from Settings, see it in the list, remove it", 
   await expect(other.locator("#login")).toBeVisible();
   await ctx.close();
   await press(page.locator("#settings-close"), testInfo);
+});
+
+// Both screen sizes share one server and one data folder: take turns for
+// the repair (it changes the data folder).
+async function withDataLock(fn) {
+  const lock = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".run", "doctor.lock");
+  for (let i = 0; ; i++) {
+    try { fs.closeSync(fs.openSync(lock, "wx")); break; } catch {
+      if (i > 600) throw new Error("doctor.lock held too long");
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+  try { return await fn(); } finally { fs.rmSync(lock, { force: true }); }
+}
+
+test.describe("doctor", () => {
+// page.route can't see requests that go through the service worker (WebKit).
+test.use({ serviceWorkers: "block" });
+test("doctor: Diagnose after a failed reply, a repair card that backs up first, and the health notice", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+
+  // A failed reply has a Diagnose button: it opens @assistant's DM with the error ready to send.
+  await send(page, "@assistant E2E fail");
+  const failed = page.locator(".msg.agent.failed").last();
+  await expect(failed.locator(".error")).toContainText("no endpoints found");
+  await failed.screenshot({ path: testInfo.outputPath("doctor-failed.png") });
+  await press(failed.getByRole("button", { name: "Diagnose" }), testInfo);
+  await expect(page.locator("#chat-title")).toContainText("assistant");
+  await expect(page.locator("#composer textarea")).toHaveValue(/@assistant stopped with this error:[\s\S]*no endpoints found[\s\S]*Find the cause/);
+  await page.locator("#composer textarea").fill("");
+
+  // A repair always asks, says what it changes, and has no "Always".
+  const data = state().data;
+  await withDataLock(async () => {
+    fs.chmodSync(data, 0o755);
+    await send(page, "E2E fix data-perms");
+    const card = page.locator(".approval.fix-approval").last();
+    await expect(card).toContainText("wants to repair Gotong");
+    await expect(card.locator(".fix-detail")).toContainText("Make the data folder private");
+    await expect(card).toContainText("backed up first");
+    await expect(card.getByRole("button", { name: /Always/ })).toHaveCount(0);
+    await card.screenshot({ path: testInfo.outputPath("doctor-card.png") });
+    await press(card.getByRole("button", { name: "Repair" }), testInfo);
+    await expect(card).toContainText("Allowed");
+    await expect(page.locator(".msg.agent").last()).toContainText("The data folder is private now");
+    expect(fs.statSync(data).mode & 0o777).toBe(0o700);
+    const backups = fs.readdirSync(path.join(data, "doctor-backups"));
+    expect(backups.length).toBeGreaterThan(0);
+    // A repair that isn't offered never reaches you as a card.
+    const cards = await page.locator(".approval.fix-approval").count();
+    await send(page, "E2E fix restore:devices.json");
+    await expect(page.locator(".msg.agent").last()).toContainText("no repair");
+    await expect(page.locator(".approval.fix-approval")).toHaveCount(cards);
+  });
+
+  // The server finds a problem in itself: a notice; tapping it opens @assistant's DM.
+  await page.route("**/v1/rpc/Health", (route) => route.fulfill({ contentType: "application/json",
+    body: JSON.stringify({ result: [{ id: "mcp-server:files", status: "problem", title: "MCP server files", detail: "npx: not found" }] }) }));
+  await page.reload();
+  const banner = page.locator("#banner");
+  await expect(banner).toContainText("Something is wrong: MCP server files. Tap to diagnose.", { timeout: 10000 });
+  await banner.screenshot({ path: testInfo.outputPath("doctor-banner.png") });
+  await press(banner.locator(".banner-text"), testInfo);
+  await expect(page.locator("#chat-title")).toContainText("assistant");
+  await expect(page.locator("#composer textarea")).toHaveValue(/MCP server files: npx: not found/);
+});
 });

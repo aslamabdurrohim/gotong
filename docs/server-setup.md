@@ -301,7 +301,11 @@ out. Use a folder such as `~/gotong-lab/<project>`.
 
 ## Troubleshooting
 
-**Start with `gotong-server doctor`.** It checks the data folder, `settings.json`,
+**In the app:** tap **Diagnose** under a failed reply, or the "Something is wrong"
+notice, and send the message to @assistant. It runs the same checks and can make
+the same repairs (you approve each one on a card).
+
+**On the server: start with `gotong-server doctor`.** It checks the data folder, `settings.json`,
 `mcp.json`, the other files, the OpenRouter key (never shown), the database, free
 disk space, the backups and whether the server runs, and says what is wrong in
 plain words. It works even when the server won't start. On Linux run it as

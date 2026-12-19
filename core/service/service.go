@@ -132,6 +132,7 @@ type Service struct {
 	busy     map[string]bool      // routine ID -> its last run has not finished
 	built    map[string][]string  // builder handle -> agents it created/changed in its current run
 	precheck func(ctx context.Context, by string, call llm.ToolCall) error
+	describe func(call llm.ToolCall) string
 	// imageCheck reports whether a model can see images (SetImageCheck).
 	imageCheck func(model string) bool
 	// filesCleaned is when unsent files were last removed (files.go).
