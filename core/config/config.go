@@ -57,7 +57,8 @@ type AgentsFile struct {
 	Agents  []agent.Agent `json:"agents"`
 }
 
-// DefaultAgents is used when agents.json does not exist.
+// DefaultAgents is used when agents.json does not exist: a new server starts
+// with @assistant only (the owner adds the rest, or @assistant builds them).
 func DefaultAgents() AgentsFile {
 	return AgentsFile{
 		Default: "assistant",
@@ -67,11 +68,6 @@ func DefaultAgents() AgentsFile {
 				SystemPrompt:   "You are a helpful assistant. Use tools when they help. Be concise.",
 				UseTools:       true,
 				CanBuildAgents: true,
-			},
-			{
-				ID: "writer", Handle: "writer", Name: "Writer",
-				SystemPrompt: "You turn notes and facts from the chat into clear, simple English. " +
-					"Short sentences, no jargon. You do not call tools.",
 			},
 		},
 	}

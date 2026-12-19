@@ -145,8 +145,8 @@ installer takes from the machine (check with `gotong-server info`).
 ```
 go build -o gotong-cli ./cmd/gotong-cli       # or: go run ./cmd/gotong-cli …
 gotong-cli pair https://mac.tail1234.ts.net ABCD-EFGH   # a code from the setup page
-gotong-cli                       # chat in #main (-c @writer: the writer's DM)
-gotong-cli send -c main "@writer write release notes"   # print the answers, then exit
+gotong-cli                       # chat in #main (-c @assistant: its DM)
+gotong-cli send -c main "@assistant write release notes"   # print the answers, then exit
 git log -5 | gotong-cli send -c @writer -quiet -         # the text from stdin
 gotong-cli channels | agents | history | status | forget
 ```

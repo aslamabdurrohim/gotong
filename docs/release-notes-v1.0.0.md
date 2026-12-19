@@ -75,6 +75,8 @@ data, files and apps: see `docs/compatibility.md`.
   any paired one. A server on another computer needs its setup page only for the first
   device (#130).
 - The Linux installer shares the server in your tailnet by itself (#129).
+- A new server starts with `@assistant` only (no `@writer`); add more agents yourself or
+  ask `@assistant` to build them. Existing servers keep their agents (#131).
 
 **Security**
 
