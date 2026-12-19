@@ -309,7 +309,8 @@ EOF
   if [ -n "$TAILSCALE" ] && [ -z "$NAME" ]; then
     local ts; ts=$(tailscale_bin || true)
     if [ -n "$ts" ] && "$ts" status >/dev/null 2>&1; then
-      if "$ts" serve --bg "$PORT" >/dev/null 2>&1; then
+      # On Linux "tailscale serve" needs root (or a Tailscale operator).
+      if $SUDO "$ts" serve --bg "$PORT" >/dev/null 2>&1; then
         local dns; dns=$("$ts" status --json 2>/dev/null | sed -n 's/.*"DNSName": *"\([^"]*\)\.".*/\1/p' | head -1)
         say "Shared in your tailnet: https://$dns"
       else
