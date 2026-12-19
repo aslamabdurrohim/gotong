@@ -1807,6 +1807,9 @@ async function withDataLock(fn) {
   try { return await fn(); } finally { fs.rmSync(lock, { force: true }); }
 }
 
+test.describe("doctor", () => {
+// page.route can't see requests that go through the service worker (WebKit).
+test.use({ serviceWorkers: "block" });
 test("doctor: Diagnose after a failed reply, a repair card that backs up first, and the health notice", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
@@ -1855,4 +1858,5 @@ test("doctor: Diagnose after a failed reply, a repair card that backs up first, 
   await press(banner.locator(".banner-text"), testInfo);
   await expect(page.locator("#chat-title")).toContainText("assistant");
   await expect(page.locator("#composer textarea")).toHaveValue(/MCP server files: npx: not found/);
+});
 });
