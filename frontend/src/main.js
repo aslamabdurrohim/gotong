@@ -96,6 +96,9 @@ const go = {
     parseSkill: (md) => call("ParseSkill", md),
     skillMarkdown: (sk) => call("SkillMarkdown", sk),
     connection: () => call("Connection"),
+    devices: () => call("Devices"),
+    newPairCode: (name) => call("NewPairCode", name),
+    removeDevice: (name) => call("RemoveDevice", name),
     setConnection: (url, token) => call("SetConnection", url, token),
     testConnection: (url, token) => call("TestConnection", url, token),
     webStatus: () => call("WebStatus"),
@@ -3933,6 +3936,79 @@ $("bk-now").onclick = async () => {
     $("bk-now").disabled = false;
 };
 
+// ---------- settings: devices ----------
+
+// A paired device can pair more devices and remove others (not itself:
+// that's Disconnect / Log out). Codes come from the server, work once, for
+// 10 minutes; the section hides on an older server.
+let pairTimer = null;
+
+async function loadDevices() {
+    $("dv-msg").textContent = "";
+    clearInterval(pairTimer); // a code from last time is not shown again
+    $("dv-code").classList.add("hidden");
+    let ds;
+    try {
+        ds = await go.devices();
+    } catch {
+        $("dv-section").classList.add("hidden"); // an older server
+        return;
+    }
+    $("dv-section").classList.remove("hidden");
+    $("dv-status").innerHTML = `<span><span class="dot on"></span>${ds.length} ${ds.length === 1 ? "device" : "devices"} paired</span>`;
+    $("dv-list").innerHTML = ds.map((d) =>
+        `<li><b>${esc(d.name)}</b>` +
+        (d.this ? `<span class="dv-this">this device</span>` : `<span title="${esc(new Date(d.createdAt).toLocaleString())}">added ${esc(friendlyWhen(new Date(d.createdAt)))}</span>`) +
+        (d.this ? "" : `<button type="button" class="small secondary-btn dv-remove" data-name="${esc(d.name)}">Remove</button>`) +
+        `</li>`).join("");
+}
+
+function showPairCode(pc) {
+    clearInterval(pairTimer);
+    const box = $("dv-code");
+    const until = new Date(pc.expiresAt);
+    const tick = () => {
+        const left = Math.max(0, Math.round((until - Date.now()) / 1000));
+        if (!left) {
+            clearInterval(pairTimer);
+            box.innerHTML = `<span>That code has expired. Make a new one if you still need it.</span>`;
+            return;
+        }
+        const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, "0");
+        box.querySelector(".dv-left").textContent = `works once, for ${mm}:${ss} more`;
+    };
+    box.innerHTML = `<span>On the new device, open <code>${esc(conn.url || location.origin)}</code> and enter:</span>` +
+        `<code class="dv-pin">${esc(pc.code)}</code><span class="dv-left"></span>` +
+        `<span>Then the new device shows up in the list above.</span>`;
+    box.classList.remove("hidden");
+    tick();
+    pairTimer = setInterval(tick, 1000);
+}
+
+$("dv-pair").onclick = async () => {
+    $("dv-msg").textContent = "";
+    $("dv-pair").disabled = true;
+    try {
+        showPairCode(await go.newPairCode(""));
+    } catch (err) {
+        $("dv-msg").textContent = errText(err);
+    }
+    $("dv-pair").disabled = false;
+};
+
+$("dv-list").onclick = async (e) => {
+    const b = e.target.closest(".dv-remove");
+    if (!b) return;
+    const name = b.dataset.name;
+    if (!confirm(`Remove "${name}"? It stops working at once and needs a new pairing code to connect again.`)) return;
+    try {
+        await go.removeDevice(name);
+        await loadDevices();
+    } catch (err) {
+        $("dv-msg").textContent = errText(err);
+    }
+};
+
 // Once per app start: say so when a newer release is out.
 async function noteUpdate() {
     try {
@@ -3963,6 +4039,7 @@ async function openSettings() {
     loadClaudeCode();
     loadVersion();
     loadBackups();
+    loadDevices();
     renderArchived();
     $("server-where").innerHTML = `<div>Address: <code>${esc(conn.url || "")}</code></div>` +
         (state.configDir ? `<div>Data folder on the server: <code>${esc(state.configDir)}</code></div>` : "");

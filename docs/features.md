@@ -214,7 +214,8 @@ come later). Bot chats are not end-to-end encrypted.
   server; at most one a minute) and lists the newest, each with **Download** to save a
   copy on your phone or computer. Keys are set on its local setup page or from a
   paired device (Settings → OpenRouter key, Web search), which can never read them back;
-  devices join with a one-time pairing code; access is private through
+  devices join with a one-time pairing code, made on the setup page or by a device that
+  is already paired (**Settings → Devices**, which also lists and removes devices); access is private through
   Tailscale. See [server-setup.md](server-setup.md).
 - **Safe updates:** before a new version changes the database, it copies it to
   `backups/before-upgrade-…db` (the newest 3 kept), so an update can be undone; an

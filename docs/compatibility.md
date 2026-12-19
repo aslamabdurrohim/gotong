@@ -49,6 +49,8 @@ Use this as the starting point. When you add something, add it here too.
   `UnreadCounts`, `ListFiles`, `TeamTemplates`, `TelegramStatus`,
   `SetTelegramBot`, `RemoveTelegramBot`, `UnlinkTelegram`, `ListAgentFiles`,
   `GetAgentFile`. `ListBackups` gained `db_size` and `backups_size`.
+- **Server RPC methods** (`api.ServerMethods`, answered by the API server itself,
+  not the backend): `Devices`, `NewPairCode`, `RemoveDevice`. Same rule: only add.
 
 ## The name "routine"
 

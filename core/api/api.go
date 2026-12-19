@@ -66,6 +66,14 @@ type Server struct {
 
 var errorType = reflect.TypeOf((*error)(nil)).Elem()
 
+var serverMethodNames = func() map[string]struct{} {
+	m := map[string]struct{}{}
+	for _, n := range ServerMethods {
+		m[n] = struct{}{}
+	}
+	return m
+}()
+
 // Methods lists the RPC method names.
 func (s *Server) Methods() []string {
 	t := reflect.TypeOf(s.Target)
@@ -75,6 +83,7 @@ func (s *Server) Methods() []string {
 			out = append(out, name)
 		}
 	}
+	out = append(out, ServerMethods...)
 	sort.Strings(out)
 	return out
 }
@@ -164,7 +173,8 @@ func (s *Server) rpc(w http.ResponseWriter, r *http.Request, device string) {
 	}
 	name := strings.TrimPrefix(r.URL.Path, "/v1/rpc/")
 	m := reflect.ValueOf(s.Target).MethodByName(name)
-	if !s.allowed(name) || !m.IsValid() {
+	_, own := serverMethodNames[name]
+	if !own && (!s.allowed(name) || !m.IsValid()) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": fmt.Sprintf("no method %q", name)})
 		return
 	}
@@ -180,6 +190,15 @@ func (s *Server) rpc(w http.ResponseWriter, r *http.Request, device string) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "body must be a JSON array of arguments: " + err.Error()})
 			return
 		}
+	}
+	if own {
+		result, err, _ := s.serverMethod(name, raw, device)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"result": result})
+		return
 	}
 	mt := m.Type()
 	if len(raw) != mt.NumIn() {

@@ -87,7 +87,9 @@ server restarts.
 ## 3. Connect your devices
 
 1. Install Tailscale on the device and log in with the same account.
-2. On the setup page press **New pairing code** (or run `gotong-server pair`).
+2. On the setup page press **New pairing code** (or run `gotong-server pair`). Once one
+   device is paired, it can make codes for the next ones: **Settings → Devices → Pair a
+   new device**, so a server on another computer needs its setup page only once.
    The code works once, for 10 minutes.
 3. On the device, open the server's address (shown on the setup page, e.g.
    `https://mac.tail1234.ts.net`) and enter the code.
@@ -124,8 +126,8 @@ installer takes from the machine (check with `gotong-server info`).
 | Task | How |
 |---|---|
 | Set or replace a key | setup page (`gotong-server setup`), or a paired device: Settings → OpenRouter key / Web search |
-| Add a device | setup page → New pairing code, or `gotong-server pair [name]` |
-| Lost a device | setup page → Remove, or `gotong-server token revoke <name>` |
+| Add a device | setup page → New pairing code, `gotong-server pair [name]`, or a paired device: Settings → Devices → Pair a new device |
+| Lost a device | setup page → Remove, `gotong-server token revoke <name>`, or another paired device: Settings → Devices → Remove |
 | Backups | automatic once a day, newest 14 kept in `<data>/backups`. Make one now from any device (Settings → Backups → Back up now) or on the server (`gotong-server backup`). They stay on the server |
 | Restore a backup | `bash install.sh uninstall`, copy `backups/gotong-<date>.db` over `gotong.db` (delete `gotong.db-wal` and `gotong.db-shm`), `bash install.sh` |
 | Update | `bash install.sh` |

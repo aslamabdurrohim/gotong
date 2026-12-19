@@ -293,3 +293,87 @@ func TestKeyChangesLogged(t *testing.T) {
 		t.Fatalf("log: %q", all)
 	}
 }
+
+// A paired device manages devices from the app: it lists them, makes a
+// one-time code another device pairs with, and removes other devices, not
+// itself. Each change is logged with the device that made it, never the code.
+func TestDevicesFromApp(t *testing.T) {
+	tok := &Tokens{Path: filepath.Join(t.TempDir(), "devices.json")}
+	token, err := tok.Add("phone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var lines []string
+	srv := &Server{Target: &target{}, Hub: &hub.Hub{}, Tokens: tok, Pairing: &Pairing{Tokens: tok}, Version: "test",
+		Log: func(f string, a ...any) { lines = append(lines, fmt.Sprintf(f, a...)) }}
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	c := &Client{URL: ts.URL, Token: token}
+	ctx := context.Background()
+
+	var ds []DeviceInfo
+	if err := c.Call(ctx, "Devices", &ds); err != nil || len(ds) != 1 || ds[0].Name != "phone" || !ds[0].This {
+		t.Fatalf("devices %+v, %v", ds, err)
+	}
+	var pc PairCode
+	if err := c.Call(ctx, "NewPairCode", &pc, "laptop"); err != nil || len(pc.Code) != 9 {
+		t.Fatalf("code %+v, %v", pc, err)
+	}
+	newToken, err := PairDevice(ctx, ts.URL, pc.Code, "")
+	if err != nil {
+		t.Fatalf("pair with the code: %v", err)
+	}
+	if err := c.Call(ctx, "Devices", &ds); err != nil || len(ds) != 2 {
+		t.Fatalf("after pairing %+v, %v", ds, err)
+	}
+	laptop := &Client{URL: ts.URL, Token: newToken}
+	if err := laptop.Call(ctx, "Devices", &ds); err != nil {
+		t.Fatal(err)
+	}
+	for _, d := range ds {
+		if d.This != (d.Name == "laptop") {
+			t.Errorf("This is wrong for %+v", d)
+		}
+	}
+	all := strings.Join(lines, "\n")
+	if !strings.Contains(all, `NewPairCode from device "phone"`) || strings.Contains(all, pc.Code) ||
+		strings.Contains(all, strings.ReplaceAll(pc.Code, "-", "")) {
+		t.Errorf("log: %q", all)
+	}
+
+	// Only a few codes may wait at once.
+	for i := 0; i < MaxOpenPairCodes; i++ {
+		if err := c.Call(ctx, "NewPairCode", &pc); err != nil {
+			t.Fatalf("code %d: %v", i, err)
+		}
+	}
+	if err := c.Call(ctx, "NewPairCode", &pc); err == nil || !strings.Contains(err.Error(), "already waiting") {
+		t.Errorf("too many codes: %v", err)
+	}
+
+	// Not itself; another device, yes; then its token stops working.
+	if err := c.Call(ctx, "RemoveDevice", nil, "phone"); err == nil || !strings.Contains(err.Error(), "Disconnect") {
+		t.Errorf("removed itself: %v", err)
+	}
+	if err := c.Call(ctx, "RemoveDevice", nil, "laptop"); err != nil {
+		t.Fatal(err)
+	}
+	if err := laptop.Call(ctx, "Devices", &ds); code(err) != 401 {
+		t.Errorf("removed device still works: %v", err)
+	}
+	if !strings.Contains(strings.Join(lines, "\n"), `RemoveDevice "laptop" from device "phone"`) {
+		t.Errorf("remove not logged: %q", lines)
+	}
+	if err := c.Call(ctx, "RemoveDevice", nil, "nobody"); err == nil {
+		t.Error("removed a device that isn't there")
+	}
+	if err := c.Call(ctx, "Devices", &ds, "extra"); err == nil {
+		t.Error("Devices took an argument")
+	}
+	ms := strings.Join(srv.Methods(), ",")
+	for _, n := range ServerMethods {
+		if !strings.Contains(ms, n) {
+			t.Errorf("Methods lacks %s", n)
+		}
+	}
+}

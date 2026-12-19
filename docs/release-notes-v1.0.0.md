@@ -71,6 +71,10 @@ data, files and apps: see `docs/compatibility.md`.
 - **Back up now** and **Download a backup** in Settings, with database and backup sizes
   (#82, #90, #113).
 - Desktop app: header buttons and the normal Save window for files (#109, #112).
+- **Settings → Devices:** see your paired devices, remove one, and pair a new device from
+  any paired one. A server on another computer needs its setup page only for the first
+  device (#130).
+- The Linux installer shares the server in your tailnet by itself (#129).
 
 **Security**
 

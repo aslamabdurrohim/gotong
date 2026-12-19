@@ -1733,3 +1733,62 @@ test("Claude Code: turn it on in Settings, an agent in a coding task hands it a 
   expect(args).toContain("--model\nopus\n");
   expect(fs.existsSync(path.join(repo, "hello.go"))).toBe(false);
 });
+
+test("devices: pair a new device from Settings, see it in the list, remove it", async ({ page, browser }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  const list = page.locator("#dv-list");
+  await expect(list.locator("li", { hasText: "this device" })).toHaveCount(1);
+  await expect(list.locator("li", { hasText: "this device" }).locator(".dv-remove")).toHaveCount(0); // not itself
+
+  await press(page.locator("#dv-pair"), testInfo);
+  const pin = page.locator("#dv-code .dv-pin");
+  await expect(pin).toHaveText(/^[A-Z2-9]{4}-[A-Z2-9]{4}$/);
+  await expect(page.locator("#dv-code .dv-left")).toContainText(/works once, for \d+:\d\d more/);
+  await page.locator("#dv-section").screenshot({ path: testInfo.outputPath("devices-code.png") });
+  const code = await pin.textContent();
+
+  // A new browser with no token pairs with that code.
+  const origin = new URL(page.url()).origin;
+  const ctx = await browser.newContext({ baseURL: origin });
+  const other = await ctx.newPage();
+  await other.goto("/");
+  await expect(other.locator("#login")).toBeVisible();
+  await other.locator("#login-token").fill(code);
+  await other.locator("#login-form button[type=submit]").click();
+  await expect(other.locator("#chat-title")).toContainText("main");
+  // The code worked once: it can't be used again.
+  const again = await (await fetch(`${origin}/v1/pair`, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ code }),
+  })).status;
+  expect(again).toBeGreaterThanOrEqual(400);
+
+  // The new device shows up; its name is whatever it chose when pairing.
+  // (Both screen sizes share one server, so look for it by name, not count.)
+  const newName = await other.evaluate(async () => {
+    const r = await fetch("/v1/rpc/Devices", { method: "POST", headers: {
+      "Authorization": "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" }, body: "[]" });
+    return (await r.json()).result.find((d) => d.this).name;
+  });
+  await press(page.locator("#settings-close"), testInfo);
+  if (isPhone(testInfo) && !/nav-open/.test(await page.locator("body").getAttribute("class") || "")) {
+    await openMenu(page, testInfo);
+  }
+  await press(page.locator("#settings-btn"), testInfo);
+  await expect(page.locator("#dv-code")).toBeHidden(); // the old code is not shown again
+  const row = list.locator("li", { has: page.locator(`.dv-remove[data-name="${newName}"]`) });
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("added");
+  await page.locator("#dv-section").screenshot({ path: testInfo.outputPath("devices-list.png") });
+
+  // Remove it: the other browser is signed out.
+  page.once("dialog", (d) => d.accept());
+  await press(row.locator(".dv-remove"), testInfo);
+  await expect(row).toHaveCount(0);
+  await other.reload();
+  await expect(other.locator("#login")).toBeVisible();
+  await ctx.close();
+  await press(page.locator("#settings-close"), testInfo);
+});
