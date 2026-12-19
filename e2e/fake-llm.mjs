@@ -68,6 +68,17 @@ http.createServer((req, res) => {
         function: { name: "builtin__read_file", arguments: JSON.stringify({ id }) } }] }, "tool_calls");
     }
     if (last.role === "tool") return send(res, r.model, { content: "Done: " + text.slice(0, 200) }, "stop");
+    // "E2E fix <id>": the fix_issue tool (doctor repairs).
+    const fx = text.match(/E2E fix (\S+)/);
+    if (fx) {
+      return send(res, r.model, { tool_calls: [{ index: 0, id: "fx1", type: "function",
+        function: { name: "builtin__fix_issue", arguments: JSON.stringify({ fix: fx[1] }) } }] }, "tool_calls");
+    }
+    // "E2E fail": the model refuses (like a model that no longer exists).
+    if (text.includes("E2E fail")) {
+      res.writeHead(404, { "Content-Type": "application/json" });
+      return res.end(JSON.stringify({ error: { message: "E2E: no endpoints found for this model", code: 404 } }));
+    }
     if (text.includes("E2E create")) {
       const args = { handle: "e2ebot", name: "E2E Bot", instructions: "You are @e2ebot, a test agent for the user.\nJob: answer test messages from the UI tests.\nRules: keep answers to one short line; never call tools.\nAnswer format: plain English.", model: "local/fake" };
       return send(res, r.model, { tool_calls: [{ index: 0, id: "c1", type: "function",

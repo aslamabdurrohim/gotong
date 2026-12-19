@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/base64"
 	"errors"
+	"github.com/aslamabdurrohim/gotong/core/doctor"
 	"sync"
 	"time"
 
@@ -720,6 +721,17 @@ func (c *Backend) SetWebReadModel(model string) (app.WebStatus, error) {
 		return app.WebStatus{}, err
 	}
 	return a.SetWebReadModel(model)
+}
+
+// Health lists the problems the server finds in itself (the doctor
+// checks, plus MCP servers that failed): the app shows a notice with
+// Diagnose. Empty when all is well.
+func (c *Backend) Health() ([]doctor.Finding, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return nil, err
+	}
+	return a.Health(), nil
 }
 
 // TeamLimits returns the limits on agents passing work to each other.

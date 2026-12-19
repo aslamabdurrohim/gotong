@@ -3,6 +3,7 @@ package telegram
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -242,6 +243,9 @@ func (scriptLLM) StreamChat(_ context.Context, req llm.Request, _ func(llm.Delta
 	if i := strings.Index(text, "]: "); i >= 0 && strings.HasPrefix(text, "[") {
 		text = text[i+3:] // "[@user]: hello" → "hello"
 	}
+	if strings.Contains(text, "please break") {
+		return nil, errors.New("model test/gone does not exist")
+	}
 	if strings.Contains(text, "use the tool") {
 		return &llm.Result{ToolCalls: []llm.ToolCall{{ID: "c1", Type: "function",
 			Function: llm.FunctionCall{Name: "builtin__danger", Arguments: `{"what":"x"}`}}}}, nil
@@ -265,7 +269,7 @@ func setup(t *testing.T) (*Bridge, *fakeTG, *service.Service, *memStore) {
 		Fn: func(context.Context, json.RawMessage) (string, error) { return "done", nil }})
 	svc, err := service.New(&agent.Runner{LLM: scriptLLM{}, Tools: host}, store.NewMem(), []agent.Agent{
 		{Handle: "coder", Model: "m", UseTools: true, ToolPolicy: map[string]string{"builtin__danger": agent.PolicyAsk}},
-		{Handle: "writer", Model: "m"},
+		{Handle: "writer", Model: "m", CanBuildAgents: true}, // can diagnose
 	}, "coder", b.Emitter(nopEmit{}))
 	if err != nil {
 		t.Fatal(err)
@@ -524,5 +528,59 @@ func TestApprovalCardLongInput(t *testing.T) {
 	}
 	if !strings.Contains(text, "too long to show here") || !utf8.ValidString(text) {
 		t.Errorf("long card text = %q", text)
+	}
+}
+
+// A failed run in the DM is reported with a Diagnose button; a tap asks
+// the agent that can diagnose, in its DM in Gotong.
+func TestBridge_FailureDiagnose(t *testing.T) {
+	b, f, svc, _ := setup(t)
+	link(t, b, f, "coder", tok1, 5)
+	f.push(tok1, from(5, "please break"))
+	msg := f.waitSent(t, func(m sentMsg) bool { return strings.Contains(m.Text, "@coder stopped with an error") })
+	if !msg.Keyboard || !strings.Contains(msg.Text, "does not exist") {
+		t.Fatalf("failure message = %+v", msg)
+	}
+	b.mu.Lock()
+	var runID string
+	for id := range b.failed {
+		runID = id
+	}
+	b.mu.Unlock()
+	if runID == "" {
+		t.Fatal("no failed run kept for the button")
+	}
+	f.push(tok1, Update{CallbackQuery: &CallbackQuery{ID: "q1", From: User{ID: 5}, Data: "dg:" + runID}})
+	f.waitSent(t, func(m sentMsg) bool { return strings.Contains(m.Text, "Asked @writer to find the cause") })
+	svc.WaitBackground()
+	hist, _ := svc.History(service.DMChannelID("writer"))
+	found := false
+	for _, m := range hist {
+		found = found || (m.AuthorType == "user" && strings.Contains(m.Text, "@coder stopped with this error") && strings.Contains(m.Text, "does not exist"))
+	}
+	if !found {
+		t.Errorf("the writer DM has no diagnose request: %+v", hist)
+	}
+	// A second tap: already asked.
+	f.push(tok1, Update{CallbackQuery: &CallbackQuery{ID: "q2", From: User{ID: 5}, Data: "dg:" + runID}})
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		f.mu.Lock()
+		n := len(f.answers)
+		last := ""
+		if n > 0 {
+			last = f.answers[n-1]
+		}
+		f.mu.Unlock()
+		if n >= 2 {
+			if last != "Already asked, or too old." {
+				t.Errorf("second tap answer = %q", last)
+			}
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("no answer to the second tap")
+		}
+		time.Sleep(20 * time.Millisecond)
 	}
 }

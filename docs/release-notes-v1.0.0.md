@@ -78,6 +78,9 @@ data, files and apps: see `docs/compatibility.md`.
 - **`gotong-server doctor`** finds what is wrong with a server (config files, key,
   database, disk, backups) and offers repairs. It asks first, backs up first, can
   undo, and puts a repair back by itself if the server then fails to start (#132).
+- **Diagnose:** @assistant can run the same checks (`diagnose`) and make a repair
+  after you approve a card (`fix_issue`). A failed reply has a Diagnose button (in
+  Telegram too), and the app shows a notice when the server finds a problem (#133).
 - A new server starts with `@assistant` only (no `@writer`); add more agents yourself or
   ask `@assistant` to build them. Existing servers keep their agents (#131).
 

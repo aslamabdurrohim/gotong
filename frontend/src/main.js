@@ -58,6 +58,7 @@ const go = {
     activeRuns: (channelId) => call("ActiveRuns", channelId),
     saveAgent: (agent, isNew) => call("SaveAgent", agent, isNew),
     deleteAgent: (handle) => call("DeleteAgent", handle),
+    health: () => call("Health"),
     resolveApproval: (id, allow, always) => call("ResolveApproval", id, allow, always),
     models: () => call("Models"),
     defaultModel: () => call("DefaultModel"),
@@ -331,6 +332,7 @@ function showReady(st) {
     if (!updateNoted) {
         updateNoted = true;
         setTimeout(noteUpdate, 3000);
+        setTimeout(noteHealth, 2500);
     }
     state.agents = st.agents || [];
     state.tools = st.info.tools || [];
@@ -968,7 +970,8 @@ on("chat:notice", (ev) => {
 // A tool call waits for you: show a card inside the agent's reply.
 function addApprovalCard(run, a) {
     if ($(`approval-${a.id}`)) return;
-    const card = AGENT_CHANGE_TOOLS.includes(a.tool) ? agentApprovalCard(a)
+    const card = a.tool === "builtin__fix_issue" ? fixApprovalCard(a)
+        : AGENT_CHANGE_TOOLS.includes(a.tool) ? agentApprovalCard(a)
         : SKILL_ROUTINE_TOOLS.includes(a.tool) ? specApprovalCard(a) : toolApprovalCard(a);
     card.dataset.agent = a.agent;
     card.dataset.tool = a.tool;
@@ -1031,6 +1034,35 @@ on("run:approval", (ev) => {
     if (!targetList(a.channelId, a.threadRootId || "")) markUnread(a.channelId);
 });
 
+// fixApprovalCard: an agent wants to repair Gotong's own files (fix_issue).
+// It asks every time, so there are no "Always" buttons.
+function fixApprovalCard(a) {
+    let fix = "";
+    try { fix = JSON.parse(a.args || "{}").fix || ""; } catch { /* shown raw below */ }
+    const card = document.createElement("div");
+    card.className = "approval fix-approval";
+    card.id = `approval-${a.id}`;
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to repair Gotong</span></div>
+        <p class="fix-detail"></p>
+        <p class="hint">The files it changes are backed up first. You can undo it: ask the agent, or run <code>gotong-server doctor -undo</code>.</p>
+        <div class="buttons">
+            <button class="allow" data-allow="1">Repair</button>
+            <button class="deny" data-allow="0">Deny</button>
+        </div>`;
+    card.querySelector(".fix-detail").textContent = a.detail || `Repair: ${fix || a.args}`;
+    for (const b of card.querySelectorAll("button")) {
+        b.onclick = async () => {
+            card.querySelectorAll("button").forEach((x) => (x.disabled = true));
+            try {
+                await go.resolveApproval(a.id, b.dataset.allow === "1", false);
+            } catch (err) {
+                showBanner(errText(err));
+            }
+        };
+    }
+    return card;
+}
+
 function toolApprovalCard(a) {
     const card = document.createElement("div");
     card.className = "approval";
@@ -1065,7 +1097,8 @@ function toolApprovalCard(a) {
 const BUILDER_TOOLS = ["builtin__agent_design_guide", "builtin__list_models", "builtin__list_agents",
     "builtin__list_tools", "builtin__create_agent", "builtin__update_agent",
     "builtin__list_skills", "builtin__create_skill", "builtin__update_skill",
-    "builtin__list_routines", "builtin__create_routine", "builtin__update_routine"];
+    "builtin__list_routines", "builtin__create_routine", "builtin__update_routine",
+    "builtin__diagnose", "builtin__fix_issue"];
 const SKILL_ROUTINE_TOOLS = ["builtin__create_skill", "builtin__update_skill", "builtin__create_routine", "builtin__update_routine"];
 const AGENT_CHANGE_TOOLS = ["builtin__create_agent", "builtin__update_agent"];
 // Built-in tools that ask first unless set otherwise; keep in sync with
@@ -1342,7 +1375,7 @@ function startRun(r) {
     stop.textContent = "Stop";
     stop.onclick = () => go.cancel(r.runId);
     el.querySelector(".meta").appendChild(stop);
-    const run = {channelId: r.channelId, threadRootId: r.threadRootId || "", el, body: el.querySelector(".body"), text: "", tools: new Map()};
+    const run = {channelId: r.channelId, threadRootId: r.threadRootId || "", agent: r.agent, el, body: el.querySelector(".body"), text: "", tools: new Map()};
     state.runs.set(r.runId, run);
     const list = targetList(run.channelId, run.threadRootId);
     if (list) {
@@ -1436,6 +1469,14 @@ on("run:end", (ev) => {
     if (e.status !== "done") {
         run.el.classList.add(e.status);
         if (e.error) run.body.innerHTML += `<div class="error">${esc(e.error)}</div>`;
+        if (e.status === "failed" && e.error && state.agents.some((x) => x.canBuildAgents)) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "diagnose-btn";
+            btn.textContent = "Diagnose";
+            btn.onclick = () => askDiagnose(`@${run.agent} stopped with this error:\n${e.error}\nFind the cause and tell me how to fix it.`, run.agent);
+            run.body.appendChild(btn);
+        }
     }
     const u = e.usage || {};
     state.cost += u.cost || 0;
@@ -4010,6 +4051,42 @@ $("dv-list").onclick = async (e) => {
 };
 
 // Once per app start: say so when a newer release is out.
+// noteHealth shows a notice when the server finds a problem in itself
+// (a broken settings file, an MCP server that didn't start): tap it to
+// ask the agent that can diagnose.
+async function noteHealth() {
+    let problems = [];
+    try { problems = (await go.health()) || []; } catch { return; /* an older server */ }
+    if (!problems.length) return;
+    const first = problems[0];
+    const more = problems.length > 1 ? ` (and ${problems.length - 1} more)` : "";
+    showBanner(`Something is wrong: ${first.title}${more}. Tap to diagnose.`);
+    const b = $("banner");
+    b.classList.add("clickable");
+    b.onclick = () => {
+        hideBanner();
+        askDiagnose("Gotong found a problem:\n" + problems.map((p) => `${p.title}: ${p.detail}`).join("\n") +
+            "\nFind the cause and tell me how to fix it.");
+    };
+}
+
+// askDiagnose opens the DM of an agent that can diagnose (normally
+// @assistant), with text ready to send. avoid: the agent that failed,
+// if another one can do it.
+async function askDiagnose(text, avoid = "") {
+    const can = state.agents.filter((x) => x.canBuildAgents);
+    const doctor = can.find((x) => x.handle !== avoid) || can[0];
+    if (!doctor) {
+        showBanner("No agent can diagnose yet. Turn on \u201cCan build agents\u201d for one (for example @assistant).");
+        return;
+    }
+    await openChannel(`dm-${doctor.handle}`);
+    const input = $("composer").querySelector("textarea");
+    input.value = text;
+    input.dispatchEvent(new Event("input"));
+    input.focus();
+}
+
 async function noteUpdate() {
     try {
         const v = await go.updateInfo();

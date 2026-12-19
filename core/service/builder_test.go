@@ -388,3 +388,51 @@ func TestCheckInstructions(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// fix_issue asks every time (never "always allow") and its card carries
+// the server's description of the repair.
+func TestFixIssueAsksWithDetail(t *testing.T) {
+	ran := 0
+	host := tools.NewFuncHost(tools.FuncTool{
+		Tool: tools.Tool{Name: agent.ToolFixIssue},
+		Fn:   func(context.Context, json.RawMessage) (string, error) { ran++; return "repaired", nil },
+	})
+	step := 0
+	l := &funcLLM{fn: func(req llm.Request) *llm.Result {
+		step++
+		if step <= 2 {
+			return &llm.Result{ToolCalls: []llm.ToolCall{{ID: "c", Type: "function",
+				Function: llm.FunctionCall{Name: agent.ToolFixIssue, Arguments: `{"fix":"restore:settings.json"}`}}}}
+		}
+		return &llm.Result{Content: "done"}
+	}}
+	ev := newEvents()
+	svc, err := New(&agent.Runner{LLM: l, Tools: host}, store.NewMem(),
+		[]agent.Agent{{Handle: "assistant", Model: "M", UseTools: true, CanBuildAgents: true}}, "assistant", ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.SetDescribe(func(call llm.ToolCall) string {
+		if call.Function.Name == agent.ToolFixIssue {
+			return "Put back the last settings.json that worked"
+		}
+		return ""
+	})
+	var details []string
+	ev.on = func(name string, data any) {
+		if req, ok := data.(ApprovalRequest); ok {
+			ev.mu.Lock()
+			details = append(details, req.Detail)
+			ev.mu.Unlock()
+			go svc.ResolveApproval(req.ID, true, true) // "always allow" is not kept
+		}
+	}
+	svc.Send(MainChannelID, "", "fix it")
+	ev.waitIdle(t)
+	if len(details) != 2 || details[0] != "Put back the last settings.json that worked" {
+		t.Errorf("cards = %q, want 2 with the detail", details)
+	}
+	if ran != 2 {
+		t.Errorf("ran = %d, want 2", ran)
+	}
+}

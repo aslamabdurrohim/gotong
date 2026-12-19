@@ -267,3 +267,18 @@ func TestAgentsFileRestore(t *testing.T) {
 		t.Fatal("still broken")
 	}
 }
+
+func TestUndoFix(t *testing.T) {
+	e := env(t)
+	if UndoFix(e.Dir) != nil {
+		t.Fatal("undo offered with no change")
+	}
+	write(t, e, "mcp.json", `{bad`)
+	if _, err := Apply(e, "aside:mcp.json"); err != nil {
+		t.Fatal(err)
+	}
+	f := UndoFix(e.Dir)
+	if f == nil || f.ID != UndoFixID || !strings.Contains(f.Change, "mcp.json") || !strings.Contains(f.Change, "aside:mcp.json") {
+		t.Fatalf("undo fix %+v", f)
+	}
+}

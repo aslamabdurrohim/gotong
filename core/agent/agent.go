@@ -90,11 +90,17 @@ const (
 	ToolListRoutines  = "builtin__list_routines"
 	ToolCreateRoutine = "builtin__create_routine"
 	ToolUpdateRoutine = "builtin__update_routine"
+
+	// Doctor tools: find what is wrong with Gotong (read only) and make
+	// one named repair (always asks, backs up first).
+	ToolDiagnose = "builtin__diagnose"
+	ToolFixIssue = "builtin__fix_issue"
 )
 
 // BuilderTools are the tools that need CanBuildAgents.
 var BuilderTools = []string{ToolDesignGuide, ToolListModels, ToolListAgents, ToolListTools, ToolCreateAgent, ToolUpdateAgent,
-	ToolListSkills, ToolCreateSkill, ToolUpdateSkill, ToolListRoutines, ToolCreateRoutine, ToolUpdateRoutine}
+	ToolListSkills, ToolCreateSkill, ToolUpdateSkill, ToolListRoutines, ToolCreateRoutine, ToolUpdateRoutine,
+	ToolDiagnose, ToolFixIssue}
 
 // IsBuilderTool reports whether tool is one of BuilderTools.
 func IsBuilderTool(tool string) bool {
@@ -108,10 +114,10 @@ func IsBuilderTool(tool string) bool {
 
 // AlwaysAsk reports whether a tool asks the user every time, whatever the
 // agent's tool policy says ("Always allow" is not saved for it): tools
-// that change agents, skills or routines.
+// that change agents, skills, routines or Gotong's own files (fix_issue).
 func AlwaysAsk(tool string) bool {
 	switch tool {
-	case ToolCreateAgent, ToolUpdateAgent, ToolCreateSkill, ToolUpdateSkill, ToolCreateRoutine, ToolUpdateRoutine:
+	case ToolCreateAgent, ToolUpdateAgent, ToolCreateSkill, ToolUpdateSkill, ToolCreateRoutine, ToolUpdateRoutine, ToolFixIssue:
 		return true
 	}
 	return false
