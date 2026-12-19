@@ -1883,3 +1883,43 @@ test("install skills from GitHub: a readable card, then the skill and its files 
   await expect(page.locator("#sf-files")).toContainText("references/more.md");
   await page.locator("#skill-form").screenshot({ path: testInfo.outputPath("skill-files.png") });
 });
+
+test("MCP tokens stay on the server: masked in the form, not in mcp.json, kept when saved again", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const name = `sec${isPhone(testInfo) ? "i" : "d"}${Date.now() % 100000}`;
+  const token = `e2e-secret-${name}`;
+  await openMenu(page, testInfo);
+  await press(page.locator("#mcp-btn"), testInfo);
+  await press(page.locator("#mcp-list li.new"), testInfo);
+  await page.locator("#mf-name").fill(name);
+  await page.locator("#mcp-form input[name=mf-type][value=url]").check();
+  await page.locator("#mf-url").fill("http://127.0.0.1:1/mcp"); // nothing listens: it stays not connected
+  await page.locator("#mf-headers").fill(`Authorization: Bearer ${token}\nX-MCP-Toolsets: issues`);
+  await press(page.locator("#mf-save"), testInfo);
+  await expect(page.locator("#mf-status")).toContainText("Not connected", { timeout: 30000 });
+
+  // The form shows a mask for the token, the plain header as it is.
+  await expect(page.locator("#mf-headers")).toHaveValue(/Authorization: ••••••••/);
+  await expect(page.locator("#mf-headers")).toHaveValue(/X-MCP-Toolsets: issues/);
+  await page.locator("#mcp-form").screenshot({ path: testInfo.outputPath("mcp-secret.png") });
+  const data = state().data;
+  const mcp = () => fs.readFileSync(path.join(data, "mcp.json"), "utf8");
+  const secretsFile = () => { try { return fs.readFileSync(path.join(data, "secrets.json"), "utf8"); } catch { return ""; } };
+  expect(mcp()).not.toContain(token);
+  expect(mcp()).toContain("${keychain}");
+  expect(secretsFile()).toContain(token);
+
+  // Saving again without touching the mask keeps the saved token.
+  await press(page.locator("#mf-save"), testInfo);
+  await expect(page.locator("#mf-status")).toContainText("Not connected", { timeout: 30000 });
+  expect(secretsFile()).toContain(token);
+  expect(mcp()).not.toContain(token);
+
+  // Removing the server removes its token.
+  await press(page.locator("#mf-delete"), testInfo);
+  await press(page.locator("#mf-delete"), testInfo);
+  await expect(page.locator("#mcp-list li", { hasText: name })).toHaveCount(0);
+  expect(secretsFile()).not.toContain(token);
+  await press(page.locator("#mcp-close"), testInfo);
+});

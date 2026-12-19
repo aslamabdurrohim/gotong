@@ -118,6 +118,14 @@ An agent can only use the tools you give it.
   it redirects to. Servers saved before this rule are not checked again:
   look at Settings → MCP servers and change any `http://` address that is
   not local.
+- **MCP servers' tokens** (a header or environment value whose name has
+  auth, token, key, secret, password, cookie, credential or session in it) are
+  kept with the keys: the keychain, or `secrets.json` on the server. `mcp.json`
+  only holds `${keychain}` in their place, so they are not in backups, exports
+  or doctor's copies, and devices never get them back (the form shows
+  `••••••••`; typing a new value replaces it). Tokens that were in `mcp.json`
+  before #135 are moved at the next start; export files made before that still
+  have them.
 - **Telegram approval cards** show the whole tool input. When it is too long
   for a Telegram message, the card has only Deny: open Gotong to see it all
   and allow it there.
@@ -128,9 +136,9 @@ An agent can only use the tools you give it.
 
 - A backup file (`gotong-server export`, or "Move this server" on the setup
   page) contains your chats, agents, settings, and the workspace folders of
-  your MCP servers, plus any tokens you typed into MCP server settings. Keep
-  it private. It does not contain your OpenRouter or Tavily keys or your paired
-  devices.
+  your MCP servers. Keep it private. It does not contain your OpenRouter or
+  Tavily keys, your MCP servers' tokens (since #135: type them again in Tools
+  after a restore) or your paired devices.
 - The daily backups and "Back up now" (Settings → Backups) are copies of the
   database kept on the server, in `<data>/backups`, readable only by the
   server's user. A paired device can make one, see the list and download

@@ -84,6 +84,10 @@ data, files and apps: see `docs/compatibility.md`.
 - **Install skills from GitHub:** ask @assistant to install skills from a repo like
   github.com/obra/superpowers. A card lists what comes; the skills' reference files come
   along and agents read them with `use_skill` (#134).
+- **MCP tokens in the keychain:** tokens in MCP servers' headers and environment
+  values move from `mcp.json` to the keychain (`secrets.json` on the server) at the
+  next start. They are no longer in backups or exports, and the app shows `••••••••`.
+  After restoring on a new machine, type them again in Tools (#135).
 - A new server starts with `@assistant` only (no `@writer`); add more agents yourself or
   ask `@assistant` to build them. Existing servers keep their agents (#131).
 
