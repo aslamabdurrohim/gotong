@@ -32,6 +32,7 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/app"
 	"github.com/aslamabdurrohim/gotong/core/backend"
 	"github.com/aslamabdurrohim/gotong/core/config"
+	"github.com/aslamabdurrohim/gotong/core/doctor"
 	"github.com/aslamabdurrohim/gotong/core/hub"
 	"github.com/aslamabdurrohim/gotong/core/secrets"
 	"github.com/aslamabdurrohim/gotong/core/store/sqlitestore"
@@ -66,6 +67,9 @@ Usage:
                                         settings; not the keys or paired devices)
   gotong-server restore [-force] <file>  load such a file into this server (stop it first)
   gotong-server info                    show the data folder, time zone and devices
+  gotong-server doctor [-fix] [-undo]   check the data folder, settings, database, disk and
+                                        backups; -fix asks before each repair and backs up
+                                        first; -undo puts back the last repair
   gotong-server gotools <folder>        MCP server (stdio) with go build/test/vet, go mod tidy
                                         and gofmt for one project folder; add it in Tools
   gotong-server version
@@ -117,6 +121,8 @@ func main() {
 		restoreCmd(dir, args)
 	case "info":
 		info(dir, tokens)
+	case "doctor":
+		doctorCmd(dir, args)
 	case "gotools":
 		goToolsCmd(args)
 	case "version":
@@ -182,8 +188,29 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 	b.Start(context.Background(), h)
 	st := b.Status()
 	if !st.Ready && !st.NeedsKey {
-		fatal(errors.New(st.Error))
+		// A repair by gotong-server doctor that stops the server from
+		// starting is put back (it was backed up first), then one more try.
+		msg, rerr := doctor.RevertPending(doctor.Env{Dir: dir})
+		if msg == "" || rerr != nil {
+			if rerr != nil {
+				log.Printf("doctor: could not put back the last repair: %v", rerr)
+			}
+			fatal(fmt.Errorf("%s (run 'gotong-server doctor' to look for the cause)", st.Error))
+		}
+		log.Printf("the server did not start (%s); doctor: %s", st.Error, msg)
+		b.Close()
+		b = &backend.Backend{Version: Version, Backups: newServerBackups(dir, *backupDir, *keep)}
+		b.Start(context.Background(), h)
+		if st = b.Status(); !st.Ready && !st.NeedsKey {
+			fatal(fmt.Errorf("%s (run 'gotong-server doctor' to look for the cause)", st.Error))
+		}
 	}
+	// Started: the config files work. Keep a copy for doctor, and mark
+	// doctor's repairs as working.
+	if err := doctor.SaveLastGood(dir); err != nil {
+		log.Printf("warning: could not save the last good config copies: %v", err)
+	}
+	doctor.ConfirmPending(dir)
 	for name, e := range st.Info.MCPErrors {
 		log.Printf("warning: MCP %s: %s", name, e)
 	}

@@ -75,6 +75,9 @@ data, files and apps: see `docs/compatibility.md`.
   any paired one. A server on another computer needs its setup page only for the first
   device (#130).
 - The Linux installer shares the server in your tailnet by itself (#129).
+- **`gotong-server doctor`** finds what is wrong with a server (config files, key,
+  database, disk, backups) and offers repairs. It asks first, backs up first, can
+  undo, and puts a repair back by itself if the server then fails to start (#132).
 - A new server starts with `@assistant` only (no `@writer`); add more agents yourself or
   ask `@assistant` to build them. Existing servers keep their agents (#131).
 
