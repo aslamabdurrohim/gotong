@@ -4666,9 +4666,9 @@ function editMCP(name) {
     showMCPType();
     $("mf-command").value = c.command || "";
     $("mf-args").value = (c.args || []).join("\n");
-    $("mf-env").value = unpairs(c.env, "=");
+    $("mf-env").value = unpairs(hideSecrets(c.env), "=");
     $("mf-url").value = c.url || "";
-    $("mf-headers").value = unpairs(c.headers, ": ");
+    $("mf-headers").value = unpairs(hideSecrets(c.headers), ": ");
     $("mf-enabled").checked = !c.disabled;
     $("mf-error").textContent = "";
     $("mf-restart").classList.toggle("hidden", name === "");
@@ -4691,17 +4691,24 @@ function showMCPStatus(s) {
     $("mf-tools").innerHTML = s.tools.map((t) => `<li title="${esc(t)}">${esc(toolName(t))}</li>`).join("");
 }
 
+// Secrets (tokens, keys) stay on the server in its keychain: the server
+// sends SECRET_REF in their place, the form shows SECRET_MASK, and an
+// untouched mask goes back as SECRET_REF ("keep the saved value").
+const SECRET_REF = "${keychain}", SECRET_MASK = "••••••••";
+const hideSecrets = (m) => Object.fromEntries(Object.entries(m || {}).map(([k, v]) => [k, v === SECRET_REF ? SECRET_MASK : v]));
+const keepSecrets = (m) => Object.fromEntries(Object.entries(m).map(([k, v]) => [k, v === SECRET_MASK ? SECRET_REF : v]));
+
 function mcpConfig() {
     const c = {disabled: !$("mf-enabled").checked};
     if (mcpType() === "url") {
         c.url = $("mf-url").value.trim();
-        const h = pairs($("mf-headers").value, ":");
+        const h = keepSecrets(pairs($("mf-headers").value, ":"));
         if (Object.keys(h).length) c.headers = h;
     } else {
         c.command = $("mf-command").value.trim();
         const a = lines($("mf-args").value);
         if (a.length) c.args = a;
-        const e = pairs($("mf-env").value, "=");
+        const e = keepSecrets(pairs($("mf-env").value, "="));
         if (Object.keys(e).length) c.env = e;
     }
     return c;

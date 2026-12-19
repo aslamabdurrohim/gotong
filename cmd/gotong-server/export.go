@@ -7,9 +7,10 @@ package main
 // skills, knowledge, routines, notes, usage), the MCP server list and the
 // settings, plus the agents' workspaces: the folders your MCP servers work
 // in (e.g. ~/gotong-lab), so the agents can carry on with their files.
-// Keys (secrets.json) and paired devices (devices.json) are left out on
-// purpose: keys are set again on the new server's setup page, and devices
-// pair again with the new address.
+// Keys (secrets.json, which also holds MCP servers' tokens since #135) and
+// paired devices (devices.json) are left out on purpose: keys are set again
+// on the new server's setup page (MCP tokens in Tools), and devices pair
+// again with the new address.
 
 import (
 	"archive/tar"
@@ -796,6 +797,9 @@ func restoreChecklist(dataDir string, m backupManifest) []string {
 	sort.Strings(names)
 	for _, n := range names {
 		sc := cfg.MCPServers[n]
+		if miss := app.MissingMCPSecrets(n, sc); len(miss) > 0 {
+			out = append(out, fmt.Sprintf("MCP server %q: type %s again in Tools (secrets are not in backups)", n, strings.Join(miss, ", ")))
+		}
 		if p := missingOnThisMachine(sc); p != "" {
 			out = append(out, fmt.Sprintf("MCP server %q needs %s, which is not on this machine (fix it in Tools)", n, p))
 			continue

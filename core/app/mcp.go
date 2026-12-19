@@ -121,18 +121,49 @@ func (a *App) SaveMCPServer(name string, sc mcphost.ServerConfig, isNew bool) (M
 	if err != nil {
 		return MCPServer{}, err
 	}
-	if _, exists := cfg.MCPServers[name]; isNew && exists {
+	old, exists := cfg.MCPServers[name]
+	if isNew && exists {
 		return MCPServer{}, fmt.Errorf("a server named %q already exists", name)
 	} else if !isNew && !exists {
 		return MCPServer{}, fmt.Errorf("no server named %q", name)
+	}
+	if isNew {
+		old = mcphost.ServerConfig{}
+	}
+	// Secrets go to the keychain; mcp.json keeps SecretRef.
+	sc.Headers, sc.Env = copyMap(sc.Headers), copyMap(sc.Env)
+	if err := storeSecrets(Keychain, name, &sc, old); err != nil {
+		return MCPServer{}, err
 	}
 	cfg.MCPServers[name] = sc
 	if err := mcphost.SaveConfig(a.mcpPath(), cfg); err != nil {
 		return MCPServer{}, err
 	}
-	_ = a.pool.Restart(context.Background(), name, sc, a.host, MCPConnectTimeout)
+	a.restartMCP(name, sc)
 	a.refreshTools()
 	return a.mcpServer(name)
+}
+
+// restartMCP (re)connects a server with its secrets from the keychain.
+func (a *App) restartMCP(name string, sc mcphost.ServerConfig) {
+	r, err := resolveSecrets(Keychain, name, sc)
+	if err != nil {
+		a.pool.Remove(name, a.host)
+		a.pool.Fail(name, err)
+		return
+	}
+	_ = a.pool.Restart(context.Background(), name, r, a.host, MCPConnectTimeout)
+}
+
+func copyMap(m map[string]string) map[string]string {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
 }
 
 // RestartMCPServer reconnects a server (after its program was updated, or
@@ -148,7 +179,7 @@ func (a *App) RestartMCPServer(name string) (MCPServer, error) {
 	if !ok {
 		return MCPServer{}, fmt.Errorf("no server named %q", name)
 	}
-	_ = a.pool.Restart(context.Background(), name, sc, a.host, MCPConnectTimeout)
+	a.restartMCP(name, sc)
 	a.refreshTools()
 	return a.mcpServer(name)
 }
@@ -161,13 +192,15 @@ func (a *App) DeleteMCPServer(name string) error {
 	if err != nil {
 		return err
 	}
-	if _, ok := cfg.MCPServers[name]; !ok {
+	old, ok := cfg.MCPServers[name]
+	if !ok {
 		return fmt.Errorf("no server named %q", name)
 	}
 	delete(cfg.MCPServers, name)
 	if err := mcphost.SaveConfig(a.mcpPath(), cfg); err != nil {
 		return err
 	}
+	deleteSecrets(Keychain, name, old)
 	a.pool.Remove(name, a.host)
 	a.refreshTools()
 	return nil

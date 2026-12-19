@@ -350,12 +350,12 @@
                     <label>Command <input id="mf-command" autocomplete="off" spellcheck="false" placeholder="npx"/></label>
                     <label>Arguments <small>one per line</small>
                         <textarea id="mf-args" rows="3" spellcheck="false" placeholder="-y&#10;@modelcontextprotocol/server-everything"></textarea></label>
-                    <label>Environment variables <small>KEY=value, one per line</small>
+                    <label>Environment variables <small>KEY=value, one per line. Values named like a token, key or password are kept in the keychain and show as ••••••••.</small>
                         <textarea id="mf-env" rows="2" spellcheck="false"></textarea></label>
                 </div>
                 <div id="mf-url-box" class="mf-box hidden">
                     <label>URL <input id="mf-url" autocomplete="off" spellcheck="false" placeholder="https://mcp.example.com/mcp"/></label>
-                    <label>Headers <small>Name: value, one per line (for example Authorization: Bearer …)</small>
+                    <label>Headers <small>Name: value, one per line (for example Authorization: Bearer …). Tokens are kept in the server's keychain and show as ••••••••; type a new value to change one.</small>
                         <textarea id="mf-headers" rows="2" spellcheck="false"></textarea></label>
                 </div>
                 <label class="check"><input id="mf-enabled" type="checkbox" checked/> Turned on</label>

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"path/filepath"
 	"sort"
@@ -156,10 +157,14 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	if err != nil {
 		return nil, err
 	}
+	if err := moveSecretsOut(Keychain, dir); err != nil {
+		log.Printf("warning: MCP secrets stay in mcp.json: %v", err)
+	}
 	mcpCfg, err := mcphost.LoadConfig(filepath.Join(dir, "mcp.json"))
 	if err != nil {
 		return nil, err
 	}
+	mcpCfg, missing := resolveConfig(Keychain, mcpCfg)
 
 	// OPENROUTER_BASE_URL is optional (tests, or another OpenAI-compatible gateway).
 	client := &llm.Client{APIKey: key, BaseURL: os.Getenv("OPENROUTER_BASE_URL"), AppTitle: "Gotong"}
@@ -182,6 +187,9 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	a.addWebTools()
 	host.Add("builtin", builtin)
 	pool := mcphost.Start(ctx, mcpCfg, 20*time.Second)
+	for name, err := range missing {
+		pool.Fail(name, err)
+	}
 	pool.AddTo(host)
 
 	info := Info{ConfigDir: dir, MCPServers: pool.Names(), MCPErrors: map[string]string{}}

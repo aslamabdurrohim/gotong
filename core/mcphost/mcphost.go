@@ -267,6 +267,13 @@ func (p *Pool) ErrorsCopy() map[string]error {
 }
 
 // Status reports whether a server is connected, or its last error.
+// Fail records why a server was not started (its config can't be used).
+func (p *Pool) Fail(name string, err error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.Errors[name] = err
+}
+
 func (p *Pool) Status(name string) (running bool, err error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
