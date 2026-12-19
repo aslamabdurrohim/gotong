@@ -34,6 +34,8 @@ type SkillView struct {
 	// Warnings are signs that the skill could make an agent do harm
 	// (see ScanSkill). Read the skill before giving it to agents.
 	Warnings []string `json:"warnings,omitempty"`
+	// Files that came with it (path and size; installed skills).
+	Files []SkillFile `json:"files,omitempty"`
 }
 
 var skillNameRE = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,63}$`)
@@ -49,6 +51,9 @@ func (s *Service) Skills() ([]SkillView, error) {
 	out := make([]SkillView, 0, len(all))
 	for _, sk := range all {
 		v := SkillView{Skill: sk, Agents: []string{}, Warnings: ScanSkill(sk)}
+		if fs, err := s.st.ListSkillFiles(context.Background(), sk.ID); err == nil && len(fs) > 0 {
+			v.Files = fs
+		}
 		for _, h := range s.order {
 			if contains(s.agents[h].Skills, sk.Name) {
 				v.Agents = append(v.Agents, h)
@@ -98,6 +103,12 @@ func (s *Service) existingSkill(sk Skill, isNew bool) (*Skill, error) {
 		return nil, store.ErrNotFound
 	}
 	return old, nil
+}
+
+// ValidSkill checks a skill's fields (name, description, instructions)
+// as SaveSkill does, without looking at other skills.
+func ValidSkill(sk Skill) error {
+	return cleanSkill(&sk)
 }
 
 // CheckSkill checks a skill as SaveSkill would, without saving it.
@@ -264,7 +275,7 @@ func (s *Service) LoadSkill(handle, name string) (string, error) {
 	name = strings.ToLower(strings.TrimSpace(name))
 	for _, sk := range s.skillsOf(a) {
 		if sk.Name == name {
-			return fmt.Sprintf("Skill %q. Follow these instructions for this task:\n\n%s", sk.Name, sk.Instructions), nil
+			return fmt.Sprintf("Skill %q. Follow these instructions for this task:\n\n%s", sk.Name, sk.Instructions) + s.skillFilesNote(sk), nil
 		}
 	}
 	var names []string
@@ -318,12 +329,37 @@ func ParseSkill(markdown string) (Skill, error) {
 		}
 		front := text[4 : 4+end]
 		text = strings.TrimPrefix(text[4+end+4:], "\n")
-		for _, line := range strings.Split(front, "\n") {
+		lines := strings.Split(front, "\n")
+		for i := 0; i < len(lines); i++ {
+			line := lines[i]
+			if strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t") {
+				continue // part of a value above
+			}
 			k, v, ok := strings.Cut(line, ":")
 			if !ok {
 				continue
 			}
-			v = strings.Trim(strings.TrimSpace(v), `"'`)
+			v = strings.TrimSpace(v)
+			// A YAML block value ("description: >" then indented lines), or a
+			// plain value that goes on in indented lines.
+			var more []string
+			for i+1 < len(lines) && (strings.HasPrefix(lines[i+1], " ") || strings.HasPrefix(lines[i+1], "\t")) {
+				i++
+				more = append(more, strings.TrimSpace(lines[i]))
+			}
+			switch v {
+			case ">", ">-", ">+", "|", "|-", "|+":
+				sep := " "
+				if v[0] == '|' {
+					sep = "\n"
+				}
+				v = strings.TrimSpace(strings.Join(more, sep))
+			default:
+				if len(more) > 0 {
+					v = strings.TrimSpace(v + " " + strings.Join(more, " "))
+				}
+				v = strings.Trim(v, `"'`)
+			}
 			switch strings.TrimSpace(strings.ToLower(k)) {
 			case "name":
 				sk.Name = v

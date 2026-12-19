@@ -81,6 +81,9 @@ data, files and apps: see `docs/compatibility.md`.
 - **Diagnose:** @assistant can run the same checks (`diagnose`) and make a repair
   after you approve a card (`fix_issue`). A failed reply has a Diagnose button (in
   Telegram too), and the app shows a notice when the server finds a problem (#133).
+- **Install skills from GitHub:** ask @assistant to install skills from a repo like
+  github.com/obra/superpowers. A card lists what comes; the skills' reference files come
+  along and agents read them with `use_skill` (#134).
 - A new server starts with `@assistant` only (no `@writer`); add more agents yourself or
   ask `@assistant` to build them. Existing servers keep their agents (#131).
 

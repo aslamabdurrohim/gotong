@@ -1860,3 +1860,26 @@ test("doctor: Diagnose after a failed reply, a repair card that backs up first, 
   await expect(page.locator("#composer textarea")).toHaveValue(/MCP server files: npx: not found/);
 });
 });
+
+test("install skills from GitHub: a readable card, then the skill and its files are there", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const name = `skl-${testInfo.project.name}-${Date.now() % 100000}`;
+  await send(page, `@assistant E2E install ${name}`);
+  const card = page.locator(".approval.install-approval").last();
+  await expect(card).toContainText("wants to install skills");
+  await expect(card.locator(".fix-detail")).toContainText(`Install 1 skill(s) from github.com/e2e/${name} (commit abc1234) for @assistant`);
+  await expect(card.locator(".fix-detail")).toContainText(`${name} [+1 file(s)]: Use when the UI test asks for ${name}`);
+  await expect(card.getByRole("button", { name: /Always/ })).toHaveCount(0);
+  await card.screenshot({ path: testInfo.outputPath("install-card.png") });
+  await press(card.getByRole("button", { name: "Install" }), testInfo);
+  await expect(page.locator(".msg.agent").last()).toContainText(`Installed 1 skill(s) from github.com/e2e/${name}`);
+
+  // The skill is in the list, with its file.
+  await openMenu(page, testInfo);
+  await press(page.locator("#skills-side li", { hasText: name }), testInfo);
+  await expect(page.locator("#skill-modal")).toBeVisible();
+  await expect(page.locator("#sf-name")).toHaveValue(name);
+  await expect(page.locator("#sf-files")).toContainText("references/more.md");
+  await page.locator("#skill-form").screenshot({ path: testInfo.outputPath("skill-files.png") });
+});

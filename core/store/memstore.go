@@ -24,6 +24,7 @@ type Mem struct {
 	notes    []Note
 	routines []Routine
 	skills   []Skill
+	skillFs  map[string][]SkillFile
 	asks     []Ask
 	changes  []NoteChange // oldest first
 	docs     []Document
@@ -545,10 +546,53 @@ func (s *Mem) DeleteSkill(_ context.Context, id string) error {
 	for i := range s.skills {
 		if s.skills[i].ID == id {
 			s.skills = append(s.skills[:i], s.skills[i+1:]...)
+			delete(s.skillFs, id)
 			return nil
 		}
 	}
 	return ErrNotFound
+}
+
+func (s *Mem) SetSkillFiles(_ context.Context, skillID string, files []SkillFile) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.skillFs == nil {
+		s.skillFs = map[string][]SkillFile{}
+	}
+	cp := make([]SkillFile, 0, len(files))
+	for _, f := range files {
+		f.Size = len(f.Content)
+		cp = append(cp, f)
+	}
+	sort.Slice(cp, func(i, j int) bool { return cp[i].Path < cp[j].Path })
+	if len(cp) == 0 {
+		delete(s.skillFs, skillID)
+	} else {
+		s.skillFs[skillID] = cp
+	}
+	return nil
+}
+
+func (s *Mem) ListSkillFiles(_ context.Context, skillID string) ([]SkillFile, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := []SkillFile{}
+	for _, f := range s.skillFs[skillID] {
+		f.Content = ""
+		out = append(out, f)
+	}
+	return out, nil
+}
+
+func (s *Mem) SkillFile(_ context.Context, skillID, path string) (SkillFile, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for _, f := range s.skillFs[skillID] {
+		if f.Path == path {
+			return f, nil
+		}
+	}
+	return SkillFile{}, ErrNotFound
 }
 
 func (s *Mem) ListRoutines(context.Context) ([]Routine, error) {

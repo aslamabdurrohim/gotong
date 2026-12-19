@@ -206,6 +206,14 @@ var migrations = []string{
 	// channels start as read, so an upgrade shows no old messages as new.
 	`ALTER TABLE channels ADD COLUMN read_at INTEGER NOT NULL DEFAULT 0;
 	 UPDATE channels SET read_at = COALESCE((SELECT MAX(created_at) FROM messages WHERE channel_id = channels.id), 0);`,
+
+	// 20: text files that came with a skill (installed from GitHub)
+	`CREATE TABLE skill_files (
+		skill_id TEXT NOT NULL,
+		path     TEXT NOT NULL,
+		content  TEXT NOT NULL,
+		PRIMARY KEY (skill_id, path)
+	);`,
 }
 
 // Open opens (or creates) the database file and applies migrations.
@@ -1088,10 +1096,57 @@ func (s *DB) DeleteSkill(ctx context.Context, id string) error {
 	if err != nil {
 		return err
 	}
+	if _, err := s.db.ExecContext(ctx, `DELETE FROM skill_files WHERE skill_id = ?`, id); err != nil {
+		return err
+	}
 	if n, _ := res.RowsAffected(); n == 0 {
 		return store.ErrNotFound
 	}
 	return nil
+}
+
+func (s *DB) SetSkillFiles(ctx context.Context, skillID string, files []store.SkillFile) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `DELETE FROM skill_files WHERE skill_id = ?`, skillID); err != nil {
+		return err
+	}
+	for _, f := range files {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO skill_files (skill_id, path, content) VALUES (?, ?, ?)`, skillID, f.Path, f.Content); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *DB) ListSkillFiles(ctx context.Context, skillID string) ([]store.SkillFile, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT path, length(CAST(content AS BLOB)) FROM skill_files WHERE skill_id = ? ORDER BY path`, skillID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []store.SkillFile{}
+	for rows.Next() {
+		var f store.SkillFile
+		if err := rows.Scan(&f.Path, &f.Size); err != nil {
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, rows.Err()
+}
+
+func (s *DB) SkillFile(ctx context.Context, skillID, path string) (store.SkillFile, error) {
+	f := store.SkillFile{Path: path}
+	err := s.db.QueryRowContext(ctx, `SELECT content FROM skill_files WHERE skill_id = ? AND path = ?`, skillID, path).Scan(&f.Content)
+	if errors.Is(err, sql.ErrNoRows) {
+		return f, store.ErrNotFound
+	}
+	f.Size = len(f.Content)
+	return f, err
 }
 
 func (s *DB) AddDocument(ctx context.Context, d store.Document, chunks []string) error {

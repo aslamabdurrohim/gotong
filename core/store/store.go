@@ -243,6 +243,15 @@ type Skill struct {
 	UpdatedAt    time.Time `json:"updatedAt"`
 }
 
+// SkillFile is a text file that came with a skill (an installed SKILL.md's
+// references, templates, scripts as text). An agent reads one with
+// use_skill and the file's path; Gotong never runs them.
+type SkillFile struct {
+	Path    string `json:"path"` // relative to the skill's folder, e.g. references/tools.md
+	Content string `json:"content,omitempty"`
+	Size    int    `json:"size"`
+}
+
 // DocumentHit is a matching piece of a knowledge file.
 type DocumentHit struct {
 	DocumentID string `json:"documentId"`
@@ -342,7 +351,13 @@ type Store interface {
 
 	ListSkills(ctx context.Context) ([]Skill, error)
 	SaveSkill(ctx context.Context, sk Skill) error
-	DeleteSkill(ctx context.Context, id string) error
+	DeleteSkill(ctx context.Context, id string) error // its files too
+	// SetSkillFiles replaces all files of a skill (nil = none).
+	SetSkillFiles(ctx context.Context, skillID string, files []SkillFile) error
+	// ListSkillFiles lists a skill's files by path, without their content.
+	ListSkillFiles(ctx context.Context, skillID string) ([]SkillFile, error)
+	// SkillFile returns one file with its content (ErrNotFound if none).
+	SkillFile(ctx context.Context, skillID, path string) (SkillFile, error)
 
 	// SearchDocuments finds chunks of an agent's files matching any of the
 	// words, best matches first.
