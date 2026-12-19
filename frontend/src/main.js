@@ -4601,8 +4601,22 @@ on("chat:tools", (ev) => {
     state.tools = info.tools || [];
     renderTools({info: {...info, configDir: info.configDir}});
     loadReadOnly(); // a server may have been added or changed
-    if (!$("mcp-modal").classList.contains("hidden")) refreshMCP();
+    if (!$("mcp-modal").classList.contains("hidden")) refreshMCPList();
 });
+
+// refreshMCPList updates the server list and the open server's status, but
+// never the form's fields: you may be typing there (or saving a new server,
+// whose own save sends this event).
+async function refreshMCPList() {
+    try {
+        mcpServers = (await go.mcpServers()) || [];
+    } catch {
+        return;
+    }
+    renderMCPList();
+    const s = mcpServers.find((x) => x.name === editingMCP);
+    if (s) showMCPStatus(s);
+}
 
 async function openMCP(select) {
     $("mcp-modal").classList.remove("hidden");
