@@ -25,6 +25,7 @@ a way around this list.
 | Schedules | routines | Older schedule texts keep working. `once YYYY-MM-DD HH:MM` was added in #91. |
 | Device storage | the browser's `localStorage` | `gotong.theme` keeps its values: `"light"`, `"dark"`, or missing for System. |
 | Setup page | `cmd/gotong-server` | The one-time login link (`login?c=...`, 2 minutes), the 24-hour session, POST-only actions, and `POST /api/login-code` with `X-Admin-Token` keep working. |
+| `gotong-server doctor` | `core/doctor` | `-json` findings (`id`, `status` ok/warning/problem, `title`, `detail`, `fix`) and fix IDs only add. `<data>/last-good/` and `<data>/doctor-backups/<time>/` (copied files + `change.json`) keep their layout, so an older repair can still be undone. |
 
 ## What is in each list today
 
