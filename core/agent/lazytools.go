@@ -23,6 +23,12 @@ const ToolLoadTools = "builtin__load_tools"
 // GroupBuilder holds the agent-builder tools (only builder agents have them).
 const GroupBuilder = "agent-builder"
 
+// groupAbout says what a built-in group is for: a list of tool names alone
+// didn't make a cheap model load the builder group to install skills.
+var groupAbout = map[string]string{
+	GroupBuilder: "make or change agents, skills and scheduled tasks; install skills from a GitHub link; check and repair Gotong itself",
+}
+
 // lazyGroupMin: a group smaller than this (bytes of JSON) is sent right
 // away; loading it would cost a step, which is more than it saves.
 const lazyGroupMin = 1536
@@ -100,7 +106,11 @@ func (g *toolGroups) loadTool() llm.Tool {
 			}
 			names = append(names, n)
 		}
-		fmt.Fprintf(&b, "\n- %s: %s", name, strings.Join(names, ", "))
+		if about := groupAbout[name]; about != "" {
+			fmt.Fprintf(&b, "\n- %s (%s): %s", name, about, strings.Join(names, ", "))
+		} else {
+			fmt.Fprintf(&b, "\n- %s: %s", name, strings.Join(names, ", "))
+		}
 	}
 	b.WriteString("\nLoad only what the task needs. Loaded tools stay for the rest of this reply.")
 	schema, _ := json.Marshal(map[string]any{
