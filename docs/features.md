@@ -217,6 +217,12 @@ come later). Bot chats are not end-to-end encrypted.
   devices join with a one-time pairing code, made on the setup page or by a device that
   is already paired (**Settings → Devices**, which also lists and removes devices); access is private through
   Tailscale. See [server-setup.md](server-setup.md).
+- **Doctor:** `gotong-server doctor` checks the data folder, config files, key,
+  database, disk, backups and the running server, even when it won't start.
+  `-fix` offers known repairs (put back the last config that worked, move a broken
+  file aside) and asks first; every repair backs up the files it changes, `-undo`
+  puts them back, and a repair that stops the server from starting is put back
+  by itself.
 - **Safe updates:** before a new version changes the database, it copies it to
   `backups/before-upgrade-…db` (the newest 3 kept), so an update can be undone; an
   older server refuses a newer database. Settings → Version shows the server's version

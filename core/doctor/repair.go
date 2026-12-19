@@ -1,0 +1,335 @@
+package doctor
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/aslamabdurrohim/gotong/core/config"
+)
+
+func lookPath(name string) (string, error) {
+	if filepath.IsAbs(name) {
+		st, err := os.Stat(name)
+		if err != nil {
+			return "", err
+		}
+		if st.IsDir() || st.Mode()&0o111 == 0 {
+			return "", errors.New("not a program")
+		}
+		return name, nil
+	}
+	return exec.LookPath(name)
+}
+
+// parses reports whether b is a usable copy of the file name.
+func parses(dir, name string, b []byte) bool {
+	if !json.Valid(b) {
+		return false
+	}
+	switch name {
+	case "settings.json":
+		var s config.Settings
+		return json.Unmarshal(b, &s) == nil
+	case "mcp.json":
+		var m mcpFile
+		return json.Unmarshal(b, &m) == nil
+	}
+	return true
+}
+
+// restoreFix names the repair for a broken file: put back the last copy
+// that worked, or, without one, move the broken file aside.
+func restoreFix(e Env, name string) *Fix {
+	if b, err := os.ReadFile(filepath.Join(e.Dir, LastGoodDir, name)); err == nil && parses(e.Dir, name, b) {
+		st, _ := os.Stat(filepath.Join(e.Dir, LastGoodDir, name))
+		when := ""
+		if st != nil {
+			when = " from " + st.ModTime().Format("2006-01-02 15:04")
+		}
+		return &Fix{ID: "restore:" + name, Label: "Put back the last " + name + " that worked",
+			Change: fmt.Sprintf("%s → the copy saved at the last good start%s. The broken file is backed up first (doctor-backups/).", name, when)}
+	}
+	what := "defaults (no settings changed in the app)"
+	if name == "mcp.json" {
+		what = "no MCP servers"
+	}
+	return &Fix{ID: "aside:" + name, Label: "Move the broken " + name + " aside",
+		Change: fmt.Sprintf("%s is removed (backed up first in doctor-backups/); the server starts with %s. No good copy was saved before.", name, what)}
+}
+
+// BackupDir holds one folder per change doctor made: copies of the files
+// before the change, and change.json saying what was done.
+const BackupDir = "doctor-backups"
+
+// Change is the note kept with each backup.
+type Change struct {
+	Fix     string   `json:"fix"`
+	Time    string   `json:"time"`
+	Files   []string `json:"files"`             // backed-up files (names in the data folder)
+	Missing []string `json:"missing,omitempty"` // files that didn't exist before the change
+	Perm    string   `json:"perm,omitempty"`    // the data folder's permissions before (octal)
+	// Pending: not yet seen working. The next good server start confirms
+	// it; a failed start puts the backup back (RevertPending).
+	Pending bool   `json:"pending"`
+	Undone  string `json:"undone,omitempty"` // time it was put back
+}
+
+// backup copies files (names in the data folder) into a new backup folder
+// before a change, and returns that folder.
+func backup(e Env, fix string, files []string, perm os.FileMode) (string, error) {
+	stamp := e.now().Format("20060102-150405.000")
+	bdir := filepath.Join(e.Dir, BackupDir, stamp)
+	if err := os.MkdirAll(bdir, 0o700); err != nil {
+		return "", err
+	}
+	c := Change{Fix: fix, Time: e.now().Format("2006-01-02 15:04:05"), Pending: true}
+	if perm != 0 {
+		c.Perm = fmt.Sprintf("%o", perm)
+	}
+	for _, name := range files {
+		b, err := os.ReadFile(filepath.Join(e.Dir, name))
+		if errors.Is(err, os.ErrNotExist) {
+			c.Missing = append(c.Missing, name)
+			continue
+		}
+		if err != nil {
+			return "", err
+		}
+		if err := os.WriteFile(filepath.Join(bdir, name), b, 0o600); err != nil {
+			return "", err
+		}
+		c.Files = append(c.Files, name)
+	}
+	return bdir, writeChange(bdir, c)
+}
+
+func writeChange(bdir string, c Change) error {
+	b, _ := json.MarshalIndent(c, "", "  ")
+	return os.WriteFile(filepath.Join(bdir, "change.json"), b, 0o600)
+}
+
+func readChange(bdir string) (Change, error) {
+	var c Change
+	b, err := os.ReadFile(filepath.Join(bdir, "change.json"))
+	if err != nil {
+		return c, err
+	}
+	return c, json.Unmarshal(b, &c)
+}
+
+// Changes lists the backup folders, newest first.
+func Changes(dir string) ([]string, error) {
+	ents, err := os.ReadDir(filepath.Join(dir, BackupDir))
+	if errors.Is(err, os.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for i := len(ents) - 1; i >= 0; i-- {
+		if ents[i].IsDir() {
+			out = append(out, filepath.Join(dir, BackupDir, ents[i].Name()))
+		}
+	}
+	return out, nil
+}
+
+// Apply makes one repair. It first backs up every file it changes (see
+// Undo). Callers ask the owner first.
+func Apply(e Env, fixID string) (string, error) {
+	kind, name, _ := strings.Cut(fixID, ":")
+	switch kind {
+	case "data-perms":
+		st, err := os.Stat(e.Dir)
+		if err != nil {
+			return "", err
+		}
+		if _, err := backup(e, fixID, nil, st.Mode().Perm()); err != nil {
+			return "", fmt.Errorf("backup first: %w", err)
+		}
+		if err := os.Chmod(e.Dir, 0o700); err != nil {
+			return "", err
+		}
+		return "The data folder is private now (700). Undo: gotong-server doctor -undo", nil
+	case "restore", "aside":
+		if !isLastGoodFile(name) {
+			return "", fmt.Errorf("doctor doesn't repair %q", name)
+		}
+		path := filepath.Join(e.Dir, name)
+		var good []byte
+		if kind == "restore" {
+			b, err := os.ReadFile(filepath.Join(e.Dir, LastGoodDir, name))
+			if err != nil || !parses(e.Dir, name, b) {
+				return "", fmt.Errorf("there is no good copy of %s to put back", name)
+			}
+			good = b
+		}
+		bdir, err := backup(e, fixID, []string{name}, 0)
+		if err != nil {
+			return "", fmt.Errorf("backup first: %w", err)
+		}
+		if good != nil {
+			if err := writeAtomic(path, good); err != nil {
+				return "", err
+			}
+		} else if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+		msg := name + " was put back from the last good copy."
+		if kind == "aside" {
+			msg = name + " was moved aside."
+		}
+		return msg + " The file before is saved in " + bdir + ". Restart the server to use it; if it fails to start, the old file is put back by itself. Undo: gotong-server doctor -undo", nil
+	}
+	return "", fmt.Errorf("doctor has no repair %q", fixID)
+}
+
+func writeAtomic(path string, b []byte) error {
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, path)
+}
+
+// Undo puts back the files from the newest change that wasn't undone
+// yet. The files as they are now are backed up first, so an undo can be
+// undone too.
+func Undo(e Env) (string, error) {
+	bdirs, err := Changes(e.Dir)
+	if err != nil {
+		return "", err
+	}
+	for _, bdir := range bdirs {
+		c, err := readChange(bdir)
+		if err != nil || c.Undone != "" || strings.HasPrefix(c.Fix, "undo:") {
+			continue
+		}
+		return undoOne(e, bdir, c, "undo:"+filepath.Base(bdir))
+	}
+	return "", errors.New("no change by doctor to undo")
+}
+
+func undoOne(e Env, bdir string, c Change, note string) (string, error) {
+	var perm os.FileMode
+	if c.Perm != "" {
+		if st, err := os.Stat(e.Dir); err == nil {
+			perm = st.Mode().Perm()
+		}
+	}
+	if _, err := backup(e, note, append(append([]string{}, c.Files...), c.Missing...), perm); err != nil {
+		return "", fmt.Errorf("backup first: %w", err)
+	}
+	for _, name := range c.Files {
+		b, err := os.ReadFile(filepath.Join(bdir, name))
+		if err != nil {
+			return "", err
+		}
+		if err := writeAtomic(filepath.Join(e.Dir, name), b); err != nil {
+			return "", err
+		}
+	}
+	for _, name := range c.Missing {
+		if err := os.Remove(filepath.Join(e.Dir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+	}
+	if c.Perm != "" {
+		var p uint32
+		fmt.Sscanf(c.Perm, "%o", &p)
+		if err := os.Chmod(e.Dir, os.FileMode(p)); err != nil {
+			return "", err
+		}
+	}
+	c.Undone, c.Pending = e.now().Format("2006-01-02 15:04:05"), false
+	if err := writeChange(bdir, c); err != nil {
+		return "", err
+	}
+	// The undo itself is a confirmed change, not pending.
+	if latest, _ := Changes(e.Dir); len(latest) > 0 {
+		if uc, err := readChange(latest[0]); err == nil && uc.Fix == note {
+			uc.Pending = false
+			_ = writeChange(latest[0], uc)
+		}
+	}
+	return fmt.Sprintf("Put back the files from before %q (%s).", c.Fix, c.Time), nil
+}
+
+// ConfirmPending marks every pending change as working; the server calls
+// it after a good start.
+func ConfirmPending(dir string) {
+	bdirs, _ := Changes(dir)
+	for _, bdir := range bdirs {
+		if c, err := readChange(bdir); err == nil && c.Pending {
+			c.Pending = false
+			_ = writeChange(bdir, c)
+		}
+	}
+}
+
+// RevertPending puts back the newest pending change, if there is one: the
+// server calls it when it fails to start, then tries again. It returns
+// what it did ("" when there was nothing to put back).
+func RevertPending(e Env) (string, error) {
+	bdirs, err := Changes(e.Dir)
+	if err != nil {
+		return "", err
+	}
+	for _, bdir := range bdirs {
+		c, err := readChange(bdir)
+		if err != nil || !c.Pending || c.Undone != "" {
+			continue
+		}
+		return undoOne(e, bdir, c, "revert:"+filepath.Base(bdir))
+	}
+	return "", nil
+}
+
+func isLastGoodFile(name string) bool {
+	for _, n := range lastGoodFiles {
+		if n == name {
+			return true
+		}
+	}
+	return false
+}
+
+// SaveLastGood copies settings.json and mcp.json to <dir>/last-good after a
+// successful start, when they parse and changed since the last copy.
+func SaveLastGood(dir string) error {
+	lg := filepath.Join(dir, LastGoodDir)
+	for _, name := range lastGoodFiles {
+		b, err := os.ReadFile(filepath.Join(dir, name))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !parses(dir, name, b) {
+			continue
+		}
+		dst := filepath.Join(lg, name)
+		if old, err := os.ReadFile(dst); err == nil && bytes.Equal(old, b) {
+			continue
+		}
+		if err := os.MkdirAll(lg, 0o700); err != nil {
+			return err
+		}
+		tmp := dst + ".tmp"
+		if err := os.WriteFile(tmp, b, 0o600); err != nil {
+			return err
+		}
+		if err := os.Rename(tmp, dst); err != nil {
+			return err
+		}
+	}
+	return nil
+}

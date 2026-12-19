@@ -1259,6 +1259,45 @@ func CopyFile(src, dst string) error {
 	return err
 }
 
+// QuickCheck runs SQLite's quick_check on the database file at path, read
+// only. It returns nil when the file looks healthy.
+func QuickCheck(path string) error {
+	if _, err := os.Stat(path); err != nil {
+		return err
+	}
+	q := url.Values{}
+	q.Add("mode", "ro")
+	q.Add("_pragma", "busy_timeout(5000)")
+	db, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
+	if err != nil {
+		return err
+	}
+	defer db.Close()
+	rows, err := db.Query("PRAGMA quick_check")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var msgs []string
+	for rows.Next() {
+		var m string
+		if err := rows.Scan(&m); err != nil {
+			return err
+		}
+		msgs = append(msgs, m)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if len(msgs) == 1 && msgs[0] == "ok" {
+		return nil
+	}
+	if len(msgs) > 3 {
+		msgs = append(msgs[:3], "…")
+	}
+	return fmt.Errorf("%s", strings.Join(msgs, "; "))
+}
+
 // SchemaVersion returns the migration level of the database file at path
 // without changing it.
 func SchemaVersion(path string) (int, error) {

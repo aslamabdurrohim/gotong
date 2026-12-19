@@ -301,6 +301,23 @@ out. Use a folder such as `~/gotong-lab/<project>`.
 
 ## Troubleshooting
 
+**Start with `gotong-server doctor`.** It checks the data folder, `settings.json`,
+`mcp.json`, the other files, the OpenRouter key (never shown), the database, free
+disk space, the backups and whether the server runs, and says what is wrong in
+plain words. It works even when the server won't start. On Linux run it as
+`sudo gotong-server doctor` (the server's own user).
+
+- `gotong-server doctor -fix` offers each repair it knows and asks y/N first:
+  put back the last `settings.json` or `mcp.json` that worked (a copy is saved
+  after every good start in `<data>/last-good/`), move a broken file aside, make
+  the data folder private.
+- **Every repair backs up first:** the files it changes are copied to
+  `<data>/doctor-backups/<time>/` with a note of what was done.
+  `gotong-server doctor -undo` puts back the last repair (and can be undone too).
+- **A repair that breaks the start is put back by itself:** if the server fails to
+  start right after a repair, it puts the backed-up files back, says so in its
+  log and tries again.
+
 - **"Server not reachable" on a device:** is Tailscale on for both? Does
   `bash install.sh status` on the server say it is running?
 - **"The server is waiting for its OpenRouter key":** enter the key in the form
