@@ -359,6 +359,7 @@ function showBanner(text, {info = false} = {}) {
     b.querySelector(".banner-close").onclick = (e) => {
         e.stopPropagation();
         updateWaiting = false; // closing the update notice means "not now"
+        healthWaiting = null;
         hideBanner();
     };
     b.onclick = null;
@@ -385,6 +386,7 @@ on("app:update", () => {
 function hideBanner() {
     clearTimeout(bannerTimer);
     if (updateWaiting) return showUpdate();
+    if (healthWaiting) return showHealth();
     $("banner").classList.add("hidden");
 }
 
@@ -4054,16 +4056,26 @@ $("dv-list").onclick = async (e) => {
 // noteHealth shows a notice when the server finds a problem in itself
 // (a broken settings file, an MCP server that didn't start): tap it to
 // ask the agent that can diagnose.
+// Like the update notice, it stays (other notices and reconnects bring it
+// back) until you tap it or close it.
+let healthWaiting = null;
 async function noteHealth() {
     let problems = [];
     try { problems = (await go.health()) || []; } catch { return; /* an older server */ }
     if (!problems.length) return;
+    healthWaiting = problems;
+    showHealth();
+}
+
+function showHealth() {
+    const problems = healthWaiting;
     const first = problems[0];
     const more = problems.length > 1 ? ` (and ${problems.length - 1} more)` : "";
     showBanner(`Something is wrong: ${first.title}${more}. Tap to diagnose.`);
     const b = $("banner");
     b.classList.add("clickable");
     b.onclick = () => {
+        healthWaiting = null;
         hideBanner();
         askDiagnose("Gotong found a problem:\n" + problems.map((p) => `${p.title}: ${p.detail}`).join("\n") +
             "\nFind the cause and tell me how to fix it.");
