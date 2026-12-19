@@ -171,7 +171,7 @@ func (a *App) addDoctorTools(h *tools.FuncHost, svc func() *service.Service) {
 				return "", err
 			}
 			a.reloadSettings()
-			return msg + "\n(settings.json is read again now; a change to mcp.json or agents.json is used after the server restarts.)", nil
+			return inAppMessage(msg, fix), nil
 		},
 	})
 }
@@ -227,4 +227,23 @@ func (a *App) reloadSettings() {
 	}
 	a.vision.clear()
 	a.Service.SetLimits(limitsFrom(s))
+}
+
+// inAppMessage rewrites doctor's message for the running server: it reads
+// settings.json again at once, so only mcp.json and agents.json wait for a
+// restart (a model told "restart" tells the owner to restart for nothing).
+func inAppMessage(msg string, fix doctor.Fix) string {
+	restart := strings.Contains(fix.ID, "mcp.json") || strings.Contains(fix.ID, "agents.json") ||
+		(fix.ID == doctor.UndoFixID && (strings.Contains(fix.Change, "mcp.json") || strings.Contains(fix.Change, "agents.json")))
+	note := "It is in use now: no restart needed."
+	if restart {
+		note = "mcp.json and agents.json are read when the server starts: it uses this after its next restart. If it then fails to start, the old file is put back by itself."
+	}
+	for _, s := range []string{
+		" Restart the server to use it; if it fails to start, the old file is put back by itself.",
+		" Restart the server to use it.",
+	} {
+		msg = strings.Replace(msg, s, "", 1)
+	}
+	return strings.TrimSpace(msg) + " " + note
 }

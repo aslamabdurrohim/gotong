@@ -92,3 +92,19 @@ func strconvQuote(s string) string {
 	b, _ := json.Marshal(s)
 	return string(b)
 }
+
+func TestInAppMessage(t *testing.T) {
+	m := inAppMessage("settings.json was put back from the last good copy. The file before is saved in X. Restart the server to use it; if it fails to start, the old file is put back by itself. Undo: gotong-server doctor -undo",
+		doctor.Fix{ID: "restore:settings.json"})
+	if strings.Contains(m, "Restart the server") || !strings.Contains(m, "no restart needed") || !strings.Contains(m, "Undo:") {
+		t.Errorf("settings: %q", m)
+	}
+	m = inAppMessage("mcp.json was moved aside. Restart the server to use it; if it fails to start, the old file is put back by itself.", doctor.Fix{ID: "aside:mcp.json"})
+	if !strings.Contains(m, "after its next restart") {
+		t.Errorf("mcp: %q", m)
+	}
+	m = inAppMessage(`Put back the files from before "aside:mcp.json" (t). Restart the server to use it.`, doctor.Fix{ID: "undo", Change: "Put back mcp.json as they were"})
+	if !strings.Contains(m, "after its next restart") || strings.Contains(m, "Restart the server to use it") {
+		t.Errorf("undo: %q", m)
+	}
+}
