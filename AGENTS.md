@@ -36,7 +36,8 @@ Read next, when you need them:
 | `core/skillsource` | Finds skills (`SKILL.md` folders and their text files) in a public GitHub repo's tarball, in memory, for `install_skills`. |
 | `core/agentfiles` | The Files page's Agent files tab: lists and reads files in agents' folders, read only, no links. |
 | `core/mcphost`, `core/mcpserver` | MCP client (tools from `mcp.json`) and Gotong as an MCP server (`/v1/mcp`). |
-| `frontend/` | Plain JS UI (`src/main.js`, `index.html`, `public/style.css`), built with Vite. |
+| `core/doctor` | `gotong-server doctor`: checks a server's data folder and offers named repairs. |
+| `frontend/` | Plain JS UI, built with Vite: `index.html`, `public/style.css`, and `src/` (`main.js` starts the app; one ES module per part of the screen; `core.js` has the shared `go`, `on`, `$` and `state`). |
 | `e2e/` | Playwright UI tests and the fake model (`fake-llm.mjs`). |
 | `scripts/` | Build, release, server check, UI tests, git hooks. |
 
@@ -52,7 +53,7 @@ Fast checks while you work (any OS, no keys needed):
 gofmt -l core cmd *.go                 # must print nothing
 go vet ./...
 go test ./core/... ./cmd/...           # add -race where cgo works
-node --check frontend/src/main.js      # JS syntax, when you changed it
+for f in frontend/src/*.js; do node --check "$f"; done   # JS syntax, when you changed it
 ```
 
 Full check before a merge (what the owner's Mac runs; see docs/TESTING.md):
@@ -114,7 +115,7 @@ Say which checks you could not run.
 The full list, with what each format holds today, is in
 [docs/compatibility.md](docs/compatibility.md). Keep it up to date when you add something.
 
-- Database: migrations in `core/store/sqlitestore/sqlite.go` are a numbered list.
+- Database: migrations in `core/store/sqlitestore/migrations.go` are a numbered list.
   **Never edit an old one; only append.** When a test runs older migrations again,
   update the undo lists in `sqlite_test.go` (`undoLast`, `undoAfter14`, …).
 - RPC methods, `settings.json` fields, events (`chat:*`, `run:*`, `task:update`),
@@ -158,11 +159,11 @@ The full list, with what each format holds today, is in
 | To add | Do |
 |---|---|
 | A built-in tool | A `tools.FuncTool` in `core/app` (see `projecttools.go`). `Available` hides it where it makes no sense; `Timeout` if it runs longer than 60 s. Default policy is auto; tools that cost money or run long can ask first (`agent.DefaultPolicy`). |
-| Something the apps can call | A method on `core/backend.Backend`, a line in the `go` object at the top of `frontend/src/main.js`. |
+| Something the apps can call | A method on `core/backend.Backend`, a line in the `go` object in `frontend/src/core.js`. |
 | A stored field | A new migration (appended), the store interface, `sqlitestore` and the in-memory store, tests for both. |
 | A setting | A field in `config.Settings` (`omitempty`), load/save under `settingsMu`, RPC to read and set it. |
-| UI | `frontend/index.html`, `src/main.js`, `public/style.css`; use the existing CSS variables (`--accent`, `--line`, `--panel`, …) and patterns (modals, `.hint`, `.key-error`). |
-| An agent event | `s.emit.Emit(name, payload)` in the service and `on(name, …)` in `main.js`. |
+| UI | `frontend/index.html`, the file in `src/` for that part of the screen (a new part gets its own file, imported in `main.js`), `public/style.css`; use the existing CSS variables (`--accent`, `--line`, `--panel`, …) and patterns (modals, `.hint`, `.key-error`). |
+| An agent event | `s.emit.Emit(name, payload)` in the service and `on(name, …)` in the `src/` file that shows it. |
 | The logo or icons | `docs/icon-gen.py` holds one slice of the logo (one hand, forearm and elbow) as SVG shapes and copies it five times, turned 72 degrees. `python3 scripts/make-icons.py` remakes every icon (Mac, Windows, phone, menu bar). Change the drawing or the script, not the PNGs. |
 
 When in doubt, find a recent PR that did something similar and follow it.

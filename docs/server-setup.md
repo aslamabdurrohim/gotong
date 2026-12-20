@@ -262,7 +262,7 @@ MCP servers in Tools, both limited to that folder:
 | Name | Command | Arguments |
 |---|---|---|
 | files | `npx` | `-y`, `@modelcontextprotocol/server-filesystem@2.4.1`, `<folder>` |
-| gotools | `~/.gotong/lib/gotong-server` (full path) | `gotools`, `<folder>` |
+| gotools | `~/.gotong/lib/gotong-server` on macOS, `/usr/local/bin/gotong-server` on Linux (full path) | `gotools`, `<folder>` |
 
 `gotools` gives agents `go_build`, `go_test`, `go_vet`, `go_mod_tidy`,
 `gofmt`, `git_status`, `git_log` (recent commits; `fetch=true` fetches origin first), `search_code` (find text in the files, with path patterns

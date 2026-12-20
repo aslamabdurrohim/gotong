@@ -84,12 +84,15 @@ data, files and apps: see `docs/compatibility.md`.
 - **Install skills from GitHub:** ask @assistant to install skills from a repo like
   github.com/obra/superpowers. A card lists what comes; the skills' reference files come
   along and agents read them with `use_skill` (#134).
-- **MCP tokens in the keychain:** tokens in MCP servers' headers and environment
-  values move from `mcp.json` to the keychain (`secrets.json` on the server) at the
+- **MCP tokens out of `mcp.json`:** tokens in MCP servers' headers and environment
+  values move from `mcp.json` to the server's secrets file (`secrets.json`) at the
   next start. They are no longer in backups or exports, and the app shows `••••••••`.
   After restoring on a new machine, type them again in Tools (#135).
 - A new server starts with `@assistant` only (no `@writer`); add more agents yourself or
   ask `@assistant` to build them. Existing servers keep their agents (#131).
+- **Cleaner code:** leftovers of removed features are gone (the iOS and Android build
+  files, Docker files for the server, `gotong-server import`), and big code files are
+  split into smaller ones that are easier to read (#137, #138, #139).
 
 **Security**
 
@@ -111,6 +114,8 @@ data, files and apps: see `docs/compatibility.md`.
   servers you saved before are not checked again (#120).
 - **Telegram:** when an approval's details are long, the Telegram card only offers Deny.
   Open Gotong to see the details and allow it there (#120).
+- **`gotong-server import` is gone.** It moved chats from the old desktop app that kept
+  its own data. If you still need that, run it with v0.11 before you update (#137).
 - **On the iPhone,** remove and add the Home Screen app again if the old icon stays.
 
 Install or update (macOS or Linux):

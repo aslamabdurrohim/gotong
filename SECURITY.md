@@ -49,8 +49,9 @@ issue. Include what you found and how to reproduce it.
   tailnet). Do not put it on the public internet (for example with Tailscale
   Funnel or an open port) unless you understand the risk: anyone who reaches
   it can try pairing codes and device tokens.
-- **Keys** (OpenRouter, Tavily) are kept in the system keychain on the desktop
-  app, and in `secrets.json` (mode 600) on the server. They are never sent to
+- **Keys** (OpenRouter, Tavily) are kept on the server in `secrets.json`
+  (mode 600). The desktop app keeps only its own device token, in the system
+  keychain. They are never sent to
   devices, never written to logs, not passed to MCP servers, and not put in
   backups. **A paired device can set or replace them** (Settings → OpenRouter
   key, Web search; or the key form when the server waits for a key) but never
@@ -99,7 +100,7 @@ An agent can only use the tools you give it.
   Think before you choose "Always allow" for a tool that writes files, sends
   messages, or runs code.
 - **`gotong-server gotools`** (go_build, go_test, go_vet, go_mod_tidy, gofmt,
-    search_code, read_lines, git_status, git_log)
+  search_code, read_lines, git_status, git_log)
   compiles and runs the code in its project folder, with your user's
   permissions. If an agent writes that code, the agent can run any program
   through `go_test`. Use it in a folder made for the agents, ideally on a
@@ -116,11 +117,11 @@ An agent can only use the tools you give it.
   computer (`localhost`, `127.0.0.1`, `::1`). Headers you set for a server
   (tokens) are only sent to that server's own address, never to another host
   it redirects to. Servers saved before this rule are not checked again:
-  look at Settings → MCP servers and change any `http://` address that is
+  look at the Tools screen (side menu → Tools) and change any `http://` address that is
   not local.
 - **MCP servers' tokens** (a header or environment value whose name has
   auth, token, key, secret, password, cookie, credential or session in it) are
-  kept with the keys: the keychain, or `secrets.json` on the server. `mcp.json`
+  kept with the keys in the server's `secrets.json`. `mcp.json`
   only holds `${keychain}` in their place, so they are not in backups, exports
   or doctor's copies, and devices never get them back (the form shows
   `••••••••`; typing a new value replaces it). Tokens that were in `mcp.json`
@@ -213,8 +214,7 @@ sees it encrypted.
 ## Telegram
 
 Each agent can have its own Telegram bot (`core/telegram`). The bot token is
-a secret like the OpenRouter key: it is kept in the keychain (or the secrets
-file), checked with Telegram's `getMe` before it is saved, and never sent back
+a secret like the OpenRouter key: it is kept in the server's `secrets.json`, checked with Telegram's `getMe` before it is saved, and never sent back
 to an app; setting, removing and unlinking are logged with the device name.
 Errors never contain the token (it is part of every Bot API URL, so they are
 cleaned). The server long-polls Telegram, so it opens no port.
@@ -229,9 +229,10 @@ go through the same checks as files sent in the app.
 
 ## Webhook
 
-The desktop app's webhook listens on `127.0.0.1` only and needs its own token
-(`Authorization: Bearer gtk_…`). On the server, the webhook is
-`POST /v1/message` with a device token.
+The webhook is `POST /v1/message` on the server, with a device token. An older
+local webhook (from when the desktop app ran its own agents) still starts if
+`webhookEnabled` is set in `settings.json`; the app has no switch for it. It
+listens on `127.0.0.1` only and needs its own token (`Authorization: Bearer gtk_…`).
 
 **Routine trigger links** (`POST /v1/hook/grl_…`) need no device token: the
 link's secret token is the key, and it can only start that one routine (at
