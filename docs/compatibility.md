@@ -12,12 +12,12 @@ a way around this list.
 
 | Format | Where | Rule |
 |---|---|---|
-| Database | `core/store/sqlitestore/sqlite.go`, the `migrations` list | Migrations **1–19** never change. New ones are only appended. A server refuses a database that is newer than it, and makes a copy of the database before each upgrade (`backups/before-upgrade-*.db`). |
+| Database | `core/store/sqlitestore/migrations.go`, the `migrations` list | Migrations **1–20** never change. New ones are only appended. A server refuses a database that is newer than it, and makes a copy of the database before each upgrade (`backups/before-upgrade-*.db`). |
 | RPC methods | `core/backend` (every exported method, minus `api.Hidden`) | Only add methods and fields. Don't rename or remove one, and don't change what a field means. A new field must have a safe empty value, because older apps don't send it. |
 | Events | `chat:*`, `run:*`, `task:update` | Only add event names and fields. |
 | `settings.json` | `core/config` (`Settings`) | Only add fields, each with `omitempty` and a safe empty value. `localModelsUrl` stays the first local server (older versions read only it); `localServers` holds all of them. |
 | `agents.json` (agent JSON) | `core/config`, `core/agent` | Only add fields. Old files load without them. |
-| `mcp.json` | `core/mcphost` | Keep the usual `mcpServers` shape that other MCP apps use. Since #135 a secret header or env value is `${keychain}`; the value is in the keychain under `mcp-<server>-header-<name lowercased>` or `mcp-<server>-env-<NAME>`. |
+| `mcp.json` | `core/mcphost` | Keep the usual `mcpServers` shape that other MCP apps use. Since #135 a secret header or env value is `${keychain}`; the value is in the secrets store (`secrets.json` on the server, the OS keychain for `gotong-cli local`) under `mcp-<server>-header-<name lowercased>` or `mcp-<server>-env-<NAME>`. |
 | MCP server tools | `core/mcpserver` (`/v1/mcp`) | Only add tools and optional arguments. |
 | Model IDs | `core/llm` | `local/<model>`, `local@<name>/<model>` and OpenRouter IDs keep their form. |
 | Team file | `ExportTeam`, `ImportTeam` | New Gotong versions read every older team file. Only add sections and fields. |

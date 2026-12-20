@@ -149,7 +149,7 @@ phone clears the number on the desktop too. After an upgrade every channel start
   (saved to `mcp.json`, applied without a restart). Tool names shown to the model are
   `<server>__<tool>`; the app shows them as readable names grouped by server.
   Tokens in headers or environment values (Authorization, `GITHUB_TOKEN`, …) are kept in
-  the keychain (`secrets.json` on the server), not in `mcp.json`; the form shows
+  the server's `secrets.json`, not in `mcp.json`; the form shows
   `••••••••` and keeps the saved token unless you type a new one.
 - **Web:** `read_page` opens public web pages (long pages are read by a cheap model that
   answers the agent's question). With a free [Tavily](https://tavily.com) key agents also

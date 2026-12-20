@@ -135,6 +135,10 @@ core/codetools    safe code tools for a folder (search, read, write, edit, go co
 core/codeagent    Claude Code jobs (claude -p) in a coding task's folder
 core/push         Web Push (notifications to phones and browsers)
 core/webhook      the local webhook listener
+core/telegram     one Telegram bot per agent
+core/skillsource  finds skills in a GitHub repo, for install_skills
+core/agentfiles   reads agents' folders for the Files page
+core/doctor       gotong-server doctor: checks and named repairs
 core/config, secrets   data folder, settings.json, keys (keychain or secrets.json)
 core/webui        the web app, embedded in gotong-server
 cmd/gotong-server the server; cmd/gotong-cli terminal client; cmd/gotong-smoke end-to-end tests
@@ -169,7 +173,7 @@ You can also manage it in the app (sidebar → Tools). Agents without a model us
 - Known vulnerabilities: `go run golang.org/x/vuln/cmd/govulncheck@latest ./...` and
   `npm audit --omit=dev` in `frontend`
 - UI tests on an iPhone-like and a desktop browser: `scripts/e2e.sh` (Playwright, a fake
-  model, over 40 tests on each)
+  model, over 50 tests on each)
 - End-to-end smoke test: `go run ./cmd/gotong-smoke` (real OpenRouter calls, under $0.01)
 - `scripts/server-check.sh` and the manual checklists in [docs/TESTING.md](docs/TESTING.md)
 - Run `bash scripts/install-hooks.sh` once after cloning: a pre-commit hook stops commits

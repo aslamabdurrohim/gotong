@@ -48,7 +48,8 @@ flowchart LR
     Tools --> Tavily
 ```
 
-`gotong-cli` runs the core in its own process and does not go through the server.
+`gotong-cli` pairs with the server like a device. Only `gotong-cli local` runs the core
+in its own process, for testing.
 
 ## Tech stack
 
@@ -56,7 +57,7 @@ Versions are from `go.mod`, `frontend/package.json` and `e2e/package.json`.
 
 | Part | What is used |
 |---|---|
-| Language (server, core, desktop shell) | Go 1.26 (toolchain go1.26.11) |
+| Language (server, core, desktop shell) | Go 1.26 (toolchain go1.26.12) |
 | Desktop app | [Wails v3](https://v3.wails.io) `v3.1.0`, with the OS web view |
 | Frontend | Plain JavaScript (no UI framework), built with Vite `^8.2.4`; `@wailsio/runtime` `3.1.0` for the desktop build |
 | Web app extras | Service worker (`sw.js`) and web manifest, so it works from a phone's Home Screen |
@@ -64,7 +65,7 @@ Versions are from `go.mod`, `frontend/package.json` and `e2e/package.json`.
 | MCP client | Official Go SDK `github.com/modelcontextprotocol/go-sdk` `v1.9.0` (stdio and streamable HTTP) |
 | Models | OpenRouter (OpenAI-style chat completions with SSE streaming); local OpenAI-compatible servers such as Ollama and LM Studio |
 | Web search | Tavily (optional key), plus a built-in page fetcher that turns HTML into Markdown |
-| Secrets | OS keychain through `github.com/zalando/go-keyring` `v0.2.8` (desktop); a `secrets.json` file readable only by the server's user (server) |
+| Secrets | On the server, a `secrets.json` file readable only by the server's user (keys, MCP server tokens, Telegram bot tokens). The desktop app keeps its device token in the OS keychain through `github.com/zalando/go-keyring` `v0.2.8` |
 | Notifications | Web Push (RFC 8030, 8291, 8292), written with the Go standard library only |
 | Network access | Tailscale (`tailscale serve` for HTTPS); the server is not meant to be open to the internet |
 | Background service | launchd on macOS, systemd on Linux (set up by `install.sh`) |
@@ -89,10 +90,12 @@ fixed `go build`, `go test`, `go vet`, `go mod tidy` and `gofmt` commands in one
 
 ## How the core is put together
 
-`core/app.Start` wires everything in this order: config folder → keys → `agents.json`
-and `mcp.json` → LLM client → tools (built-in, web, MCP) → SQLite → agent runner →
-service → routine scheduler → webhook. The server and the CLI both call it, so they
-behave the same.
+`core/app.Start` wires everything in this order: config folder → OpenRouter key →
+the starting agents (`agents.json`, or the defaults) → LLM client → tools (built-in,
+then MCP servers from `mcp.json` with their tokens from the secrets store) → SQLite →
+agent runner → service → settings, then the routine scheduler, the agents' Telegram
+bots and the webhook. Each step is a small function in `core/app/app.go`. The server
+and `gotong-cli local` both call it, so they behave the same.
 
 | Package | Job |
 |---|---|
@@ -103,7 +106,7 @@ behave the same.
 | `core/web` | `web_search` (Tavily) and `read_page`. The fetcher refuses localhost, private networks and Tailscale addresses. |
 | `core/agent` | The agent loop and the agent definition (handle, model, prompt, limits, tool policies, skills). |
 | `core/service` | The headless core: channels, DMs, threads, @mention routing, hand-offs between agents, approvals, @you asks, routines, files, knowledge, skills, summaries, live events. |
-| `core/schedule` | Parses routine schedules such as `every 30m` or `weekdays 08:00` (in the machine's time zone). |
+| `core/schedule` | Parses routine schedules such as `every 30m`, `weekdays 08:00` or `once 2026-12-24 09:00` (in the machine's time zone). |
 | `core/store` | The storage interface, with `sqlitestore` (the real one) and an in-memory store for tests. |
 | `core/backend` | Everything the UI can ask for, as plain Go methods. Also backups and the daily update check. |
 | `core/api` | The server's HTTP API, device tokens, pairing codes, and a Go client for it. |
@@ -115,6 +118,10 @@ behave the same.
 | `core/codetools` | Safe code tools for one folder: search, read lines, write, edit, delete, list, fixed `go` commands. Used by the built-in project tools and by `gotools`. |
 | `core/codeagent` | Hands a coding job to Claude Code (`claude -p`) in a task's worktree, with fixed tools, no project settings or MCP servers, and a time limit. |
 | `core/mcpserver` | Gotong as an MCP server at `/v1/mcp` (device token): list channels and agents, read and send messages, `ask_agent`. |
+| `core/telegram` | One Telegram bot per agent (long polling); the Telegram chat is the agent's DM. |
+| `core/skillsource` | Finds skills (`SKILL.md` folders) in a public GitHub repo's tarball, in memory, for `install_skills`. |
+| `core/agentfiles` | Lists and reads files in agents' folders for the Files page (read only). |
+| `core/doctor` | Checks a server's data folder and offers a fixed list of repairs (`gotong-server doctor`, and the `diagnose` and `fix_issue` tools). |
 
 ## How the apps talk to the server
 
@@ -141,6 +148,12 @@ a Vite alias:
   in `chatservice.go` then calls the server from Go (`RemoteCall`) and re-emits the
   server's events to the window. The device token stays in the OS keychain and never
   reaches the page.
+
+The UI itself is plain JavaScript in `frontend/src`. `main.js` only starts the app;
+each part of the screen has its own ES module (`sidebar.js`, `channels.js`, `runs.js`,
+`agenteditor.js`, `settings.js`, `mcp.js`, `skills.js`, …). `core.js` holds what every
+part shares: the `go` object (one line per RPC method), `on` for events, `$` and
+`state`.
 
 The setup page (keys, pairing, devices) runs on a second port that listens on
 127.0.0.1 only and needs an admin token, so it can't be reached through Tailscale.
@@ -186,8 +199,9 @@ Agents get tools from three places:
   `forget_note`), `search_knowledge`, `use_skill`, and `web_search` / `read_page` when
   web search is set up.
 - **Builder tools**, only for agents with "Can build agents" (on for `@assistant`):
-  `list_models`, `list_agents`, `list_tools`, `create_agent`, `update_agent`, and the
-  same for skills and routines. Each create or change asks you every time.
+  `list_models`, `list_agents`, `list_tools`, `create_agent`, `update_agent`, the
+  same for skills and routines, `install_skills` (from a GitHub repo), and `diagnose` /
+  `fix_issue` (the doctor). Each create, change or repair asks you every time.
 - **MCP servers** from `mcp.json`, through `core/mcphost`.
 
 Other pieces around the agents:
@@ -212,14 +226,14 @@ Everything lives in one data folder (`GOTONG_HOME`). For the server, `install.sh
 | `gotong.db` | SQLite: channels (and their project), messages (with FTS5 search, reactions, pins), agents, runs (usage, cost, status, steps), notes and their history, routines, knowledge documents and chunks, skills, asks, summaries, coding tasks, and files sent in chat (stored as BLOBs, so backups include them). |
 | `settings.json` | Limits, web search, helper model, local model servers, projects, Claude Code. |
 | `mcp.json` | MCP servers, in the same `mcpServers` shape as other MCP apps. |
-| `secrets.json` | Keys (OpenRouter, Tavily), mode 600. |
+| `secrets.json` | Keys and tokens (OpenRouter, Tavily, MCP servers, Telegram bots, the webhook), mode 600. |
 | `devices.json` | Paired devices (token hashes only). |
 | `vapid.json` | The server's Web Push key. |
 | `backups/` | Daily database copies (14 kept by default) and copies made before an upgrade. |
 | `worktrees/` | One git worktree per open coding task (`worktrees/<project>/<branch>`); removed when the task is merged, pushed or closed. |
 
-The schema is a list of numbered migrations in `core/store/sqlitestore/sqlite.go`
-(18 today). The database's `user_version` says how many ran; old entries are never
+The schema is a list of numbered migrations in `core/store/sqlitestore/migrations.go`
+(20 today). The database's `user_version` says how many ran; old entries are never
 edited, new ones are appended.
 
 `gotong-server export` writes one `.tar.gz` (database, MCP list, settings, agents'

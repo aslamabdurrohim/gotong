@@ -9,7 +9,7 @@ There are three levels:
 |---|---|---|---|
 | 1. Checks | gofmt, build, `go vet`, unit tests (`go test -race`), govulncheck | free | ~3 min |
 | 2. Smoke test | `go run ./cmd/gotong-smoke`: 14 local + 7 server-mode end-to-end scenarios, plus MCP, skills and web, with real OpenRouter calls | < $0.01 | ~2 min |
-| 2b. Server check | `scripts/server-check.sh`: the real `gotong-server` binary (commands, HTTP, cross-builds, import, backups, setup page, pairing) | free | ~1 min |
+| 2b. Server check | `scripts/server-check.sh`: the real `gotong-server` binary (commands, HTTP, cross-builds, backups, setup page, pairing) | free | ~1 min |
 | 2c. UI tests | `scripts/e2e.sh`: Playwright on an iPhone-like and a desktop browser, with a fake model | free | ~2 min |
 | 3. Manual UI check | Click through the installed app and the phone (checklist below) | ~$0.001 | ~10 min |
 
@@ -32,17 +32,17 @@ repo is public.
 | Windows only | WebView2 runtime (built into Windows 11) | `wails3 doctor` reports it |
 
 An **OpenRouter key** for the smoke test, either:
-- saved once through the app (stored in the macOS Keychain or Windows
-  Credential Manager, service `gotong`), or
 - set for the terminal session: `export OPENROUTER_API_KEY=sk-or-...`
-  (PowerShell: `$env:OPENROUTER_API_KEY="sk-or-..."`).
+  (PowerShell: `$env:OPENROUTER_API_KEY="sk-or-..."`), or
+- in the macOS Keychain or Windows Credential Manager, service `gotong` (older
+  versions of the desktop app saved it there; today the desktop app keeps no keys).
 
 ## UI tests (Playwright)
 
 `scripts/e2e.sh` runs the web app's main flows twice: as an **iPhone** (WebKit,
 touch, 390 px wide) and on a **desktop** (Chromium). It builds `gotong-server`,
 starts it on a fresh data folder with a fake model (`e2e/fake-llm.mjs`), and
-stops it afterwards. Tests are in `e2e/tests/app.spec.js` (about 40, each run on both
+stops it afterwards. Tests are in `e2e/tests/app.spec.js` (about 55, each run on both
 sizes): sending a message and formatted replies with times, the side menu (channels,
 agents, routines, tools groups), the create-agent card and "Open in editor", making an
 agent and its limits and tool settings, approvals and the approval bar, @you asks,
@@ -109,10 +109,13 @@ PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservi
 | `core/config` | Config folder, API key loading (Keychain → file fallback), settings |
 | `core/schedule` | Routine schedule parsing and next-run times |
 | `core/service` | Mentions, threads, agent chains, hop limit, cost cap, approvals, routines, knowledge files, files, editing and deleting messages, archiving and deleting channels, unsent files |
-| `core/store/sqlitestore` | SQLite migrations 1–19, FTS5 search, reactions and pins, runs, tasks, routines, documents, files, deleting a channel, the copy before an upgrade |
+| `core/store/sqlitestore` | SQLite migrations 1–20, FTS5 search, reactions and pins, runs, tasks, routines, documents, files, deleting a channel, the copy before an upgrade |
 | `core/app` | Builder tools (agents, skills, routines), agents' folders for Agent files, local model servers and settings, MCP servers, limits, push, web tools |
 | `core/backend` | Update check (once a day, release tags only) |
 | `core/webhook` | Token check, channel lookup, 127.0.0.1 listener |
+| `core/telegram` | Linking a chat, threads, approval buttons and long approval cards, Needs you, scheduled tasks, `/stop`, files, Diagnose after a failure, saved bots start again, the token removed from errors |
+| `core/skillsource` | Reading the repo address, the download, finding skills and their files (nested skills, files that aren't text left out, broken skills, warnings, picking some) |
+| `core/doctor` | The checks, only named repairs, backups before a repair, undo (and undo of an undo), a repair put back when the server won't start, the last good copy |
 | `core/project` | Projects check; worktree per task; changes and diff (new files too); keep, undo, merge, push; conflicts and sync with base |
 | `core/codeagent` | Claude Code jobs (fake `claude` program): arguments, job on stdin, API keys removed, time limit, failed and error answers, `--version` |
 | `core/agentfiles` | Agent files: listing (newest first, hidden files and links left out, limits), reading only inside a listed folder, no links, file types, the 10 MB limit |
@@ -213,10 +216,9 @@ Use the **installed** app, not `wails3 dev`. Tick each item.
 - [ ] 📊 Usage shows today / this month cost and a per-agent table
 - [ ] Search finds an old message; clicking a thread result opens the thread
 - [ ] Agent notes: add and delete a note in the editor; ask the agent to "remember …" and the note appears
-- [ ] Export agents to JSON and import them back
 
 **Phase 3**
-- [ ] ⏰ Routines: create one (e.g. `every 30m`), "Run now" posts a ⏰ message and the agent answers in the chosen channel; "Next run" is shown
+- [ ] ⏰ Scheduled: create a task (e.g. `every 30m`), "Run now" posts a ⏰ message and the agent answers in the chosen channel; "Next run" is shown
 - [ ] A bad schedule (e.g. `every 1m`) shows an error
 - [ ] Knowledge files: add a .md file in the agent editor, then ask a question only that file answers
 - [ ] Coding task: Settings → Projects → add a git folder; link a channel (channel menu → Project); ask an agent
@@ -233,12 +235,12 @@ Use the **installed** app, not `wails3 dev`. Tick each item.
 - [ ] Settings → Webhook shows the server's `/v1/message` address; a curl with a device token posts a message and the agent answers
 - [ ] Close the window: the app keeps running (menu-bar / tray icon); the icon menu's "Open Gotong" brings it back; "Quit Gotong" quits
 
-**Remote mode (Phase 4)**
+**Desktop app and the server (Phase 4)**
 Run `server-test.command` from `~/Downloads/gotong-dev` (a test server on this Mac for 15 minutes,
 with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed*):
-- [ ] The app opens in Remote mode: green "server" badge, the server's chats, footer "Server: …"
+- [ ] The app shows a green "server" badge and the server's chats
 - [ ] The script's webhook message and the agent run appear live
-- [ ] Settings → Connection → Test says "Connected. Server version …" in green
+- [ ] Settings → Server → Test says "Connected. Server version …" in green
 - [ ] When the script stops the server for 20 s: yellow badge and "Reconnecting…"; afterwards the banner goes away and the next message arrives live
 - [ ] First start without a server saved: the connect screen asks for the address and a pairing code; Connect pairs
       and shows the server's chats; Settings → Server → Disconnect brings the connect screen back
@@ -297,7 +299,7 @@ server.
 - [ ] `gotong-server set-local-models` works
 
 **Routine links, spending, local models**
-- [ ] Routines → a saved routine → Make link: the link is shown once with Copy; `curl -X POST <link> -d 'hello'`
+- [ ] Scheduled → a saved task → Make link: the link is shown once with Copy; `curl -X POST <link> -d 'hello'`
       gives 202 and the agent answers with "hello" in a data block; a second call within 10 s gives 429;
       New link stops the old one; Remove link → 404
 - [ ] Settings → Agent teams shows "This month so far: $…"; a monthly limit below that spend stops the next
@@ -341,8 +343,8 @@ server.
 **Messages and the side menu**
 - [ ] An agent reply with a link, a heading, a list and a table shows them formatted; on the desktop app the link opens
       in the browser; each message shows its time
-- [ ] Side menu order: Channels, Agents (tap = chat with it; the heading button opens the editor), Routines (each
-      routine listed; tap opens it), Needs you, Skills, Tools
+- [ ] Side menu order: Channels, Agents (tap = chat with it; the heading button opens the editor), Scheduled (each
+      task listed; tap opens it), Needs you, Skills, Tools
 - [ ] A notice has × to close it and goes away when you open another channel
 
 **Backups and updates**
@@ -355,7 +357,7 @@ server.
 - [ ] DM @assistant "make a skill for writing release notes": a card shows the name, when to use it, who uses it and
       the instructions; Create adds it to Skills
 - [ ] "Make a routine that posts a standup in #main on weekdays at 8": a card shows agent, channel, schedule and prompt;
-      Create adds it under Routines. "Pause it": the card shows On: yes → no, paused
+      Create adds it under Scheduled. "Pause it": the card shows On: yes → no, paused
 - [ ] Neither card has "Always allow"; a skill with "ignore previous instructions" in it is refused before any card
 
 **Several local model servers**
@@ -371,17 +373,17 @@ server.
 - [ ] In a chat: "@assistant search the web for … and read the top result" uses both tools and cites links
 - [ ] Usage shows "Web searches this month"
 - [ ] Remove key (click twice) → off again, Web search disappears from the tools
-- [ ] Phone/web app and Remote mode: no key field, only the `gotong-server set-tavily-key` hint
+- [ ] On the phone too, Save sets the key (it is never shown again); a key from `TAVILY_API_KEY` on the server says it can only be changed there
 
 **Phone web app (Phase 5)**
 Run `web-test.command` (a test server with the web app at `http://127.0.0.1:8789` for 25 minutes,
-dummy key, copy of your chats; the test token is in `web-test-token2.txt`). Open it in a browser
+dummy key, copy of your chats). Make a pairing code on its setup page. Open it in a browser
 at phone size (375×812), or on a real phone over Tailscale:
-- [ ] Login screen; a wrong token gives "The server did not accept this token"; the right one shows the chats
+- [ ] Login screen; a wrong code is refused; the right one shows the chats
 - [ ] ☰ opens the slide-out menu; tapping a channel/DM opens it and closes the menu
 - [ ] Sending a message: the agent run appears live
 - [ ] A thread opens full screen; ✕ closes it
-- [ ] Settings / Agents / Routines open full screen above the menu; Settings shows "This device" and Log out
+- [ ] Settings / Agents / Scheduled open full screen above the menu; Settings shows "This device" and Log out
 - [ ] Reload keeps you logged in; Log out returns to the login screen
 - [ ] In Chrome, the service worker is registered (`navigator.serviceWorker.getRegistrations()`); Claude's built-in browser pane cannot register service workers, so check this in Chrome or on the phone
 - [ ] On the phone over HTTPS (`tailscale serve`): Add to Home Screen opens it full screen
@@ -409,17 +411,19 @@ restore without `-force` is refused, the checklist names keys and devices.
 
 ## 5. Platform notes
 
+The desktop app is a client: it keeps only the server's address and its device token.
+
 | | macOS (tested) | Windows (not tested yet) |
 |---|---|---|
 | Config folder | `~/Library/Application Support/gotong` | `%AppData%\gotong` |
-| API key store | Keychain, service `gotong` | Credential Manager (entry for service `gotong`) |
+| Device token store | Keychain, service `gotong` | Credential Manager (entry for service `gotong`) |
 | App build | `wails3 package` → `bin/gotong.app` | `wails3 build` → `bin\gotong.exe` (`wails3 package` may need NSIS for an installer) |
 | Tray | template icon in the menu bar | colour icon in the system tray (check that it is visible) |
 | Reopen | click the Dock icon or tray "Open Gotong" | tray "Open Gotong" (no Dock) |
 | Unsigned app | no warning when built locally | no SmartScreen warning when built locally |
 
 What to watch on Windows first: the tray icon and close-to-tray, Credential
-Manager saving, the file picker for knowledge files, and fonts and emoji in the UI.
+Manager saving the device token, the file picker for knowledge files, and fonts and emoji in the UI.
 
 ## 6. Results log
 
