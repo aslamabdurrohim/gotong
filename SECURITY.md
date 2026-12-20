@@ -229,9 +229,10 @@ go through the same checks as files sent in the app.
 
 ## Webhook
 
-The desktop app's webhook listens on `127.0.0.1` only and needs its own token
-(`Authorization: Bearer gtk_…`). On the server, the webhook is
-`POST /v1/message` with a device token.
+The webhook is `POST /v1/message` on the server, with a device token. An older
+local webhook (from when the desktop app ran its own agents) still starts if
+`webhookEnabled` is set in `settings.json`; the app has no switch for it. It
+listens on `127.0.0.1` only and needs its own token (`Authorization: Bearer gtk_…`).
 
 **Routine trigger links** (`POST /v1/hook/grl_…`) need no device token: the
 link's secret token is the key, and it can only start that one routine (at
