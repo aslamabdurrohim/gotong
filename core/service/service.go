@@ -611,45 +611,12 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	batch := newBatcher(40*time.Millisecond, func(text, reasoning string) {
 		s.emit.Emit(EvRunDelta, RunDelta{RunID: runID, Text: text, Reasoning: reasoning})
 	})
-	notes, _ := s.st.ListNotes(context.Background(), a.Handle) // no notes is fine
-	docs, _ := s.st.ListDocuments(context.Background(), a.Handle)
-	pins, _ := s.st.ListPinned(context.Background(), ch.ID)
-	a.SystemPrompt += knowledgeHint(docs) + skillHint(a, s.skillsOf(a)) + builderHint(a, ch.Kind == store.KindDM)
-	if ch.Project != "" && threadRootID != "" && a.UseTools {
-		if p, ok := s.Project(ch.Project); ok {
-			var task *store.Task
-			if t, err := s.st.GetTask(context.Background(), threadRootID); err == nil {
-				task = &t
-			}
-			a.SystemPrompt += taskHint(p, task)
-		}
-	}
+	a, notes, pins := s.withHints(a, ch, threadRootID)
 	started := time.Now()
 	var steps []store.ToolStep // kept with the reply (hooks run on this goroutine's run, one call at a time)
-	out, err := s.runner.Run(withConversation(ctx, ch, threadRootID, a.Model), a, buildContext(a, others, ch.Kind == store.KindDM, notes, history, sum, s.fileParts(a.Model), pins), agent.Hooks{
-		OnDelta: func(d llm.Delta) { batch.add(d.Content, d.Reasoning) },
-		OnToolCall: func(c llm.ToolCall) {
-			batch.flush() // keep text and tool cards in order
-			s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: c.ID, Tool: c.Function.Name, Args: c.Function.Arguments, Phase: "start"})
-		},
-		OnToolResult: func(c llm.ToolCall, r tools.Result) {
-			steps = append(steps, store.ToolStep{Tool: c.Function.Name, Args: truncate(c.Function.Arguments, 200),
-				Result: truncate(r.Text, 300), Failed: r.IsError})
-			s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: c.ID, Tool: c.Function.Name, Args: c.Function.Arguments,
-				Phase: "end", Result: truncate(r.Text, 4000), IsError: r.IsError})
-		},
-		Approve: func(ctx context.Context, c llm.ToolCall) (bool, error) {
-			batch.flush()
-			return s.approve(ctx, a, runID, ch, threadRootID, c)
-		},
-		Steer: func() []string {
-			s.mu.Lock()
-			defer s.mu.Unlock()
-			msgs := box.msgs
-			box.msgs = nil
-			return msgs
-		},
-	})
+	hooks := s.runHooks(a, runID, ch, threadRootID, batch, box, &steps)
+	msgs := buildContext(a, others, ch.Kind == store.KindDM, notes, history, sum, s.fileParts(a.Model), pins)
+	out, err := s.runner.Run(withConversation(ctx, ch, threadRootID, a.Model), a, msgs, hooks)
 	batch.stop()
 	closeBox()
 
@@ -674,29 +641,10 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 		CostUSD: out.Usage.Cost, StartedAt: started, FinishedAt: time.Now(),
 		Error: end.Error, Limit: out.Limit, Steps: out.Steps, ThreadRootID: threadRootID,
 	}
-	defer func() { _ = s.st.AddRun(context.Background(), run) }() // after the reply, so it can name it
-
-	text := out.Final
-	if strings.TrimSpace(text) == "" && end.Status != "done" {
-		text = "(" + end.Status + ")"
-	} else if strings.TrimSpace(text) == "" {
-		// Still empty after one more try: say so instead of no reply at all.
-		text = EmptyReplyText
-	}
-	if text != "" {
-		reply := Message{
-			ID: s.newID("msg"), ChannelID: ch.ID, ThreadRootID: threadRootID,
-			AuthorType: "agent", Author: a.Handle, Text: text, Status: end.Status, CreatedAt: time.Now(),
-			Tools: steps, Limit: out.Limit,
-		}
-		if err := s.st.AddMessage(context.Background(), reply); err != nil {
-			end.Error = strings.TrimSpace(end.Error + " (reply not saved: " + err.Error() + ")")
-			run.Error = end.Error
-		} else if run.MessageID = reply.ID; end.Status == "done" && mentionsYou(text) {
-			s.addAsk(reply)
-		}
-		end.Message = &reply
-	}
+	s.saveReply(&end, &run, ch, threadRootID, a.Handle, replyText(out.Final, end.Status), steps, out.Limit)
+	// After the reply (the run names it) and before EvRunEnd, so whoever
+	// reacts to the end (the Activity view) finds the run.
+	_ = s.st.AddRun(context.Background(), run)
 	s.emit.Emit(EvRunEnd, end)
 	if ch.Project != "" && threadRootID != "" {
 		// The task card shows what this reply changed.
@@ -704,6 +652,89 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 	}
 	s.maybeSummarize(ch.ID, threadRootID, a.Handle)
 	return end
+}
+
+// withHints adds to the agent's instructions what this run needs to know:
+// its knowledge files, its skills, the builder rules, and the coding task
+// of this thread. It also returns the agent's notes and the channel's pins.
+func (s *Service) withHints(a agent.Agent, ch Channel, threadRootID string) (agent.Agent, []store.Note, []Message) {
+	notes, _ := s.st.ListNotes(context.Background(), a.Handle) // no notes is fine
+	docs, _ := s.st.ListDocuments(context.Background(), a.Handle)
+	pins, _ := s.st.ListPinned(context.Background(), ch.ID)
+	a.SystemPrompt += knowledgeHint(docs) + skillHint(a, s.skillsOf(a)) + builderHint(a, ch.Kind == store.KindDM)
+	if ch.Project != "" && threadRootID != "" && a.UseTools {
+		if p, ok := s.Project(ch.Project); ok {
+			var task *store.Task
+			if t, err := s.st.GetTask(context.Background(), threadRootID); err == nil {
+				task = &t
+			}
+			a.SystemPrompt += taskHint(p, task)
+		}
+	}
+	return a, notes, pins
+}
+
+// runHooks connects a run to the app: text and tool cards as they come,
+// approval cards, and messages that steer the agent. steps collects the
+// tools used, to keep with the reply.
+func (s *Service) runHooks(a agent.Agent, runID string, ch Channel, threadRootID string, batch *batcher, box *steerBox, steps *[]store.ToolStep) agent.Hooks {
+	return agent.Hooks{
+		OnDelta: func(d llm.Delta) { batch.add(d.Content, d.Reasoning) },
+		OnToolCall: func(c llm.ToolCall) {
+			batch.flush() // keep text and tool cards in order
+			s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: c.ID, Tool: c.Function.Name, Args: c.Function.Arguments, Phase: "start"})
+		},
+		OnToolResult: func(c llm.ToolCall, r tools.Result) {
+			*steps = append(*steps, store.ToolStep{Tool: c.Function.Name, Args: truncate(c.Function.Arguments, 200),
+				Result: truncate(r.Text, 300), Failed: r.IsError})
+			s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: c.ID, Tool: c.Function.Name, Args: c.Function.Arguments,
+				Phase: "end", Result: truncate(r.Text, 4000), IsError: r.IsError})
+		},
+		Approve: func(ctx context.Context, c llm.ToolCall) (bool, error) {
+			batch.flush()
+			return s.approve(ctx, a, runID, ch, threadRootID, c)
+		},
+		Steer: func() []string {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			msgs := box.msgs
+			box.msgs = nil
+			return msgs
+		},
+	}
+}
+
+// replyText is what the reply says: the agent's words, or, when there are
+// none, the run's status ("(failed)") or a note that it was empty.
+func replyText(final, status string) string {
+	if strings.TrimSpace(final) != "" {
+		return final
+	}
+	if status != "done" {
+		return "(" + status + ")"
+	}
+	// Still empty after one more try: say so instead of no reply at all.
+	return EmptyReplyText
+}
+
+// saveReply stores the agent's reply, notes it in end and run, and adds a
+// Needs-you item when it mentions @you.
+func (s *Service) saveReply(end *RunEnd, run *store.Run, ch Channel, threadRootID, handle, text string, steps []store.ToolStep, limit string) {
+	reply := Message{
+		ID: s.newID("msg"), ChannelID: ch.ID, ThreadRootID: threadRootID,
+		AuthorType: "agent", Author: handle, Text: text, Status: end.Status, CreatedAt: time.Now(),
+		Tools: steps, Limit: limit,
+	}
+	if err := s.st.AddMessage(context.Background(), reply); err != nil {
+		end.Error = strings.TrimSpace(end.Error + " (reply not saved: " + err.Error() + ")")
+		run.Error = end.Error
+	} else {
+		run.MessageID = reply.ID
+		if end.Status == "done" && mentionsYou(text) {
+			s.addAsk(reply)
+		}
+	}
+	end.Message = &reply
 }
 
 // EmptyReplyText is posted when the model answered with no text (small

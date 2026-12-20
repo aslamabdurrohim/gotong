@@ -1,18 +1,9 @@
 package app
 
-// install_skills: an agent that can build agents (normally @assistant)
-// installs skills from a public GitHub repo (SKILL.md folders, like
-// github.com/obra/superpowers). The repo is downloaded once, before the
-// approval card, and the card shows exactly what will be installed; after
-// "Install", that same download is saved (no second fetch that could
-// differ).
-//
-// Analogy: the agent brings the box from the shop and opens it on the
-// table; the owner looks at every part before anything goes on the shelf.
-
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -20,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/service"
 	"github.com/aslamabdurrohim/gotong/core/skillsource"
@@ -185,6 +177,37 @@ func (a *App) addInstallSkillsTool(h *tools.FuncHost, svc func() *service.Servic
 			}
 			msg += " Skills written for other apps may name tools Gotong doesn't have (like a Skill or Task tool): use use_skill for skills and your own tools for the rest."
 			return msg, nil
+		},
+	})
+}
+
+// addSkillTool adds builtin__use_skill: an agent loads a skill's full
+// instructions by name (it only sees names and descriptions until then).
+func addSkillTool(h *tools.FuncHost, svc func() *service.Service) {
+	h.Add(tools.FuncTool{
+		Tool: tools.Tool{
+			Name: "use_skill",
+			Description: "Load one of your skills by name and get its instructions. Do this before a task that matches a skill's description. " +
+				"With file: read one of the files that come with the skill (its instructions list them).",
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"name":{"type":"string","description":"The skill's name"},` +
+				`"file":{"type":"string","description":"Optional: a file of the skill, by its path, e.g. references/steps.md"}},"required":["name"]}`),
+		},
+		Fn: func(ctx context.Context, args json.RawMessage) (string, error) {
+			var in struct {
+				Name string `json:"name"`
+				File string `json:"file"`
+			}
+			if err := json.Unmarshal(args, &in); err != nil {
+				return "", err
+			}
+			s, handle := svc(), agent.AgentFrom(ctx)
+			if s == nil || handle == "" {
+				return "", errors.New("skills are only available to agents")
+			}
+			if strings.TrimSpace(in.File) != "" {
+				return s.LoadSkillFile(handle, in.Name, in.File)
+			}
+			return s.LoadSkill(handle, in.Name)
 		},
 	})
 }
