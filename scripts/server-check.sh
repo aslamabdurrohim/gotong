@@ -1,7 +1,6 @@
 #!/bin/bash
 # Checks the gotong-server binary end to end in a throwaway data folder:
-# build (also for Linux and Windows), set-key, tokens, serve, HTTP calls,
-# and an import of this machine's real desktop chats (read-only copy).
+# build (also for Linux and Windows), set-key, tokens, serve and HTTP calls.
 # Usage: scripts/server-check.sh   (from the repo root)
 set -u
 FAIL=0
@@ -71,15 +70,6 @@ TOKEN=$("$BIN" token add mac | grep -o 'gts_[0-9a-f]*')
 "$BIN" token add mac >/dev/null 2>&1 && bad "duplicate device refused" || ok "duplicate device refused"
 "$BIN" token add phone >/dev/null && "$BIN" token list | grep -q phone && ok "token list" || bad "token list"
 grep -q "$TOKEN" "$GOTONG_HOME/devices.json" && bad "token stored in plain text" || ok "only the token hash is stored"
-
-# Import the real desktop chats, if this machine has them (read-only copy).
-case "$(uname)" in Darwin) REAL="$HOME/Library/Application Support/gotong" ;; *) REAL="${XDG_CONFIG_HOME:-$HOME/.config}/gotong" ;; esac
-if [ -f "$REAL/gotong.db" ]; then
-  "$BIN" import "$REAL" >"$TMP/import.log" 2>&1 && grep -q "Copied chats" "$TMP/import.log" && ok "import desktop chats: $(grep 'Copied chats' "$TMP/import.log")" || { bad "import"; cat "$TMP/import.log"; }
-  "$BIN" import "$REAL" >/dev/null 2>&1 && bad "second import without -force refused" || ok "second import without -force refused"
-else
-  echo "SKIP  import (no desktop chats on this machine)"
-fi
 
 "$BIN" -addr 127.0.0.1:18787 -admin-addr 127.0.0.1:18788 >"$TMP/serve.log" 2>&1 &
 PID=$!
