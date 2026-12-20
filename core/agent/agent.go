@@ -374,7 +374,7 @@ type Runner struct {
 }
 
 // Run executes one turn. history must already contain the system prompt
-// and the conversation so far (see service.BuildContext).
+// and the conversation so far (see buildContext in core/service/context.go).
 func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hooks) (out Outcome, err error) {
 	ctx = WithAgent(ctx, a.Handle)
 	ctx, turn := WithTurn(ctx)
@@ -513,9 +513,7 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 			out.Messages = append(out.Messages, toolMsg)
 		}
 		if turn != nil {
-			for _, m := range turn.takeAttached() {
-				msgs = append(msgs, m) // for the model only, like the tool results
-			}
+			msgs = append(msgs, turn.takeAttached()...) // for the model only, like the tool results
 		}
 		if h.Steer != nil {
 			for _, text := range h.Steer() {
@@ -546,15 +544,15 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 	return out, nil
 }
 
-// textCallNote is sent when a model wrote a tool call as text.
 // emptyNote asks for an answer after an empty reply.
 const emptyNote = "[Gotong] Your last reply was empty. Write your answer to the user now."
 
+// textCallNote is sent when a model wrote a tool call as text.
 const textCallNote = "[Gotong] Your last message contained a tool call written as text, so nothing ran. " +
 	"To use a tool, make a real tool call. Otherwise answer in plain sentences."
 
 // withLimits adds the agent's limits to the system prompt (the first
-// message; service.BuildContext always puts one there).
+// message; the service's context builder always puts one there).
 func withLimits(msgs []llm.Message, a Agent) []llm.Message {
 	if len(msgs) > 0 && msgs[0].Role == llm.RoleSystem {
 		msgs[0].Content = strings.TrimRight(msgs[0].Content, "\n") + "\n\n" + a.LimitsText()

@@ -47,7 +47,7 @@ func TestBuildContextWithSummary(t *testing.T) {
 		hist = append(hist, Message{ID: fmt.Sprint("m", i), AuthorType: "user", Text: fmt.Sprint("msg ", i), CreatedAt: base.Add(time.Duration(i) * time.Second)})
 	}
 	sum := store.Summary{Text: "- the user wants a bakery site", UpToID: "m7", UpToAt: base.Add(7 * time.Second)}
-	msgs := BuildContextWithSummary(agent.Agent{Handle: "a"}, nil, false, nil, hist, sum)
+	msgs := buildContext(agent.Agent{Handle: "a"}, nil, false, nil, hist, sum, nil, nil)
 	note := msgs[1].Content
 	if !strings.Contains(note, "Summary of the earlier conversation") || !strings.Contains(note, "bakery site") ||
 		!strings.Contains(note, "2 later messages are not in this summary") { // m8, m9

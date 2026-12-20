@@ -104,15 +104,10 @@ var (
 	privateDirs = []string{"~/.ssh", "~/.claude", "~/.gotong", "~/.aws", "~/.config/gotong", "~/.gnupg"}
 )
 
-// Args returns the claude arguments for one job. The job itself goes in on
-// standard input, so a job that starts with "-" can't be read as a flag.
-// private are more folders to keep Claude Code out of (Gotong's data
-// folder, which holds secrets.json).
-func Args(s Settings, private ...string) []string {
-	return ArgsIn(s, "", private...)
-}
-
-// ArgsIn is Args for a job that works in the folder cwd. A task's folder
+// ArgsIn returns the claude arguments for one job that works in the folder
+// cwd. The job itself goes in on standard input, so a job that starts with
+// "-" can't be read as a flag. private are more folders to keep Claude Code
+// out of (Gotong's data folder, which holds secrets.json). A task's folder
 // is inside Gotong's data folder (data/worktrees/…), so a private folder
 // that holds cwd is not denied whole: everything in it is, except the
 // path down to cwd (see privateRules).

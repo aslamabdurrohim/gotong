@@ -102,20 +102,6 @@ example a lost phone).
 The "Share over Tailscale" button (or `tailscale serve --bg 8787`) needs HTTPS
 certificates turned on once in the Tailscale admin console → DNS.
 
-## 4. Move your chats from the old desktop app (optional)
-
-Desktop apps before December 2026 ran their own agents ("local mode"); newer ones
-are clients of the server and ask for its address and a pairing code. The old
-app's data stays in `~/Library/Application Support/gotong` until you copy it:
-
-1. Quit the Gotong desktop app (menu-bar icon → Quit Gotong).
-2. `gotong-server import "$HOME/Library/Application Support/gotong"`
-   (add `-force` to replace chats already on the server), then restart:
-   `bash install.sh` again.
-
-This copies chats, agents, notes, routines, knowledge files and `mcp.json`.
-Keys are not copied (set them on the setup page).
-
 ## Time zone
 
 Times of scheduled tasks such as `daily 08:00` use the server's time zone, which the
