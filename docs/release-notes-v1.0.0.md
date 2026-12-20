@@ -114,6 +114,9 @@ data, files and apps: see `docs/compatibility.md`.
   servers you saved before are not checked again (#120).
 - **Telegram:** when an approval's details are long, the Telegram card only offers Deny.
   Open Gotong to see the details and allow it there (#120).
+- **The older local webhook is gone** (port 47821, a `gtk_` token, only on when
+  `webhookEnabled` was set in `settings.json`). Scripts use `POST /v1/message` on the
+  server with a device token instead (Settings → Webhook shows the address) (#141).
 - **`gotong-server import` is gone.** It moved chats from the old desktop app that kept
   its own data. If you still need that, run it with v0.11 before you update (#137).
 - **On the iPhone,** remove and add the Home Screen app again if the old icon stays.

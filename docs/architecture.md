@@ -93,8 +93,8 @@ fixed `go build`, `go test`, `go vet`, `go mod tidy` and `gofmt` commands in one
 `core/app.Start` wires everything in this order: config folder → OpenRouter key →
 the starting agents (`agents.json`, or the defaults) → LLM client → tools (built-in,
 then MCP servers from `mcp.json` with their tokens from the secrets store) → SQLite →
-agent runner → service → settings, then the routine scheduler, the agents' Telegram
-bots and the webhook. Each step is a small function in `core/app/app.go`. The server
+agent runner → service → settings, then the routine scheduler and the agents'
+Telegram bots. Each step is a small function in `core/app/app.go`. The server
 and `gotong-cli local` both call it, so they behave the same.
 
 | Package | Job |
@@ -112,7 +112,7 @@ and `gotong-cli local` both call it, so they behave the same.
 | `core/api` | The server's HTTP API, device tokens, pairing codes, and a Go client for it. |
 | `core/hub` | Sends each core event to every connected client. |
 | `core/push` | Encrypts and signs Web Push messages. |
-| `core/webhook` | Lets local scripts post a message and wake an agent. |
+| `core/webhook` | The handlers for `POST /v1/message` (a script posts a message and wakes an agent) and routine trigger links. |
 | `core/webui` | Embeds the built web app into `gotong-server`, with a strict Content Security Policy. |
 | `core/project` | Coding tasks, git side: checks a project folder, makes a worktree and branch per task, reads its changes, keep (commit), undo, sync with the base branch, merge, push. |
 | `core/codetools` | Safe code tools for one folder: search, read lines, write, edit, delete, list, fixed `go` commands. Used by the built-in project tools and by `gotools`. |

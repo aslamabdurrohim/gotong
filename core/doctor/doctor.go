@@ -140,7 +140,7 @@ func checkSettings(e Env) (config.Settings, Finding) {
 	f := Finding{ID: "settings-json", Title: "Settings file (settings.json)"}
 	s, err := config.LoadSettings(e.Dir)
 	if err != nil {
-		f.Status, f.Detail = Problem, err.Error()+". The server ignores it and runs with default settings (limits, local models, Telegram, webhook), and saving a setting in the app would replace the file."
+		f.Status, f.Detail = Problem, err.Error()+". The server ignores it and runs with default settings (limits, local models, Telegram, projects), and saving a setting in the app would replace the file."
 		f.Fix = restoreFix(e, "settings.json")
 		return config.Settings{}, f
 	}

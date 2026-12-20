@@ -134,7 +134,7 @@ core/project      coding tasks: a git worktree and branch per task; keep, undo, 
 core/codetools    safe code tools for a folder (search, read, write, edit, go commands)
 core/codeagent    Claude Code jobs (claude -p) in a coding task's folder
 core/push         Web Push (notifications to phones and browsers)
-core/webhook      the local webhook listener
+core/webhook      POST /v1/message and trigger links for scripts
 core/telegram     one Telegram bot per agent
 core/skillsource  finds skills in a GitHub repo, for install_skills
 core/agentfiles   reads agents' folders for the Files page

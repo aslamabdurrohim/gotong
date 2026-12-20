@@ -25,7 +25,6 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/store/sqlitestore"
 	"github.com/aslamabdurrohim/gotong/core/telegram"
 	"github.com/aslamabdurrohim/gotong/core/tools"
-	"github.com/aslamabdurrohim/gotong/core/webhook"
 )
 
 // Info describes what was started, for display in the UI.
@@ -62,8 +61,6 @@ type App struct {
 
 	settingsMu sync.Mutex // guards settings
 	settings   config.Settings
-	hook       webhook.Server
-	hookErr    string
 	stop       context.CancelFunc // stops the routine scheduler
 }
 
@@ -256,8 +253,8 @@ func toolInfo(ctx context.Context, dir string, pool *mcphost.Pool, host *tools.M
 }
 
 // connectService gives the service what lives in the app (settings,
-// projects, checks before approval cards), then starts the scheduler,
-// the Telegram bots and the webhook.
+// projects, checks before approval cards), then starts the scheduler and
+// the Telegram bots.
 func (a *App) connectService(svc *service.Service, settings config.Settings) {
 	if open, err := svc.NeedsYou(); err == nil { // already open: no notification after a restart
 		for _, k := range open {
@@ -279,7 +276,6 @@ func (a *App) connectService(svc *service.Service, settings config.Settings) {
 	svc.StartScheduler(schedCtx, 30*time.Second)
 	a.tg.Attach(svc)
 	a.tg.Start(schedCtx) // agents' Telegram bots
-	_ = a.applyWebhook() // an error is shown in Settings, not fatal
 }
 
 // Close stops MCP servers and closes the database.
@@ -290,7 +286,6 @@ func (a *App) Close() {
 	if a.stop != nil {
 		a.stop()
 	}
-	a.hook.Stop()
 	if a.tg != nil {
 		a.tg.Close()
 	}

@@ -1,34 +1,26 @@
-// Package webhook lets other programs on this computer post a message to
-// Gotong and wake an agent, e.g. from a script, a cron job or a CI tool:
+// Package webhook has the server's HTTP handlers that let other programs
+// post a message to Gotong and wake an agent, e.g. from a script, a cron job
+// or a CI tool:
 //
-//	curl -X POST http://127.0.0.1:47821/v1/message \
-//	  -H "Authorization: Bearer $TOKEN" \
+//	curl -X POST https://<server>/v1/message \
+//	  -H "Authorization: Bearer <device token>" \
 //	  -d '{"channel":"main","agent":"assistant","text":"Build failed on main"}'
 //
-// It only listens on 127.0.0.1 and needs the secret token.
+// and that start a routine from its trigger link (POST /v1/hook/<token>).
+// core/api checks the device token before MessageHandler runs.
 package webhook
 
 import (
-	"context"
-	"crypto/rand"
-	"crypto/subtle"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"net"
 	"net/http"
 	"strings"
-	"sync"
-	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/service"
 	"github.com/aslamabdurrohim/gotong/core/store"
 )
-
-// DefaultPort is used when no port is configured.
-const DefaultPort = 47821
 
 // MaxBody limits request size.
 const MaxBody = 64 << 10
@@ -49,37 +41,8 @@ type Response struct {
 	Agents    []string `json:"agents"`
 }
 
-// NewToken returns a random secret token.
-func NewToken() (string, error) {
-	b := make([]byte, 24)
-	if _, err := rand.Read(b); err != nil {
-		return "", err
-	}
-	return "gtk_" + hex.EncodeToString(b), nil
-}
-
-// Handler serves the webhook API for svc, accepting only the given token.
-func Handler(svc *service.Service, token string) http.Handler {
-	msg := MessageHandler(svc)
-	mux := http.NewServeMux()
-	mux.Handle("/v1/hook/", HookHandler(svc)) // the link token is the key
-	mux.HandleFunc("/v1/message", func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodPost {
-			jsonError(w, http.StatusMethodNotAllowed, "use POST")
-			return
-		}
-		got := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-		if token == "" || subtle.ConstantTimeCompare([]byte(got), []byte(token)) != 1 {
-			jsonError(w, http.StatusUnauthorized, "missing or wrong token (Authorization: Bearer <token>)")
-			return
-		}
-		msg(w, r)
-	})
-	return mux
-}
-
 // MessageHandler handles POST /v1/message without checking auth; the caller
-// must do that (Handler here, or the server's device tokens).
+// must do that (the server checks the device token).
 func MessageHandler(svc *service.Service) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -177,52 +140,4 @@ func jsonError(w http.ResponseWriter, code int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	json.NewEncoder(w).Encode(map[string]string{"error": msg})
-}
-
-// Server runs the webhook on 127.0.0.1. Safe for concurrent use.
-type Server struct {
-	mu   sync.Mutex
-	srv  *http.Server
-	port int
-}
-
-// Start listens on 127.0.0.1:port, replacing any running server.
-func (s *Server) Start(svc *service.Service, port int, token string) error {
-	if token == "" {
-		return errors.New("no webhook token")
-	}
-	if port <= 0 {
-		port = DefaultPort
-	}
-	s.Stop()
-	ln, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", port))
-	if err != nil {
-		return fmt.Errorf("listen on port %d: %w", port, err)
-	}
-	srv := &http.Server{Handler: Handler(svc, token), ReadHeaderTimeout: 10 * time.Second}
-	go srv.Serve(ln)
-	s.mu.Lock()
-	s.srv, s.port = srv, port
-	s.mu.Unlock()
-	return nil
-}
-
-// Stop shuts the server down if it runs.
-func (s *Server) Stop() {
-	s.mu.Lock()
-	srv := s.srv
-	s.srv = nil
-	s.mu.Unlock()
-	if srv != nil {
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		srv.Shutdown(ctx)
-	}
-}
-
-// Running reports whether the server runs and on which port.
-func (s *Server) Running() (bool, int) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	return s.srv != nil, s.port
 }
