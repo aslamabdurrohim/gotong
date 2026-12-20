@@ -1,0 +1,494 @@
+// Agent runs: the approval dock, approval cards and live replies.
+
+import {icon, toolName, toolSource} from "./icons.js";
+import {$, go, on, state} from "./core.js";
+import {askDiagnose, errText, showBanner} from "./notices.js";
+import {channelLabel, YOU_RE} from "./sidebar.js";
+import {addApprovalCard, bumpReplies, isArchived, markUnread, targetList} from "./channels.js";
+import {
+    addContinue, addEndReact, addMsgActions, addThreadLinks, messageEl, render, scrollDown,
+    timeHTML,
+} from "./messages.js";
+import {esc} from "./markdown.js";
+import {loadModels, openAgentDraft} from "./agenteditor.js";
+import {routines} from "./routines.js";
+import {isLocalID} from "./localmodels.js";
+import {skills} from "./skills.js";
+
+// ---------- approval dock ----------
+// An approval card can be out of view (above a long reply, or scrolled
+// away). While one is waiting and not on screen, a bar above the composer
+// says so; "Show" scrolls to the card.
+
+const offscreen = new Set(); // waiting cards that are not on screen
+const cardSeen = "IntersectionObserver" in window ? new IntersectionObserver((entries) => {
+    for (const e of entries) {
+        if (e.isIntersecting) offscreen.delete(e.target); else offscreen.add(e.target);
+    }
+    updateDock();
+}) : null;
+
+export function watchApproval(card) {
+    offscreen.add(card); // until the observer says otherwise
+    cardSeen?.observe(card);
+    updateDock();
+}
+
+export function updateDock() {
+    const dock = $("approval-dock");
+    const waiting = [...offscreen].filter((c) => c.isConnected && !c.classList.contains("done"));
+    for (const c of offscreen) if (!c.isConnected || c.classList.contains("done")) { offscreen.delete(c); cardSeen?.unobserve(c); }
+    if (!waiting.length) {
+        dock.classList.add("hidden");
+        return;
+    }
+    const first = waiting[0];
+    const what = waiting.length === 1
+        ? `<b>@${esc(first.dataset.agent || "?")}</b> is waiting for your OK to use <b>${esc(toolName(first.dataset.tool || ""))}</b>`
+        : `<b>${waiting.length}</b> tool calls are waiting for your OK`;
+    dock.innerHTML = `${icon("approval")}<span>${what}</span><button type="button" class="small">Show</button>`;
+    dock.querySelector("button").onclick = () => {
+        first.scrollIntoView({block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+        first.classList.remove("flash");
+        void first.offsetWidth; // restart the animation
+        first.classList.add("flash");
+    };
+    dock.classList.remove("hidden");
+}
+
+on("run:approval", (ev) => {
+    const a = ev.data;
+    const run = state.runs.get(a.runId);
+    if (run) {
+        addApprovalCard(run, a);
+    } else {
+        showBanner(`@${a.agent} wants to run ${a.tool} in another channel.`);
+    }
+    if (!targetList(a.channelId, a.threadRootId || "")) markUnread(a.channelId);
+});
+
+// Tools whose card shows the server's description of the change (detail)
+// and asks every time, so there are no "Always" buttons.
+export const DETAIL_CARDS = {
+    "builtin__fix_issue": {cls: "fix-approval", head: "wants to repair Gotong", yes: "Repair", arg: "fix",
+        hint: `The files it changes are backed up first. You can undo it: ask the agent, or run <code>gotong-server doctor -undo</code>.`},
+    "builtin__install_skills": {cls: "install-approval", head: "wants to install skills", yes: "Install", arg: "source",
+        hint: "Skills are instructions your agents follow. Install only from sources you trust, and read the warnings."},
+};
+
+export function detailApprovalCard(a, kind) {
+    let what = "";
+    try { what = JSON.parse(a.args || "{}")[kind.arg] || ""; } catch { /* shown raw below */ }
+    const card = document.createElement("div");
+    card.className = `approval ${kind.cls}`;
+    card.id = `approval-${a.id}`;
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> ${esc(kind.head)}</span></div>
+        <p class="fix-detail"></p>
+        <p class="hint">${kind.hint}</p>
+        <div class="buttons">
+            <button class="allow" data-allow="1">${esc(kind.yes)}</button>
+            <button class="deny" data-allow="0">Deny</button>
+        </div>`;
+    card.querySelector(".fix-detail").textContent = a.detail || `${kind.yes}: ${what || a.args}`;
+    for (const b of card.querySelectorAll("button")) {
+        b.onclick = async () => {
+            card.querySelectorAll("button").forEach((x) => (x.disabled = true));
+            try {
+                await go.resolveApproval(a.id, b.dataset.allow === "1", false);
+            } catch (err) {
+                showBanner(errText(err));
+            }
+        };
+    }
+    return card;
+}
+
+export function toolApprovalCard(a) {
+    const card = document.createElement("div");
+    card.className = "approval";
+    card.id = `approval-${a.id}`;
+    const src = toolSource(a.tool);
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to use
+        <b title="${esc(a.tool)}">${esc(toolName(a.tool))}</b>${src ? ` <span class="hint">(${esc(src)})</span>` : ""}</span></div>
+        <pre>${esc(a.args || "{}")}</pre>
+        <div class="buttons">
+            <button class="allow" data-allow="1">Allow once</button>
+            <button data-allow="1" data-always="1">Always allow</button>
+            <button class="deny" data-allow="0">Deny</button>
+            <button data-allow="0" data-always="1">Always deny</button>
+        </div>`;
+    for (const b of card.querySelectorAll("button")) {
+        b.onclick = async () => {
+            card.querySelectorAll("button").forEach((x) => (x.disabled = true));
+            try {
+                await go.resolveApproval(a.id, b.dataset.allow === "1", !!b.dataset.always);
+            } catch (err) {
+                showBanner(errText(err));
+            }
+        };
+    }
+    return card;
+}
+
+// ---------- agents built by an agent ----------
+
+// Tools only agents with "Can build agents" get; they are not listed in
+// the per-tool settings (the "Can build agents" switch controls them).
+export const BUILDER_TOOLS = ["builtin__agent_design_guide", "builtin__list_models", "builtin__list_agents",
+    "builtin__list_tools", "builtin__create_agent", "builtin__update_agent",
+    "builtin__list_skills", "builtin__create_skill", "builtin__update_skill",
+    "builtin__list_routines", "builtin__create_routine", "builtin__update_routine",
+    "builtin__diagnose", "builtin__fix_issue", "builtin__install_skills"];
+export const SKILL_ROUTINE_TOOLS = ["builtin__create_skill", "builtin__update_skill", "builtin__create_routine", "builtin__update_routine"];
+export const AGENT_CHANGE_TOOLS = ["builtin__create_agent", "builtin__update_agent"];
+// Built-in tools that ask first unless set otherwise; keep in sync with
+// askFirstBuiltins in core/agent/agent.go.
+const ASK_FIRST_BUILTINS = ["builtin__run_go", "builtin__claude_code", "builtin__write_file",
+    "builtin__edit_file", "builtin__delete_file", "builtin__remember"];
+export const defaultPolicy = (t) => t.startsWith("builtin__") && !ASK_FIRST_BUILTINS.includes(t) ? "auto" : "ask";
+
+// agentFromSpec turns create_agent / update_agent arguments into an agent
+// as the editor knows it, on top of base (the current agent for updates).
+// It mirrors core/app/builder.go.
+function agentFromSpec(spec, base, isNew) {
+    const ag = {...base, toolPolicy: {...(base.toolPolicy || {})}};
+    if (isNew) Object.assign(ag, {handle: String(spec.handle || "").replace(/^@/, "").toLowerCase(), useTools: true});
+    const set = (key, field) => { if (spec[key] !== undefined) ag[field] = spec[key]; };
+    set("name", "name"); set("instructions", "systemPrompt"); set("model", "model"); set("fallbacks", "fallbacks");
+    set("use_tools", "useTools"); set("skills", "skills"); set("max_steps", "maxSteps"); set("temperature", "temperature");
+    set("color", "color"); set("max_cost_usd", "maxCostUsd"); set("max_minutes", "maxMinutes"); set("repeat_limit", "repeatLimit");
+    if (spec.mcp_tools !== undefined || isNew) {
+        const want = new Set(spec.mcp_tools || []);
+        for (const t of state.tools) {
+            if (t.startsWith("builtin__")) continue;
+            ag.toolPolicy[t] = !want.has(t) ? "deny" : base.toolPolicy?.[t] === "auto" ? "auto" : "ask";
+        }
+    }
+    return ag;
+}
+
+function modelText(id) {
+    const m = (state.models || []).find((x) => x.id === id);
+    if (!id) return "";
+    if (!m) return id;
+    return isLocalID(id) ? `${id} (local)` : `${id} · $${m.promptPerM.toFixed(2)} in / $${m.completionPerM.toFixed(2)} out per million tokens`;
+}
+
+function agentRows(ag) {
+    const mcp = Object.entries(ag.toolPolicy || {}).filter(([t, p]) => !t.startsWith("builtin__") && !t.endsWith("__*") && p !== "deny")
+        .map(([t, p]) => toolName(t) + (p === "auto" ? " (runs without asking)" : ""));
+    return [
+        ["Agent", `@${ag.handle || "?"}${ag.name ? " · " + ag.name : ""}`],
+        ["Model", modelText(ag.model)],
+        ["Backup models", (ag.fallbacks || []).join(", ") || "none"],
+        ["Tools", !ag.useTools ? "no tools" : mcp.length ? "built-in, " + mcp.join(", ") + " (ask you first)" : "built-in only"],
+        ["Skills", (ag.skills || []).join(", ") || "none"],
+        ["Limits per reply", limitsText(ag)],
+        ["Temperature", ag.temperature ?? "model default"],
+        ["Instructions", ag.systemPrompt || ""],
+    ];
+}
+
+// limitsText describes an agent's limits for one reply in a line.
+function limitsText(ag) {
+    const parts = [`${ag.maxSteps || 8} steps`];
+    if (ag.maxCostUsd > 0) parts.push(`$${ag.maxCostUsd}`);
+    if (ag.maxMinutes > 0) parts.push(`${ag.maxMinutes} min`);
+    const r = ag.repeatLimit || 0;
+    parts.push(r < 0 ? "no repeat limit" : `stops after ${(r || 3) + 2} same tool calls`);
+    return parts.join(", ");
+}
+
+export function setLimitFields(ag) {
+    $("af-steps").value = ag.maxSteps || "";
+    $("af-cost").value = ag.maxCostUsd || "";
+    $("af-minutes").value = ag.maxMinutes || "";
+    const r = String(ag.repeatLimit || 0);
+    const sel = $("af-repeat");
+    if (![...sel.options].some((o) => o.value === r)) sel.add(new Option(`Stop after ${Number(r) + 2}`, r));
+    sel.value = r;
+}
+
+// A create/update card: a readable preview instead of raw JSON, with
+// Create / Open in editor / Deny. These tools ask every time, so there is
+// no "Always allow".
+export function agentApprovalCard(a) {
+    let spec = {};
+    try { spec = JSON.parse(a.args || "{}"); } catch { /* shown as raw text below */ }
+    const isNew = a.tool === "builtin__create_agent";
+    const handle = String(spec.handle || "").replace(/^@/, "").toLowerCase();
+    const base = isNew ? {} : state.agents.find((x) => x.handle === handle) || {handle};
+    const ag = agentFromSpec(spec, base, isNew);
+    const card = document.createElement("div");
+    card.className = "approval";
+    card.id = `approval-${a.id}`;
+    const render = () => {
+        const now = agentRows(ag);
+        const before = isNew ? null : agentRows(base);
+        const rows = now.map(([label, val], i) => {
+            const old = before?.[i][1];
+            if (before && String(old) === String(val) && label !== "Agent") return "";
+            const v = label === "Instructions" ? `<pre>${esc(String(val))}</pre>` : esc(String(val));
+            const o = before && label !== "Agent" ? (label === "Instructions" ? `<pre class="old">${esc(String(old))}</pre>` : `<span class="old">${esc(String(old))}</span> → `) : "";
+            return `<dt>${esc(label)}</dt><dd>${o}${v}</dd>`;
+        }).join("");
+        card.querySelector(".agent-preview").innerHTML = rows || `<dt></dt><dd>No changes.</dd>`;
+    };
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to
+        ${isNew ? "create a new agent" : `change <b>@${esc(handle)}</b>`}</span></div>
+        <dl class="agent-preview"></dl>
+        ${a.args && !Object.keys(spec).length ? `<pre>${esc(a.args)}</pre>` : ""}
+        <div class="buttons">
+            <button class="allow" data-act="allow">${isNew ? "Create" : "Save changes"}</button>
+            <button data-act="edit">Open in editor</button>
+            <button class="deny" data-act="deny">Deny</button>
+        </div>`;
+    render();
+    loadModels().then(render).catch(() => {}); // prices, when the list arrives
+    for (const b of card.querySelectorAll("button")) {
+        b.onclick = async () => {
+            card.querySelectorAll("button").forEach((x) => (x.disabled = true));
+            try {
+                if (b.dataset.act === "edit") card.dataset.edited = "1";
+                await go.resolveApproval(a.id, b.dataset.act === "allow", false);
+                if (b.dataset.act === "edit") await openAgentDraft(ag, isNew, a.agent);
+            } catch (err) {
+                showBanner(errText(err));
+            }
+        };
+    }
+    return card;
+}
+
+// A create/update card for a skill or a routine: what will be saved, as
+// labelled rows (for an update: only what changes, old → new). The server
+// checked the call before this card, and saves it only after Allow.
+export function specApprovalCard(a) {
+    let spec = {};
+    try { spec = JSON.parse(a.args || "{}"); } catch { /* raw text below */ }
+    const isSkill = a.tool.includes("_skill");
+    const isNew = a.tool.includes("__create_");
+    const what = isSkill ? "skill" : "scheduled task";
+    const target = isSkill ? spec.name : spec.routine;
+    const handles = (xs) => (xs || []).map((h) => "@" + String(h).replace(/^@/, "")).join(", ") || "no agent";
+    const rows = isSkill ? [
+        ["Name", spec.new_name ?? (isNew ? spec.name : undefined)],
+        ["When to use", spec.description],
+        ["Used by", spec.agents === undefined ? undefined : handles(spec.agents)],
+        ["Instructions", spec.instructions],
+    ] : [
+        ["Name", spec.name],
+        ["Agent", spec.agent === undefined ? undefined : "@" + String(spec.agent).replace(/^@/, "")],
+        ["Posts in", spec.channel === undefined ? (isNew ? "#main" : undefined) : "#" + String(spec.channel).replace(/^#/, "")],
+        ["Runs", spec.schedule],
+        ["On", spec.enabled === undefined ? (isNew ? "yes" : undefined) : spec.enabled ? "yes" : "no, paused"],
+        ["Prompt", spec.prompt],
+    ];
+    const long = ["Instructions", "Prompt"];
+    const shown = rows.filter(([, v]) => v !== undefined && v !== null);
+    // For a change: the value it had, when this app knows it.
+    const cur = isNew ? null : isSkill ? skills.find((k) => k.name === String(target || "").toLowerCase())
+        : routines.find((r) => r.id === target || r.name.toLowerCase() === String(target || "").toLowerCase());
+    const before = !cur ? {} : isSkill ? {"Name": cur.name, "When to use": cur.description, "Used by": handles(cur.agents), "Instructions": cur.instructions}
+        : {"Name": cur.name, "Agent": "@" + cur.agent, "Runs": cur.schedule, "On": cur.enabled ? "yes" : "no, paused", "Prompt": cur.prompt,
+            "Posts in": channelLabel(state.channels.find((c) => c.id === cur.channelId) || {kind: "channel", name: cur.channelId}).replace("# ", "#")};
+    const oldOf = (k, v) => before[k] === undefined || String(before[k]) === String(v) ? ""
+        : long.includes(k) ? `<pre class="old">${esc(String(before[k]))}</pre>` : `<span class="old">${esc(String(before[k]))}</span> → `;
+    const card = document.createElement("div");
+    card.className = "approval";
+    card.id = `approval-${a.id}`;
+    const head = isNew ? `create a ${what}` : `change the ${what} <b>${esc(target || "?")}</b>`;
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to ${head}</span></div>
+        <dl class="agent-preview">${shown.map(([k, v]) =>
+            `<dt>${esc(k)}</dt><dd>${oldOf(k, v)}${long.includes(k) ? `<pre>${esc(String(v))}</pre>` : esc(String(v))}</dd>`).join("") ||
+            "<dt></dt><dd>No changes.</dd>"}</dl>
+        ${a.args && !Object.keys(spec).length ? `<pre>${esc(a.args)}</pre>` : ""}
+        <div class="buttons">
+            <button class="allow" data-act="allow">${isNew ? "Create" : "Save changes"}</button>
+            <button class="deny" data-act="deny">Deny</button>
+        </div>`;
+    for (const b of card.querySelectorAll("button")) {
+        b.onclick = async () => {
+            card.querySelectorAll("button").forEach((x) => (x.disabled = true));
+            try {
+                await go.resolveApproval(a.id, b.dataset.act === "allow", false);
+            } catch (err) {
+                card.querySelectorAll("button").forEach((x) => (x.disabled = false));
+                showBanner(errText(err));
+            }
+        };
+    }
+    return card;
+}
+
+on("run:approval-done", (ev) => {
+    const d = ev.data;
+    const card = $(`approval-${d.id}`);
+    if (!card) return;
+    card.classList.add("done");
+    const label = card.dataset.edited && !d.allowed ? "Opened in the agent editor" : {user: d.allowed ? "Allowed" : "Denied", always: d.allowed ? "Always allowed" : "Always denied",
+        timeout: "No answer in time: denied", cancelled: "Cancelled"}[d.reason] || "Answered";
+    card.querySelector(".buttons").outerHTML = `<div>${label}</div>`;
+    updateDock();
+});
+
+// ---------- live replies ----------
+
+on("chat:message", (ev) => {
+    const m = ev.data;
+    if (m.authorType === "agent" || m.authorType === "system") return; // those arrive with run:end / chat:notice
+    const list = targetList(m.channelId, m.threadRootId);
+    if (list) {
+        list.appendChild(messageEl(m, !m.threadRootId));
+        scrollDown(list);
+    }
+    // Your own messages (from another device too) are never unread.
+    if (m.threadRootId) bumpReplies(m.threadRootId);
+});
+
+// A message you sent while an agent was working went to that agent, which
+// reads it before its next step (no new turn starts).
+on("run:steer", (ev) => {
+    for (const box of [$("messages"), $("thread-messages")]) {
+        const el = box.querySelector(`.msg[data-id="${CSS.escape(ev.messageId)}"]`);
+        if (!el || el.querySelector(".steer-note")) continue;
+        const note = document.createElement("div");
+        note.className = "steer-note";
+        note.textContent = `Sent to @${ev.agent} while it was working; it reads this before its next step.`;
+        el.querySelector(".body")?.after(note);
+    }
+});
+
+// startRun draws a working agent (from run:start, or from ActiveRuns
+// when this app missed the start).
+function startRun(r) {
+    const el = messageEl({authorType: "agent", author: r.agent, text: "", status: "running"}, false);
+    const stop = document.createElement("button");
+    stop.className = "stop";
+    stop.textContent = "Stop";
+    stop.onclick = () => go.cancel(r.runId);
+    el.querySelector(".meta").appendChild(stop);
+    const run = {channelId: r.channelId, threadRootId: r.threadRootId || "", agent: r.agent, el, body: el.querySelector(".body"), text: "", tools: new Map()};
+    state.runs.set(r.runId, run);
+    const list = targetList(run.channelId, run.threadRootId);
+    if (list) {
+        list.appendChild(el);
+        scrollDown(list);
+    }
+    return run;
+}
+
+on("run:start", (ev) => { startRun(ev.data); });
+
+// syncRuns makes the working agents shown for channel id match the
+// server's list: it adds runs this app missed and drops runs whose end it
+// missed (their reply is in the history that was just loaded).
+export function syncRuns(id, active) {
+    const live = new Set(active.map((r) => r.runId));
+    for (const [runId, run] of state.runs) {
+        if (run.channelId === id && !live.has(runId)) {
+            run.el.remove();
+            state.runs.delete(runId);
+        }
+    }
+    for (const r of active) {
+        if (state.runs.has(r.runId)) continue;
+        const run = startRun(r);
+        run.text = r.text || "";
+        if (run.text) run.body.innerHTML = render(run.text) + '<span class="cursor">▍</span>';
+        for (const t of r.tools || []) drawTool(run, t);
+        for (const a of r.approvals || []) addApprovalCard(run, a);
+    }
+}
+
+on("run:delta", (ev) => {
+    const run = state.runs.get(ev.data.runId);
+    if (!run || !ev.data.text) return;
+    run.text += ev.data.text;
+    run.body.innerHTML = render(run.text) + '<span class="cursor">▍</span>';
+    scrollIfShown(run);
+});
+
+on("run:tool", (ev) => {
+    const t = ev.data;
+    const run = state.runs.get(t.runId);
+    if (!run) return;
+    drawTool(run, t);
+});
+
+function drawTool(run, t) {
+    let card = run.tools.get(t.callId);
+    if (!card) {
+        card = document.createElement("details");
+        if (run.text.trim()) {
+            // Keep the order of the work: the text so far stays above this
+            // tool, and what the agent writes next goes below it.
+            run.body.innerHTML = render(run.text);
+            run.body.classList.add("step-text");
+            const next = document.createElement("div");
+            next.className = "body";
+            run.body.after(card);
+            card.after(next);
+            run.body = next;
+            run.text = "";
+        } else {
+            run.el.insertBefore(card, run.body);
+        }
+        run.tools.set(t.callId, card);
+    }
+    const label = t.phase === "start" ? "Running…" : (t.isError ? "Failed" : "Done");
+    card.className = `tool ${t.phase === "end" ? (t.isError ? "err" : "ok") : ""}`;
+    card.innerHTML = `<summary title="${esc(t.tool)}">${icon("tool")}<span>${esc(toolName(t.tool))}</span><span class="tool-state">${label}</span></summary>
+        <pre>Input: ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}`;
+    scrollIfShown(run);
+}
+
+on("run:end", (ev) => {
+    const e = ev.data;
+    const run = state.runs.get(e.runId);
+    if (!run) return;
+    state.runs.delete(e.runId);
+    run.el.querySelector(".stop")?.remove();
+    run.el.classList.remove("running");
+    run.body.innerHTML = render(e.message ? e.message.text : run.text);
+    if (e.message && YOU_RE.test(e.message.text || "")) run.el.classList.add("asks-you");
+    if (e.message) {
+        run.el.dataset.id = e.message.id;
+        if (!run.el.querySelector(".msg-time")) run.el.querySelector(".meta .who")?.insertAdjacentHTML("afterend", timeHTML(e.message.createdAt));
+        // Now it has an ID: React and Pin.
+        if (!run.el.querySelector(".msg-actions") && !isArchived(e.message.channelId)) addMsgActions(run.el, e.message);
+    }
+    if (e.message?.limit) addContinue(run.el, e.message);
+    if (e.status !== "done") {
+        run.el.classList.add(e.status);
+        if (e.error) run.body.innerHTML += `<div class="error">${esc(e.error)}</div>`;
+        if (e.status === "failed" && e.error && state.agents.some((x) => x.canBuildAgents)) {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = "diagnose-btn";
+            btn.textContent = "Diagnose";
+            btn.onclick = () => askDiagnose(`@${run.agent} stopped with this error:\n${e.error}\nFind the cause and tell me how to fix it.`, run.agent);
+            run.body.appendChild(btn);
+        }
+    }
+    const u = e.usage || {};
+    state.cost += u.cost || 0;
+    run.el.querySelector(".meta").insertAdjacentHTML("beforeend",
+        `<span class="usage">${e.steps} step(s) · ${u.total_tokens || 0} tok · $${(u.cost || 0).toFixed(5)}</span>`);
+    $("cost").textContent = `session $${state.cost.toFixed(4)}`;
+
+    if (run.threadRootId) {
+        if (e.message) bumpReplies(run.threadRootId);
+    } else if (e.message) {
+        addThreadLinks(run.el, e.message); // a finished top-level reply can start a thread
+    }
+    // Every agent message counts, thread replies too (like the server).
+    if (e.message && e.message.status !== "deleted") markUnread(run.channelId);
+    if (e.message && !isArchived(e.message.channelId)) addEndReact(run.el, e.message);
+    scrollIfShown(run);
+});
+
+function scrollIfShown(run) {
+    const list = targetList(run.channelId, run.threadRootId);
+    if (list && run.el.parentElement === list) scrollDown(list);
+}
