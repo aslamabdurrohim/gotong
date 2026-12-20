@@ -13,7 +13,7 @@ import (
 
 // addMemoryTools adds remember / forget_note to the built-in tools. Notes
 // belong to the agent that calls the tool, and are added to its
-// instructions on every run (see service.BuildContext).
+// instructions on every run (see buildContext in core/service/context.go).
 func addMemoryTools(h *tools.FuncHost, svc func() *service.Service) {
 	h.Add(tools.FuncTool{
 		Tool: tools.Tool{

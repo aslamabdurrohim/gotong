@@ -73,22 +73,13 @@ func splitWindow(history []Message) (window, older []Message) {
 	return window, older
 }
 
-// BuildContext turns the shared chat into the message list one agent sees.
+// buildContext turns the shared chat into the message list one agent sees.
 // The model API only knows user/assistant roles, so the agent's own past
 // replies become "assistant" and everything else (you and other agents)
-// becomes "user", prefixed with who said it.
-func BuildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store.Note, history []Message) []llm.Message {
-	return BuildContextWithSummary(a, otherHandles, isDM, notes, history, store.Summary{})
-}
-
-// BuildContextWithSummary is BuildContext for a long conversation: the
+// becomes "user", prefixed with who said it. For a long conversation, the
 // older part (before the window) is replaced by sum, the summary of it.
-func BuildContextWithSummary(a agent.Agent, otherHandles []string, isDM bool, notes []store.Note, history []Message, sum store.Summary) []llm.Message {
-	return buildContext(a, otherHandles, isDM, notes, history, sum, nil, nil)
-}
-
-// buildContext is BuildContextWithSummary; attach (if set) gives the files
-// of the newest FilesFullMessages messages with files, as content parts.
+// attach (if set) gives the files of the newest FilesFullMessages messages
+// with files, as content parts.
 // Older messages only name their files. pins are the channel's pinned
 // messages, listed in the instructions.
 func buildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store.Note, history []Message, sum store.Summary, attach func(Message) []llm.ContentPart, pins []Message) []llm.Message {

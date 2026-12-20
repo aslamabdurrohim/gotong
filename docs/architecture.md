@@ -239,14 +239,14 @@ workspaces) to move a server; it leaves out keys and paired devices.
   tailnet with `tailscale serve`. Running it again updates. The server checks GitHub
   once a day and tells the app when a new release is out; it never updates itself.
 - **Desktop app:** `wails3 package` (macOS `.app`), `wails3 dev` for hot reload. The
-  `build/` folder has Wails' per-platform files for macOS, Windows, Linux and iOS
-  (the Android sample was removed in Dec 2026: phones use the web app). Only macOS
+  `build/` folder has Wails' per-platform files for macOS, Windows and Linux
+  (the Android and iOS samples were removed in Dec 2026: phones use the web app). Only macOS
   is used every day; the README lists Windows as written but not tested on real
   machines. On the iPhone (and Android), the web app on the Home Screen is used.
-- **Docker:** `build/docker/` has the Dockerfiles that Wails generates (`Dockerfile.server`,
-  `Dockerfile.cross`), reached through `build/Taskfile.yml`. The README and
-  server-setup guide don't use them; the documented way to run the server is
-  `install.sh`.
+- **Docker:** `build/docker/Dockerfile.cross` is Wails' image for building the desktop
+  app for Windows or Linux from another system (`wails3 task setup:docker`). The server
+  doesn't use Docker; the documented way to run it is `install.sh`. (Wails' own
+  "server mode" files and tasks were removed in Dec 2026: they were not `gotong-server`.)
 - **CI:** no GitHub Actions for builds or tests, on purpose; the only workflow is
   CodeQL code scanning (free for a public repo). Checks run on a real machine before
   each merge (`scripts/server-check.sh`, unit tests, UI tests, `govulncheck`,

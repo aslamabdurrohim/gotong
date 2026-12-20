@@ -70,11 +70,9 @@ const go = {
     undoNoteChange: (handle, id) => call("UndoNoteChange", handle, id),
     addNote: (handle, text) => call("AddNote", handle, text),
     deleteNote: (handle, id) => call("DeleteNote", handle, id),
-    exportAgents: () => call("ExportAgents"),
     exportTeam: (name) => call("ExportTeam", name),
     importTeam: (md, apply) => call("ImportTeam", md, apply),
     teamTemplates: () => call("TeamTemplates"),
-    importAgents: (json) => call("ImportAgents", json),
     routines: () => call("Routines"),
     saveRoutine: (r) => call("SaveRoutine", r),
     deleteRoutine: (id) => call("DeleteRoutine", id),
@@ -103,7 +101,6 @@ const go = {
     setConnection: (url, token) => call("SetConnection", url, token),
     testConnection: (url, token) => call("TestConnection", url, token),
     webStatus: () => call("WebStatus"),
-    setTavilyKey: (key) => call("SetTavilyKey", key), // old: not callable over the network
     keys: () => call("Keys"),
     saveOpenRouterKey: (key) => call("SaveOpenRouterKey", key),
     saveTavilyKey: (key) => call("SaveTavilyKey", key),
@@ -763,8 +760,6 @@ async function loadUnread() {
 on("chat:read", (ev) => {
     if (state.unread.delete(ev.data?.channelId)) renderSidebar();
 });
-
-// ---------- events from Go ----------
 
 on("chat:channel", (ev) => addChannel(ev.data));
 

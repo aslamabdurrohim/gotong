@@ -1,6 +1,6 @@
 // gotong-server runs the Gotong core without a window, so agents, routines
 // and the webhook keep working on an always-on machine (a VPS, a mini PC or
-// a desktop). The desktop app (Remote mode) and later a phone connect to it.
+// a desktop). The desktop app, the web app and phones connect to it.
 //
 //	gotong-server set-key                      # once: paste the OpenRouter key
 //	gotong-server token add macbook            # once per device; prints its token
@@ -35,7 +35,6 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/doctor"
 	"github.com/aslamabdurrohim/gotong/core/hub"
 	"github.com/aslamabdurrohim/gotong/core/secrets"
-	"github.com/aslamabdurrohim/gotong/core/store/sqlitestore"
 	"github.com/aslamabdurrohim/gotong/core/webui"
 )
 
@@ -59,8 +58,6 @@ Usage:
   gotong-server token add <device>      add a device and print its token (shown once)
   gotong-server token list              list devices
   gotong-server token revoke <device>   remove a device; its token stops working
-  gotong-server import <folder> [-force]  copy chats, agents and mcp.json from a desktop
-                                        Gotong data folder (quit the app first)
   gotong-server backup [-dir d] [-keep n]  copy the database now (also done daily while serving)
   gotong-server export [-o file]         one backup file to move this server to another machine
                                         (chats, agents, skills, knowledge, routines, MCP servers,
@@ -111,8 +108,6 @@ func main() {
 		pairCmd(dir, args)
 	case "token":
 		token(tokens, args)
-	case "import":
-		importData(dir, args)
 	case "backup":
 		backupCmd(dir, args)
 	case "export":
@@ -392,78 +387,6 @@ func token(tokens *api.Tokens, args []string) {
 		fmt.Fprint(os.Stderr, usage)
 		os.Exit(2)
 	}
-}
-
-// importData copies a desktop Gotong data folder into this server's folder.
-func importData(dir string, args []string) {
-	fs := flag.NewFlagSet("import", flag.ExitOnError)
-	force := fs.Bool("force", false, "replace this server's existing chats")
-	var src string
-	if len(args) > 0 && !strings.HasPrefix(args[0], "-") {
-		src, args = args[0], args[1:]
-	}
-	fs.Parse(args)
-	if src == "" && fs.NArg() > 0 {
-		src = fs.Arg(0)
-	}
-	if src == "" {
-		fatal(errors.New("usage: gotong-server import <folder> [-force]"))
-	}
-	if abs, err := filepath.Abs(src); err == nil {
-		src = abs
-	}
-	if filepath.Clean(src) == filepath.Clean(dir) {
-		fatal(errors.New("that is already this server's data folder"))
-	}
-	srcDB := config.DBPath(src)
-	if _, err := os.Stat(srcDB); err != nil {
-		fatal(fmt.Errorf("no gotong.db in %s", src))
-	}
-	dstDB := config.DBPath(dir)
-	if _, err := os.Stat(dstDB); err == nil {
-		if !*force {
-			fatal(fmt.Errorf("%s already has chats; add -force to replace them (stop gotong-server first)", dir))
-		}
-		stamp := time.Now().Format("20060102-150405")
-		for _, ext := range []string{"", "-wal", "-shm"} {
-			if _, err := os.Stat(dstDB + ext); err == nil {
-				if err := os.Rename(dstDB+ext, dstDB+ext+".before-import-"+stamp); err != nil {
-					fatal(err)
-				}
-			}
-		}
-		fmt.Printf("Kept the old database as gotong.db.before-import-%s\n", stamp)
-	}
-	if err := sqlitestore.CopyFile(srcDB, dstDB); err != nil {
-		fatal(fmt.Errorf("copy database: %w", err))
-	}
-	db, err := sqlitestore.Open(dstDB) // runs migrations if the copy is older
-	if err != nil {
-		fatal(fmt.Errorf("open copied database: %w", err))
-	}
-	chs, _ := db.ListChannels(context.Background())
-	db.Close()
-	fmt.Printf("Copied chats: %d channels and DMs.\n", len(chs))
-
-	for _, name := range []string{"mcp.json", "agents.json"} {
-		from, to := filepath.Join(src, name), filepath.Join(dir, name)
-		b, err := os.ReadFile(from)
-		if err != nil {
-			continue
-		}
-		if _, err := os.Stat(to); err == nil && !*force {
-			fmt.Printf("Skipped %s (already exists here; use -force to replace).\n", name)
-			continue
-		}
-		if err := os.WriteFile(to, b, 0o600); err != nil {
-			fatal(err)
-		}
-		fmt.Printf("Copied %s.\n", name)
-		if name == "mcp.json" {
-			fmt.Println("  Check its commands and paths: they must exist on this machine.")
-		}
-	}
-	fmt.Println("Not copied: the OpenRouter key (run 'gotong-server set-key') and desktop-only settings.")
 }
 
 func info(dir string, tokens *api.Tokens) {
