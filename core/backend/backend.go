@@ -626,33 +626,6 @@ func (c *Backend) appCore() (*app.App, error) {
 	return c.core, nil
 }
 
-// Webhook returns the webhook settings and token.
-func (c *Backend) Webhook() (app.WebhookStatus, error) {
-	a, err := c.appCore()
-	if err != nil {
-		return app.WebhookStatus{}, err
-	}
-	return a.Webhook(), nil
-}
-
-// SetWebhook turns the local webhook on or off.
-func (c *Backend) SetWebhook(enabled bool, port int) (app.WebhookStatus, error) {
-	a, err := c.appCore()
-	if err != nil {
-		return app.WebhookStatus{}, err
-	}
-	return a.SetWebhook(enabled, port)
-}
-
-// RegenerateWebhookToken replaces the webhook token.
-func (c *Backend) RegenerateWebhookToken() (app.WebhookStatus, error) {
-	a, err := c.appCore()
-	if err != nil {
-		return app.WebhookStatus{}, err
-	}
-	return a.RegenerateWebhookToken()
-}
-
 // ---- Web search ----
 
 // WebStatus reports the web search setup and this month's searches.

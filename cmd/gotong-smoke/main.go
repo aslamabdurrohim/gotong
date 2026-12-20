@@ -8,11 +8,9 @@
 package main
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -23,14 +21,13 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/app"
 	"github.com/aslamabdurrohim/gotong/core/config"
 	"github.com/aslamabdurrohim/gotong/core/service"
-	"github.com/aslamabdurrohim/gotong/core/webhook"
 )
 
 const stepTimeout = 120 * time.Second
 
 // writeTestAgents gives the smoke home the default agents plus @writer (a
 // second agent without tools). A new server starts with @assistant only, but
-// the scenarios need two agents for threads, hand-offs, routines and webhooks.
+// the scenarios need two agents for threads, hand-offs and routines.
 func writeTestAgents(home string) error {
 	af := config.DefaultAgents()
 	af.Agents = append(af.Agents, agent.Agent{ID: "writer", Handle: "writer", Name: "Writer",
@@ -544,51 +541,6 @@ func main() {
 	// MCP servers (public, read-only) and skills.
 	mcpAndSkillScenarios(a, rec, mainCh)
 	webScenarios(a, rec, mainCh)
-
-	// 11. Webhook: a local POST wakes an agent; a wrong token is refused.
-	check("webhook (local POST wakes @writer, bad token refused)", func() error {
-		token, err := webhook.NewToken()
-		if err != nil {
-			return err
-		}
-		var srv webhook.Server
-		const port = 47899
-		if err := srv.Start(svc, port, token); err != nil {
-			return err
-		}
-		defer srv.Stop()
-		url := fmt.Sprintf("http://127.0.0.1:%d/v1/message", port)
-		post := func(tok string) (int, error) {
-			body, _ := json.Marshal(map[string]string{"channel": "main", "agent": "writer", "from": "smoke-script",
-				"text": "Reply with just the word ok."})
-			req, _ := http.NewRequest("POST", url, bytes.NewReader(body))
-			req.Header.Set("Authorization", "Bearer "+tok)
-			res, err := http.DefaultClient.Do(req)
-			if err != nil {
-				return 0, err
-			}
-			res.Body.Close()
-			return res.StatusCode, nil
-		}
-		if code, err := post("wrong"); err != nil || code != http.StatusUnauthorized {
-			return fmt.Errorf("bad token: status %d (%v)", code, err)
-		}
-		m := rec.mark()
-		if code, err := post(token); err != nil || code != http.StatusAccepted {
-			return fmt.Errorf("status %d (%v)", code, err)
-		}
-		evs, err := rec.waitRunEnds(m, 1)
-		if err != nil {
-			return err
-		}
-		if err := failedRuns(evs); err != nil {
-			return err
-		}
-		if got := runEnds(evs)[0].Message.Author; got != "writer" {
-			return fmt.Errorf("answered by @%s", got)
-		}
-		return nil
-	}())
 
 	// 12. Restart: chats and agents are still there.
 	a.Close()

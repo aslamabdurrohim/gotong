@@ -80,3 +80,20 @@ func TestSaveAPIKey_Empty(t *testing.T) {
 		t.Error("empty key should fail")
 	}
 }
+
+// settings.json files from before #141 still have the removed local webhook
+// fields: they load, and the other settings in them still count.
+func TestSettings_OldWebhookFieldsIgnored(t *testing.T) {
+	dir := t.TempDir()
+	old := `{"webhookEnabled": true, "webhookPort": 47821, "maxHops": 5}`
+	if err := os.WriteFile(filepath.Join(dir, "settings.json"), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s, err := LoadSettings(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.MaxHops != 5 {
+		t.Errorf("maxHops = %d, want 5", s.MaxHops)
+	}
+}

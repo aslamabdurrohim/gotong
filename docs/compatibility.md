@@ -31,6 +31,10 @@ a way around this list.
 
 Use this as the starting point. When you add something, add it here too.
 
+- **Removed before v1.0 (Aslam's choice, #141):** the `settings.json` fields
+  `webhookEnabled` and `webhookPort` and the hidden `Webhook`, `SetWebhook` and
+  `RegenerateWebhookToken` methods (the older local webhook). Older files that still
+  have the fields load as before; the fields are ignored.
 - **Migrations:** 1–20. Number 19 added `channels.read_at` for unread counts; 20 added
   `skill_files` (files that came with an installed skill).
 - **Events:** `chat:agents`, `chat:asks`, `chat:channel`, `chat:message`,
@@ -39,7 +43,7 @@ Use this as the starting point. When you add something, add it here too.
   `run:tool`, `task:update`.
 - **MCP server tools:** `list_channels`, `list_agents`, `read_messages`,
   `send_message`, `ask_agent`.
-- **`settings.json` fields:** `webhookEnabled`, `webhookPort`, `mode`,
+- **`settings.json` fields:** `mode`,
   `remoteUrl`, `webReadModel`, `maxHops`, `chainCostCapUsd`, `monthlyCapUsd`,
   `localModelsUrl`, `localServers`, `projects`, `claudeCode` (with `model`),
   `telegram`.

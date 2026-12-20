@@ -27,14 +27,12 @@ import (
 )
 
 // Hidden methods of the backend are not callable over the network:
-// lifecycle and plumbing, plus desktop-only settings (the server serves the
-// webhook itself). Apps set keys with SaveOpenRouterKey and SaveTavilyKey,
+// lifecycle and plumbing. Apps set keys with SaveOpenRouterKey and SaveTavilyKey,
 // which refuse keys that come from the environment and are logged; the
 // older key methods stay hidden.
 var Hidden = map[string]bool{
 	"Start": true, "Close": true, "Svc": true, "App": true,
 	"SetAPIKey": true, "SetOpenRouterKey": true, "SetTavilyKey": true, "KeyStatus": true, "SetLocalModelsURL": true,
-	"Webhook": true, "SetWebhook": true, "RegenerateWebhookToken": true,
 }
 
 // Logged methods are written to the server log with the device that called

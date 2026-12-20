@@ -3,7 +3,6 @@ package webhook
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -22,7 +21,7 @@ func (okLLM) StreamChat(context.Context, llm.Request, func(llm.Delta)) (*llm.Res
 	return &llm.Result{Content: "on it"}, nil
 }
 
-func TestHandler(t *testing.T) {
+func TestMessageHandler(t *testing.T) {
 	ends := make(chan struct{}, 4)
 	svc, err := service.New(&agent.Runner{LLM: okLLM{}}, store.NewMem(),
 		[]agent.Agent{{Handle: "assistant", Model: "m"}, {Handle: "ops", Model: "m"}}, "assistant",
@@ -35,35 +34,26 @@ func TestHandler(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc.CreateChannel("alerts", "")
-	h := Handler(svc, "secret")
+	h := MessageHandler(svc) // core/api checks the device token first
 
-	post := func(token, body string) *httptest.ResponseRecorder {
+	post := func(body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "/v1/message", strings.NewReader(body))
-		if token != "" {
-			r.Header.Set("Authorization", "Bearer "+token)
-		}
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
 		return w
 	}
 
-	if w := post("", `{"text":"x"}`); w.Code != http.StatusUnauthorized {
-		t.Errorf("no token: %d", w.Code)
-	}
-	if w := post("wrong", `{"text":"x"}`); w.Code != http.StatusUnauthorized {
-		t.Errorf("wrong token: %d", w.Code)
-	}
-	if w := post("secret", `{"text":"  "}`); w.Code != http.StatusBadRequest {
+	if w := post(`{"text":"  "}`); w.Code != http.StatusBadRequest {
 		t.Errorf("empty text: %d", w.Code)
 	}
-	if w := post("secret", `{"channel":"nope","text":"x"}`); w.Code != http.StatusNotFound {
+	if w := post(`{"channel":"nope","text":"x"}`); w.Code != http.StatusNotFound {
 		t.Errorf("unknown channel: %d", w.Code)
 	}
-	if w := post("secret", strings.Repeat("x", MaxBody+10)); w.Code != http.StatusBadRequest {
+	if w := post(strings.Repeat("x", MaxBody+10)); w.Code != http.StatusBadRequest {
 		t.Errorf("huge body: %d", w.Code)
 	}
 
-	w := post("secret", `{"channel":"#Alerts","agent":"ops","text":"disk is 95% full","from":"monitor"}`)
+	w := post(`{"channel":"#Alerts","agent":"ops","text":"disk is 95% full","from":"monitor"}`)
 	if w.Code != http.StatusAccepted {
 		t.Fatalf("status %d: %s", w.Code, w.Body)
 	}
@@ -90,38 +80,6 @@ func TestHandler(t *testing.T) {
 	}
 }
 
-func TestServerListensOnLocalhostOnly(t *testing.T) {
-	svc, _ := service.New(&agent.Runner{LLM: okLLM{}}, store.NewMem(), []agent.Agent{{Handle: "a", Model: "m"}}, "a", nil)
-	var s Server
-	if err := s.Start(svc, 0, ""); err == nil {
-		t.Error("starting without a token should fail")
-	}
-	port := 47000 + int(time.Now().UnixNano()%900)
-	if err := s.Start(svc, port, "tok"); err != nil {
-		t.Skipf("port busy: %v", err)
-	}
-	defer s.Stop()
-	resp, err := http.Post(fmt.Sprintf("http://127.0.0.1:%d/v1/message", port), "application/json", strings.NewReader(`{}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp.Body.Close()
-	if resp.StatusCode != http.StatusUnauthorized {
-		t.Errorf("status = %d", resp.StatusCode)
-	}
-	if ok, p := s.Running(); !ok || p != port {
-		t.Errorf("running = %v %d", ok, p)
-	}
-	s.Stop()
-	if ok, _ := s.Running(); ok {
-		t.Error("still running after Stop")
-	}
-	tok, _ := NewToken()
-	if !strings.HasPrefix(tok, "gtk_") || len(tok) != 52 {
-		t.Errorf("token = %q", tok)
-	}
-}
-
 func TestHookHandler(t *testing.T) {
 	ends := make(chan struct{}, 4)
 	svc, err := service.New(&agent.Runner{LLM: okLLM{}}, store.NewMem(),
@@ -142,7 +100,7 @@ func TestHookHandler(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	h := Handler(svc, "secret")
+	h := HookHandler(svc)
 	do := func(method, path, body string) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, path, strings.NewReader(body))
 		w := httptest.NewRecorder()

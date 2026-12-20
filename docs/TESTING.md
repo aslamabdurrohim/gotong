@@ -8,7 +8,7 @@ There are three levels:
 | Level | What | Cost | Time |
 |---|---|---|---|
 | 1. Checks | gofmt, build, `go vet`, unit tests (`go test -race`), govulncheck | free | ~3 min |
-| 2. Smoke test | `go run ./cmd/gotong-smoke`: 14 local + 7 server-mode end-to-end scenarios, plus MCP, skills and web, with real OpenRouter calls | < $0.01 | ~2 min |
+| 2. Smoke test | `go run ./cmd/gotong-smoke`: 13 local + 7 server-mode end-to-end scenarios, plus MCP, skills and web, with real OpenRouter calls | < $0.01 | ~2 min |
 | 2b. Server check | `scripts/server-check.sh`: the real `gotong-server` binary (commands, HTTP, cross-builds, backups, setup page, pairing) | free | ~1 min |
 | 2c. UI tests | `scripts/e2e.sh`: Playwright on an iPhone-like and a desktop browser, with a fake model | free | ~2 min |
 | 3. Manual UI check | Click through the installed app and the phone (checklist below) | ~$0.001 | ~10 min |
@@ -112,7 +112,7 @@ PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservi
 | `core/store/sqlitestore` | SQLite migrations 1–20, FTS5 search, reactions and pins, runs, tasks, routines, documents, files, deleting a channel, the copy before an upgrade |
 | `core/app` | Builder tools (agents, skills, routines), agents' folders for Agent files, local model servers and settings, MCP servers, limits, push, web tools |
 | `core/backend` | Update check (once a day, release tags only) |
-| `core/webhook` | Token check, channel lookup, 127.0.0.1 listener |
+| `core/webhook` | `/v1/message` (text, channel lookup, body size, the agent that answers) and trigger links |
 | `core/telegram` | Linking a chat, threads, approval buttons and long approval cards, Needs you, scheduled tasks, `/stop`, files, Diagnose after a failure, saved bots start again, the token removed from errors |
 | `core/skillsource` | Reading the repo address, the download, finding skills and their files (nested skills, files that aren't text left out, broken skills, warnings, picking some) |
 | `core/doctor` | The checks, only named repairs, backups before a repair, undo (and undo of an undo), a repair put back when the server won't start, the last good copy |
@@ -147,7 +147,6 @@ own chats are not touched. Default model: `openai/gpt-4o-mini`
 | 8 | Search | FTS search for `jakar` finds the user's Jakarta question |
 | 9 | Routine | "Run now" posts the routine message in #main and only `@writer` answers |
 | 10 | Knowledge | `@librarian` answers "mango-42" from an uploaded file using `builtin__search_knowledge` |
-| 11 | Webhook | POST to `127.0.0.1:47899` with the right token wakes `@writer` (202); a wrong token gets 401 |
 | 12 | Restart | After closing and reopening the core, history, agents and tool policies are still there |
 | 13 | Restart (Phase 3) | Routines and knowledge files are still there |
 | 14 | MCP: program | Adds the official MCP "Everything" reference server (`npx -y @modelcontextprotocol/server-everything@2.4.0 stdio`) from the app; an agent allowed only its echo tool uses it |
@@ -176,7 +175,6 @@ Notes:
 - Scenarios 1, 5, 6 and 10 depend on the model choosing to call a tool. With
   `gpt-4o-mini` they pass reliably. If one fails with "the tool was not
   called", re-run once before treating it as a bug.
-- Scenario 11 needs port 47899 free.
 - Scenarios 18–19 need internet access (example.com and Wikipedia).
 - Scenarios 14–16 need Node.js (`npx`) and internet access. Test agents may only use the
   one tool under test; every other MCP tool is set to *Never* (the Everything server also

@@ -162,9 +162,6 @@ func DBPath(dir string) string { return filepath.Join(dir, "gotong.db") }
 
 // Settings are app options changed from the UI, kept in settings.json.
 type Settings struct {
-	WebhookEnabled bool `json:"webhookEnabled"`
-	WebhookPort    int  `json:"webhookPort,omitempty"`
-
 	// Mode is "remote" when the desktop app uses a gotong-server instead of
 	// its own core; empty or "local" otherwise.
 	Mode      string `json:"mode,omitempty"`
@@ -299,9 +296,6 @@ func SaveSettings(dir string, s Settings) error {
 	}
 	return os.WriteFile(filepath.Join(dir, "settings.json"), b, 0o600)
 }
-
-// WebhookTokenSecret is the name of the webhook token in the keychain.
-const WebhookTokenSecret = "webhook-token"
 
 // TelegramLink is an agent's Telegram bot and the account it answers.
 type TelegramLink struct {

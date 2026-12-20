@@ -16,7 +16,7 @@ const LOCAL = {
     RemoteState: () => ({up: streamUp}),
     DefaultModel: undefined, // goes to the server
 };
-const NOT_HERE = new Set(["SetAPIKey", "SetTavilyKey", "Webhook", "SetWebhook", "RegenerateWebhookToken",
+const NOT_HERE = new Set(["SetAPIKey", "SetTavilyKey",
     "SetConnection", "TestConnection", "RemoteCall"]);
 
 export async function rpc(method, args, tok = token.get()) {
