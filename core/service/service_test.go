@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -11,6 +12,7 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/store"
+	"github.com/aslamabdurrohim/gotong/core/tools"
 )
 
 // echoLLM replies "<model> saw N messages" and streams it in two pieces.
@@ -236,4 +238,51 @@ func TestEmptyAnswerIsShown(t *testing.T) {
 	if h, _ := svc.History(MainChannelID); len(h) != 2 || h[1].Text != EmptyReplyText {
 		t.Errorf("history = %+v", h)
 	}
+}
+
+// The reply keeps a short log of the tool calls behind it.
+func TestReplyKeepsToolLog(t *testing.T) {
+	host := tools.NewFuncHost(tools.FuncTool{
+		Tool: tools.Tool{Name: "builtin__look"},
+		Fn:   func(context.Context, json.RawMessage) (string, error) { return strings.Repeat("x", 1000), nil },
+	})
+	step := 0
+	l := &funcLLM{fn: func(req llm.Request) *llm.Result {
+		step++
+		if step == 1 {
+			return &llm.Result{ToolCalls: []llm.ToolCall{{ID: "c1", Type: "function",
+				Function: llm.FunctionCall{Name: "builtin__look", Arguments: `{"q":"a"}`}}}}
+		}
+		return &llm.Result{Content: "looked"}
+	}}
+	ev := newEvents()
+	svc, err := New(&agent.Runner{LLM: l, Tools: host}, store.NewMem(),
+		[]agent.Agent{{Handle: "dev", Model: "M", UseTools: true}}, "dev", ev)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc.Send(MainChannelID, "", "look")
+	ends := ev.waitIdle(t)
+	if len(ends) != 1 || ends[0].Message == nil {
+		t.Fatalf("ends = %+v", ends)
+	}
+	tl := ends[0].Message.Tools
+	if len(tl) != 1 || tl[0].Tool != "builtin__look" || tl[0].Args != `{"q":"a"}` || len(tl[0].Result) > 400 {
+		t.Errorf("tool log = %+v", tl)
+	}
+	hist, _ := svc.History(MainChannelID)
+	if last := hist[len(hist)-1]; len(last.Tools) != 1 {
+		t.Errorf("stored reply tools = %+v", last.Tools)
+	}
+}
+
+func TestSendAs_ForcesAgentWithoutMention(t *testing.T) {
+	now := time.Now()
+	svc, ev, _ := newClockSvc(t, &now)
+	ch, _ := svc.CreateChannel("quiet", "")
+	res, err := svc.SendAs(ch.ID, "", "build failed on main", "webhook", "ci", "writer")
+	if err != nil || len(res.Agents) != 1 || res.Agents[0] != "writer" || res.Message.AuthorType != "webhook" {
+		t.Fatalf("res = %+v, %v", res, err)
+	}
+	ev.waitIdle(t)
 }

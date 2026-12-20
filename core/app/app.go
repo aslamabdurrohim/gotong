@@ -143,66 +143,28 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	if err != nil {
 		return nil, fmt.Errorf("config dir: %w", err)
 	}
-	key, err := config.LoadAPIKey(dir, Keychain)
+	key, err := loadKey(dir)
 	if err != nil {
-		// Without an OpenRouter key the agents can still use local models
-		// (Ollama, LM Studio) when their address is set.
-		s, _ := config.LoadSettings(dir)
-		if !errors.Is(err, config.ErrNoAPIKey) || !s.AnyLocal() {
-			return nil, err
-		}
-		key = ""
+		return nil, err
 	}
 	agentsFile, err := config.LoadAgents(dir)
 	if err != nil {
 		return nil, err
 	}
-	if err := moveSecretsOut(Keychain, dir); err != nil {
-		log.Printf("warning: MCP secrets stay in mcp.json: %v", err)
-	}
-	mcpCfg, err := mcphost.LoadConfig(filepath.Join(dir, "mcp.json"))
-	if err != nil {
-		return nil, err
-	}
-	mcpCfg, missing := resolveConfig(Keychain, mcpCfg)
 
 	// OPENROUTER_BASE_URL is optional (tests, or another OpenAI-compatible gateway).
 	client := &llm.Client{APIKey: key, BaseURL: os.Getenv("OPENROUTER_BASE_URL"), AppTitle: "Gotong"}
-
 	host := tools.NewMulti()
-	var svc *service.Service // set below; the memory tools run only after that
-	builtin := tools.Builtins()
-	a := &App{LLM: client, dir: dir, host: host, emit: emit, builtin: builtin, web: newWebState(dir), push: newPushState(dir), view: newViewers()}
+	a := &App{LLM: client, dir: dir, host: host, emit: emit, builtin: tools.Builtins(), web: newWebState(dir), push: newPushState(dir), view: newViewers()}
 	a.tg = newTelegram(a)
-	addMemoryTools(builtin, func() *service.Service { return svc })
-	addKnowledgeTool(builtin, func() *service.Service { return svc })
-	addReadFileTool(builtin, func() *service.Service { return svc })
-	addProjectTools(builtin, func() *service.Service { return svc })
-	addClaudeCodeTool(builtin, func() *service.Service { return svc }, a.claudeCode, dir)
-	addSkillTool(builtin, func() *service.Service { return svc })
-	a.addBuilderTools(builtin, func() *service.Service { return svc })
-	a.addDoctorTools(builtin, func() *service.Service { return svc })
-	a.addSkillRoutineTools(builtin, func() *service.Service { return svc })
-	a.addInstallSkillsTool(builtin, func() *service.Service { return svc })
-	a.addWebTools()
-	host.Add("builtin", builtin)
-	pool := mcphost.Start(ctx, mcpCfg, 20*time.Second)
-	for name, err := range missing {
-		pool.Fail(name, err)
-	}
-	pool.AddTo(host)
-
-	info := Info{ConfigDir: dir, MCPServers: pool.Names(), MCPErrors: map[string]string{}}
-	for name, e := range pool.Errors {
-		info.MCPErrors[name] = e.Error()
-	}
-	ts, err := host.List(ctx) // also builds the name → server routing table
+	var svc *service.Service // set below; the built-in tools run only after that
+	a.addBuiltinTools(func() *service.Service { return svc })
+	host.Add("builtin", a.builtin)
+	pool, err := startMCP(ctx, dir, host)
 	if err != nil {
-		info.MCPErrors["(list)"] = err.Error()
+		return nil, err
 	}
-	for _, t := range ts {
-		info.Tools = append(info.Tools, t.Name)
-	}
+	info := toolInfo(ctx, dir, pool, host)
 
 	db, err := sqlitestore.Open(config.DBPath(dir))
 	if err != nil {
@@ -216,21 +178,97 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 		db.Close()
 		return nil, err
 	}
+	settings, err := config.LoadSettings(dir)
+	if err != nil {
+		info.MCPErrors["(settings)"] = err.Error()
+	}
+	a.Service, a.Info, a.pool, a.db, a.settings = svc, info, pool, db, settings
+	a.connectService(svc, settings)
+	return a, nil
+}
+
+// loadKey reads the OpenRouter key. Without one the agents can still use
+// local models (Ollama, LM Studio) when their address is set: then the key
+// is "".
+func loadKey(dir string) (string, error) {
+	key, err := config.LoadAPIKey(dir, Keychain)
+	if err != nil {
+		s, _ := config.LoadSettings(dir)
+		if !errors.Is(err, config.ErrNoAPIKey) || !s.AnyLocal() {
+			return "", err
+		}
+		return "", nil
+	}
+	return key, nil
+}
+
+// addBuiltinTools adds Gotong's own tools. svc gives the service, which is
+// made after the tools (the tools only run once it is there).
+func (a *App) addBuiltinTools(svc func() *service.Service) {
+	b := a.builtin
+	addMemoryTools(b, svc)
+	addKnowledgeTool(b, svc)
+	addReadFileTool(b, svc)
+	addProjectTools(b, svc)
+	addClaudeCodeTool(b, svc, a.claudeCode, a.dir)
+	addSkillTool(b, svc)
+	a.addBuilderTools(b, svc)
+	a.addDoctorTools(b, svc)
+	a.addSkillRoutineTools(b, svc)
+	a.addInstallSkillsTool(b, svc)
+	a.addWebTools()
+}
+
+// startMCP starts the MCP servers in mcp.json, with their secrets from the
+// keychain (plain secrets still in mcp.json move there first).
+func startMCP(ctx context.Context, dir string, host *tools.Multi) (*mcphost.Pool, error) {
+	if err := moveSecretsOut(Keychain, dir); err != nil {
+		log.Printf("warning: MCP secrets stay in mcp.json: %v", err)
+	}
+	cfg, err := mcphost.LoadConfig(filepath.Join(dir, "mcp.json"))
+	if err != nil {
+		return nil, err
+	}
+	cfg, missing := resolveConfig(Keychain, cfg)
+	pool := mcphost.Start(ctx, cfg, 20*time.Second)
+	for name, err := range missing {
+		pool.Fail(name, err)
+	}
+	pool.AddTo(host)
+	return pool, nil
+}
+
+// toolInfo is what the app shows about tools: every tool's name and the
+// MCP servers that failed.
+func toolInfo(ctx context.Context, dir string, pool *mcphost.Pool, host *tools.Multi) Info {
+	info := Info{ConfigDir: dir, MCPServers: pool.Names(), MCPErrors: map[string]string{}}
+	for name, e := range pool.Errors {
+		info.MCPErrors[name] = e.Error()
+	}
+	ts, err := host.List(ctx) // also builds the name → server routing table
+	if err != nil {
+		info.MCPErrors["(list)"] = err.Error()
+	}
+	for _, t := range ts {
+		info.Tools = append(info.Tools, t.Name)
+	}
+	return info
+}
+
+// connectService gives the service what lives in the app (settings,
+// projects, checks before approval cards), then starts the scheduler,
+// the Telegram bots and the webhook.
+func (a *App) connectService(svc *service.Service, settings config.Settings) {
 	if open, err := svc.NeedsYou(); err == nil { // already open: no notification after a restart
 		for _, k := range open {
 			a.push.asks[k.ID] = true
 		}
 		a.tg.SeenAsks(open)
 	}
-	settings, err := config.LoadSettings(dir)
-	if err != nil {
-		info.MCPErrors["(settings)"] = err.Error()
-	}
-	a.Service, a.Info, a.pool, a.db, a.settings = svc, info, pool, db, settings
-	client.SetLocalServers(toLLMServers(settings.Locals()))
+	a.LLM.SetLocalServers(toLLMServers(settings.Locals()))
 	svc.SetLimits(limitsFrom(settings))
 	svc.SetImageCheck(a.seesImages)
-	svc.SetProjects(a.projects, filepath.Join(dir, "worktrees"))
+	svc.SetProjects(a.projects, filepath.Join(a.dir, "worktrees"))
 	svc.SetSummarizer(a.summarizeConversation)
 	svc.SetPrecheck(func(ctx context.Context, _ string, call llm.ToolCall) error {
 		return a.checkBuilderCall(ctx, func() *service.Service { return svc }, call)
@@ -242,7 +280,6 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	a.tg.Attach(svc)
 	a.tg.Start(schedCtx) // agents' Telegram bots
 	_ = a.applyWebhook() // an error is shown in Settings, not fatal
-	return a, nil
 }
 
 // Close stops MCP servers and closes the database.

@@ -1,0 +1,232 @@
+package telegram
+
+import (
+	"context"
+	"log"
+	"strings"
+	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/service"
+	"github.com/aslamabdurrohim/gotong/core/store"
+)
+
+// Emitter passes every event on to next, and sends the ones a linked bot
+// should tell you about to Telegram (in the background, in order).
+func (b *Bridge) Emitter(next service.Emitter) service.Emitter {
+	b.mu.Lock()
+	b.init()
+	b.mu.Unlock()
+	return service.EmitterFunc(func(name string, data any) {
+		next.Emit(name, data)
+		switch name {
+		case service.EvRunStart, service.EvRunEnd, service.EvAsks, service.EvApproval,
+			service.EvApprovalDone, service.EvMessage, service.EvAgents:
+			select {
+			case b.events <- event{name, data}:
+			default:
+				log.Printf("telegram: too many events at once; %s was not sent", name)
+			}
+		}
+	})
+}
+
+func (b *Bridge) handleEvents() {
+	b.mu.Lock()
+	ctx := b.ctx
+	b.mu.Unlock()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case ev := <-b.events:
+			func() {
+				defer func() {
+					if r := recover(); r != nil {
+						log.Printf("telegram: %v", r)
+					}
+				}()
+				b.handleEvent(ctx, ev)
+			}()
+		}
+	}
+}
+
+func (b *Bridge) handleEvent(ctx context.Context, ev event) {
+	switch ev.name {
+	case service.EvRunStart:
+		rs, _ := ev.data.(service.RunStart)
+		b.mu.Lock()
+		b.runs[rs.RunID] = rs
+		// A scheduled task posts its message, then its agent starts at
+		// once: events come in that order.
+		if mark, ok := b.routines[rs.ChannelID]; ok && rs.Hop == 0 {
+			delete(b.routines, rs.ChannelID)
+			if time.Since(mark.at) < time.Minute {
+				b.routineRuns[rs.RunID] = mark.name
+			}
+		}
+		b.mu.Unlock()
+		if bt, l, ok := b.botFor(rs.Agent); ok && rs.ChannelID == service.DMChannelID(rs.Agent) {
+			_ = bt.client.Typing(ctx, l.ChatID)
+		}
+	case service.EvRunEnd:
+		b.runEnded(ctx, ev.data.(service.RunEnd))
+	case service.EvMessage:
+		m, _ := ev.data.(service.Message)
+		if m.AuthorType == "routine" {
+			b.mu.Lock()
+			b.routines[m.ChannelID] = routineMark{name: m.Author, at: time.Now()}
+			b.mu.Unlock()
+		}
+	case service.EvAsks:
+		asks, _ := ev.data.([]store.Ask)
+		b.newAsks(ctx, asks)
+	case service.EvApproval:
+		b.approvalAsked(ctx, ev.data.(service.ApprovalRequest))
+	case service.EvApprovalDone:
+		d, _ := ev.data.(service.ApprovalDone)
+		b.mu.Lock()
+		sa, had := b.approvals[d.ID]
+		delete(b.approvals, d.ID)
+		b.mu.Unlock()
+		if had {
+			if bt, _, ok := b.botFor(sa.handle); ok {
+				_ = bt.client.EditText(ctx, sa.chatID, sa.msgID, sa.text+"\n\n<b>"+approvalNote(d)+"</b>")
+			}
+		}
+	case service.EvAgents:
+		b.agentsChanged()
+	}
+}
+
+func (b *Bridge) runEnded(ctx context.Context, end service.RunEnd) {
+	b.mu.Lock()
+	rs, known := b.runs[end.RunID]
+	routine, fromRoutine := b.routineRuns[end.RunID]
+	delete(b.runs, end.RunID)
+	delete(b.routineRuns, end.RunID)
+	b.mu.Unlock()
+	m := end.Message
+	handle, channel := rs.Agent, rs.ChannelID
+	if m != nil {
+		handle, channel = m.Author, m.ChannelID
+	}
+	if handle == "" {
+		return
+	}
+	bt, l, ok := b.botFor(handle)
+	if !ok {
+		return
+	}
+	dm := channel == service.DMChannelID(handle)
+	if m == nil || m.AuthorType != "agent" {
+		if known && dm && end.Status == "failed" && end.Error != "" {
+			b.reportFailure(ctx, bt, l.ChatID, handle, end)
+		}
+		return
+	}
+	prefix := ""
+	if fromRoutine {
+		prefix = "<b>Scheduled task " + escape(quote(routine)) + escape(b.where(channel)) + "</b>\n\n"
+	} else if !dm {
+		return // replies in channels stay in Gotong (groups come later)
+	}
+	failed := dm && !fromRoutine && end.Status == "failed" && end.Error != ""
+	if failed && m.Text == "(failed)" {
+		b.reportFailure(ctx, bt, l.ChatID, handle, end) // the error says more than "(failed)"
+		return
+	}
+	text := m.Text
+	if len(m.Files) > 0 {
+		var names []string
+		for _, f := range m.Files {
+			names = append(names, f.Name)
+		}
+		text += "\n\n(Files in Gotong: " + strings.Join(names, ", ") + ")"
+	}
+	if m.Limit != "" {
+		text += "\n\n(Stopped at its " + m.Limit + " limit. Open Gotong to continue.)"
+	}
+	root := m.ThreadRootID
+	if root == "" {
+		root = m.ID
+	}
+	replyTo := 0
+	if dm && m.ThreadRootID != "" {
+		replyTo = b.threads.tg(handle, m.ThreadRootID)
+	}
+	for _, id := range b.sendMarkdown(ctx, bt, l.ChatID, prefix, text, replyTo) {
+		if dm {
+			b.threads.add(handle, id, root)
+		}
+	}
+	if failed {
+		b.reportFailure(ctx, bt, l.ChatID, handle, end)
+	}
+}
+
+func (b *Bridge) where(channelID string) string {
+	svc := b.service()
+	if svc == nil {
+		return ""
+	}
+	chs, _ := svc.Channels()
+	for _, c := range chs {
+		if c.ID == channelID {
+			if c.Kind == store.KindDM {
+				return " (direct message with @" + c.DMAgent + ")"
+			}
+			return " in #" + c.Name
+		}
+	}
+	return ""
+}
+
+func (b *Bridge) newAsks(ctx context.Context, asks []store.Ask) {
+	b.mu.Lock()
+	var fresh []store.Ask
+	open := map[string]bool{}
+	for _, k := range asks {
+		open[k.ID] = true
+		if !b.asks[k.ID] {
+			b.asks[k.ID] = true
+			fresh = append(fresh, k)
+		}
+	}
+	for id := range b.asks {
+		if !open[id] {
+			delete(b.asks, id)
+		}
+	}
+	b.mu.Unlock()
+	for _, k := range fresh {
+		if k.ChannelID == service.DMChannelID(k.Agent) {
+			continue // the reply itself comes to this chat
+		}
+		bt, l, ok := b.botFor(k.Agent)
+		if !ok {
+			continue
+		}
+		text := strings.TrimSpace(strings.ReplaceAll(k.Text, "@you", ""))
+		b.sendMarkdown(ctx, bt, l.ChatID, "<b>Needs you"+escape(b.where(k.ChannelID))+"</b>\n\n", text+"\n\n_Answer it in Gotong._", 0)
+	}
+}
+
+// agentsChanged stops the bots of deleted agents and forgets them.
+func (b *Bridge) agentsChanged() {
+	svc := b.service()
+	if svc == nil {
+		return
+	}
+	b.mu.Lock()
+	var gone []string
+	for h := range b.bots {
+		if _, ok := svc.Agent(h); !ok {
+			gone = append(gone, h)
+		}
+	}
+	b.mu.Unlock()
+	for _, h := range gone {
+		_, _ = b.Remove(h)
+	}
+}

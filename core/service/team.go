@@ -297,188 +297,246 @@ type TeamReport struct {
 
 // ImportTeam reads a team file and, when apply is set, adds or updates
 // its items. Without apply it only reports what would happen (a preview).
+// The order matters: skills first (agents name them), then agents,
+// channels, and routines (they need an agent and a channel).
 func (s *Service) ImportTeam(md string, apply bool) (TeamReport, error) {
 	t, err := ParseTeam(md)
 	if err != nil {
 		return TeamReport{}, err
 	}
-	rep := TeamReport{Name: t.Name, Applied: apply}
-	add := func(kind, name, action, note string) {
-		rep.Items = append(rep.Items, TeamItem{Kind: kind, Name: name, Action: action, Note: note})
+	im, err := s.newTeamImport(t, apply)
+	if err != nil {
+		return im.rep, err
 	}
+	for _, step := range []func() error{im.skills, im.agents, im.channels, im.routines} {
+		if err := step(); err != nil {
+			return im.rep, err
+		}
+	}
+	return im.rep, nil
+}
 
+// teamImport is one ImportTeam: the file, what is here already, and the
+// report it builds.
+type teamImport struct {
+	s     *Service
+	t     Team
+	apply bool
+	rep   TeamReport
+
+	existingSkill map[string]SkillView
+	chanByName    map[string]Channel
+	hadAgent      map[string]bool // agents here before the import
+	inFile        map[string]bool // agents in the file
+	risky         map[string]bool // skills with warnings: given to no agent
+}
+
+func (s *Service) newTeamImport(t Team, apply bool) (*teamImport, error) {
+	im := &teamImport{s: s, t: t, apply: apply, rep: TeamReport{Name: t.Name, Applied: apply},
+		existingSkill: map[string]SkillView{}, chanByName: map[string]Channel{},
+		hadAgent: map[string]bool{}, inFile: map[string]bool{}, risky: map[string]bool{}}
 	views, err := s.Skills()
 	if err != nil {
-		return rep, err
+		return im, err
 	}
-	existingSkill := map[string]SkillView{}
 	for _, v := range views {
-		existingSkill[v.Name] = v
+		im.existingSkill[v.Name] = v
 	}
 	chans, err := s.Channels()
 	if err != nil {
-		return rep, err
+		return im, err
 	}
-	chanByName := map[string]Channel{}
 	for _, c := range chans {
 		if c.Kind == store.KindChannel {
-			chanByName[c.Name] = c
+			im.chanByName[c.Name] = c
 		}
 	}
 	s.mu.Lock()
-	hadAgent := map[string]bool{}
 	for h := range s.agents {
-		hadAgent[h] = true
+		im.hadAgent[h] = true
 	}
 	s.mu.Unlock()
-	inFile := map[string]bool{}
 	for _, a := range t.Agents {
-		inFile[normalizeHandle(a.Handle)] = true
+		im.inFile[normalizeHandle(a.Handle)] = true
 	}
-	agentKnown := func(h string) bool { h = normalizeHandle(h); return hadAgent[h] || inFile[h] }
+	return im, nil
+}
 
-	// Skills first, so agents can name them. Risky ones go to no agent.
-	risky := map[string]bool{}
-	for _, k := range t.Skills {
+func (im *teamImport) add(kind, name, action, note string) {
+	im.rep.Items = append(im.rep.Items, TeamItem{Kind: kind, Name: name, Action: action, Note: note})
+}
+
+func (im *teamImport) agentKnown(h string) bool {
+	h = normalizeHandle(h)
+	return im.hadAgent[h] || im.inFile[h]
+}
+
+// skills adds or updates the file's skills. Risky ones go to no agent.
+func (im *teamImport) skills() error {
+	for _, k := range im.t.Skills {
 		k.Name = strings.ToLower(strings.TrimSpace(k.Name))
 		warn := ScanSkill(k)
 		note := ""
 		if len(warn) > 0 {
-			risky[k.Name] = true
+			im.risky[k.Name] = true
 			note = fmt.Sprintf("%d warning(s): given to no agent; read it in Skills first", len(warn))
 		}
-		old, exists := existingSkill[k.Name]
+		old, exists := im.existingSkill[k.Name]
 		action := "add"
 		if exists {
 			action = "update"
 		}
-		add("skill", k.Name, action, note)
-		if !apply {
+		im.add("skill", k.Name, action, note)
+		if !im.apply {
 			continue
 		}
 		holders := []string{}
 		if exists {
 			k.ID = old.ID
-			if !risky[k.Name] {
+			if !im.risky[k.Name] {
 				holders = old.Agents
 			}
 		}
-		if _, err := s.SaveSkill(k, !exists, holders); err != nil {
-			return rep, fmt.Errorf("skill %s: %w", k.Name, err)
+		if _, err := im.s.SaveSkill(k, !exists, holders); err != nil {
+			return fmt.Errorf("skill %s: %w", k.Name, err)
 		}
 	}
+	return nil
+}
 
-	for _, a := range t.Agents {
+// agents adds or updates the file's agents, made safer first (see
+// safeAgent).
+func (im *teamImport) agents() error {
+	for _, a := range im.t.Agents {
 		h := normalizeHandle(a.Handle)
-		var notes []string
-		var keep []string
-		for _, k := range a.Skills {
-			if risky[k] {
-				notes = append(notes, "skill "+k+" left out (it has warnings)")
-				continue
-			}
-			keep = append(keep, k)
-		}
-		a.Skills = keep
-		var loosened []string
-		for tool, p := range a.ToolPolicy {
-			if p == agent.PolicyAuto && !strings.HasPrefix(tool, "builtin__") {
-				a.ToolPolicy[tool] = agent.PolicyAsk
-				loosened = append(loosened, tool)
-			}
-		}
-		if len(loosened) > 0 {
-			sort.Strings(loosened)
-			notes = append(notes, "asks before using "+strings.Join(loosened, ", ")+" (was: run without asking)")
-		}
-		// "Can build agents" is never taken from a file: a new agent does
-		// not get it, an existing one keeps its own setting.
-		wanted := a.CanBuildAgents
-		a.CanBuildAgents = false
-		if cur, ok := s.Agent(h); ok && hadAgent[h] {
-			a.CanBuildAgents = cur.CanBuildAgents
-		}
-		if wanted && !a.CanBuildAgents {
-			notes = append(notes, "\"Can build agents\" left off (turn it on yourself in the agent editor)")
-		}
-		for tool := range a.ToolPolicy {
-			if agent.IsBuilderTool(tool) {
-				delete(a.ToolPolicy, tool)
-			}
-		}
+		a, notes := im.safeAgent(h, a)
 		action := "add"
-		if hadAgent[h] {
+		if im.hadAgent[h] {
 			action = "update"
 		}
-		add("agent", "@"+h, action, strings.Join(notes, "; "))
-		if !apply {
+		im.add("agent", "@"+h, action, strings.Join(notes, "; "))
+		if !im.apply {
 			continue
 		}
-		if _, err := s.SaveAgent(a, !hadAgent[h]); err != nil {
-			return rep, fmt.Errorf("@%s: %w", h, err)
+		if _, err := im.s.SaveAgent(a, !im.hadAgent[h]); err != nil {
+			return fmt.Errorf("@%s: %w", h, err)
 		}
 	}
+	return nil
+}
 
-	for _, c := range t.Channels {
+// safeAgent changes a file's agent so the file can't give it more than you
+// would: no risky skills, outside tools ask first, and "Can build agents"
+// (with its tools) is never taken from a file. notes say what changed.
+func (im *teamImport) safeAgent(h string, a agent.Agent) (agent.Agent, []string) {
+	var notes []string
+	var keep []string
+	for _, k := range a.Skills {
+		if im.risky[k] {
+			notes = append(notes, "skill "+k+" left out (it has warnings)")
+			continue
+		}
+		keep = append(keep, k)
+	}
+	a.Skills = keep
+	var loosened []string
+	for tool, p := range a.ToolPolicy {
+		if p == agent.PolicyAuto && !strings.HasPrefix(tool, "builtin__") {
+			a.ToolPolicy[tool] = agent.PolicyAsk
+			loosened = append(loosened, tool)
+		}
+	}
+	if len(loosened) > 0 {
+		sort.Strings(loosened)
+		notes = append(notes, "asks before using "+strings.Join(loosened, ", ")+" (was: run without asking)")
+	}
+	// A new agent does not get "Can build agents"; an existing one keeps
+	// its own setting.
+	wanted := a.CanBuildAgents
+	a.CanBuildAgents = false
+	if cur, ok := im.s.Agent(h); ok && im.hadAgent[h] {
+		a.CanBuildAgents = cur.CanBuildAgents
+	}
+	if wanted && !a.CanBuildAgents {
+		notes = append(notes, "\"Can build agents\" left off (turn it on yourself in the agent editor)")
+	}
+	for tool := range a.ToolPolicy {
+		if agent.IsBuilderTool(tool) {
+			delete(a.ToolPolicy, tool)
+		}
+	}
+	return a, notes
+}
+
+// channels adds the file's channels that are not here yet; existing ones
+// are kept as they are.
+func (im *teamImport) channels() error {
+	for _, c := range im.t.Channels {
 		name := strings.TrimSpace(c.Name)
-		if _, exists := chanByName[name]; exists {
-			add("channel", "#"+name, "skip", "already exists; kept as it is")
+		if _, exists := im.chanByName[name]; exists {
+			im.add("channel", "#"+name, "skip", "already exists; kept as it is")
 			continue
 		}
 		def := normalizeHandle(c.DefaultAgent)
 		note := ""
-		if def != "" && !agentKnown(def) {
+		if def != "" && !im.agentKnown(def) {
 			note, def = "its default agent @"+def+" is not here", ""
 		}
-		add("channel", "#"+name, "add", note)
-		if !apply {
+		im.add("channel", "#"+name, "add", note)
+		if !im.apply {
 			continue
 		}
-		ch, err := s.CreateChannel(name, def)
+		ch, err := im.s.CreateChannel(name, def)
 		if err != nil {
-			return rep, fmt.Errorf("#%s: %w", name, err)
+			return fmt.Errorf("#%s: %w", name, err)
 		}
-		chanByName[ch.Name] = ch
+		im.chanByName[ch.Name] = ch
 		if name != ch.Name {
-			chanByName[name] = ch
+			im.chanByName[name] = ch
 		}
 	}
+	return nil
+}
 
+// routines adds the file's scheduled tasks, paused. One is skipped when
+// its agent or channel is missing, its schedule is wrong, or its channel
+// already has a task with that name.
+func (im *teamImport) routines() error {
 	existingRoutine := map[string]bool{}
-	if rs, err := s.Routines(); err == nil {
+	if rs, err := im.s.Routines(); err == nil {
 		for _, r := range rs {
 			existingRoutine[r.ChannelID+"\x00"+r.Name] = true
 		}
 	}
-	for i, r := range t.Routines {
-		_, chanThere := chanByName[r.Channel]
+	for i, r := range im.t.Routines {
+		_, chanThere := im.chanByName[r.Channel]
 		chanComing := false
-		for _, c := range t.Channels {
+		for _, c := range im.t.Channels {
 			chanComing = chanComing || strings.TrimSpace(c.Name) == r.Channel
 		}
 		switch {
-		case !agentKnown(r.Agent):
-			add("routine", r.Name, "skip", "its agent @"+normalizeHandle(r.Agent)+" is not here")
+		case !im.agentKnown(r.Agent):
+			im.add("routine", r.Name, "skip", "its agent @"+normalizeHandle(r.Agent)+" is not here")
 			continue
 		case !chanThere && !chanComing:
-			add("routine", r.Name, "skip", "its channel #"+r.Channel+" is not here")
+			im.add("routine", r.Name, "skip", "its channel #"+r.Channel+" is not here")
 			continue
 		case !validSchedule(r.Schedule):
-			add("routine", r.Name, "skip", "its schedule "+strconv.Quote(r.Schedule)+" is not valid")
+			im.add("routine", r.Name, "skip", "its schedule "+strconv.Quote(r.Schedule)+" is not valid")
 			continue
-		case chanThere && existingRoutine[chanByName[r.Channel].ID+"\x00"+r.Name]:
-			add("routine", r.Name, "skip", "a scheduled task with this name already exists in #"+r.Channel)
-			continue
-		}
-		add("routine", r.Name, "add", "paused: turn it on in Scheduled when you are ready")
-		if !apply {
+		case chanThere && existingRoutine[im.chanByName[r.Channel].ID+"\x00"+r.Name]:
+			im.add("routine", r.Name, "skip", "a scheduled task with this name already exists in #"+r.Channel)
 			continue
 		}
-		ch := chanByName[r.Channel]
-		if _, err := s.SaveRoutine(Routine{Name: r.Name, Agent: r.Agent, ChannelID: ch.ID,
-			Prompt: t.prompts[i], Schedule: r.Schedule, Enabled: false}); err != nil {
-			return rep, fmt.Errorf("routine %s: %w", r.Name, err)
+		im.add("routine", r.Name, "add", "paused: turn it on in Scheduled when you are ready")
+		if !im.apply {
+			continue
+		}
+		ch := im.chanByName[r.Channel]
+		if _, err := im.s.SaveRoutine(Routine{Name: r.Name, Agent: r.Agent, ChannelID: ch.ID,
+			Prompt: im.t.prompts[i], Schedule: r.Schedule, Enabled: false}); err != nil {
+			return fmt.Errorf("routine %s: %w", r.Name, err)
 		}
 	}
-	return rep, nil
+	return nil
 }

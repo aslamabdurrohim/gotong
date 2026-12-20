@@ -1,0 +1,560 @@
+package main
+
+import (
+	"archive/tar"
+	"compress/gzip"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"io/fs"
+	"net"
+	"os"
+	"os/exec"
+	"path"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/app"
+	"github.com/aslamabdurrohim/gotong/core/config"
+	"github.com/aslamabdurrohim/gotong/core/mcphost"
+	"github.com/aslamabdurrohim/gotong/core/store/sqlitestore"
+)
+
+func restoreCmd(dataDir string, args []string) {
+	fs := flag.NewFlagSet("restore", flag.ExitOnError)
+	force := fs.Bool("force", false, "replace the data and folders that already exist here (they are kept aside first)")
+	fs.Parse(args)
+	if fs.NArg() != 1 {
+		fatal(errors.New("usage: gotong-server restore [-force] <backup file>"))
+	}
+	if addr := runningAdminAddr(dataDir); addr != "" {
+		fatal(fmt.Errorf("the server is running (setup page on %s). Stop it first; with install.sh use: bash install.sh restore <file>", addr))
+	}
+	home, _ := os.UserHomeDir()
+	res, err := restoreBackup(dataDir, home, fs.Arg(0), *force)
+	if err != nil {
+		fatal(err)
+	}
+	m := res.manifest
+	fmt.Printf("Restored the backup from %s (Gotong %s, %s) into %s.\n",
+		m.CreatedAt.Local().Format("2 Jan 2006 15:04"), m.ServerVersion, m.OS, dataDir)
+	for _, w := range res.placed {
+		fmt.Printf("  workspace %s → %s\n", w[0], w[1])
+	}
+	for _, s := range res.saved {
+		fmt.Println("  kept aside:", s)
+	}
+	fmt.Println()
+	fmt.Println("Before you use it:")
+	for _, line := range restoreChecklist(dataDir, m) {
+		fmt.Println("  -", line)
+	}
+}
+
+// runningAdminAddr returns the setup page address if a server on this data
+// folder is answering there.
+func runningAdminAddr(dataDir string) string {
+	b, err := os.ReadFile(filepath.Join(dataDir, adminAddrFile))
+	if err != nil {
+		return ""
+	}
+	addr := strings.TrimSpace(string(b))
+	c, err := net.DialTimeout("tcp", addr, time.Second)
+	if err != nil {
+		return ""
+	}
+	c.Close()
+	return addr
+}
+
+type restoreResult struct {
+	manifest backupManifest
+	placed   [][2]string // workspace: old path, new path
+	saved    []string    // what was moved aside (with force)
+}
+
+// restoreBackup checks the backup file and puts it in place: the data files
+// into dataDir, the workspaces under home. Everything is checked and
+// unpacked before anything here is changed.
+func restoreBackup(dataDir, home, file string, force bool) (restoreResult, error) {
+	var res restoreResult
+	tmp, err := os.MkdirTemp(filepath.Dir(filepath.Clean(dataDir)), ".gotong-restore-")
+	if err != nil {
+		if tmp, err = os.MkdirTemp("", "gotong-restore-"); err != nil {
+			return res, err
+		}
+	}
+	defer os.RemoveAll(tmp)
+	m, err := unpackBackup(file, tmp)
+	res.manifest = m
+	if err != nil {
+		return res, err
+	}
+	if latest := sqlitestore.LatestSchema(); m.Schema > latest {
+		return res, fmt.Errorf("the backup comes from a newer Gotong (database level %d, this server knows %d). Update this server first", m.Schema, latest)
+	}
+
+	// Where each workspace goes, and whether something is in the way.
+	targets := make([]string, len(m.Workspaces))
+	for i, w := range m.Workspaces {
+		targets[i] = mapHome(w.Path, m.Home, home)
+		if !filepath.IsAbs(targets[i]) {
+			return res, fmt.Errorf("workspace %s: no place for it on this machine", w.Path)
+		}
+		if err := workspaceAllowed(targets[i], home, dataDir); err != nil {
+			return res, fmt.Errorf("the backup wants to put a workspace where it may not go: %v", err)
+		}
+		if notEmpty(targets[i]) && !force {
+			return res, fmt.Errorf("%s already exists here. Use -force to replace it (it is kept aside first)", targets[i])
+		}
+	}
+	hasData := fileExists(config.DBPath(dataDir))
+	if hasData && !force {
+		return res, fmt.Errorf("this server already has data in %s. Use -force to replace it (it is kept aside first)", dataDir)
+	}
+
+	stamp := time.Now().Format("20060102-150405")
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		return res, err
+	}
+	if hasData {
+		saved := filepath.Join(dataDir, "backups", "before-restore-"+stamp)
+		if err := os.MkdirAll(saved, 0o700); err != nil {
+			return res, err
+		}
+		if err := sqlitestore.CopyFile(config.DBPath(dataDir), filepath.Join(saved, "gotong.db")); err != nil {
+			return res, fmt.Errorf("keep the current database: %w", err)
+		}
+		for _, n := range backupFiles {
+			if b, err := os.ReadFile(filepath.Join(dataDir, n)); err == nil {
+				os.WriteFile(filepath.Join(saved, n), b, 0o600)
+			}
+		}
+		res.saved = append(res.saved, saved)
+	}
+
+	// Data files: the backup's replace the current ones; settings files the
+	// backup doesn't have are removed, so nothing old mixes in.
+	have := map[string]bool{}
+	for _, f := range m.Files {
+		have[f.Name] = true
+	}
+	for _, n := range append([]string{"gotong.db"}, backupFiles...) {
+		dst := filepath.Join(dataDir, n)
+		if !have[n] {
+			os.Remove(dst)
+			continue
+		}
+		if err := moveFile(filepath.Join(tmp, n), dst); err != nil {
+			return res, err
+		}
+	}
+	os.Remove(config.DBPath(dataDir) + "-wal")
+	os.Remove(config.DBPath(dataDir) + "-shm")
+
+	// Workspaces.
+	for i, w := range m.Workspaces {
+		dst := targets[i]
+		if notEmpty(dst) {
+			aside := dst + ".before-restore-" + stamp
+			if err := os.Rename(dst, aside); err != nil {
+				return res, fmt.Errorf("move %s aside: %w", dst, err)
+			}
+			res.saved = append(res.saved, aside)
+		} else {
+			os.Remove(dst) // an empty folder
+		}
+		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
+			return res, err
+		}
+		if err := moveTree(filepath.Join(tmp, "workspace", strconv.Itoa(w.Index)), dst); err != nil {
+			return res, fmt.Errorf("put %s in place: %w", dst, err)
+		}
+		res.placed = append(res.placed, [2]string{w.Path, dst})
+	}
+
+	// MCP servers: paths in the old home folder now point to this one, and
+	// servers that ran gotong-server itself (e.g. gotools) run this one.
+	self, _ := os.Executable()
+	if err := rewriteMCPPaths(filepath.Join(dataDir, "mcp.json"), m.Home, home, self); err != nil {
+		return res, fmt.Errorf("update MCP server paths: %w", err)
+	}
+	return res, nil
+}
+
+// mapHome moves p from the old home folder to the new one; other paths
+// stay as they are.
+func mapHome(p, oldHome, newHome string) string {
+	if oldHome == "" || newHome == "" {
+		return p
+	}
+	if p == oldHome {
+		return newHome
+	}
+	if strings.HasPrefix(p, oldHome+"/") {
+		return newHome + p[len(oldHome):]
+	}
+	return p
+}
+
+func rewriteMCPPaths(file, oldHome, newHome, self string) error {
+	if !fileExists(file) {
+		return nil
+	}
+	cfg, err := mcphost.LoadConfig(file)
+	if err != nil {
+		return err
+	}
+	for name, sc := range cfg.MCPServers {
+		sc.Command = mapHome(sc.Command, oldHome, newHome)
+		if self != "" && filepath.IsAbs(sc.Command) && filepath.Base(sc.Command) == "gotong-server" && !fileExists(sc.Command) {
+			sc.Command = self
+		}
+		for i, a := range sc.Args {
+			sc.Args[i] = mapHome(a, oldHome, newHome)
+		}
+		for k, v := range sc.Env {
+			sc.Env[k] = mapHome(v, oldHome, newHome)
+		}
+		cfg.MCPServers[name] = sc
+	}
+	return mcphost.SaveConfig(file, cfg)
+}
+
+// unpackBackup reads the backup into dir: only what the manifest lists,
+// with the data files checked against their SHA-256 and every file
+// against its size.
+func unpackBackup(file, dir string) (backupManifest, error) {
+	var m backupManifest
+	f, err := os.Open(file)
+	if err != nil {
+		return m, err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return m, fmt.Errorf("%s is not a Gotong backup file: %w", file, err)
+	}
+	tr := tar.NewReader(gz)
+	hdr, err := tr.Next()
+	if err != nil || hdr.Name != "manifest.json" || hdr.Size > 16<<20 {
+		return m, fmt.Errorf("%s is not a Gotong backup file (no manifest)", file)
+	}
+	if err := json.NewDecoder(io.LimitReader(tr, hdr.Size)).Decode(&m); err != nil || m.Format != backupFormat {
+		return m, fmt.Errorf("%s is not a Gotong backup file (bad manifest)", file)
+	}
+	if m.FormatVersion > backupFormatV {
+		return m, errors.New("the backup was made by a newer Gotong; update this server first")
+	}
+	allowed := map[string]bool{"gotong.db": true}
+	for _, n := range backupFiles {
+		allowed[n] = true
+	}
+	want := map[string]backupManifestFile{}
+	for _, mf := range m.Files {
+		if !allowed[mf.Name] {
+			return m, fmt.Errorf("the backup lists an unexpected file %q", mf.Name)
+		}
+		want[mf.Name] = mf
+	}
+	if _, ok := want["gotong.db"]; !ok {
+		return m, errors.New("the backup has no database")
+	}
+	wsFiles := map[int]int{}
+	for i, w := range m.Workspaces {
+		if w.Index != i || !filepath.IsAbs(w.Path) {
+			return m, errors.New("the backup has a bad workspace list")
+		}
+		if err := os.MkdirAll(filepath.Join(dir, "workspace", strconv.Itoa(i)), 0o755); err != nil {
+			return m, err
+		}
+	}
+
+	got := map[string]bool{}
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			return m, fmt.Errorf("read backup: %w", err)
+		}
+		if strings.HasPrefix(hdr.Name, "workspace/") {
+			idx, rel, ok := workspaceEntry(hdr.Name, len(m.Workspaces))
+			if !ok {
+				return m, fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
+			}
+			// workspaceEntry already refuses "..", "/" and "\\". Check again
+			// that the path stays in the workspace folder, and write through
+			// os.Root, which can't leave that folder (not even by a link).
+			base := filepath.Join(dir, "workspace", strconv.Itoa(idx))
+			local := filepath.FromSlash(rel)
+			if !inFolder(base, filepath.Join(base, local)) {
+				return m, fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
+			}
+			if err := writeWorkspaceEntry(base, local, hdr, tr); err != nil {
+				return m, err
+			}
+			if hdr.Typeflag == tar.TypeReg {
+				wsFiles[idx]++
+			}
+			continue
+		}
+		mf, ok := want[hdr.Name]
+		if !ok || got[hdr.Name] || hdr.Typeflag != tar.TypeReg || hdr.Size != mf.Size || hdr.Size > maxBackupFileLen {
+			return m, fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
+		}
+		// Write under Gotong's own copy of the name, not the archive's.
+		name, ok := knownBackupFile(hdr.Name)
+		if !ok {
+			return m, fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
+		}
+		out, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
+		if err != nil {
+			return m, err
+		}
+		h := sha256.New()
+		_, err = io.CopyN(io.MultiWriter(out, h), tr, hdr.Size)
+		out.Close()
+		if err != nil {
+			return m, fmt.Errorf("read %s: %w", hdr.Name, err)
+		}
+		if hex.EncodeToString(h.Sum(nil)) != mf.SHA256 {
+			return m, fmt.Errorf("%s in the backup is damaged (checksum does not match)", hdr.Name)
+		}
+		got[hdr.Name] = true
+	}
+	for n := range want {
+		if !got[n] {
+			return m, fmt.Errorf("the backup is missing %s", n)
+		}
+	}
+	for i, w := range m.Workspaces {
+		if wsFiles[i] != w.Files {
+			return m, fmt.Errorf("the backup is missing files of %s (%d of %d)", w.Path, wsFiles[i], w.Files)
+		}
+	}
+	if v, err := sqlitestore.SchemaVersion(filepath.Join(dir, "gotong.db")); err != nil || v != m.Schema {
+		return m, errors.New("the database in the backup does not match its manifest")
+	}
+	return m, nil
+}
+
+// workspaceEntry splits "workspace/<i>/<rel>" and checks that rel stays
+// inside the workspace.
+// knownBackupFile returns the fixed name of a top-level backup file
+// (gotong.db or one of backupFiles) that equals n.
+func knownBackupFile(n string) (string, bool) {
+	for _, f := range append([]string{"gotong.db"}, backupFiles...) {
+		if f == n {
+			return f, true
+		}
+	}
+	return "", false
+}
+
+// inFolder reports whether p is base or inside it.
+func inFolder(base, p string) bool {
+	r, err := filepath.Rel(base, p)
+	if err != nil || filepath.IsAbs(r) {
+		return false
+	}
+	return r != ".." && !strings.HasPrefix(r, ".."+string(filepath.Separator))
+}
+
+// writeWorkspaceEntry writes one folder or file of a backup's workspace
+// into base. local is the entry's path inside base, already checked.
+func writeWorkspaceEntry(base, local string, hdr *tar.Header, r io.Reader) error {
+	root, err := os.OpenRoot(base)
+	if err != nil {
+		return err
+	}
+	defer root.Close()
+	mode := fs.FileMode(hdr.Mode).Perm() | 0o600
+	switch hdr.Typeflag {
+	case tar.TypeDir:
+		return root.MkdirAll(local, mode|0o700)
+	case tar.TypeReg:
+		if hdr.Size < 0 || hdr.Size > maxBackupFileLen {
+			return fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
+		}
+		if d := filepath.Dir(local); d != "." {
+			if err := root.MkdirAll(d, 0o755); err != nil {
+				return err
+			}
+		}
+		out, err := root.OpenFile(local, os.O_CREATE|os.O_WRONLY|os.O_EXCL, mode)
+		if err != nil {
+			return err
+		}
+		_, err = io.CopyN(out, r, hdr.Size)
+		if cerr := out.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return fmt.Errorf("read %s: %w", hdr.Name, err)
+		}
+		return nil
+	default:
+		return fmt.Errorf("the backup has an unexpected entry %q", hdr.Name)
+	}
+}
+
+func workspaceEntry(name string, n int) (int, string, bool) {
+	rest := strings.TrimPrefix(name, "workspace/")
+	i := strings.IndexByte(rest, '/')
+	if i <= 0 {
+		return 0, "", false
+	}
+	idx, err := strconv.Atoi(rest[:i])
+	if err != nil || idx < 0 || idx >= n {
+		return 0, "", false
+	}
+	rel := strings.TrimSuffix(rest[i+1:], "/")
+	if rel == "" || strings.HasPrefix(rel, "/") || strings.Contains(rel, "\\") {
+		return 0, "", false
+	}
+	clean := path.Clean(rel)
+	if clean != rel || clean == ".." || strings.HasPrefix(clean, "../") {
+		return 0, "", false
+	}
+	return idx, rel, true
+}
+
+func fileExists(p string) bool {
+	_, err := os.Stat(p)
+	return err == nil
+}
+
+// notEmpty reports whether p exists and is not an empty folder.
+func notEmpty(p string) bool {
+	st, err := os.Stat(p)
+	if err != nil {
+		return false
+	}
+	if !st.IsDir() {
+		return true
+	}
+	es, err := os.ReadDir(p)
+	return err != nil || len(es) > 0
+}
+
+// moveFile puts src at dst (rename, or copy across file systems).
+func moveFile(src, dst string) error {
+	if err := os.Rename(src, dst); err == nil {
+		return os.Chmod(dst, 0o600)
+	}
+	b, err := os.ReadFile(src)
+	if err != nil {
+		return err
+	}
+	tmp := dst + ".restore"
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
+	return os.Rename(tmp, dst)
+}
+
+// moveTree puts the folder src at dst (rename, or copy across file systems).
+func moveTree(src, dst string) error {
+	if err := os.Rename(src, dst); err == nil {
+		return nil
+	}
+	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		target := filepath.Join(dst, rel)
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if d.IsDir() {
+			return os.MkdirAll(target, info.Mode().Perm()|0o700)
+		}
+		b, err := os.ReadFile(p)
+		if err != nil {
+			return err
+		}
+		return os.WriteFile(target, b, info.Mode().Perm())
+	})
+}
+
+// restoreChecklist lists what still needs doing on this machine.
+func restoreChecklist(dataDir string, m backupManifest) []string {
+	var out []string
+	if k, _ := config.LoadAPIKey(dataDir, app.Keychain); k == "" {
+		out = append(out, "Set the OpenRouter key (and the Tavily key for web search): gotong-server setup")
+	}
+	out = append(out, "Pair your devices again (setup page → New pairing code); this server has a new address")
+	here := runtime.GOOS + "/" + runtime.GOARCH
+	cfg, err := mcphost.LoadConfig(filepath.Join(dataDir, "mcp.json"))
+	if err != nil {
+		return out
+	}
+	names := make([]string, 0, len(cfg.MCPServers))
+	for n := range cfg.MCPServers {
+		names = append(names, n)
+	}
+	sort.Strings(names)
+	for _, n := range names {
+		sc := cfg.MCPServers[n]
+		if miss := app.MissingMCPSecrets(n, sc); len(miss) > 0 {
+			out = append(out, fmt.Sprintf("MCP server %q: type %s again in Tools (secrets are not in backups)", n, strings.Join(miss, ", ")))
+		}
+		if p := missingOnThisMachine(sc); p != "" {
+			out = append(out, fmt.Sprintf("MCP server %q needs %s, which is not on this machine (fix it in Tools)", n, p))
+			continue
+		}
+		// A program built on the old machine may not run on this one.
+		if m.OS != "" && m.OS != here && filepath.IsAbs(sc.Command) && builtInWorkspace(sc.Command, m) {
+			out = append(out, fmt.Sprintf("MCP server %q runs %s, built for %s; this machine is %s. Rebuild it (e.g. ask the agent to run go_build) and restart the server in Tools",
+				n, sc.Command, m.OS, here))
+		}
+	}
+	return out
+}
+
+// builtInWorkspace reports whether the program lies in a restored workspace.
+func builtInWorkspace(cmd string, m backupManifest) bool {
+	home, _ := os.UserHomeDir()
+	for _, w := range m.Workspaces {
+		dst := mapHome(w.Path, m.Home, home)
+		if inside(cmd, dst) {
+			return true
+		}
+	}
+	return false
+}
+
+// missingOnThisMachine names the program or folder an MCP server uses that
+// doesn't exist here ("" when all is there, or for URL servers).
+func missingOnThisMachine(sc mcphost.ServerConfig) string {
+	if sc.Command == "" {
+		return ""
+	}
+	if filepath.IsAbs(sc.Command) {
+		if _, err := os.Stat(sc.Command); err != nil {
+			return sc.Command
+		}
+	} else if _, err := exec.LookPath(sc.Command); err != nil {
+		return "the program " + sc.Command
+	}
+	for _, a := range sc.Args {
+		if filepath.IsAbs(a) {
+			if _, err := os.Stat(a); err != nil {
+				return a
+			}
+		}
+	}
+	return ""
+}
