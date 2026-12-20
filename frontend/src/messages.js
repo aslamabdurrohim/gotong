@@ -1,0 +1,450 @@
+// Messages: dates, message elements, reactions, pins, editing.
+
+import {openURL, platform} from "gotong-runtime";
+import {icon, toolName} from "./icons.js";
+import {$, go, on, state} from "./core.js";
+import {errText, showBanner} from "./notices.js";
+import {agentColor, botIcon, channelLabel, plainText, YOU_RE, youIcon} from "./sidebar.js";
+import {isArchived, openChannel, openThread} from "./channels.js";
+import {esc, mdBlocks} from "./markdown.js";
+import {filesHTML, wireFiles} from "./composer.js";
+
+// ---------- dates ----------
+
+const hm = (d) => d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+const dayDiff = (d) => {
+    const a = new Date(d), b = new Date();
+    a.setHours(0, 0, 0, 0);
+    b.setHours(0, 0, 0, 0);
+    return Math.round((a - b) / 86400000);
+};
+
+// shortWhen is a message time: "14:05", "Yesterday 14:05", "10 Dec, 14:05",
+// or "10 Dec 2025" for an older year.
+export function shortWhen(d) {
+    const diff = dayDiff(d);
+    if (diff === 0) return hm(d);
+    if (diff === -1) return `Yesterday ${hm(d)}`;
+    if (d.getFullYear() === new Date().getFullYear()) return `${d.toLocaleDateString([], {day: "numeric", month: "short"})}, ${hm(d)}`;
+    return d.toLocaleDateString([], {day: "numeric", month: "short", year: "numeric"});
+}
+
+// friendlyWhen is a time near now, past or future: "Today 07:23",
+// "Tomorrow 07:23", "Yesterday 07:23", "Fri 12 Dec, 07:23".
+export function friendlyWhen(d) {
+    const diff = dayDiff(d);
+    const day = {0: "Today", 1: "Tomorrow", [-1]: "Yesterday"}[diff];
+    if (day) return `${day} ${hm(d)}`;
+    const opts = {weekday: "short", day: "numeric", month: "short"};
+    if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
+    return `${d.toLocaleDateString([], opts)}, ${hm(d)}`;
+}
+
+export function timeHTML(t) {
+    if (!t || String(t).startsWith("0001")) return "";
+    const at = new Date(t);
+    return `<time class="msg-time" datetime="${esc(at.toISOString())}" title="${esc(at.toLocaleString())}">${esc(shortWhen(at))}</time>`;
+}
+
+// ---------- message elements ----------
+
+// topLevel: show "Reply" / "N replies" links that open the thread panel.
+export function messageEl(m, topLevel) {
+    const el = document.createElement("div");
+    const status = m.status && m.status !== "done" ? m.status : "";
+    el.className = `msg ${m.authorType} ${status}`;
+    if (m.authorType === "agent") {
+        el.dataset.author = m.author;
+        el.classList.add(`c-${agentColor(m.author)}`);
+    }
+    if (m.id) el.dataset.id = m.id;
+    const who = {
+        user: esc("you"), system: esc("Gotong"),
+        routine: `${icon("routine")}${esc(m.author)}`, webhook: `${icon("webhook")}${esc(m.author)}`,
+    }[m.authorType] ?? esc(`@${m.author}`);
+    const bot = m.authorType === "agent" ? botIcon(m.author) : m.authorType === "user" ? youIcon() : "";
+    if (m.authorType === "agent" && YOU_RE.test(m.text || "")) el.classList.add("asks-you");
+    el.innerHTML = `<div class="meta">${bot}<b class="who">${who}</b>${timeHTML(m.createdAt)}</div>` +
+        (m.tools || []).map(toolLogCard).join("") +
+        (m.status === "deleted" ? `<div class="body">This message was deleted.</div>`
+            : `<div class="body">${render(m.text || "")}</div>` + filesHTML(m.files));
+    wireFiles(el);
+    if (m.editedAt && m.status !== "deleted") {
+        el.querySelector(".meta").insertAdjacentHTML("beforeend",
+            `<span class="edited" title="Edited ${esc(new Date(m.editedAt).toLocaleString())}">edited</span>`);
+    }
+    const live = m.id && m.status !== "deleted" && m.authorType !== "system" && !isArchived(m.channelId);
+    if (m.pinnedAt && m.status !== "deleted") {
+        el.classList.add("pinned");
+        el.querySelector(".meta").insertAdjacentHTML("beforeend",
+            `<span class="pinned-mark" title="Pinned ${esc(new Date(m.pinnedAt).toLocaleString())}">${icon("pin")}pinned</span>`);
+    }
+    if (m.reactions?.length && m.status !== "deleted") addReactions(el, m, live);
+    if (live) addMsgActions(el, m);
+    if (m.authorType === "agent" && m.limit) addContinue(el, m);
+    if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
+    if (live) addEndReact(el, m);
+    return el;
+}
+
+// addMsgActions: Pin on every message; Edit and Delete on yours. (The
+// reaction smiley is at the end of the message: addEndReact.)
+export function addMsgActions(el, m) {
+    const meta = el.querySelector(".meta");
+    const btn = (act, ic, label) => `<button type="button" class="icon-btn" data-act="${act}" title="${label}" aria-label="${label}">${icon(ic)}</button>`;
+    meta.insertAdjacentHTML("beforeend", `<span class="msg-actions">` +
+        btn("pin", "pin", m.pinnedAt ? "Unpin" : "Pin to this channel") +
+        (m.authorType === "user" ? btn("edit", "edit", "Edit message") + btn("delete", "trash", "Delete message") : "") +
+        `</span>`);
+    meta.querySelector('[data-act="pin"]').onclick = () => setPin(m, !m.pinnedAt);
+    if (m.authorType === "user") {
+        meta.querySelector('[data-act="edit"]').onclick = () => startEdit(el, m);
+        meta.querySelector('[data-act="delete"]').onclick = () => confirmDelete(el, m);
+    }
+}
+
+// ---------- reactions and pins ----------
+
+// The reaction smiley sits at the END of a message, so a long reply needs no
+// scrolling up: after its reactions, else next to "Reply in thread", else
+// (a reply inside a thread) on a small row of its own.
+export function addEndReact(el, m) {
+    if (el.querySelector(".react-end")) return;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "icon-btn react-end";
+    b.dataset.act = "react";
+    b.title = "Add a reaction";
+    b.setAttribute("aria-label", "Add a reaction");
+    b.innerHTML = icon("smile");
+    b.onclick = (e) => openReactPicker(e.currentTarget, m);
+    const reactions = el.querySelector(".reactions");
+    const links = el.querySelector(".thread-links");
+    if (reactions) reactions.append(b);
+    else if (links) links.prepend(b);
+    else {
+        const row = document.createElement("div");
+        row.className = "react-row";
+        row.append(b);
+        (el.querySelector(".files") || el.querySelector(".body")).after(row);
+    }
+}
+
+const REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "👀", "✅", "🙏"];
+
+function addReactions(el, m, live) {
+    const box = document.createElement("div");
+    box.className = "reactions";
+    box.innerHTML = m.reactions.map((r) =>
+        `<button type="button" class="reaction" data-r="${esc(r)}" title="${live ? "Your reaction: tap to remove" : "Your reaction"}"${live ? "" : " disabled"}>${esc(r)}</button>`).join("");
+    for (const b of box.querySelectorAll(".reaction")) b.onclick = () => react(m, b.dataset.r);
+    const after = el.querySelector(".files") || el.querySelector(".body");
+    after.after(box);
+}
+
+async function react(m, emoji) {
+    closeReactPicker();
+    try {
+        replaceMessage(await go.react(m.id, emoji));
+    } catch (err) {
+        showBanner(errText(err));
+    }
+}
+
+let reactPicker = null;
+function closeReactPicker() {
+    reactPicker?.remove();
+    reactPicker = null;
+}
+
+function openReactPicker(anchor, m) {
+    const again = reactPicker?.dataset.for === m.id;
+    closeReactPicker();
+    if (again) return;
+    const p = document.createElement("div");
+    p.className = "react-picker";
+    p.dataset.for = m.id;
+    p.setAttribute("role", "menu");
+    p.innerHTML = REACTIONS.map((r) =>
+        `<button type="button" role="menuitem" class="${(m.reactions || []).includes(r) ? "on" : ""}" data-r="${r}" aria-label="React ${r}">${r}</button>`).join("");
+    for (const b of p.querySelectorAll("button")) b.onclick = () => react(m, b.dataset.r);
+    document.body.appendChild(p);
+    const a = anchor.getBoundingClientRect();
+    const w = p.offsetWidth;
+    p.style.left = `${Math.max(8, Math.min(a.right - w, innerWidth - w - 8))}px`;
+    p.style.top = `${a.bottom + 4 + p.offsetHeight > innerHeight ? a.top - p.offsetHeight - 4 : a.bottom + 4}px`;
+    reactPicker = p;
+}
+
+document.addEventListener("mousedown", (e) => {
+    if (reactPicker && !e.composedPath().includes(reactPicker) && !e.target.closest?.('[data-act="react"]')) closeReactPicker();
+});
+document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeReactPicker(); });
+
+async function setPin(m, pin) {
+    try {
+        replaceMessage(await go.pin(m.id, pin));
+        loadPins();
+    } catch (err) {
+        showBanner(errText(err));
+    }
+}
+
+// The Pinned button in the channel header: shows how many, lists them.
+let pins = [];
+export async function loadPins() {
+    const id = state.current;
+    const c = state.channels.find((x) => x.id === id);
+    if (!c) return $("pins-btn").classList.add("hidden");
+    try {
+        const list = (await go.pinned(id)) || [];
+        if (state.current !== id) return;
+        pins = list;
+    } catch {
+        pins = []; // an older server
+    }
+    $("pins-count").textContent = pins.length || "";
+    $("pins-btn").classList.toggle("hidden", !pins.length);
+    if (!$("pins-modal").classList.contains("hidden")) renderPins();
+}
+
+function renderPins() {
+    const c = state.channels.find((x) => x.id === state.current);
+    $("pins-title").textContent = `Pinned in ${c ? channelLabel(c) : "this channel"}`;
+    $("pins-list").innerHTML = pins.length ? pins.map((m) => {
+        const who = m.authorType === "agent" ? `@${m.author}` : m.authorType === "user" ? "you" : m.author;
+        return `<li data-id="${esc(m.id)}"><div class="pin-meta"><b>${esc(who)}</b>${timeHTML(m.createdAt)}</div>` +
+            `<div class="pin-text">${esc(plainText(m.text).slice(0, 300))}</div>` +
+            `<div class="row"><button type="button" class="small" data-act="show">Show</button>` +
+            (isArchived(m.channelId) ? "" : `<button type="button" class="small secondary-btn" data-act="unpin">Unpin</button>`) + `</div></li>`;
+    }).join("") : `<li class="empty">Nothing is pinned here.</li>`;
+}
+
+$("pins-btn").onclick = () => {
+    renderPins();
+    $("pins-modal").classList.remove("hidden");
+};
+$("pins-close").onclick = () => $("pins-modal").classList.add("hidden");
+$("pins-list").onclick = async (e) => {
+    const b = e.target.closest("button[data-act]");
+    if (!b) return;
+    const m = pins.find((x) => x.id === b.closest("li").dataset.id);
+    if (!m) return;
+    if (b.dataset.act === "unpin") return setPin(m, false);
+    $("pins-modal").classList.add("hidden");
+    if (m.threadRootId) return openThread(m.threadRootId);
+    const el = $("messages").querySelector(`.msg[data-id="${CSS.escape(m.id)}"]`);
+    if (el) {
+        el.scrollIntoView({block: "center"});
+        el.classList.add("flash");
+        setTimeout(() => el.classList.remove("flash"), 1600);
+    } else {
+        openThread(m.id); // older than the loaded messages: show it on its own
+    }
+};
+
+function startEdit(el, m) {
+    if (el.querySelector(".edit-box")) return;
+    el.querySelector(".confirm-delete")?.remove();
+    const body = el.querySelector(".body");
+    const box = document.createElement("div");
+    box.className = "edit-box";
+    box.innerHTML = `<textarea rows="2" aria-label="Edit message"></textarea>` +
+        `<div class="row"><span class="hint">Enter saves · Esc cancels. Agents that already answered are not asked again.</span>` +
+        `<button type="button" class="small secondary-btn" data-cancel>Cancel</button><button type="button" class="small" data-save>Save</button></div>`;
+    const input = box.querySelector("textarea");
+    input.value = m.text || "";
+    body.classList.add("hidden");
+    body.after(box);
+    const grow = () => { input.style.height = "auto"; input.style.height = Math.min(input.scrollHeight, 300) + "px"; };
+    input.addEventListener("input", grow);
+    grow();
+    input.focus();
+    input.setSelectionRange(input.value.length, input.value.length);
+    const cancel = () => { box.remove(); body.classList.remove("hidden"); };
+    const save = async () => {
+        const text = input.value.trim();
+        if (text === (m.text || "").trim()) return cancel();
+        box.querySelectorAll("button").forEach((b) => (b.disabled = true));
+        try {
+            replaceMessage(await go.editMessage(m.id, text));
+        } catch (err) {
+            box.querySelectorAll("button").forEach((b) => (b.disabled = false));
+            showBanner(errText(err));
+        }
+    };
+    box.querySelector("[data-cancel]").onclick = cancel;
+    box.querySelector("[data-save]").onclick = save;
+    input.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); }
+        else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); save(); }
+    });
+}
+
+function confirmDelete(el, m) {
+    if (el.querySelector(".confirm-delete")) return;
+    const box = document.createElement("div");
+    box.className = "confirm-delete";
+    box.innerHTML = `<span>Delete this message${m.files?.length ? " and its files" : ""}? This can't be undone.</span>` +
+        `<button type="button" class="small secondary-btn" data-cancel>Cancel</button><button type="button" class="small danger" data-delete>Delete</button>`;
+    (el.querySelector(".msg-files") || el.querySelector(".body")).after(box);
+    box.querySelector("[data-cancel]").onclick = () => box.remove();
+    box.querySelector("[data-delete]").onclick = async () => {
+        box.querySelectorAll("button").forEach((b) => (b.disabled = true));
+        try {
+            await go.deleteMessage(m.id);
+            replaceMessage({...m, text: "", files: [], status: "deleted"});
+        } catch (err) {
+            box.querySelectorAll("button").forEach((b) => (b.disabled = false));
+            showBanner(errText(err));
+        }
+    };
+}
+
+// replaceMessage redraws an edited or deleted message wherever it is shown.
+// A deleted message disappears, unless it started a thread with replies.
+function replaceMessage(m) {
+    for (const box of [$("messages"), $("thread-messages")]) {
+        const old = box.querySelector(`.msg[data-id="${CSS.escape(m.id)}"]`);
+        if (!old) continue;
+        const replies = Number(old.dataset.replies || 0);
+        const isRoot = box.id === "thread-messages" && old === box.querySelector(".msg");
+        if (m.status === "deleted" && !replies && !isRoot) {
+            old.remove();
+            continue;
+        }
+        const topLevel = box.id === "messages" && !m.threadRootId;
+        old.replaceWith(messageEl({...m, replyCount: replies}, topLevel));
+    }
+}
+
+on("chat:message-update", (ev) => {
+    replaceMessage(ev.data);
+    if (ev.data.channelId === state.current) loadPins();
+});
+
+// addContinue puts a Continue button under a reply that stopped at a
+// limit. One tap asks the same agent to go on, with a fresh budget. CSS
+// shows it only while that reply is the last message.
+export function addContinue(el, m) {
+    if (el.querySelector(".continue")) return;
+    el.classList.add("limited");
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "continue small";
+    b.textContent = "Continue";
+    b.title = `Ask @${m.author} to continue where it stopped`;
+    b.onclick = async () => {
+        b.disabled = true;
+        try {
+            await go.send(m.channelId, m.threadRootId || "", `@${m.author} Continue where you stopped.`);
+            b.remove();
+        } catch (err) {
+            b.disabled = false;
+            showBanner(errText(err));
+        }
+    };
+    const links = el.querySelector(".thread-links");
+    if (links) el.insertBefore(b, links); else el.appendChild(b);
+}
+
+// A tool call saved with an agent's reply (shown after a reload; inputs and
+// results are shortened by the server).
+function toolLogCard(t) {
+    return `<details class="tool ${t.failed ? "err" : "ok"}"><summary title="${esc(t.tool)}">${icon("tool")}` +
+        `<span>${esc(toolName(t.tool))}</span><span class="tool-state">${t.failed ? "Failed" : "Done"}</span></summary>` +
+        `<pre>Input: ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}</details>`;
+}
+
+export function addThreadLinks(el, m) {
+    if (el.querySelector(".thread-links")) return;
+    const n = m.replyCount || 0;
+    el.dataset.replies = n;
+    el.insertAdjacentHTML("beforeend", `<div class="thread-links">
+        <a class="replies ${n ? "" : "hidden"}">${n === 1 ? "1 reply" : `${n} replies`}</a>
+        <a class="reply">Reply in thread</a></div>`);
+    for (const a of el.querySelectorAll(".thread-links a")) a.onclick = () => openThread(m.id);
+}
+
+export function scrollDown(list) {
+    list.scrollTop = list.scrollHeight;
+}
+
+// Safe markdown for messages. Every piece of text is HTML-escaped before it
+// is formatted. Blocks: code fences, headings, lists, tables, quotes, rules,
+// paragraphs. Inline: `code`, links (http, https, mailto only), bare links,
+// **bold**, *italic*, ~~struck~~, @mentions.
+export function render(text) {
+    return String(text ?? "").split("```").map((p, i) => {
+        if (i % 2 === 1) {
+            return `<div class="code-block"><button type="button" class="code-copy" aria-label="Copy code" title="Copy">` +
+                `${icon("copy")}<span>Copy</span></button>` +
+                `<pre><code>${esc(p.replace(/^[a-zA-Z0-9_+-]*\n/, ""))}</code></pre></div>`;
+        }
+        return mdBlocks(p);
+    }).join("");
+}
+
+// copyText puts text on the clipboard. navigator.clipboard needs a secure
+// page (https, localhost); the old way covers the rest (a server reached by
+// a plain http address).
+async function copyText(text) {
+    try {
+        await navigator.clipboard.writeText(text);
+        return;
+    } catch {
+        // fall through
+    }
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    ta.remove();
+    if (!ok) throw new Error("copy failed");
+}
+
+// The Copy button on code blocks in messages (one handler for all of them).
+document.addEventListener("click", async (e) => {
+    const b = e.target.closest(".code-copy");
+    if (!b) return;
+    e.preventDefault();
+    const code = b.closest(".code-block")?.querySelector("pre code");
+    if (!code) return;
+    const label = b.querySelector("span");
+    try {
+        await copyText(code.textContent);
+        b.classList.add("done");
+        b.innerHTML = `${icon("check")}<span>Copied</span>`;
+    } catch {
+        label.textContent = "Can't copy";
+    }
+    clearTimeout(b._t);
+    b._t = setTimeout(() => {
+        b.classList.remove("done");
+        b.innerHTML = `${icon("copy")}<span>Copy</span>`;
+    }, 1600);
+});
+
+// The desktop app opens links in your browser, not inside the app.
+document.addEventListener("click", (e) => {
+    const a = e.target.closest?.(".body a[target=_blank], .wh-info a[target=_blank]");
+    if (!a || platform !== "desktop") return;
+    e.preventDefault();
+    openURL(a.href);
+});
+
+// In a DM, an @mention of an agent is a link to that agent's DM (it does
+// not call the agent there). In channels it stays a plain mention.
+document.addEventListener("click", (e) => {
+    const m = e.target.closest?.(".mention");
+    if (!m || !document.body.classList.contains("in-dm")) return;
+    const h = m.textContent.replace(/^@/, "").toLowerCase();
+    if (!state.channels.some((c) => c.id === `dm-${h}`)) return;
+    e.preventDefault();
+    openChannel(`dm-${h}`);
+});

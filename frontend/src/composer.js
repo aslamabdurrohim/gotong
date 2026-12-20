@@ -1,0 +1,313 @@
+// The message boxes (with @mention autocomplete) and files in messages.
+
+import {platform} from "gotong-runtime";
+import {icon} from "./icons.js";
+import {$, go, local, state} from "./core.js";
+import {errText, showBanner} from "./notices.js";
+import {botIcon} from "./sidebar.js";
+import {openThread} from "./channels.js";
+import {esc} from "./markdown.js";
+import {b64ToBytes} from "./webapp.js";
+
+// ---------- composers + @mention autocomplete ----------
+
+const sendTo = (thread) => (text, files) => files.length
+    ? go.sendFiles(state.current, thread(), text, files) : go.send(state.current, thread(), text);
+// In a project channel a message starts a task: the agents answer in its
+// thread, so open it.
+setupComposer($("composer"), (text, files) => sendTo(() => "")(text, files).then((res) => {
+    if (res?.thread) openThread(res.thread);
+    return res;
+}));
+setupComposer($("thread-composer"), sendTo(() => state.thread));
+
+// ---------- files in messages ----------
+
+// MAX_FILE_MB matches the server (service.MaxFileBytes).
+const MAX_FILE_MB = 10;
+// Image types shown as pictures; anything else is a file chip (an SVG is
+// never shown as a picture).
+export const IMAGE_TYPES = new Set(["image/png", "image/jpeg", "image/gif", "image/webp"]);
+const fileCache = new Map(); // file id -> Promise of {name, type, data}
+
+function getFileCached(id) {
+    if (!fileCache.has(id)) {
+        const p = go.getFile(id);
+        p.catch(() => fileCache.delete(id)); // try again next time
+        fileCache.set(id, p);
+    }
+    return fileCache.get(id);
+}
+
+export function sizeText(n) {
+    return n >= 1 << 20 ? `${(n / (1 << 20)).toFixed(1)} MB` : n >= 1024 ? `${Math.round(n / 1024)} KB` : `${n} bytes`;
+}
+
+function readBase64(file) {
+    return new Promise((resolve, reject) => {
+        const r = new FileReader();
+        r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ""));
+        r.onerror = () => reject(r.error || new Error("Can't read the file"));
+        r.readAsDataURL(file);
+    });
+}
+
+// setupAttachments adds files to a composer: the paperclip, paste and drop.
+// Each file is uploaded at once and shown as a chip until the message goes.
+function setupAttachments(form) {
+    const box = form.querySelector(".attachments");
+    const picker = form.querySelector(".file-input");
+    let items = []; // {key, name, size, type, preview, id, state: "uploading"|"ready"|"error", error}
+    let seq = 0;
+    const draw = () => {
+        box.classList.toggle("hidden", items.length === 0);
+        box.innerHTML = items.map((it) => `<span class="att-chip ${it.state}" data-key="${it.key}" title="${esc(it.error || it.name)}">` +
+            (it.preview ? `<img src="${it.preview}" alt=""/>` : icon("file")) +
+            `<span class="att-name">${esc(it.name)}</span><span class="att-size">${
+                it.state === "uploading" ? "Uploading…" : it.state === "error" ? "Can't send" : sizeText(it.size)}</span>` +
+            `<button type="button" class="att-remove" title="Remove ${esc(it.name)}" aria-label="Remove ${esc(it.name)}">${icon("close")}</button></span>`).join("");
+        for (const b of box.querySelectorAll(".att-remove")) {
+            b.onclick = () => {
+                const key = b.closest(".att-chip").dataset.key;
+                items = items.filter((it) => String(it.key) !== key);
+                draw();
+            };
+        }
+    };
+    const add = async (file) => {
+        const it = {key: ++seq, name: file.name || "pasted image", size: file.size, type: file.type, state: "uploading"};
+        items.push(it);
+        draw();
+        try {
+            if (file.size > MAX_FILE_MB << 20) throw new Error(`Too big (at most ${MAX_FILE_MB} MB)`);
+            const data = await readBase64(file);
+            if (IMAGE_TYPES.has(file.type)) it.preview = `data:${file.type};base64,${data}`;
+            draw();
+            const ref = await go.uploadFile(it.name, data);
+            Object.assign(it, {id: ref.id, name: ref.name, type: ref.type, state: "ready"});
+        } catch (err) {
+            Object.assign(it, {state: "error", error: errText(err)});
+            showBanner(`${it.name}: ${it.error}`);
+        }
+        draw();
+    };
+    const addAll = (list) => { for (const f of list) add(f); };
+    form.querySelector(".attach-btn").onclick = () => picker.click();
+    picker.onchange = () => { addAll([...picker.files]); picker.value = ""; };
+    form.querySelector("textarea").addEventListener("paste", (e) => {
+        const list = [...(e.clipboardData?.files || [])];
+        if (list.length) { e.preventDefault(); addAll(list); }
+    });
+    form.addEventListener("dragover", (e) => {
+        if ([...(e.dataTransfer?.types || [])].includes("Files")) { e.preventDefault(); form.classList.add("drop"); }
+    });
+    form.addEventListener("dragleave", () => form.classList.remove("drop"));
+    form.addEventListener("drop", (e) => {
+        form.classList.remove("drop");
+        const list = [...(e.dataTransfer?.files || [])];
+        if (list.length) { e.preventDefault(); addAll(list); }
+    });
+    return {
+        uploading: () => items.some((it) => it.state === "uploading"),
+        ready: () => items.filter((it) => it.state === "ready").map((it) => it.id),
+        // take empties the box (the message is on its way); restore puts the
+        // files back when sending failed.
+        take: () => { const t = items; items = []; draw(); return t; },
+        restore: (t) => { items = t.concat(items); draw(); },
+    };
+}
+
+// filesHTML shows a message's files: images as pictures (loaded from the
+// server), other files as chips you can tap to save.
+export function filesHTML(files) {
+    if (!files?.length) return "";
+    return `<div class="msg-files">` + files.map((f) => IMAGE_TYPES.has(f.type)
+        ? `<button type="button" class="att-img" data-file="${esc(f.id)}" title="${esc(f.name)}" aria-label="Open ${esc(f.name)}"><span class="att-loading">${esc(f.name)}</span></button>`
+        : `<button type="button" class="att-file" data-file="${esc(f.id)}" title="Save ${esc(f.name)}">${icon("file")}` +
+          `<span class="att-name">${esc(f.name)}</span><span class="att-size">${sizeText(f.size)}</span></button>`).join("") + `</div>`;
+}
+
+export function wireFiles(el) {
+    for (const b of el.querySelectorAll(".att-img")) {
+        getFileCached(b.dataset.file).then((f) => {
+            if (!IMAGE_TYPES.has(f.type)) return;
+            b.innerHTML = `<img src="data:${f.type};base64,${f.data}" alt="${esc(f.name)}"/>`;
+        }).catch(() => { b.querySelector(".att-loading").textContent = "Can't load the image"; });
+        b.onclick = () => openViewer(b.dataset.file);
+    }
+    for (const b of el.querySelectorAll(".att-file")) b.onclick = () => saveFile(b.dataset.file);
+}
+
+// saveDownload saves a file on this device. write(put) calls put(base64)
+// for each piece. The desktop web view ignores <a download> links, so there
+// Go shows the normal Save window first and writes the pieces; the web app
+// collects them and uses a download link. Returns where the file went on
+// desktop, "" for the web app, or null if the Save window was cancelled.
+export async function saveDownload(name, write) {
+    if (platform === "desktop") {
+        const id = await local("SaveStart", name);
+        if (!id) return null;
+        try {
+            await write((b64) => local("SaveWrite", id, b64));
+            return await local("SaveEnd", id);
+        } catch (err) {
+            local("SaveCancel", id).catch(() => {});
+            throw err;
+        }
+    }
+    const parts = [];
+    await write((b64) => { parts.push(b64ToBytes(b64)); });
+    // Always a plain download: a file saved with its own type (text/html)
+    // could open as a page inside the app on some browsers.
+    const url = URL.createObjectURL(new Blob(parts, {type: "application/octet-stream"}));
+    const a = Object.assign(document.createElement("a"), {href: url, download: name});
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return "";
+}
+
+export function textToB64(text) {
+    const bytes = new TextEncoder().encode(text);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+    return btoa(bin);
+}
+
+export const savedText = (path) => path ? `Saved to ${path}.` : "";
+
+export async function saveFile(id) {
+    try {
+        const f = await getFileCached(id);
+        await saveDownload(f.name, async (put) => put(f.data));
+    } catch (err) {
+        showBanner(errText(err));
+    }
+}
+
+export async function openViewer(id) {
+    try {
+        const f = await getFileCached(id);
+        if (!IMAGE_TYPES.has(f.type)) return saveFile(id);
+        showInViewer(f, () => saveFile(id));
+    } catch (err) {
+        showBanner(errText(err));
+    }
+}
+
+// TEXT_PREVIEW is how much of a text file the viewer shows (characters).
+const TEXT_PREVIEW = 200000;
+
+// showInViewer shows a picture, or a text file as plain text (never as a
+// web page), big over the app. save is the Download button.
+export function showInViewer(f, save) {
+    const img = IMAGE_TYPES.has(f.type);
+    $("viewer-img").classList.toggle("hidden", !img);
+    $("viewer-text").classList.toggle("hidden", img);
+    if (img) {
+        $("viewer-img").src = `data:${f.type};base64,${f.data}`;
+        $("viewer-img").alt = f.name;
+        $("viewer-text").textContent = "";
+    } else {
+        $("viewer-img").removeAttribute("src");
+        let text = new TextDecoder().decode(b64ToBytes(f.data));
+        if (text.length > TEXT_PREVIEW) {
+            text = text.slice(0, TEXT_PREVIEW) + "\n\n… Only the start of this file is shown. Save it to see all of it.";
+        }
+        $("viewer-text").textContent = text;
+        $("viewer-text").scrollTop = 0;
+    }
+    $("viewer-name").textContent = f.name;
+    $("viewer-save").onclick = save;
+    $("viewer").classList.remove("hidden");
+}
+
+function closeViewer() {
+    $("viewer").classList.add("hidden");
+    $("viewer-img").removeAttribute("src");
+    $("viewer-text").textContent = "";
+}
+$("viewer-close").onclick = closeViewer;
+$("viewer").onclick = (e) => { if (e.target.id === "viewer") closeViewer(); };
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && !$("viewer").classList.contains("hidden")) closeViewer();
+});
+
+function setupComposer(form, send) {
+    const input = form.querySelector("textarea");
+    const menu = form.querySelector(".mention-menu");
+    const hideMenu = () => menu.classList.add("hidden");
+    const autoGrow = () => {
+        input.style.height = "auto";
+        input.style.height = Math.min(input.scrollHeight, 200) + "px";
+    };
+    const complete = (handle) => {
+        const pos = input.selectionStart;
+        const before = input.value.slice(0, pos).replace(/@([a-zA-Z0-9_-]*)$/, `@${handle} `);
+        input.value = before + input.value.slice(pos);
+        input.selectionStart = input.selectionEnd = before.length;
+        hideMenu();
+        input.focus();
+    };
+
+    const files = setupAttachments(form);
+
+    form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (files.uploading()) {
+            showBanner("Wait until the files are uploaded.");
+            return;
+        }
+        const ids = files.ready();
+        if ((!text && !ids.length) || !state.current) return;
+        input.value = "";
+        autoGrow();
+        hideMenu();
+        const sent = files.take();
+        try {
+            await send(text, ids);
+        } catch (err) {
+            files.restore(sent);
+            showBanner(errText(err));
+        }
+    });
+
+    input.addEventListener("keydown", (e) => {
+        if (!menu.classList.contains("hidden")) {
+            const items = [...menu.querySelectorAll("div")];
+            let i = items.findIndex((d) => d.classList.contains("sel"));
+            if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+                e.preventDefault();
+                items[i]?.classList.remove("sel");
+                i = (i + (e.key === "ArrowDown" ? 1 : items.length - 1)) % items.length;
+                items[i].classList.add("sel");
+                return;
+            }
+            if (e.key === "Enter" || e.key === "Tab") {
+                e.preventDefault();
+                complete(items[Math.max(i, 0)].dataset.handle);
+                return;
+            }
+            if (e.key === "Escape") return hideMenu();
+        }
+        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            form.requestSubmit();
+        }
+    });
+
+    input.addEventListener("input", () => {
+        autoGrow();
+        const m = input.value.slice(0, input.selectionStart).match(/(?:^|\s)@([a-zA-Z0-9_-]*)$/);
+        if (!m) return hideMenu();
+        const matches = state.agents.filter((a) => a.handle.startsWith(m[1].toLowerCase()));
+        if (!matches.length) return hideMenu();
+        menu.innerHTML = matches.map((a, i) =>
+            `<div data-handle="${esc(a.handle)}" class="${i === 0 ? "sel" : ""}">${botIcon(a.handle)}<b>@${esc(a.handle)}</b> ${esc(a.name || "")}</div>`).join("");
+        menu.querySelectorAll("div").forEach((d) =>
+            d.addEventListener("mousedown", (ev) => { ev.preventDefault(); complete(d.dataset.handle); }));
+        menu.classList.remove("hidden");
+    });
+}
