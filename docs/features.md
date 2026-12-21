@@ -244,7 +244,8 @@ come later). Bot chats are not end-to-end encrypted.
   copy on your phone or computer. Keys are set on its local setup page or from a
   paired device (Settings → OpenRouter key, Web search), which can never read them back;
   devices join with a one-time pairing code or a pairing link that fills it in
-  (`<address>/#pair=…`; you still tap Connect), made on the setup page, by
+  (`<address>/#pair=…`; you still tap Connect) or a QR code of that link (drawn by the
+  app in Settings → Devices), made on the setup page, by
   `gotong-server pair`, or by a device that
   is already paired (**Settings → Devices**, which also lists devices, unpairs them and logs this browser out); access is private through
   Tailscale. See [server-setup.md](server-setup.md).

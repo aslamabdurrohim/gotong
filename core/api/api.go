@@ -56,6 +56,11 @@ type Server struct {
 	Hub     *hub.Hub
 	Tokens  *Tokens
 	Pairing *Pairing // optional: enables POST /v1/pair
+	// Address is optional: the address other devices use (for example the
+	// Tailscale HTTPS address), or "" when there is none. NewPairCode sends it
+	// with a pairing link, so an app connected through 127.0.0.1 can still
+	// show a link (and a QR code) that works on a phone.
+	Address func() string
 	Version string
 	Ping    time.Duration // keep-alive for /v1/events; default 25s
 	Log     func(format string, args ...any)

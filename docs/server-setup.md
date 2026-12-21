@@ -102,6 +102,10 @@ server restarts.
    Copy button): it fills in the code, and you tap Connect. In the desktop app, paste
    the link into the address or code field and it fills in both. Keep the link as
    private as the code.
+   **QR code:** on a device that is already paired (for example the desktop app on the
+   server computer), Settings → Devices → Pair a new device also shows a QR code of the
+   link: scan it with the phone's camera, then tap Connect. It shows only when the server
+   is shared over Tailscale, because a phone can't open `127.0.0.1`.
 4. Phone: Share → **Add to Home Screen** (iPhone) or ⋮ → **Install app**
    (Android) to use it like an app.
 

@@ -8,6 +8,8 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { pairLink, parsePairLink } from "../../frontend/src/pairlink.js";
+import jsQR from "jsqr";
+import { PNG as PNGReader } from "pngjs";
 
 plain("connect screen without a token; a wrong code shows an error", async ({ page }) => {
   await page.goto("/");
@@ -2096,7 +2098,10 @@ test("pairing link: opens with the code filled in, leaves the address bar, pairs
   const link = `${origin}/#pair=${code}`;
   await expect(page.locator("#dv-code .dv-link code")).toHaveText(link);
   await expect(page.locator("#dv-code .dv-copy")).toBeVisible();
-  await expect(page.locator("#dv-code")).toContainText("Keep the code and the link private");
+  await expect(page.locator("#dv-code")).toContainText("Keep the code, the QR code and the link private");
+  // The test server is only on 127.0.0.1: a phone couldn't open it, so no QR code.
+  await expect(page.locator("#dv-code .dv-qr")).toHaveCount(0);
+  await expect(page.locator("#dv-code")).toContainText("To pair a phone (and see a QR code), share the server over Tailscale");
   await page.locator("#dv-section").screenshot({ path: testInfo.outputPath("pair-link-settings.png") });
 
   // A new browser opens the link.
@@ -2143,4 +2148,52 @@ plain("pairing link: a broken link fills in nothing; a connected device ignores 
   await expect(page.locator("#login")).toBeHidden();
   expect(page.url()).not.toContain("#pair");
   expect(await page.evaluate(() => localStorage.getItem("gotong.token"))).toBe(tok);
+});
+
+test.describe("pairing QR code", () => {
+  // The app's service worker would send the RPC past page.route().
+  test.use({ serviceWorkers: "block" });
+
+  test("the app draws a QR code of the server's Tailscale link; a camera reads exactly the link", async ({ page }, testInfo) => {
+    // Act as a server shared in a tailnet: it sends its address and link with
+    // the code. (The code itself is a real one from the test server.)
+    const addr = "https://mac.tail1.ts.net";
+    await page.route("**/v1/rpc/NewPairCode", async (route) => {
+      const res = await route.fetch();
+      const body = await res.json();
+      body.result.address = addr;
+      body.result.link = `${addr}/#pair=${body.result.code}`;
+      await route.fulfill({ response: res, json: body });
+    });
+    await page.goto("/");
+    await expect(page.locator("#chat-title")).toContainText("main");
+    await openMenu(page, testInfo);
+    await press(page.locator("#settings-btn"), testInfo);
+    await press(page.locator("#dv-pair"), testInfo);
+    const code = await page.locator("#dv-code .dv-pin").textContent();
+    const link = `${addr}/#pair=${code}`;
+    await expect(page.locator("#dv-code")).toContainText(`On the new device, open ${addr}`);
+    await expect(page.locator("#dv-code .dv-link code")).toHaveText(link);
+    const qr = page.locator("#dv-code .dv-qr svg");
+    await expect(qr).toBeVisible();
+    await expect(qr).toHaveAttribute("aria-label", "QR code for the pairing link");
+    // It fits the screen and is big enough to scan.
+    const box = await qr.boundingBox();
+    expect(box.width).toBeGreaterThanOrEqual(150);
+    expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width);
+    await page.locator("#dv-section").screenshot({ path: testInfo.outputPath("pair-qr.png") });
+
+    // Read it back like a camera would.
+    const png = PNGReader.sync.read(await qr.screenshot());
+    const read = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
+    expect(read?.data).toBe(link);
+
+    // When the code expires, the QR code goes away with it.
+    await page.evaluate(() => {
+      const realNow = Date.now;
+      Date.now = () => realNow() + 11 * 60 * 1000;
+    });
+    await expect(page.locator("#dv-code")).toContainText("That code has expired", { timeout: 3000 });
+    await expect(page.locator("#dv-code .dv-qr")).toHaveCount(0);
+  });
 });

@@ -3,5 +3,5 @@
 # gotong-server embeds it. Run before building gotong-server.
 set -e
 cd "$(dirname "$0")/../frontend"
-[ -d node_modules ] || npm install --no-audit --no-fund
+npm install --no-audit --no-fund --silent   # also picks up a new package on an old checkout
 npm run build:web

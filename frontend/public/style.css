@@ -928,3 +928,6 @@ p.hint { margin: 0; }
 .dv-code .dv-link code { flex: 1 1 220px; user-select: all; -webkit-user-select: all; }
 .login-link { width: 100%; margin: 0 0 8px; }
 .login-link code { word-break: break-all; }
+/* The QR code stays dark-on-white in every theme: cameras need the contrast. */
+.dv-code .dv-qr { width: 200px; max-width: 100%; padding: 0; border-radius: 8px; overflow: hidden; background: #fff; }
+.dv-code .dv-qr svg { display: block; width: 100%; height: auto; }
