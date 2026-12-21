@@ -388,7 +388,7 @@ export function render(text) {
 // copyText puts text on the clipboard. navigator.clipboard needs a secure
 // page (https, localhost); the old way covers the rest (a server reached by
 // a plain http address).
-async function copyText(text) {
+export async function copyText(text) {
     try {
         await navigator.clipboard.writeText(text);
         return;

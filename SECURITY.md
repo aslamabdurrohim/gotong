@@ -46,6 +46,17 @@ issue. Include what you found and how to reproduce it.
   token. Signing in gives the browser a random session cookie for 24 hours
   (kept in memory: after the server restarts, run `gotong-server setup`
   again). Every action on the page is a POST.
+- **Pairing links** (`<address>/#pair=ABCD-EFGH`) carry a pairing code, so they
+  are as private as the code: anyone who opens one first can connect a device,
+  until the code is used or 10 minutes pass. Send one only through a private
+  channel (for example a message to yourself). The code is after `#`, so the
+  browser never sends it to the server, to proxies or in a Referer header, and a
+  link preview in a chat app can't use it. The web app takes it out of the address
+  bar (and the history entry) before anything else runs, keeps it only in memory,
+  accepts only a well-formed code, and never pairs by itself: the person taps
+  Connect and sees which server it is. A device that is already connected ignores
+  the link, so a link can't swap its token or move it to another server. The usual
+  limits stay: 10 wrong codes drop every open code.
 - **Network.** By default the server listens on `127.0.0.1` and is reached
   from other devices through `tailscale serve` (HTTPS, only inside your
   tailnet). Do not put it on the public internet (for example with Tailscale

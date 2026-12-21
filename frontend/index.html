@@ -65,7 +65,9 @@
         <div id="login" class="key-setup hidden">
             <h3>Connect this device</h3>
             <p>Enter a pairing code from your Gotong server. Make one on the server's setup page
-                (on the server computer: <code>gotong-server setup</code>), or with <code>gotong-server pair</code>.</p>
+                (on the server computer: <code>gotong-server setup</code>), or with <code>gotong-server pair</code>.
+                A pairing link fills it in for you.</p>
+            <p id="login-link" class="hint login-link hidden" role="status"></p>
             <form id="login-form">
                 <input id="login-url" class="hidden" placeholder="Server address, e.g. https://my-mac.tailnet.ts.net" autocomplete="off" spellcheck="false"/>
                 <input id="login-token" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false"/>

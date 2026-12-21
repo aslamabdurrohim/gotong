@@ -31,6 +31,7 @@ code { background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
 .msg { font-size: 13px; min-height: 18px; }
 .msg.err { color: var(--err); } .msg.ok { color: var(--ok); }
 .code { font: 600 32px ui-monospace, Menlo, monospace; letter-spacing: 3px; color: var(--text); }
+code.link { word-break: break-all; }
 .codebox { background: var(--bg); border:1px dashed var(--line); border-radius: 10px; padding: 12px 14px; margin-top: 10px; }
 ul { list-style: none; margin: 0; padding: 0; }
 li.dev { display:flex; align-items:center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
@@ -173,7 +174,11 @@ async function load() {
       <div class="hint">${c.device ? `For <b>${esc(c.device)}</b> · ` : ""}works once, until ${new Date(c.expiresAt).toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"})}
       <button class="quiet" data-cancel="${esc(c.code)}">Cancel</button></div>
       <ol class="steps"><li>On the device, open <code>${esc(t.httpsUrl || s.local)}</code> in the browser (or the Gotong app).</li>
-      <li>Enter this code.</li></ol></div>`).join("");
+      <li>Enter this code.</li></ol>
+      <div class="row"><span class="hint">Or open this pairing link on the device:</span>
+        <code class="link">${esc(pairLink(t.httpsUrl || s.local, c.code))}</code>
+        <button class="quiet" data-copy="${esc(pairLink(t.httpsUrl || s.local, c.code))}">Copy link</button></div>
+      <div class="hint">Keep the code and the link private: anyone who has them can connect a device until one is used.${t.httpsUrl ? "" : " This address works only on this computer; share the server over Tailscale for a phone."}</div></div>`).join("");
 
   $("devices").innerHTML = s.devices.length ? s.devices.map((d) => `
     <li class="dev"><span><b>${esc(d.name)}</b> <span class="hint">added ${new Date(d.createdAt).toLocaleDateString()}</span></span>
@@ -181,6 +186,10 @@ async function load() {
     : `<li class="hint">No devices yet. Make a pairing code above.</li>`;
   $("foot").textContent = "Data folder: " + s.dataDir;
 }
+
+// pairLink: the code after "#" never reaches a server; the app removes it
+// from the address bar and waits for a tap on Connect.
+function pairLink(base, code) { return base.replace(/\/+$/, "") + "/#pair=" + code; }
 
 $("or-save").onclick = async () => {
   msg("or-msg", "Saving…", true);

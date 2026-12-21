@@ -54,7 +54,7 @@ account for the models.
    service. At the end it shows the server's address and a pairing code (and opens the
    setup page, where you can make more codes).
 2. **Connect the app:** open the address in a browser, or in the desktop app, and enter
-   the code. For your phone or another computer, install [Tailscale](https://tailscale.com)
+   the code. Or open the pairing link it shows: it fills in the code for you. For your phone or another computer, install [Tailscale](https://tailscale.com)
    on the server and on the device first. On a phone, add it to the Home Screen.
 3. **Add your OpenRouter key** in the app: a new server asks for it. The agents start at
    once. Only want free local models? Enter the local models address instead (for

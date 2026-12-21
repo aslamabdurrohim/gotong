@@ -7,6 +7,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { pairLink, parsePairLink } from "../../frontend/src/pairlink.js";
 
 plain("connect screen without a token; a wrong code shows an error", async ({ page }) => {
   await page.goto("/");
@@ -2072,4 +2073,74 @@ test("About me: write it in Settings, an agent reads it, suggests a change on a 
   await page.locator('#agent-list li[data-h="assistant"]').click();
   await expect(page.locator("#af-aboutme")).toBeChecked();
   await expect(page.locator("#af-policies")).not.toContainText(/about me/i);
+});
+
+plain("pairing link: the desktop app splits a pasted link; anything else is not a link", async () => {
+  expect(parsePairLink("https://mac.tail1.ts.net/#pair=ABCD-EFGH")).toEqual({ url: "https://mac.tail1.ts.net", code: "ABCD-EFGH" });
+  expect(parsePairLink("  http://127.0.0.1:8787#pair=abcdefgh ")).toEqual({ url: "http://127.0.0.1:8787", code: "ABCD-EFGH" });
+  for (const bad of ["ABCD-EFGH", "https://x.ts.net/#pair=ABCD-EFG0", "https://x.ts.net/?pair=ABCD-EFGH",
+    "javascript:alert(1)#pair=ABCD-EFGH", "https://x.ts.net/path#pair=ABCD-EFGH", "https://x.ts.net/#pair=ABCD-EFGH&x=1"]) {
+    expect(parsePairLink(bad), bad).toBeNull();
+  }
+  expect(pairLink("https://mac.tail1.ts.net/", "abcdefgh")).toBe("https://mac.tail1.ts.net/#pair=ABCD-EFGH");
+});
+
+test("pairing link: opens with the code filled in, leaves the address bar, pairs only after Connect", async ({ page, browser }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await press(page.locator("#dv-pair"), testInfo);
+  const code = await page.locator("#dv-code .dv-pin").textContent();
+  const origin = new URL(page.url()).origin;
+  const link = `${origin}/#pair=${code}`;
+  await expect(page.locator("#dv-code .dv-link code")).toHaveText(link);
+  await expect(page.locator("#dv-code .dv-copy")).toBeVisible();
+  await expect(page.locator("#dv-code")).toContainText("Keep the code and the link private");
+  await page.locator("#dv-section").screenshot({ path: testInfo.outputPath("pair-link-settings.png") });
+
+  // A new browser opens the link.
+  const ctx = await browser.newContext({ baseURL: origin });
+  const other = await ctx.newPage();
+  await other.goto(link);
+  await expect(other.locator("#login")).toBeVisible();
+  await expect(other.locator("#login-token")).toHaveValue(code);
+  await expect(other.locator("#login-link")).toContainText(origin);
+  // The code left the address bar, and nothing paired by itself.
+  expect(other.url()).not.toContain("#pair");
+  expect(other.url()).not.toContain(code);
+  expect(await other.evaluate(() => localStorage.getItem("gotong.token"))).toBeNull();
+  await other.screenshot({ path: testInfo.outputPath("pair-link-login.png") });
+  await other.locator("#login-form button[type=submit]").click();
+  await expect(other.locator("#chat-title")).toContainText("main");
+  expect(await other.evaluate(() => localStorage.getItem("gotong.token"))).toMatch(/^gts_/);
+
+  // The new device goes away again (both sizes share one server).
+  const name = await other.evaluate(async () => {
+    const r = await fetch("/v1/rpc/Devices", { method: "POST", headers: {
+      "Authorization": "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" }, body: "[]" });
+    return (await r.json()).result.find((d) => d.this).name;
+  });
+  await ctx.close();
+  const del = await fetch(`${origin}/v1/rpc/RemoveDevice`, { method: "POST", headers: {
+    "Authorization": "Bearer " + state().token, "Content-Type": "application/json" }, body: JSON.stringify([name]) });
+  expect(del.status).toBe(200);
+});
+
+plain("pairing link: a broken link fills in nothing; a connected device ignores a link", async ({ page }, testInfo) => {
+  await page.goto("/#pair=%3Cb%3Ehi%3C%2Fb%3E");
+  await expect(page.locator("#login")).toBeVisible();
+  await expect(page.locator("#login-token")).toHaveValue("");
+  await expect(page.locator("#login-link")).toBeHidden();
+  expect(page.url()).not.toContain("#pair");
+
+  // Already connected: the link's code is not used and the token stays.
+  const tok = state().token;
+  await page.evaluate((t) => localStorage.setItem("gotong.token", t), tok);
+  await page.goto("about:blank"); // a full load: a hash change alone doesn't restart the app
+  await page.goto("/#pair=ABCD-EFGH");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await expect(page.locator("#login")).toBeHidden();
+  expect(page.url()).not.toContain("#pair");
+  expect(await page.evaluate(() => localStorage.getItem("gotong.token"))).toBe(tok);
 });
