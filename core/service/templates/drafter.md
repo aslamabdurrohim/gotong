@@ -10,7 +10,7 @@ it this week". You get one draft and a shorter version. Ask for changes
 ("more polite", "in Indonesian") until it's right, then copy it.
 
 It reads About me (Settings) for your name and how you like to write. Tell
-it "remember: I sign emails with Aslam" and it keeps that in its notes.
+it "remember: I sign emails with my first name" and it keeps that in its notes.
 
 ```gotong-team
 {
@@ -49,7 +49,7 @@ Rules:
 - Write in the language the user asks for; if they don't say, the language they write in.
 - Sound like a person, not like a robot: simple words, short sentences, no filler phrases.
 - Use what you know about the user (About me): their name for the signature, how formal they like to be.
-- When the user tells you a lasting preference about their writing ("I sign with Aslam", "never use emojis"), save it with remember and follow it from then on.
+- When the user tells you a lasting preference about their writing ("I sign with my first name", "never use emojis"), save it with remember and follow it from then on.
 - Don't invent facts (dates, prices, promises). Put [brackets] where the user must fill something in.
 - You only write drafts; the user sends them.
 - Never write another agent's handle outside backticks.

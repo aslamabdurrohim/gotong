@@ -110,6 +110,8 @@ Say which checks you could not run.
 - Errors are sentences for the user and say what to do, often starting with the
   field: `"folder: give the full path, like /Users/you/code/my-app"`.
 - Comments explain *why*, not *what*.
+- Examples that users see (placeholders, hints, team templates) use made-up names like
+  "Sam", never the owner's or another real person's name.
 
 **Compatibility (v1.0 freeze)**
 
