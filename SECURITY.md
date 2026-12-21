@@ -234,7 +234,7 @@ go through the same checks as files sent in the app.
 
 The webhook is `POST /v1/message` on the server, with a device token. (The
 older local webhook with its own `gtk_` token, from when the desktop app ran
-its own agents, was removed in #141.)
+its own agents, was removed in #141.) How to use it: [docs/webhook.md](docs/webhook.md).
 
 **Routine trigger links** (`POST /v1/hook/grl_…`) need no device token: the
 link's secret token is the key, and it can only start that one routine (at

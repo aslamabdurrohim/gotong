@@ -132,7 +132,7 @@ The API is small on purpose (`core/api/api.go`):
 | `POST /v1/rpc/<Method>` | Calls one exported method of `core/backend.Backend` with a JSON array of arguments. Lifecycle and key-setting methods are hidden. |
 | `GET /v1/events` | Server-Sent Events: the same live events the UI listens to (`chat:message`, `run:delta`, `run:tool`, `run:approval`, …). |
 | `POST /v1/pair` | Swaps a one-time pairing code (10 minutes) for a device token. |
-| `POST /v1/message` | The webhook: post a message to a channel and wake an agent. |
+| `POST /v1/message` | The webhook: post a message to a channel and wake an agent ([webhook.md](webhook.md)). |
 | `POST /v1/hook/<token>` | Starts one routine from its trigger link. |
 | `GET /healthz` | Health check, no auth. |
 
@@ -226,7 +226,7 @@ Everything lives in one data folder (`GOTONG_HOME`). For the server, `install.sh
 | `gotong.db` | SQLite: channels (and their project), messages (with FTS5 search, reactions, pins), agents, runs (usage, cost, status, steps), notes and their history, routines, knowledge documents and chunks, skills, asks, summaries, coding tasks, and files sent in chat (stored as BLOBs, so backups include them). |
 | `settings.json` | Limits, web search, helper model, local model servers, projects, Claude Code. |
 | `mcp.json` | MCP servers, in the same `mcpServers` shape as other MCP apps. |
-| `secrets.json` | Keys and tokens (OpenRouter, Tavily, MCP servers, Telegram bots, the webhook), mode 600. |
+| `secrets.json` | Keys and tokens (OpenRouter, Tavily, MCP servers, Telegram bots), mode 600. |
 | `devices.json` | Paired devices (token hashes only). |
 | `vapid.json` | The server's Web Push key. |
 | `backups/` | Daily database copies (14 kept by default) and copies made before an upgrade. |

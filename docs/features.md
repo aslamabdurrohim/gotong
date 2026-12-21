@@ -199,7 +199,8 @@ phone clears the number on the desktop too. After an upgrade every channel start
   one on a card (see Agents).
 - **Trigger links:** a scheduled task can get a secret link (`POST …/v1/hook/<token>`) so a script,
   cron job or phone shortcut starts it; what it sends reaches the agent as data.
-- **Webhook:** scripts with a device token can post a message and wake an agent.
+- **Webhook:** scripts with a device token can post a message and wake an agent. How to
+  use it and trigger links, with examples: [webhook.md](webhook.md).
 
 ## Telegram
 

@@ -122,7 +122,7 @@ installer takes from the machine (check with `gotong-server info`).
 | Backups | automatic once a day, newest 14 kept in `<data>/backups`. Make one now from any device (Settings → Backups → Back up now) or on the server (`gotong-server backup`). They stay on the server |
 | Restore a backup | `bash install.sh uninstall`, copy `backups/gotong-<date>.db` over `gotong.db` (delete `gotong.db-wal` and `gotong.db-shm`), `bash install.sh` |
 | Update | `bash install.sh` |
-| Webhook from a script | `curl -X POST http://127.0.0.1:8787/v1/message -H "Authorization: Bearer <device token>" -d '{"channel":"main","agent":"assistant","text":"hi"}'` |
+| Webhook from a script (guide: [webhook.md](webhook.md)) | `curl -X POST http://127.0.0.1:8787/v1/message -H "Authorization: Bearer <device token>" -d '{"channel":"main","agent":"assistant","text":"hi"}'` |
 | Start one scheduled task from a script | Scheduled → the task → Make link, then `curl -X POST <link> -d 'any text or JSON'` (no device token; the link only starts that task) |
 | Use local models | Settings → Local models, e.g. `http://127.0.0.1:11434/v1` for Ollama on the server machine (models `local/…`). Add a server on another computer in your network with **Add a server**, a short name and its address (models `local@name/…`; on that computer, let Ollama listen on the network: `OLLAMA_HOST=0.0.0.0`). Give Ollama a context of at least 16,000 tokens (`OLLAMA_CONTEXT_LENGTH=16384`); Settings warns when it is smaller |
 | Local models only, no OpenRouter key | the app's "OpenRouter key needed" screen → Or only local models, setup page → Local models, or `gotong-server set-local-models http://127.0.0.1:11434/v1` and restart. Then give each agent a `local/…` model |
