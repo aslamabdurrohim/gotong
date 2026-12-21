@@ -237,3 +237,15 @@ func TestPairFailuresFade(t *testing.T) {
 		t.Fatalf("slow typos closed the codes: %v", err)
 	}
 }
+
+func TestPairLink(t *testing.T) {
+	for _, c := range []struct{ addr, code, want string }{
+		{"https://mac.tail1.ts.net", "ABCD-EFGH", "https://mac.tail1.ts.net/#pair=ABCD-EFGH"},
+		{"https://mac.tail1.ts.net/", "abcdefgh", "https://mac.tail1.ts.net/#pair=ABCD-EFGH"},
+		{"http://127.0.0.1:8787", "ab cd ef gh", "http://127.0.0.1:8787/#pair=ABCD-EFGH"},
+	} {
+		if got := PairLink(c.addr, c.code); got != c.want {
+			t.Errorf("PairLink(%q, %q) = %q, want %q", c.addr, c.code, got, c.want)
+		}
+	}
+}

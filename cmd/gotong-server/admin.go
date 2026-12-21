@@ -13,6 +13,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -440,9 +441,29 @@ func (a *adminServer) newPairCode(w http.ResponseWriter, r *http.Request) {
 	var in struct{ Device string }
 	_ = readJSON(r, &in) // the name is optional
 	pc, err := a.pairing.New(in.Device)
-	if reply(w, err) {
-		writeJSON(w, http.StatusOK, pc)
+	if !reply(w, err) {
+		return
 	}
+	ctx, cancel := context.WithTimeout(r.Context(), 5*time.Second)
+	defer cancel()
+	addr := a.address(ctx)
+	writeJSON(w, http.StatusOK, pairCodeView{PairCode: pc, Address: addr, Link: api.PairLink(addr, pc.Code)})
+}
+
+// pairCodeView is a new code with the address devices use and its pairing link.
+type pairCodeView struct {
+	api.PairCode
+	Address string `json:"address"`
+	Link    string `json:"link"`
+}
+
+// address is the address other devices use: the Tailscale HTTPS address when
+// the server is shared in the tailnet, else the one on this computer.
+func (a *adminServer) address(ctx context.Context) string {
+	if t := tailscaleState(ctx, a.apiAddr); t.HTTPSURL != "" {
+		return t.HTTPSURL
+	}
+	return "http://" + a.apiAddr
 }
 
 func (a *adminServer) cancelPairCode(w http.ResponseWriter, r *http.Request) {
@@ -642,10 +663,40 @@ func pairCmd(dir string, args []string) {
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
-	var pc api.PairCode
+	var pc pairCodeView
 	if resp.StatusCode != http.StatusOK || json.Unmarshal(raw, &pc) != nil {
 		fatal(fmt.Errorf("%s: %s", resp.Status, strings.TrimSpace(string(raw))))
 	}
-	fmt.Printf("Pairing code: %s  (valid for %d minutes, works once)\n", pc.Code, int(api.PairCodeTTL.Minutes()))
-	fmt.Println("Enter it in the Gotong app on the new device, with this server's address.")
+	fmt.Print(pairText(pc))
+}
+
+// pairText is what `gotong-server pair` prints: the code, the pairing link
+// and how to use them. An older server sends no link.
+func pairText(pc pairCodeView) string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "Pairing code: %s  (valid for %d minutes, works once)\n", pc.Code, int(api.PairCodeTTL.Minutes()))
+	if pc.Link == "" {
+		b.WriteString("Enter it in the Gotong app on the new device, with this server's address.\n")
+		return b.String()
+	}
+	fmt.Fprintf(&b, "Pairing link: %s\n", pc.Link)
+	b.WriteString("Open the link on the new device and tap Connect, or enter the code in the Gotong app with this server's address.\n")
+	if isLoopbackURL(pc.Address) {
+		b.WriteString("This address works only on this computer. For a phone, share the server over Tailscale (gotong-server setup).\n")
+	}
+	b.WriteString("Keep the code and the link private: anyone who has them can connect a device until one is used.\n")
+	return b.String()
+}
+
+func isLoopbackURL(s string) bool {
+	u, err := url.Parse(s)
+	if err != nil {
+		return false
+	}
+	h := u.Hostname()
+	if h == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(h)
+	return ip != nil && ip.IsLoopback()
 }

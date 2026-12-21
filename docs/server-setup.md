@@ -36,7 +36,7 @@ each release.) It:
    Linux (starts at boot; asks for `sudo`);
 3. shares it in your tailnet over HTTPS (`tailscale serve`) when Tailscale is
    running;
-4. on a new install, shows the server's address and a pairing code (in a terminal
+4. on a new install, shows the server's address, a pairing code and its pairing link (in a terminal
    only; `--no-pair` turns it off), so you can connect the app right away. The app
    then asks for the OpenRouter key (see step 3 below);
 5. opens the setup page.
@@ -97,7 +97,11 @@ server restarts.
    new device**, so a server on another computer needs its setup page only once.
    The code works once, for 10 minutes.
 3. On the device, open the server's address (shown on the setup page, e.g.
-   `https://mac.tail1234.ts.net`) and enter the code.
+   `https://mac.tail1234.ts.net`) and enter the code. Or open the **pairing link**
+   (`https://mac.tail1234.ts.net/#pair=ABCD-EFGH`, shown next to every code with a
+   Copy button): it fills in the code, and you tap Connect. In the desktop app, paste
+   the link into the address or code field and it fills in both. Keep the link as
+   private as the code.
 4. Phone: Share → **Add to Home Screen** (iPhone) or ⋮ → **Install app**
    (Android) to use it like an app.
 

@@ -5,7 +5,8 @@ import {errText} from "./notices.js";
 import {oldServer} from "./startup.js";
 import {channelLabel} from "./sidebar.js";
 import {fillChannelOpts, openChannel, setArchived} from "./channels.js";
-import {friendlyWhen} from "./messages.js";
+import {copyText, friendlyWhen} from "./messages.js";
+import {onlyHere, pairLink} from "./pairlink.js";
 import {esc} from "./markdown.js";
 import {saveDownload, savedText, sizeText} from "./composer.js";
 import {showThemeChoice} from "./appearance.js";
@@ -200,9 +201,25 @@ function showPairCode(pc) {
         const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, "0");
         box.querySelector(".dv-left").textContent = `works once, for ${mm}:${ss} more`;
     };
-    box.innerHTML = `<span>On the new device, open <code>${esc(conn.url || location.origin)}</code> and enter:</span>` +
+    const base = conn.url || location.origin;
+    const link = pairLink(base, pc.code);
+    box.innerHTML = `<span>On the new device, open <code>${esc(base)}</code> and enter:</span>` +
         `<code class="dv-pin">${esc(pc.code)}</code><span class="dv-left"></span>` +
+        `<span>Or open this pairing link on the new device:</span>` +
+        `<span class="dv-link"><code>${esc(link)}</code>` +
+        `<button type="button" class="small secondary-btn dv-copy">Copy link</button></span>` +
+        `<span class="hint">Keep the code and the link private: anyone who has them can connect a device until one is used.` +
+        (onlyHere(base) ? " This address works only on this computer; for a phone, share the server over Tailscale on its setup page." : "") +
+        `</span>` +
         `<span>Then the new device shows up in the list above.</span>`;
+    box.querySelector(".dv-copy").onclick = async (e) => {
+        try {
+            await copyText(link);
+            e.target.textContent = "Copied";
+        } catch {
+            e.target.textContent = "Select the link and copy it";
+        }
+    };
     box.classList.remove("hidden");
     tick();
     pairTimer = setInterval(tick, 1000);

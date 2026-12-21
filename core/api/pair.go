@@ -67,6 +67,14 @@ func FormatCode(c string) string {
 	return c
 }
 
+// PairLink is a link that opens the web app at address with code filled in:
+// <address>/#pair=XXXX-XXXX. The code is after "#", so browsers never send it
+// to the server, to proxies or in the Referer header; the app removes it from
+// the address bar at once and still waits for the person to tap Connect.
+func PairLink(address, code string) string {
+	return strings.TrimRight(address, "/") + "/#pair=" + FormatCode(normalizeCode(code))
+}
+
 func normalizeCode(s string) string {
 	s = strings.ToUpper(s)
 	return strings.Map(func(r rune) rune {

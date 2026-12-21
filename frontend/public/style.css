@@ -922,3 +922,9 @@ p.hint { margin: 0; }
 .about-approval .about-old { color: var(--muted); }
 .about-approval .hint { margin: 0 0 8px; }
 @media (max-width: 700px) { .about-approval .about-diff { grid-template-columns: 1fr; } }
+
+/* Pairing links: the link wraps on a phone; Copy sits under it. */
+.dv-code .dv-link { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.dv-code .dv-link code { flex: 1 1 220px; user-select: all; -webkit-user-select: all; }
+.login-link { width: 100%; margin: 0 0 8px; }
+.login-link code { word-break: break-all; }

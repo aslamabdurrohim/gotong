@@ -7,9 +7,15 @@ import {loadAsks, loadReadOnly, renderAgentSelect, renderSidebar, renderTools} f
 import {loadUnread, openChannel, openThread, reportViewing} from "./channels.js";
 import {loadRoutineCount} from "./routines.js";
 import {openSettings} from "./settings.js";
+import {parsePairLink, takePairLink} from "./pairlink.js";
 import {loadSkills} from "./skills.js";
 
+// A pairing link's code (<address>/#pair=…), taken out of the address bar
+// before anything else runs. Kept only here, in memory.
+let linkCode = "";
+
 export async function init() {
+    linkCode = takePairLink();
     setConn(await go.connection());
     document.body.classList.toggle("web", platform === "web");
     if (conn.mode === "setup" || (conn.mode === "web" && !webToken.get())) return showLogin();
@@ -47,6 +53,9 @@ async function initRemote() {
             ? showNeedsKey()
             : showConnError(`The server's core is not ready: ${st.error || "check the server"}`);
         showReady(st);
+        // An already connected device never swaps its token for a link's.
+        if (linkCode) showBanner("This device is already connected, so the pairing link was not used.", {info: true});
+        linkCode = "";
         const rs = await local("RemoteState");
         $("conn-state").classList.toggle("down", !rs.up);
     } catch (err) {
@@ -70,7 +79,10 @@ function showLogin(message = "") {
     $("login-error").textContent = message;
     $("login-url").classList.toggle("hidden", !desktop);
     if (desktop && !$("login-url").value) $("login-url").value = conn.url || "";
+    $("login-token").placeholder = desktop ? "ABCD-EFGH, or paste a pairing link" : "ABCD-EFGH";
+    showLinkNote(desktop);
     (desktop && !$("login-url").value ? $("login-url") : $("login-token")).focus();
+    if (desktop) $("login-url").oninput = $("login-token").oninput = (e) => splitPastedLink(e.target);
     $("login-form").onsubmit = async (e) => {
         e.preventDefault();
         const input = $("login-token").value.trim();
@@ -97,6 +109,28 @@ function showLogin(message = "") {
                 : errText(err);
         }
     };
+}
+
+// showLinkNote fills in a pairing link's code. It never connects by itself:
+// the person reads which server this is and taps Connect.
+function showLinkNote(desktop) {
+    const note = $("login-link");
+    note.classList.add("hidden");
+    if (!linkCode || desktop) return;
+    $("login-token").value = linkCode;
+    linkCode = ""; // used once: a failed try doesn't fill it in again
+    note.innerHTML = `A pairing link filled in the code. Tap <b>Connect</b> only if you trust this server: <code></code>`;
+    note.querySelector("code").textContent = location.origin;
+    note.classList.remove("hidden");
+}
+
+// splitPastedLink: in the desktop app, a pairing link pasted into either
+// field fills both the address and the code.
+function splitPastedLink(input) {
+    const l = parsePairLink(input.value);
+    if (!l) return;
+    $("login-url").value = l.url;
+    $("login-token").value = l.code;
 }
 
 // deviceName names this device on the server's device list.

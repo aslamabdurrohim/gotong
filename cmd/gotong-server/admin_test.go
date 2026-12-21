@@ -101,3 +101,27 @@ func TestAdminSignInAndChecks(t *testing.T) {
 		t.Errorf("old session: %d", w.Code)
 	}
 }
+
+func TestPairText(t *testing.T) {
+	pc := pairCodeView{Address: "https://mac.tail1.ts.net", Link: "https://mac.tail1.ts.net/#pair=ABCD-EFGH"}
+	pc.Code = "ABCD-EFGH"
+	got := pairText(pc)
+	for _, want := range []string{"Pairing code: ABCD-EFGH", "Pairing link: https://mac.tail1.ts.net/#pair=ABCD-EFGH", "Keep the code and the link private"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("pairText is missing %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "only on this computer") {
+		t.Errorf("a Tailscale address must not get the this-computer note:\n%s", got)
+	}
+
+	pc.Address, pc.Link = "http://127.0.0.1:8787", "http://127.0.0.1:8787/#pair=ABCD-EFGH"
+	if got := pairText(pc); !strings.Contains(got, "works only on this computer") {
+		t.Errorf("127.0.0.1 needs the this-computer note:\n%s", got)
+	}
+
+	// An older server sends no link: only the code, as before.
+	if got := pairText(pairCodeView{PairCode: pc.PairCode}); strings.Contains(got, "link") {
+		t.Errorf("no link from an older server, got:\n%s", got)
+	}
+}
