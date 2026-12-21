@@ -118,7 +118,7 @@ installer takes from the machine (check with `gotong-server info`).
 |---|---|
 | Set or replace a key | setup page (`gotong-server setup`), or a paired device: Settings → OpenRouter key / Web search |
 | Add a device | setup page → New pairing code, `gotong-server pair [name]`, or a paired device: Settings → Devices → Pair a new device |
-| Lost a device | setup page → Remove, `gotong-server token revoke <name>`, or another paired device: Settings → Devices → Remove |
+| Lost a device | setup page → Remove, `gotong-server token revoke <name>`, or another paired device: Settings → Devices → Unpair |
 | Backups | automatic once a day, newest 14 kept in `<data>/backups`. Make one now from any device (Settings → Backups → Back up now) or on the server (`gotong-server backup`). They stay on the server |
 | Restore a backup | `bash install.sh uninstall`, copy `backups/gotong-<date>.db` over `gotong.db` (delete `gotong.db-wal` and `gotong.db-shm`), `bash install.sh` |
 | Update | `bash install.sh` |

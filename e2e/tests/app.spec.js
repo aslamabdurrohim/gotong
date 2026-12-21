@@ -1813,6 +1813,24 @@ test("Claude Code: turn it on in Settings, an agent in a coding task hands it a 
   expect(fs.existsSync(path.join(repo, "hello.go"))).toBe(false);
 });
 
+plain("devices: Log out on this device's row signs this browser out", async ({ page }, testInfo) => {
+  // Logged in once only (the usual helper sets the token again on every load,
+  // which would undo Log out's reload).
+  await page.addInitScript((t) => {
+    if (!sessionStorage.getItem("e2e-once")) {
+      sessionStorage.setItem("e2e-once", "1");
+      localStorage.setItem("gotong.token", t);
+    }
+  }, state().token);
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await press(page.locator("#dv-list li", { hasText: "this device" }).locator(".dv-logout"), testInfo);
+  await expect(page.locator("#login")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("gotong.token"))).toBeNull();
+});
+
 test("devices: pair a new device from Settings, see it in the list, remove it", async ({ page, browser }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
@@ -1821,6 +1839,12 @@ test("devices: pair a new device from Settings, see it in the list, remove it", 
   const list = page.locator("#dv-list");
   await expect(list.locator("li", { hasText: "this device" })).toHaveCount(1);
   await expect(list.locator("li", { hasText: "this device" }).locator(".dv-remove")).toHaveCount(0); // not itself
+  // One Devices section: the address and Log out are here, no separate "This device".
+  await expect(page.locator("#dv-where")).toContainText("This device is connected to");
+  await expect(list.locator("li", { hasText: "this device" }).locator(".dv-logout")).toBeVisible();
+  await expect(page.locator("#settings-modal b", { hasText: /^This device$/ })).toHaveCount(0);
+  await expect(list.locator(".dv-remove")).toHaveText(Array(await list.locator(".dv-remove").count()).fill("Unpair"));
+  await page.locator("#dv-section").screenshot({ path: testInfo.outputPath("devices-merged.png") });
 
   await press(page.locator("#dv-pair"), testInfo);
   const pin = page.locator("#dv-code .dv-pin");

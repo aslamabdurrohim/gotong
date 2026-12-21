@@ -387,7 +387,7 @@ at phone size (375×812), or on a real phone over Tailscale:
 - [ ] ☰ opens the slide-out menu; tapping a channel/DM opens it and closes the menu
 - [ ] Sending a message: the agent run appears live
 - [ ] A thread opens full screen; ✕ closes it
-- [ ] Settings / Agents / Scheduled open full screen above the menu; Settings shows "This device" and Log out
+- [ ] Settings / Agents / Scheduled open full screen above the menu; Settings → Devices shows this device's address, and Log out on its row
 - [ ] Reload keeps you logged in; Log out returns to the login screen
 - [ ] In Chrome, the service worker is registered (`navigator.serviceWorker.getRegistrations()`); Claude's built-in browser pane cannot register service workers, so check this in Chrome or on the phone
 - [ ] On the phone over HTTPS (`tailscale serve`): Add to Home Screen opens it full screen
