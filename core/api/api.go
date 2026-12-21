@@ -37,7 +37,7 @@ var Hidden = map[string]bool{
 
 // Logged methods are written to the server log with the device that called
 // them (never their arguments): changes to the server's keys and bots.
-var Logged = map[string]bool{"SaveOpenRouterKey": true, "SaveTavilyKey": true,
+var Logged = map[string]bool{"SaveOpenRouterKey": true, "SaveTavilyKey": true, "SaveLocalModelsURL": true,
 	"SetTelegramBot": true, "RemoveTelegramBot": true, "UnlinkTelegram": true}
 
 // MaxRPCBody limits an RPC request. Knowledge files are sent through RPC:

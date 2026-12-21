@@ -17,19 +17,22 @@
 #                        data folder and ports
 #   --no-tailscale       do not share the server in your tailnet
 #   --no-open            do not open the setup page at the end
+#   --no-pair            on a new install, do not show a pairing code at the end
 #   --restore <file>     new install: load this backup before the first start
 #                        (moving a server to this machine)
 #   --force              with restore: replace data and folders that are
 #                        already here (they are kept aside first)
 #
 # The server runs in the background (launchd on macOS, systemd on Linux),
-# starts by itself after a restart, and restarts if it stops. Keys and
-# devices are set up on its setup page: gotong-server setup.
+# starts by itself after a restart, and restarts if it stops. A new install
+# ends with the server's address and a pairing code: connect the Gotong app
+# with them, and the app asks for the OpenRouter key. More codes, keys and
+# devices are on the setup page: gotong-server setup.
 set -euo pipefail
 
 REPO="aslamabdurrohim/gotong"
 CMD="install"; FROM_SOURCE=""; BINARY=""; VERSION="latest"; PORT=8787; NAME=""
-TAILSCALE=1; OPEN=1; RESTORE=""; FORCE=""
+TAILSCALE=1; OPEN=1; PAIR=1; RESTORE=""; FORCE=""
 while [ $# -gt 0 ]; do
   case "$1" in
     install|update|uninstall|status) CMD="$1" ;;
@@ -43,6 +46,7 @@ while [ $# -gt 0 ]; do
     --name) NAME="$2"; shift ;;
     --no-tailscale) TAILSCALE="" ;;
     --no-open) OPEN="" ;;
+    --no-pair) PAIR="" ;;
     -h|--help) sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "Unknown option: $1 (see --help)" >&2; exit 2 ;;
   esac
@@ -305,6 +309,7 @@ EOF
   for _ in $(seq 1 50); do healthy && break; sleep 0.3; done
   healthy || die "The server did not start. Look at the log: $( [ "$OS" = darwin ] && echo "$DATA/server.log" || echo "journalctl -u $UNIT")"
   say "Running on this computer at http://127.0.0.1:$PORT (time zone $tz)"
+  local address="http://127.0.0.1:$PORT"
 
   if [ -n "$TAILSCALE" ] && [ -z "$NAME" ]; then
     local ts; ts=$(tailscale_bin || true)
@@ -313,6 +318,7 @@ EOF
       if $SUDO "$ts" serve --bg "$PORT" >/dev/null 2>&1; then
         local dns; dns=$("$ts" status --json 2>/dev/null | sed -n 's/.*"DNSName": *"\([^"]*\)\.".*/\1/p' | head -1)
         say "Shared in your tailnet: https://$dns"
+        [ -n "$dns" ] && address="https://$dns"
       else
         warn "Could not share over Tailscale (turn on HTTPS certificates in the Tailscale admin console → DNS, then use the button on the setup page)."
       fi
@@ -322,7 +328,18 @@ EOF
   fi
 
   echo
-  say "Next: set the keys and pair your devices on the setup page"
+  # A new server: connect the first app right away; it then asks for the key.
+  # The code is shown only in a terminal, so it never lands in a log file.
+  if [ -z "$updating" ] && [ -z "$RESTORE" ] && [ -n "$PAIR" ] && [ -t 1 ]; then
+    say "Next: connect the Gotong app (desktop app, or the web app in a browser)"
+    echo "   Address:  $address"
+    "$BIN" pair 2>&1 | sed 's/^/   /' || warn "Could not make a pairing code; make one on the setup page."
+    echo "   If the server has no OpenRouter key yet, the app asks for it (or a local models address)."
+    echo
+    say "The setup page has more pairing codes, the keys and your devices"
+  else
+    say "Next: connect your devices and set the keys on the setup page"
+  fi
   echo "   $BIN setup"
   [ -n "$OPEN" ] && "$BIN" setup >/dev/null 2>&1 && echo "   (opened in your browser)" || true
   if [ "$OS" = darwin ] && ! echo ":$PATH:" | grep -q ":$ROOT/bin:"; then

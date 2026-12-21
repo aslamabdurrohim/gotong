@@ -664,6 +664,14 @@ func (c *Backend) SaveOpenRouterKey(key string) (Status, error) {
 	return c.SetOpenRouterKey(key)
 }
 
+// SaveLocalModelsURL sets the local model server's address from an app.
+// It is for a new server that waits for its OpenRouter key: with only
+// local models (local/…), the agents start without one. On a running
+// server it does the same as SetLocalModels.
+func (c *Backend) SaveLocalModelsURL(url string) (Status, error) {
+	return c.SetLocalModelsURL(url)
+}
+
 // SaveTavilyKey sets the Tavily (web search) key from an app; an empty key
 // removes it. Works before the agents have started, too.
 func (c *Backend) SaveTavilyKey(key string) (app.KeyStatus, error) {

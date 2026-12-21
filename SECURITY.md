@@ -24,7 +24,9 @@ issue. Include what you found and how to reproduce it.
 - **Devices.** Every request to the API needs a device token
   (`Authorization: Bearer gts_…`). The server stores only a SHA-256 hash of
   each token. A device gets its token by pairing: a one-time 8-character code
-  from the setup page, valid for 10 minutes. After 10 wrong codes, all open
+  from the setup page, `gotong-server pair` or a paired device (a new install
+  also shows one at the end, only in the terminal, never in a log), valid for
+  10 minutes. After 10 wrong codes, all open
   codes are cancelled (one wrong code is forgotten after a minute, so only
   many tries in a short time count). Pairing only accepts JSON.
 - **Other websites** can't use the API from a browser: the server sends no
@@ -50,7 +52,8 @@ issue. Include what you found and how to reproduce it.
   Funnel or an open port) unless you understand the risk: anyone who reaches
   it can try pairing codes and device tokens.
 - **Keys** (OpenRouter, Tavily) are kept on the server in `secrets.json`
-  (mode 600). The desktop app keeps only its own device token, in the system
+  (mode 600). A paired device can set them (and a new server's local models
+  address), never read them back; these calls are logged with the device name. The desktop app keeps only its own device token, in the system
   keychain. They are never sent to
   devices, never written to logs, not passed to MCP servers, and not put in
   backups. **A paired device can set or replace them** (Settings → OpenRouter

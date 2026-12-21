@@ -292,6 +292,7 @@ The `gotong-server set-local-models` command saves the local models address
 server.
 - [ ] Setup page refuses a bad address
 - [ ] Setup page saves a good address and starts the agents
+- [ ] Or, from the app after pairing: "OpenRouter key needed" → Or only local models → Use local models starts the agents
 - [ ] An agent answers through the local model with no key sent
 - [ ] A cloud model fails at once with a clear message
 - [ ] `gotong-server set-local-models` works

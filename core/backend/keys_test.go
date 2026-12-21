@@ -82,3 +82,36 @@ func TestKeysFromApps(t *testing.T) {
 		t.Fatalf("env flags: %+v", k)
 	}
 }
+
+// A new server without an OpenRouter key can start with only local models,
+// set from a paired app.
+func TestLocalModelsFromApp(t *testing.T) {
+	t.Setenv("GOTONG_HOME", t.TempDir())
+	t.Setenv("OPENROUTER_API_KEY", "")
+	old := app.Keychain
+	app.Keychain = &secrets.Mem{}
+	t.Cleanup(func() { app.Keychain = old })
+
+	b := &Backend{}
+	b.Start(context.Background(), nil)
+	defer b.Close()
+	if st := b.Status(); st.Ready || !st.NeedsKey {
+		t.Fatalf("without a key: %+v", st)
+	}
+	if _, err := b.SaveLocalModelsURL("ftp://127.0.0.1/v1"); err == nil {
+		t.Fatal("a non-http address was taken")
+	}
+	if st := b.Status(); st.Ready {
+		t.Fatalf("started after a bad address: %+v", st)
+	}
+	st, err := b.SaveLocalModelsURL("http://127.0.0.1:1/v1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !st.Ready {
+		t.Fatalf("not started with local models: %+v", st)
+	}
+	if k := b.Keys(); k.OpenRouter {
+		t.Fatalf("an OpenRouter key appeared: %+v", k)
+	}
+}

@@ -36,7 +36,10 @@ each release.) It:
    Linux (starts at boot; asks for `sudo`);
 3. shares it in your tailnet over HTTPS (`tailscale serve`) when Tailscale is
    running;
-4. opens the setup page.
+4. on a new install, shows the server's address and a pairing code (in a terminal
+   only; `--no-pair` turns it off), so you can connect the app right away. The app
+   then asks for the OpenRouter key (see step 3 below);
+5. opens the setup page.
 
 Where things go:
 
@@ -74,10 +77,12 @@ an SSH tunnel: `ssh -L 8788:127.0.0.1:8788 <server>`, then run
 `gotong-server setup -print` there and open the link on your computer).
 
 - **OpenRouter key** (needed): paste it and press Save. The agents start at once.
+  Or skip this page: a new server's app asks for the key itself.
 - **Tavily key** (optional, web search): free plan, 1,000 searches a month.
 
-You can also set or replace both keys from a paired device: **Settings → OpenRouter
-key** and **Settings → Web search** (server version with this feature). A device can
+You can also set or replace both keys from a paired device: when a new server has
+no key yet, the app asks for it (or for a local models address) right after pairing;
+later, **Settings → OpenRouter key** and **Settings → Web search**. A device can
 never see a key, only whether it is set. The setup page listens on this computer only, on its own port that
 is never shared over Tailscale, and needs the sign-in link from
 `gotong-server setup`. The link works once, for 2 minutes; run the command again
@@ -87,7 +92,7 @@ server restarts.
 ## 3. Connect your devices
 
 1. Install Tailscale on the device and log in with the same account.
-2. On the setup page press **New pairing code** (or run `gotong-server pair`). Once one
+2. Use the code the installer showed, or press **New pairing code** on the setup page (or run `gotong-server pair`). Once one
    device is paired, it can make codes for the next ones: **Settings → Devices → Pair a
    new device**, so a server on another computer needs its setup page only once.
    The code works once, for 10 minutes.
@@ -120,7 +125,7 @@ installer takes from the machine (check with `gotong-server info`).
 | Webhook from a script | `curl -X POST http://127.0.0.1:8787/v1/message -H "Authorization: Bearer <device token>" -d '{"channel":"main","agent":"assistant","text":"hi"}'` |
 | Start one scheduled task from a script | Scheduled → the task → Make link, then `curl -X POST <link> -d 'any text or JSON'` (no device token; the link only starts that task) |
 | Use local models | Settings → Local models, e.g. `http://127.0.0.1:11434/v1` for Ollama on the server machine (models `local/…`). Add a server on another computer in your network with **Add a server**, a short name and its address (models `local@name/…`; on that computer, let Ollama listen on the network: `OLLAMA_HOST=0.0.0.0`). Give Ollama a context of at least 16,000 tokens (`OLLAMA_CONTEXT_LENGTH=16384`); Settings warns when it is smaller |
-| Local models only, no OpenRouter key | setup page → Local models, or `gotong-server set-local-models http://127.0.0.1:11434/v1` and restart. Then give each agent a `local/…` model |
+| Local models only, no OpenRouter key | the app's "OpenRouter key needed" screen → Or only local models, setup page → Local models, or `gotong-server set-local-models http://127.0.0.1:11434/v1` and restart. Then give each agent a `local/…` model |
 | Limit monthly spending | Settings → Agent teams → Monthly limit |
 | Health check | `curl http://127.0.0.1:8787/healthz` |
 
@@ -312,7 +317,7 @@ plain words. It works even when the server won't start. On Linux run it as
   `bash install.sh status` on the server say it is running?
 - **"The server is waiting for its OpenRouter key":** enter the key in the form
   the app shows, or open the setup page and save it there. To use only local
-  models, set the local models address on the setup page instead.
+  models, enter the local models address on the same screen (or on the setup page).
 - **"That pairing code is wrong or has expired":** make a new one. After 10
   wrong tries all open codes are dropped.
 - **An MCP server says `executable file not found in $PATH`:** the server

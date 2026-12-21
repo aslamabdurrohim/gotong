@@ -1056,6 +1056,29 @@ test("a server waiting for its OpenRouter key takes it from the app", async ({ p
   await expect(page.locator("#conn-error")).toBeHidden();
 });
 
+test("a server waiting for its OpenRouter key can start with local models from the app", async ({ page }, testInfo) => {
+  const waiting = (route) => route.fulfill({ json: { result: { ready: false, needsKey: true, info: {}, agents: [], channels: [] } } });
+  await page.route("**/v1/rpc/Status", waiting);
+  await page.goto("/");
+  await expect(page.locator("#ce-title")).toHaveText("OpenRouter key needed");
+  const box = await page.locator("#conn-error .modal-box").boundingBox();
+  for (const el of ["#ce-local-input", "#ce-local-save"]) {
+    await expect(page.locator(el)).toBeVisible();
+    const b = await page.locator(el).boundingBox();
+    expect(b.x + b.width).toBeLessThanOrEqual(box.x + box.width);
+  }
+  await page.screenshot({ path: testInfo.outputPath("local-models-needed.png"), fullPage: true });
+  await press(page.locator("#ce-local-save"), testInfo);
+  await expect(page.locator("#ce-local-msg")).toHaveText("Enter the address first.");
+  // The real server refuses an address that is not http(s) and changes nothing.
+  await page.locator("#ce-local-input").fill("ftp://127.0.0.1/v1");
+  await press(page.locator("#ce-local-save"), testInfo);
+  await expect(page.locator("#ce-local-msg")).toContainText("use an address like");
+  // A good address is not sent here: the test server is shared by all tests
+  // (and the service worker can send a request past page.route). The Go test
+  // TestLocalModelsFromApp and the install test cover a good address.
+});
+
 test("settings: the server's version is shown", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");

@@ -48,8 +48,20 @@ footer { color: var(--muted); font-size: 12px; word-break: break-all; }
 </header>
 
 <section>
+  <h2>Connect a device</h2>
+  <p class="hint">Phones, laptops and browsers connect to this server's address, then enter a pairing code once. Start here: the app then asks for the OpenRouter key (or a local models address).</p>
+  <div id="addresses"></div>
+  <div class="row">
+    <input id="pair-name" autocomplete="off" spellcheck="false" placeholder="Device name (optional), e.g. iphone"/>
+    <button id="pair-new">New pairing code</button>
+  </div>
+  <div id="pair-msg" class="msg"></div>
+  <div id="codes"></div>
+</section>
+
+<section>
   <h2>Keys</h2>
-  <p class="hint">Keys stay on this computer. Apps on your other devices can never see or change them.</p>
+  <p class="hint">Keys stay on this computer. You can also enter them in the Gotong app after you connect it: the app can set a key, but never read one.</p>
   <div class="key">
     <b>OpenRouter</b> <span id="or-state" class="hint"></span>
     <div class="hint">Needed for the agents. Get a key at <code>openrouter.ai/keys</code>.</div>
@@ -80,18 +92,6 @@ footer { color: var(--muted); font-size: 12px; word-break: break-all; }
     </div>
     <div id="tv-msg" class="msg"></div>
   </div>
-</section>
-
-<section>
-  <h2>Connect a device</h2>
-  <p class="hint">Phones, laptops and browsers connect to this server's address, then enter a pairing code once.</p>
-  <div id="addresses"></div>
-  <div class="row">
-    <input id="pair-name" autocomplete="off" spellcheck="false" placeholder="Device name (optional), e.g. iphone"/>
-    <button id="pair-new">New pairing code</button>
-  </div>
-  <div id="pair-msg" class="msg"></div>
-  <div id="codes"></div>
 </section>
 
 <section>
