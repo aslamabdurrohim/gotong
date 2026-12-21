@@ -1074,18 +1074,9 @@ test("a server waiting for its OpenRouter key can start with local models from t
   await page.locator("#ce-local-input").fill("ftp://127.0.0.1/v1");
   await press(page.locator("#ce-local-save"), testInfo);
   await expect(page.locator("#ce-local-msg")).toContainText("use an address like");
-  // A good address: the server answers that the agents started (faked here, so
-  // the shared test server keeps its own local models setting).
-  let sent = "";
-  await page.route("**/v1/rpc/SaveLocalModelsURL", (route) => {
-    sent = route.request().postData();
-    return route.fulfill({ json: { result: { ready: true } } });
-  });
-  await page.unroute("**/v1/rpc/Status", waiting);
-  await page.locator("#ce-local-input").fill("http://127.0.0.1:11434/v1");
-  await press(page.locator("#ce-local-save"), testInfo);
-  await expect(page.locator("#chat-title")).toContainText("main");
-  expect(sent).toContain("http://127.0.0.1:11434/v1");
+  // A good address is not sent here: the test server is shared by all tests
+  // (and the service worker can send a request past page.route). The Go test
+  // TestLocalModelsFromApp and the install test cover a good address.
 });
 
 test("settings: the server's version is shown", async ({ page }, testInfo) => {
