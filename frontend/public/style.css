@@ -726,7 +726,7 @@ p.hint { margin: 0; }
 .bk-list li span { margin-left: auto; }
 .bk-list li .bk-download { min-height: 26px; padding: 3px 10px; font-size: 12px; }
 /* Settings → Devices */
-.dv-list li .dv-remove { min-height: 26px; padding: 3px 10px; font-size: 12px; }
+.dv-list li .dv-remove, .dv-list li .dv-logout { min-height: 26px; padding: 3px 10px; font-size: 12px; }
 .dv-list li .dv-this { color: var(--muted); font-style: italic; }
 .dv-code { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; padding: 10px 12px;
     border: 1px solid var(--line); border-radius: 8px; font-size: 12px; }

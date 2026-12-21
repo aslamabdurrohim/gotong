@@ -130,10 +130,11 @@ $("np-test").onclick = async () => {
 
 // ---------- web app: log out, phone menu ----------
 
-$("web-logout").onclick = () => {
+// Settings → Devices → this device → Log out.
+export function logOut() {
     webToken?.clear();
     location.reload();
-};
+}
 
 // On narrow screens the sidebar is a slide-out menu.
 export const closeNav = () => document.body.classList.remove("nav-open");

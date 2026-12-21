@@ -11,7 +11,7 @@ import {saveDownload, savedText, sizeText} from "./composer.js";
 import {showThemeChoice} from "./appearance.js";
 import {loadLocalModels} from "./localmodels.js";
 import {loadClaudeCode, loadProjects} from "./projects.js";
-import {b64ToBytes, loadPush} from "./webapp.js";
+import {b64ToBytes, loadPush, logOut} from "./webapp.js";
 import {loadAboutMe} from "./aboutme.js";
 
 // ---------- settings ----------
@@ -158,19 +158,32 @@ async function loadDevices() {
     clearInterval(pairTimer); // a code from last time is not shown again
     $("dv-code").classList.add("hidden");
     let ds;
+    const web = conn.mode === "web"; // the web app logs out here; the desktop app has Server
+    $("dv-where").classList.toggle("hidden", !web);
     try {
         ds = await go.devices();
     } catch {
-        $("dv-section").classList.add("hidden"); // an older server
+        // An older server can't list devices: the web app still needs Log out.
+        $("dv-section").classList.toggle("hidden", !web);
+        $("dv-status").textContent = "";
+        $("dv-list").innerHTML = web ? thisDeviceRow({name: "This device", this: true}, web) : "";
+        $("dv-pair").classList.add("hidden");
         return;
     }
     $("dv-section").classList.remove("hidden");
+    $("dv-pair").classList.remove("hidden");
     $("dv-status").innerHTML = `<span><span class="dot on"></span>${ds.length} ${ds.length === 1 ? "device" : "devices"} paired</span>`;
-    $("dv-list").innerHTML = ds.map((d) =>
+    $("dv-list").innerHTML = ds.map((d) => d.this ? thisDeviceRow(d, web) :
         `<li><b>${esc(d.name)}</b>` +
-        (d.this ? `<span class="dv-this">this device</span>` : `<span title="${esc(new Date(d.createdAt).toLocaleString())}">added ${esc(friendlyWhen(new Date(d.createdAt)))}</span>`) +
-        (d.this ? "" : `<button type="button" class="small secondary-btn dv-remove" data-name="${esc(d.name)}">Remove</button>`) +
+        `<span title="${esc(new Date(d.createdAt).toLocaleString())}">added ${esc(friendlyWhen(new Date(d.createdAt)))}</span>` +
+        `<button type="button" class="small secondary-btn dv-remove" data-name="${esc(d.name)}">Remove</button>` +
         `</li>`).join("");
+}
+
+// This device's row: in the web app it has Log out (other devices have Remove).
+function thisDeviceRow(d, web) {
+    return `<li><b>${esc(d.name)}</b><span class="dv-this">this device</span>` +
+        (web ? `<button type="button" class="small secondary-btn dv-logout">Log out</button>` : "") + `</li>`;
 }
 
 function showPairCode(pc) {
@@ -207,6 +220,7 @@ $("dv-pair").onclick = async () => {
 };
 
 $("dv-list").onclick = async (e) => {
+    if (e.target.closest(".dv-logout")) return logOut();
     const b = e.target.closest(".dv-remove");
     if (!b) return;
     const name = b.dataset.name;
