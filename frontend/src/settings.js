@@ -176,11 +176,11 @@ async function loadDevices() {
     $("dv-list").innerHTML = ds.map((d) => d.this ? thisDeviceRow(d, web) :
         `<li><b>${esc(d.name)}</b>` +
         `<span title="${esc(new Date(d.createdAt).toLocaleString())}">added ${esc(friendlyWhen(new Date(d.createdAt)))}</span>` +
-        `<button type="button" class="small secondary-btn dv-remove" data-name="${esc(d.name)}">Remove</button>` +
+        `<button type="button" class="small secondary-btn dv-remove" data-name="${esc(d.name)}">Unpair</button>` +
         `</li>`).join("");
 }
 
-// This device's row: in the web app it has Log out (other devices have Remove).
+// This device's row: in the web app it has Log out (other devices have Unpair).
 function thisDeviceRow(d, web) {
     return `<li><b>${esc(d.name)}</b><span class="dv-this">this device</span>` +
         (web ? `<button type="button" class="small secondary-btn dv-logout">Log out</button>` : "") + `</li>`;
@@ -224,7 +224,7 @@ $("dv-list").onclick = async (e) => {
     const b = e.target.closest(".dv-remove");
     if (!b) return;
     const name = b.dataset.name;
-    if (!confirm(`Remove "${name}"? It stops working at once and needs a new pairing code to connect again.`)) return;
+    if (!confirm(`Unpair "${name}"? It stops working at once and needs a new pairing code to connect again.`)) return;
     try {
         await go.removeDevice(name);
         await loadDevices();

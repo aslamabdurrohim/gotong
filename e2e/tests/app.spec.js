@@ -1834,6 +1834,7 @@ test("devices: pair a new device from Settings, see it in the list, remove it", 
   await expect(page.locator("#dv-where")).toContainText("This device is connected to");
   await expect(list.locator("li", { hasText: "this device" }).locator(".dv-logout")).toBeVisible();
   await expect(page.locator("#settings-modal b", { hasText: /^This device$/ })).toHaveCount(0);
+  await expect(list.locator(".dv-remove")).toHaveText(Array(await list.locator(".dv-remove").count()).fill("Unpair"));
   await page.locator("#dv-section").screenshot({ path: testInfo.outputPath("devices-merged.png") });
 
   await press(page.locator("#dv-pair"), testInfo);

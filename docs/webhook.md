@@ -37,7 +37,7 @@ other devices. Either:
   ```
 
 Keep the token like a password: whoever has it can do everything a paired device can
-(see [SECURITY.md](../SECURITY.md)). To take it back: Settings → Devices → Remove, or
+(see [SECURITY.md](../SECURITY.md)). To take it back: Settings → Devices → Unpair, or
 `gotong-server token revoke build-script`.
 
 ### 2. Send a message
