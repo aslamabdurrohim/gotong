@@ -82,7 +82,7 @@ func token(tokens *api.Tokens, args []string) {
 		if err != nil {
 			fatal(err)
 		}
-		fmt.Printf("Device %q added. Its token (shown only once):\n\n  %s\n\nPaste it into Gotong → Settings → Connection on that device.\n", args[1], t)
+		fmt.Printf("Device %q added. Its token (shown only once):\n\n  %s\n\nFor a script: send it as \"Authorization: Bearer <token>\" (see docs/webhook.md).\nApps connect with a pairing code instead: gotong-server pair.\n", args[1], t)
 	case args[0] == "list":
 		ds, err := tokens.List()
 		if err != nil {

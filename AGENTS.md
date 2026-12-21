@@ -15,6 +15,7 @@ Read next, when you need them:
 - [docs/compatibility.md](docs/compatibility.md): the formats that may only grow after v1.0.
 - [SECURITY.md](SECURITY.md): the security rules the code keeps.
 - [docs/server-setup.md](docs/server-setup.md): running the server, projects, Claude Code, MCP.
+- [docs/webhook.md](docs/webhook.md): scripts that post messages or start scheduled tasks.
 
 ## Repo map
 
