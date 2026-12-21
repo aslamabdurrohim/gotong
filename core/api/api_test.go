@@ -377,3 +377,30 @@ func TestDevicesFromApp(t *testing.T) {
 		}
 	}
 }
+
+func TestNewPairCodeAddress(t *testing.T) {
+	tok := &Tokens{Path: filepath.Join(t.TempDir(), "devices.json")}
+	token, err := tok.Add("phone")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := ""
+	srv := &Server{Target: &target{}, Hub: &hub.Hub{}, Tokens: tok, Pairing: &Pairing{Tokens: tok}, Version: "test",
+		Address: func() string { return addr }}
+	ts := httptest.NewServer(srv.Handler())
+	defer ts.Close()
+	c := &Client{URL: ts.URL, Token: token}
+	ctx := context.Background()
+
+	var r NewPairCodeResult
+	if err := c.Call(ctx, "NewPairCode", &r); err != nil || r.Link != "" || r.Address != "" {
+		t.Fatalf("no address known: want no link, got %+v, %v", r, err)
+	}
+	addr = "https://mac.tail1.ts.net"
+	if err := c.Call(ctx, "NewPairCode", &r); err != nil {
+		t.Fatal(err)
+	}
+	if r.Address != addr || r.Link != addr+"/#pair="+r.Code {
+		t.Fatalf("got %+v", r)
+	}
+}

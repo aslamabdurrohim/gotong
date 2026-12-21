@@ -25,6 +25,14 @@ type DeviceInfo struct {
 // ServerMethods are the RPC methods the API server answers itself.
 var ServerMethods = []string{"Devices", "NewPairCode", "RemoveDevice"}
 
+// NewPairCodeResult is a new code, with the address other devices use and
+// its pairing link when the server knows one.
+type NewPairCodeResult struct {
+	PairCode
+	Address string `json:"address,omitempty"`
+	Link    string `json:"link,omitempty"`
+}
+
 // MaxOpenPairCodes limits codes made from apps that are waiting at once.
 const MaxOpenPairCodes = 5
 
@@ -80,7 +88,13 @@ func (s *Server) serverMethod(name string, raw []json.RawMessage, device string)
 			return nil, err, true
 		}
 		s.logf("NewPairCode from device %q", device)
-		return pc, nil, true
+		out := NewPairCodeResult{PairCode: pc}
+		if s.Address != nil {
+			if a := s.Address(); a != "" {
+				out.Address, out.Link = a, PairLink(a, pc.Code)
+			}
+		}
+		return out, nil, true
 	case "RemoveDevice":
 		if err := nargs(1); err != nil {
 			return nil, err, true

@@ -59,7 +59,7 @@ Versions are from `go.mod`, `frontend/package.json` and `e2e/package.json`.
 |---|---|
 | Language (server, core, desktop shell) | Go 1.26 (toolchain go1.26.12) |
 | Desktop app | [Wails v3](https://v3.wails.io) `v3.1.0`, with the OS web view |
-| Frontend | Plain JavaScript (no UI framework), built with Vite `^8.2.4`; `@wailsio/runtime` `3.1.0` for the desktop build |
+| Frontend | Plain JavaScript (no UI framework), built with Vite `^8.2.4`; `@wailsio/runtime` `3.1.0` for the desktop build; `qrcode-generator` `2.0.4` (MIT, no dependencies) draws pairing QR codes |
 | Web app extras | Service worker (`sw.js`) and web manifest, so it works from a phone's Home Screen |
 | Database | SQLite through `modernc.org/sqlite` `v1.64.0` (pure Go, no cgo), with FTS5 full-text search |
 | MCP client | Official Go SDK `github.com/modelcontextprotocol/go-sdk` `v1.9.0` (stdio and streamable HTTP) |

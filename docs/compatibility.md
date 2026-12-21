@@ -65,7 +65,8 @@ Use this as the starting point. When you add something, add it here too.
 - **Server RPC methods** (`api.ServerMethods`, answered by the API server itself,
   not the backend): `Devices`, `NewPairCode`, `RemoveDevice`. Same rule: only add.
 - **Setup page:** `POST /api/pair` gained `address` and `link` (the pairing link) next to
-  the code.
+  the code. The `NewPairCode` server method gained the same two fields (only when the
+  server is shared over Tailscale); apps build the link themselves when they are missing.
 
 ## The name "routine"
 

@@ -49,7 +49,12 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 	b, st := startBackend(dir, h, *backupDir, *keep)
 
 	pairing := &api.Pairing{Tokens: tokens}
-	srv := &api.Server{Target: b, Hub: h, Tokens: tokens, Pairing: pairing, Version: Version, Log: log.Printf}
+	srv := &api.Server{Target: b, Hub: h, Tokens: tokens, Pairing: pairing, Version: Version, Log: log.Printf,
+		Address: func() string { // the Tailscale address, when the server is shared in the tailnet
+			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			defer cancel()
+			return tailscaleState(ctx, *addr).HTTPSURL
+		}}
 	ln, err := net.Listen("tcp", *addr)
 	if err != nil {
 		b.Close()

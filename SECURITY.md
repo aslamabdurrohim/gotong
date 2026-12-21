@@ -56,7 +56,11 @@ issue. Include what you found and how to reproduce it.
   accepts only a well-formed code, and never pairs by itself: the person taps
   Connect and sees which server it is. A device that is already connected ignores
   the link, so a link can't swap its token or move it to another server. The usual
-  limits stay: 10 wrong codes drop every open code.
+  limits stay: 10 wrong codes drop every open code. **The QR code** in Settings →
+  Devices holds the same link, so it is as private as the code: it shows only after
+  you press Pair a new device, and goes away when the code expires. The app draws it
+  itself (no outside service sees the link); the server only sends its Tailscale
+  address with the code.
 - **Network.** By default the server listens on `127.0.0.1` and is reached
   from other devices through `tailscale serve` (HTTPS, only inside your
   tailnet). Do not put it on the public internet (for example with Tailscale

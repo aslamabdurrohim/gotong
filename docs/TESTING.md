@@ -405,6 +405,8 @@ updates. It leaves the test server running; `uninstall-test.command` removes it 
 - [ ] The code box also shows its pairing link with Copy link; `gotong-server pair` prints it. Open the
       link in a new private window → the code is filled in, the address bar has no `#pair`, Connect logs in
 - [ ] Real iPhone: open a pairing link from Settings → Devices in Safari → tap Connect → it works.
+- [ ] Real iPhone camera: desktop app → Settings → Devices → Pair a new device → scan the QR code →
+      Safari opens the server's Tailscale address with the code filled in → Connect works.
       (The Home Screen app keeps its own login: pair inside it, not in Safari.)
 - [ ] Do not press "Share over Tailscale" on a test server: it would point your tailnet address at it
 - [ ] Linux (systemd): not tested yet (no Linux machine)

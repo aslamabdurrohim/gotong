@@ -103,6 +103,10 @@ data, files and apps: see `docs/compatibility.md`.
   (`<address>/#pair=ABCD-EFGH`). Open it on the new device and tap Connect; the
   desktop app takes a pasted link. The code never reaches a server log, leaves the
   address bar at once, and a device that is already connected ignores it.
+- **Pairing QR code:** Settings → Devices → Pair a new device shows a QR code of the
+  link. Scan it with the phone's camera. The app draws it; the server only sends its
+  Tailscale address, so the desktop app on the server computer shows a link that works on
+  a phone.
 - **Cleaner code:** leftovers of removed features are gone (the iOS and Android build
   files, Docker files for the server, `gotong-server import`), and big code files are
   split into smaller ones that are easier to read (#137, #138, #139).

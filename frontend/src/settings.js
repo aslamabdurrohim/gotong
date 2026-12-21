@@ -7,6 +7,7 @@ import {channelLabel} from "./sidebar.js";
 import {fillChannelOpts, openChannel, setArchived} from "./channels.js";
 import {copyText, friendlyWhen} from "./messages.js";
 import {onlyHere, pairLink} from "./pairlink.js";
+import {qrSVG} from "./pairqr.js";
 import {esc} from "./markdown.js";
 import {saveDownload, savedText, sizeText} from "./composer.js";
 import {showThemeChoice} from "./appearance.js";
@@ -201,17 +202,22 @@ function showPairCode(pc) {
         const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, "0");
         box.querySelector(".dv-left").textContent = `works once, for ${mm}:${ss} more`;
     };
-    const base = conn.url || location.origin;
-    const link = pairLink(base, pc.code);
+    // The server sends its Tailscale address when it has one, so an app
+    // connected through 127.0.0.1 still shows a link that works on a phone.
+    const base = pc.address || conn.url || location.origin;
+    const link = pc.link || pairLink(base, pc.code);
+    const here = onlyHere(base);
     box.innerHTML = `<span>On the new device, open <code>${esc(base)}</code> and enter:</span>` +
         `<code class="dv-pin">${esc(pc.code)}</code><span class="dv-left"></span>` +
+        (here ? "" : `<span>Or scan this QR code with the new device's camera:</span><div class="dv-qr"></div>`) +
         `<span>Or open this pairing link on the new device:</span>` +
         `<span class="dv-link"><code>${esc(link)}</code>` +
         `<button type="button" class="small secondary-btn dv-copy">Copy link</button></span>` +
-        `<span class="hint">Keep the code and the link private: anyone who has them can connect a device until one is used.` +
-        (onlyHere(base) ? " This address works only on this computer; for a phone, share the server over Tailscale on its setup page." : "") +
+        `<span class="hint">Keep the code, the QR code and the link private: anyone who has them can connect a device until one is used.` +
+        (here ? " This address works only on this computer. To pair a phone (and see a QR code), share the server over Tailscale on its setup page." : "") +
         `</span>` +
         `<span>Then the new device shows up in the list above.</span>`;
+    if (!here) box.querySelector(".dv-qr").append(qrSVG(link, "QR code for the pairing link"));
     box.querySelector(".dv-copy").onclick = async (e) => {
         try {
             await copyText(link);
