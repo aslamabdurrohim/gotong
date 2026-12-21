@@ -38,8 +38,10 @@ export async function openAgentDraft(ag, isNew, by) {
 $("af-help").onclick = async () => {
     const builder = state.agents.find((x) => x.canBuildAgents && x.handle !== editing);
     if (!builder) {
-        $("af-error").textContent = state.agents.some((x) => x.canBuildAgents)
-            ? "An agent can't change itself. Turn on \u201cCan build agents\u201d for another agent, or edit this one here."
+        // Right under the button: the form's own message line is far below,
+        // off the screen on a phone.
+        $("af-help-msg").textContent = state.agents.some((x) => x.canBuildAgents)
+            ? `@${editing} can build agents, but an agent can't change itself. Edit it here, or turn on \u201cCan build agents\u201d for another agent (make one with + New agent) and ask that one.`
             : "No agent can build agents yet. Turn on \u201cCan build agents\u201d for one (for example @assistant) and Save.";
         return;
     }
@@ -140,6 +142,7 @@ async function editAgent(handle) {
     $("af-delete").classList.toggle("hidden", handle === "");
     $("af-activity").classList.toggle("hidden", handle === "");
     $("af-error").textContent = "";
+    $("af-help-msg").textContent = "";
     renderPolicies(a.toolPolicy || {});
     $("af-skills").innerHTML = a.handle && (a.skills || []).length
         ? `Skills: ${a.skills.map(esc).join(", ")}. Change them in Skills.`

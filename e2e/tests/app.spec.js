@@ -62,6 +62,35 @@ test("create-agent card: readable preview, no Always allow, Open in editor fills
   await expect(card).toContainText("Opened in the agent editor");
 });
 
+test("agent editor: Help me write this says why it can't help, right under the button", async ({ page }, testInfo) => {
+  // Make @assistant the only agent that can build agents (only this page's
+  // view of the server changes).
+  await page.route("**/v1/rpc/Status", async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    for (const a of body.result.agents || []) a.canBuildAgents = a.handle === "assistant";
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator('#agent-list li[data-h="assistant"]').click();
+  await expect(page.locator("#af-handle")).toHaveValue("assistant");
+  await press(page.locator("#af-help"), testInfo);
+  const msg = page.locator("#af-help-msg");
+  await expect(msg).toContainText("can't change itself");
+  await expect(msg).toBeInViewport();
+  await page.screenshot({ path: testInfo.outputPath("help-msg.png") });
+  // Another agent can still get help: a new agent opens a DM with @assistant.
+  await page.locator('#agent-list li[data-h=""]').click();
+  await expect(msg).toHaveText("");
+  await press(page.locator("#af-help"), testInfo);
+  await expect(page.locator("#agent-modal")).toBeHidden();
+  await expect(page.locator("#chat-title")).toContainText("assistant");
+  await expect(page.locator("#composer textarea")).toHaveValue(/Help me create a new agent/);
+});
+
 test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => {
   const handle = `ui${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
   await page.goto("/");
