@@ -154,6 +154,7 @@ function showNeedsKey() {
     $("ce-key").classList.remove("hidden");
     $("ce-key-msg").textContent = "";
     $("ce-key-input").value = "";
+    $("ce-local-msg").textContent = "";
 }
 
 // An older server has no Keys, SaveOpenRouterKey or SaveTavilyKey.
@@ -171,6 +172,21 @@ $("ce-key-save").onclick = async () => {
     } catch (err) {
         $("ce-key-msg").textContent = oldServer(err)
             ? "This server is too old to take the key from here. On the server computer, run: gotong-server setup"
+            : errText(err);
+    }
+};
+
+$("ce-local-save").onclick = async () => {
+    const url = $("ce-local-input").value.trim();
+    if (!url) return void ($("ce-local-msg").textContent = "Enter the address first.");
+    $("ce-local-msg").textContent = "Saving…";
+    try {
+        const st = await go.saveLocalModelsURL(url);
+        if (!st.ready) return void ($("ce-local-msg").textContent = st.error || "Saved, but the agents did not start. Check the server.");
+        location.reload();
+    } catch (err) {
+        $("ce-local-msg").textContent = oldServer(err)
+            ? "This server is too old to take the address from here. On the server computer, run: gotong-server setup"
             : errText(err);
     }
 };

@@ -90,6 +90,10 @@ data, files and apps: see `docs/compatibility.md`.
   After restoring on a new machine, type them again in Tools (#135).
 - A new server starts with `@assistant` only (no `@writer`); add more agents yourself or
   ask `@assistant` to build them. Existing servers keep their agents (#131).
+- **Connect first, key later:** a new install ends with the server's address and a
+  pairing code. Connect the app, and it asks for the OpenRouter key, or a local models
+  address for a server with only local models. The setup page lists "Connect a device"
+  first (#142).
 - **Cleaner code:** leftovers of removed features are gone (the iOS and Android build
   files, Docker files for the server, `gotong-server import`), and big code files are
   split into smaller ones that are easier to read (#137, #138, #139).

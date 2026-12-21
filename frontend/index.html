@@ -592,10 +592,15 @@
             <p id="conn-error-text"></p>
             <div id="ce-key" class="hidden">
                 <label>OpenRouter key <input id="ce-key-input" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"/></label>
-                <small class="hint">Get a key at <code>openrouter.ai/keys</code>. Or use only local models: on the server
-                    computer, run <code>gotong-server setup</code> and fill in the local models address.</small>
+                <small class="hint">Get a key at <code>openrouter.ai/keys</code>.</small>
                 <div class="row"><span id="ce-key-msg" class="key-error"></span>
                     <button type="button" id="ce-key-save" class="small">Save key</button></div>
+                <label>Or only local models (Ollama, LM Studio)
+                    <input id="ce-local-input" autocomplete="off" spellcheck="false" placeholder="http://127.0.0.1:11434/v1"/></label>
+                <small class="hint">The address of a model server, as the server computer reaches it. Give the agents
+                    models named <code>local/…</code>. You can add an OpenRouter key later in Settings.</small>
+                <div class="row"><span id="ce-local-msg" class="key-error"></span>
+                    <button type="button" id="ce-local-save" class="small">Use local models</button></div>
             </div>
             <div class="row">
                 <button type="button" id="ce-settings" class="small">Settings</button>

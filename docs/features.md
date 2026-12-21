@@ -135,8 +135,8 @@ phone clears the number on the desktop too. After an upgrade every channel start
   Tested with Ollama and `qwen3:4b` on a MacBook Air (M5, 24 GB): answers and tool
   calls work. A reply with no text gets one more try, then a visible notice.
 - **No OpenRouter key needed** when you only use local models: set the local
-  models address on the server's setup page (or `gotong-server set-local-models
-  <url>`) and the agents start. Give them `local/…` models. Without a key, chat
+  models address in the app when a new server asks for its key, on the server's
+  setup page, or with `gotong-server set-local-models <url>`, and the agents start. Give them `local/…` models. Without a key, chat
   summaries and long-page reading use the agent's own local model when the helper
   model (Settings → Web) is a cloud model.
 

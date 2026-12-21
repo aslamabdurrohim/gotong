@@ -107,6 +107,7 @@ export const go = {
     keys: () => call("Keys"),
     saveOpenRouterKey: (key) => call("SaveOpenRouterKey", key),
     saveTavilyKey: (key) => call("SaveTavilyKey", key),
+    saveLocalModelsURL: (url) => call("SaveLocalModelsURL", url),
     testWebSearch: () => call("TestWebSearch"),
     setWebReadModel: (model) => call("SetWebReadModel", model),
     teamLimits: () => call("TeamLimits"),

@@ -50,14 +50,15 @@ account for the models.
    curl -fsSL https://github.com/aslamabdurrohim/gotong/releases/latest/download/install.sh | bash
    ```
 
-   It downloads `gotong-server`, checks its checksum, runs it as a background service
-   and opens the setup page.
-2. **Add your OpenRouter key** on the setup page (you can also change it later from the
-   app's Settings). The agents start at once. Only want free local models? Fill in the
-   local models address instead (for example Ollama), and no key is needed.
-3. **Connect a device:** install [Tailscale](https://tailscale.com) on the server and on
-   your phone or laptop, press **New pairing code** on the setup page, open the server's
-   address on the device and enter the code. On a phone, add it to the Home Screen.
+   It downloads `gotong-server`, checks its checksum and runs it as a background
+   service. At the end it shows the server's address and a pairing code (and opens the
+   setup page, where you can make more codes).
+2. **Connect the app:** open the address in a browser, or in the desktop app, and enter
+   the code. For your phone or another computer, install [Tailscale](https://tailscale.com)
+   on the server and on the device first. On a phone, add it to the Home Screen.
+3. **Add your OpenRouter key** in the app: a new server asks for it. The agents start at
+   once. Only want free local models? Enter the local models address instead (for
+   example Ollama), and no key is needed. Keys can also be set on the setup page.
 4. **Say hi to @assistant.** Ask it to make you an agent.
 
 Update by running the same command again. Details, backups and moving a server:

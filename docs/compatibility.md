@@ -49,7 +49,8 @@ Use this as the starting point. When you add something, add it here too.
   `telegram`.
 - **RPC methods:** every exported method of `core/backend.Backend` that is not in
   `api.Hidden`. The key methods the apps use are `Keys`, `SaveOpenRouterKey` and
-  `SaveTavilyKey` (set only, never read back). The older key methods stay hidden
+  `SaveTavilyKey` (set only, never read back), and `SaveLocalModelsURL` (a new
+  server's local models address, before it has a key). The older key methods stay hidden
   and stay in the code. `LocalModels` keeps its top-level fields (the first
   server) next to `servers`. Added before v1.0: `ExportChannel`, `MarkRead`,
   `UnreadCounts`, `ListFiles`, `TeamTemplates`, `TelegramStatus`,
