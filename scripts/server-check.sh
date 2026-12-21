@@ -46,8 +46,10 @@ echo "$SLINK" | grep -q "login?c=" && ! echo "$SLINK" | grep -q "$ADM" && ok "se
 [ "$(acode -b "$TMP/cj" -X POST -d '{"key":"sk-or-v1-not-a-real-key"}' http://127.0.0.1:18798/api/openrouter)" = 200 ] && sleep 1 && curl -s http://127.0.0.1:18797/healthz | grep -q '"ready":true' && ok "OpenRouter key from the setup page starts the agents (no restart)" || { bad "key from setup page"; cat "$TMP/abody"; }
 grep -q "sk-or-v1-not-a-real-key" "$TMP/nokey.log" && bad "key not in the log" || ok "key not in the log"
 acode -b "$TMP/cj" http://127.0.0.1:18798/api/state >/dev/null; grep -q '"openRouter":true' "$TMP/abody" && ! grep -q "not-a-real-key" "$TMP/abody" && ok "setup page shows the key is set, never the key" || bad "setup page key status"
-PAIR=$(GOTONG_HOME="$H2" "$BIN" pair laptop | grep -o '[A-Z0-9]\{4\}-[A-Z0-9]\{4\}')
+PAIROUT=$(GOTONG_HOME="$H2" "$BIN" pair laptop)
+PAIR=$(echo "$PAIROUT" | grep '^Pairing code:' | grep -o '[A-Z0-9]\{4\}-[A-Z0-9]\{4\}')
 [ -n "$PAIR" ] && ok "pair command makes a code" || bad "pair command"
+echo "$PAIROUT" | grep -q "^Pairing link: http://127.0.0.1:18797/#pair=$PAIR\$" && ok "pair command shows the pairing link" || bad "pairing link"
 pairbody() { printf '{"code":"%s","device":"%s"}' "$1" "$2"; } # (bash 3.2 mangles \" inside "$(...)")
 [ "$(acode -X POST -d "$(pairbody WRONG-CODE x)" http://127.0.0.1:18797/v1/pair)" = 415 ] && ok "pairing without JSON → 415" || bad "pairing without JSON"
 [ "$(acode -X POST -H 'Content-Type: application/json' -d "$(pairbody WRONG-CODE x)" http://127.0.0.1:18797/v1/pair)" = 401 ] && ok "wrong pairing code → 401" || bad "wrong pairing code"
