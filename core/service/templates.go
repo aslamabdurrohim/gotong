@@ -23,6 +23,15 @@ type TeamTemplate struct {
 var teamTemplates = []struct{ id, file, description string }{
 	{"coding-team", "templates/coding-team.md",
 		"@planner writes a spec and a plan, @coder builds it in a coding task, @code-reviewer checks the change. You start each step."},
+	// Everyday teams: one agent each, a cheap model, its own channel.
+	{"personal-assistant", "templates/personal-assistant.md",
+		"@pa keeps your to-do list and writes you a short brief every morning at 07:00 (turn it on in Scheduled). In #today."},
+	{"researcher", "templates/researcher.md",
+		"@researcher searches the web, reads the best pages and answers with sources. Needs a web search key (Settings → Web search). In #research."},
+	{"writer", "templates/drafter.md",
+		"@drafter writes emails and messages in your language and style: one draft and a shorter one. In #drafts."},
+	{"money-tracker", "templates/money-tracker.md",
+		"@money keeps a log of what you spend (\"coffee 25k\") and sums it up every Sunday at 20:00 (turn it on in Scheduled). In #money."},
 }
 
 // TeamTemplates lists the ready-made teams.

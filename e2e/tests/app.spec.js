@@ -379,6 +379,32 @@ test("import team: the ready-made Coding team fills the box and shows what it ad
   await expect(page.locator('#agent-list li[data-h="planner"]')).toHaveCount(0);
 });
 
+test("import team: the everyday teams are listed, with what each one does", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await press(page.locator("#agents-import"), testInfo);
+  const pick = page.locator("#team-template");
+  for (const name of ["Personal assistant", "Researcher", "Writer", "Money tracker"]) {
+    await expect(pick.locator("option", { hasText: name })).toHaveCount(1);
+  }
+  await pick.selectOption({ label: "Money tracker" });
+  await expect(page.locator("#team-template-about")).toContainText("@money keeps a log of what you spend");
+  await expect(page.locator("#team-template-about")).toBeInViewport();
+  const preview = page.locator("#team-preview");
+  for (const name of ["@money", "#money", "Weekly summary", "paused"]) {
+    await expect(preview).toContainText(name);
+  }
+  await page.locator("#json-modal .modal-box").screenshot({ path: testInfo.outputPath("template-money.png") });
+  await pick.selectOption({ label: "Personal assistant" });
+  await expect(page.locator("#team-template-about")).toContainText("@pa keeps your to-do list");
+  await expect(preview).toContainText("Daily brief");
+  // Nothing changes until Import.
+  await press(page.locator("#json-close"), testInfo);
+  await expect(page.locator('#agent-list li[data-h="money"]')).toHaveCount(0);
+});
+
 test("@you asks: Needs you shows plain text, and the DM link opens the agent's DM", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
