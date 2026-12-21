@@ -30,9 +30,13 @@ async function loadTemplates() {
         teamTemplates.map((t) => `<option value="${esc(t.id)}" title="${esc(t.description)}">${esc(t.name)}</option>`).join("");
     sel.value = "";
     sel.classList.toggle("hidden", !teamTemplates.length);
+    $("team-template-about").classList.add("hidden");
 }
+// The description shows under the list (a tooltip never shows on a phone).
 $("team-template").onchange = () => {
     const t = teamTemplates.find((x) => x.id === $("team-template").value);
+    $("team-template-about").textContent = t ? t.description : "";
+    $("team-template-about").classList.toggle("hidden", !t);
     if (!t) return;
     $("json-text").value = t.file;
     $("team-check").click();
@@ -49,6 +53,7 @@ function openJSON(title, text, importing) {
     $("team-name").parentElement.classList.toggle("hidden", importing);
     $("team-file").classList.toggle("hidden", !importing);
     $("team-template").classList.add("hidden"); // loadTemplates shows it when importing
+    $("team-template-about").classList.add("hidden");
     $("team-check").classList.toggle("hidden", !importing);
     $("json-apply").classList.toggle("hidden", !importing);
     $("json-apply").disabled = true; // Check first

@@ -90,6 +90,9 @@ data, files and apps: see `docs/compatibility.md`.
   After restoring on a new machine, type them again in Tools (#135).
 - A new server starts with `@assistant` only (no `@writer`); add more agents yourself or
   ask `@assistant` to build them. Existing servers keep their agents (#131).
+- **Everyday teams:** four new ready-made teams in Import team: Personal assistant (to-dos and a
+  daily brief), Researcher (web answers with sources), Writer (emails and messages) and Money
+  tracker (a spending log with a weekly summary). Their scheduled tasks come paused (#146).
 - **About me:** Settings → About me is one text about you that every agent reads (turn it
   off per agent). An agent can suggest a change; a card shows the old and new text (#145).
 - **Connect first, key later:** a new install ends with the server's address and a

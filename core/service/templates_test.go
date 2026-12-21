@@ -10,7 +10,7 @@ import (
 func TestCodingTeamTemplate(t *testing.T) {
 	svc, _ := newSvc(t)
 	ts, err := svc.TeamTemplates()
-	if err != nil || len(ts) != 1 || ts[0].ID != "coding-team" || ts[0].Name != "Coding team" {
+	if err != nil || len(ts) != 5 || ts[0].ID != "coding-team" || ts[0].Name != "Coding team" {
 		t.Fatalf("templates = %+v, %v", ts, err)
 	}
 	// The preview: three agents, four skills, one channel, all new and
@@ -87,5 +87,79 @@ func TestCodingTeamSkipsAboutMe(t *testing.T) {
 		if !a.SkipAboutMe {
 			t.Errorf("@%s reads About me", a.Handle)
 		}
+	}
+}
+
+// The everyday teams: each brings one agent with tools and a cheap model,
+// its channel, and (some) a paused scheduled task; nothing is skipped, and
+// the agents read About me and never start other agents.
+func TestEverydayTemplates(t *testing.T) {
+	want := map[string]struct {
+		name, handle, channel, routine string
+	}{
+		"personal-assistant": {"Personal assistant", "pa", "today", "Daily brief"},
+		"researcher":         {"Researcher", "researcher", "research", ""},
+		"writer":             {"Writer", "drafter", "drafts", ""},
+		"money-tracker":      {"Money tracker", "money", "money", "Weekly summary"},
+	}
+	svc, _ := newSvc(t)
+	ts, err := svc.TeamTemplates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, tm := range ts {
+		w, ok := want[tm.ID]
+		if !ok {
+			continue
+		}
+		seen++
+		if tm.Name != w.name || tm.Description == "" {
+			t.Errorf("%s: name %q, description %q", tm.ID, tm.Name, tm.Description)
+		}
+		rep, err := svc.ImportTeam(tm.File, false)
+		if err != nil {
+			t.Fatalf("%s: %v", tm.ID, err)
+		}
+		for _, it := range rep.Items {
+			if it.Action != "add" {
+				t.Errorf("%s: %+v", tm.ID, it)
+			}
+		}
+		if _, err := svc.ImportTeam(tm.File, true); err != nil {
+			t.Fatalf("%s: %v", tm.ID, err)
+		}
+		a, ok := svc.Agent(w.handle)
+		if !ok || !a.UseTools || a.SkipAboutMe || a.CanBuildAgents || a.Model == "" || len(a.Fallbacks) == 0 ||
+			a.MaxCostUSD <= 0 || len(a.SystemPrompt) < 300 {
+			t.Errorf("%s: agent %+v", tm.ID, a)
+		}
+		if hs := svc.mentionedAgents(a.SystemPrompt); len(hs) != 0 {
+			t.Errorf("@%s's instructions mention %v outside backticks", a.Handle, hs)
+		}
+		found := false
+		chs, _ := svc.Channels()
+		for _, c := range chs {
+			found = found || (c.Name == w.channel && c.DefaultAgent == w.handle)
+		}
+		if !found {
+			t.Errorf("%s: no #%s with @%s", tm.ID, w.channel, w.handle)
+		}
+		rs, _ := svc.Routines()
+		gotRoutine := false
+		for _, r := range rs {
+			if r.Name == w.routine && r.Agent == w.handle {
+				gotRoutine = true
+				if r.Enabled || strings.TrimSpace(r.Prompt) == "" {
+					t.Errorf("%s: routine %+v (must come paused, with a prompt)", tm.ID, r)
+				}
+			}
+		}
+		if gotRoutine != (w.routine != "") {
+			t.Errorf("%s: routine %q found = %v", tm.ID, w.routine, gotRoutine)
+		}
+	}
+	if seen != len(want) {
+		t.Fatalf("found %d of %d everyday templates", seen, len(want))
 	}
 }

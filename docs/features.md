@@ -119,6 +119,16 @@ phone clears the number on the desktop too. After an upgrade every channel start
   or update first; imported scheduled tasks are paused, MCP tools ask before running, and skills
   with warnings go to no agent.
 
+- **Everyday ready-made teams** (Agents → Import team → "Ready-made team…"; the description
+  shows under the list). Each brings one agent on a cheap model (`openai/gpt-4o-mini`, with a
+  fallback) and its own channel; scheduled tasks come paused:
+  - **Personal assistant** (`@pa`, `#today`): your to-do list in its notes, a daily brief at 07:00.
+  - **Researcher** (`@researcher`, `#research`): searches the web and answers with sources (needs
+    a web search key).
+  - **Writer** (`@drafter`, `#drafts`): emails and messages in your language and style, one draft
+    and a shorter one.
+  - **Money tracker** (`@money`, `#money`): "coffee 25k" goes into a log (one note per day, one per
+    past week); a summary on Sunday at 20:00.
 - **Ready-made teams:** Agents → Import team → "Ready-made team…" → **Coding team**: `@planner`
   (spec and plan, reads the code, never changes files), `@coder` (builds the plan in the
   coding task, runs checks), `@code-reviewer` (checks the diff against the plan), four skills
