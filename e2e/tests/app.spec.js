@@ -1813,13 +1813,22 @@ test("Claude Code: turn it on in Settings, an agent in a coding task hands it a 
   expect(fs.existsSync(path.join(repo, "hello.go"))).toBe(false);
 });
 
-test("devices: Log out on this device's row signs this browser out", async ({ page }, testInfo) => {
+plain("devices: Log out on this device's row signs this browser out", async ({ page }, testInfo) => {
+  // Logged in once only (the usual helper sets the token again on every load,
+  // which would undo Log out's reload).
+  await page.addInitScript((t) => {
+    if (!sessionStorage.getItem("e2e-once")) {
+      sessionStorage.setItem("e2e-once", "1");
+      localStorage.setItem("gotong.token", t);
+    }
+  }, state().token);
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   await press(page.locator("#settings-btn"), testInfo);
   await press(page.locator("#dv-list li", { hasText: "this device" }).locator(".dv-logout"), testInfo);
   await expect(page.locator("#login")).toBeVisible();
+  expect(await page.evaluate(() => localStorage.getItem("gotong.token"))).toBeNull();
 });
 
 test("devices: pair a new device from Settings, see it in the list, remove it", async ({ page, browser }, testInfo) => {
