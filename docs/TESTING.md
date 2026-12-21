@@ -293,6 +293,11 @@ server.
 - [ ] Setup page refuses a bad address
 - [ ] Setup page saves a good address and starts the agents
 - [ ] Or, from the app after pairing: "OpenRouter key needed" → Or only local models → Use local models starts the agents
+
+**About me**
+- [ ] Settings → About me: write a few lines, Save; ask an agent "what do you know about me?"
+- [ ] Tell an agent a new fact ("I'm vegetarian now"): it may suggest a change; the card shows old and new; Save change
+- [ ] Turn off "Reads About me" for one agent: it no longer knows
 - [ ] An agent answers through the local model with no key sent
 - [ ] A cloud model fails at once with a clear message
 - [ ] `gotong-server set-local-models` works

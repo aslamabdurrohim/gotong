@@ -204,6 +204,9 @@ func (a *App) describeCall(call llm.ToolCall) string {
 	if call.Function.Name == agent.ToolInstallSkills {
 		return a.describeInstall(call)
 	}
+	if call.Function.Name == agent.ToolUpdateAboutMe {
+		return a.describeAboutMe()
+	}
 	if call.Function.Name != agent.ToolFixIssue {
 		return ""
 	}

@@ -160,6 +160,8 @@
                 <label class="check"><input id="af-tools" type="checkbox"/> Can use tools</label>
                 <label class="check"><input id="af-build" type="checkbox"/> Can build agents
                     <small>(it can create and change other agents; you approve every change)</small></label>
+                <label class="check"><input id="af-aboutme" type="checkbox"/> Reads About me
+                    <small>(what you wrote about yourself in Settings; it can also suggest changes, which you approve)</small></label>
                 <label class="check"><input id="af-alltools" type="checkbox"/> Send all tools on every step
                     <small>(costs more; off: big tool groups, like an MCP server's tools, are loaded only when the agent needs them)</small></label>
                 <div id="af-policies" class="policies"></div>
@@ -415,6 +417,17 @@
                     <label><input type="radio" name="theme" value="light"/> Light</label>
                     <label><input type="radio" name="theme" value="dark"/> Dark</label>
                 </div>
+                <hr/>
+            </div>
+            <div id="about-section">
+                <b>About me</b>
+                <p class="hint">What every agent should know about you: your name, work, family, what you like, the language you
+                    want. Agents read it with each reply, so you don't tell each one the same things (turn it off for an agent
+                    in the agent editor). It is sent to the model like your messages. Agents can suggest changes; you approve each one.</p>
+                <textarea id="about-text" rows="6" aria-label="About me"
+                    placeholder="For example: I'm Aslam, a software engineer in Jakarta. I like short answers. Answer in the language I write in."></textarea>
+                <div class="row"><span id="about-msg" class="key-error"></span><small id="about-count" class="hint"></small>
+                    <button type="button" id="about-save" class="small">Save</button></div>
                 <hr/>
             </div>
             <div id="version-section">

@@ -6,7 +6,7 @@ import {
     addChannel, botIcon, channelLabel, loadAsks, recolorMessages, renderAgentSelect, renderSidebar,
 } from "./sidebar.js";
 import {
-    AGENT_CHANGE_TOOLS, agentApprovalCard, DETAIL_CARDS, detailApprovalCard, SKILL_ROUTINE_TOOLS,
+    aboutMeApprovalCard, AGENT_CHANGE_TOOLS, agentApprovalCard, DETAIL_CARDS, detailApprovalCard, SKILL_ROUTINE_TOOLS,
     specApprovalCard, syncRuns, toolApprovalCard, updateDock, watchApproval,
 } from "./runs.js";
 import {loadPins, messageEl, scrollDown} from "./messages.js";
@@ -428,7 +428,8 @@ on("chat:notice", (ev) => {
 // A tool call waits for you: show a card inside the agent's reply.
 export function addApprovalCard(run, a) {
     if ($(`approval-${a.id}`)) return;
-    const card = DETAIL_CARDS[a.tool] ? detailApprovalCard(a, DETAIL_CARDS[a.tool])
+    const card = a.tool === "builtin__update_about_me" ? aboutMeApprovalCard(a)
+        : DETAIL_CARDS[a.tool] ? detailApprovalCard(a, DETAIL_CARDS[a.tool])
         : AGENT_CHANGE_TOOLS.includes(a.tool) ? agentApprovalCard(a)
         : SKILL_ROUTINE_TOOLS.includes(a.tool) ? specApprovalCard(a) : toolApprovalCard(a);
     card.dataset.agent = a.agent;

@@ -6,7 +6,7 @@ import {$, go, on, state} from "./core.js";
 import {errText} from "./notices.js";
 import {botIcon, COLORS, readOnlyServers, serverOf} from "./sidebar.js";
 import {openChannel, openThread} from "./channels.js";
-import {BUILDER_TOOLS, defaultPolicy, setLimitFields} from "./runs.js";
+import {defaultPolicy, setLimitFields, SWITCH_TOOLS} from "./runs.js";
 import {shortWhen} from "./messages.js";
 import {esc} from "./markdown.js";
 import {isLocalID} from "./localmodels.js";
@@ -133,6 +133,7 @@ async function editAgent(handle) {
     $("af-temp").value = a.temperature ?? "";
     $("af-tools").checked = !!a.useTools;
     $("af-build").checked = !!a.canBuildAgents;
+    $("af-aboutme").checked = !a.skipAboutMe;
     $("af-alltools").checked = !!a.allTools;
     loadTelegram(handle);
     $("af-fallbacks").value = (a.fallbacks || []).join(", ");
@@ -251,7 +252,7 @@ function renderPolicies(policy) {
         return `<select data-tool="${esc(key)}" aria-label="${esc(label)}"${extra}>
                 ${opt("auto", "Run without asking")}${opt("ask", "Ask me first")}${opt("deny", "Never")}</select>`;
     };
-    box.innerHTML = groupTools(state.tools.filter((t) => !BUILDER_TOOLS.includes(t))).map(([source, ids]) => {
+    box.innerHTML = groupTools(state.tools.filter((t) => !SWITCH_TOOLS.includes(t))).map(([source, ids]) => {
         const builtin = ids[0].startsWith("builtin__");
         // "<server>__*": the setting for this server's tools without their
         // own setting, also for tools the server adds later.
@@ -324,6 +325,7 @@ $("agent-form").onsubmit = async (e) => {
         temperature: temp === "" ? null : Number(temp),
         useTools: $("af-tools").checked,
         canBuildAgents: $("af-build").checked,
+        skipAboutMe: !$("af-aboutme").checked,
         allTools: $("af-alltools").checked,
         toolPolicy: policy,
         fallbacks: $("af-fallbacks").value.split(",").map((x) => x.trim()).filter(Boolean),

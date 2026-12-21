@@ -46,7 +46,7 @@ Use this as the starting point. When you add something, add it here too.
 - **`settings.json` fields:** `mode`,
   `remoteUrl`, `webReadModel`, `maxHops`, `chainCostCapUsd`, `monthlyCapUsd`,
   `localModelsUrl`, `localServers`, `projects`, `claudeCode` (with `model`),
-  `telegram`.
+  `telegram`, `aboutMe` (added before v1.0).
 - **RPC methods:** every exported method of `core/backend.Backend` that is not in
   `api.Hidden`. The key methods the apps use are `Keys`, `SaveOpenRouterKey` and
   `SaveTavilyKey` (set only, never read back), and `SaveLocalModelsURL` (a new
@@ -55,11 +55,11 @@ Use this as the starting point. When you add something, add it here too.
   server) next to `servers`. Added before v1.0: `ExportChannel`, `MarkRead`,
   `UnreadCounts`, `ListFiles`, `TeamTemplates`, `TelegramStatus`,
   `SetTelegramBot`, `RemoveTelegramBot`, `UnlinkTelegram`, `ListAgentFiles`,
-  `GetAgentFile`, `Health` (doctor findings; #133). `ListBackups` gained `db_size` and `backups_size`.
+  `GetAgentFile`, `Health` (doctor findings; #133), `AboutMe`, `SetAboutMe`. `ListBackups` gained `db_size` and `backups_size`.
   `run:approval` gained `detail` (#133).
 - **Built-in tool names** (agents' tool settings refer to them): the doctor tools
   `builtin__diagnose` and `builtin__fix_issue` were added in #133; `builtin__install_skills`
-  in #134. `use_skill` gained an optional `file` argument. Skills (`Skills` RPC, `chat:skills`)
+  in #134; `builtin__update_about_me` (always asks). `use_skill` gained an optional `file` argument. Skills (`Skills` RPC, `chat:skills`)
   gained `files` (path and size).
 - **Server RPC methods** (`api.ServerMethods`, answered by the API server itself,
   not the backend): `Devices`, `NewPairCode`, `RemoveDevice`. Same rule: only add.

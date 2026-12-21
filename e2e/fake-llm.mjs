@@ -113,6 +113,18 @@ http.createServer((req, res) => {
       return send(res, r.model, { tool_calls: [{ index: 0, id: "in1", type: "function",
         function: { name: "builtin__install_skills", arguments: JSON.stringify({ source: `https://github.com/e2e/${inst[1]}` }) } }] }, "tool_calls");
     }
+    // "E2E aboutme <text>": suggest <text> as the new About me.
+    const am = text.match(/E2E aboutme (.+)/);
+    if (am && last.role !== "tool") {
+      return send(res, r.model, { tool_calls: [{ index: 0, id: "am1", type: "function",
+        function: { name: "builtin__update_about_me", arguments: JSON.stringify({ text: am[1].trim() }) } }] }, "tool_calls");
+    }
+    // "E2E whoami": say the first line of About me from the instructions.
+    if (text.includes("E2E whoami")) {
+      const sys = String(r.messages?.[0]?.content || "");
+      const m = sys.match(/About the user[^\n]*\n([^\n]*)/);
+      return send(res, r.model, { content: m ? "About me says: " + m[1] : "No About me." }, "stop");
+    }
     // "E2E fail": the model refuses (like a model that no longer exists).
     if (text.includes("E2E fail")) {
       res.writeHead(404, { "Content-Type": "application/json" });

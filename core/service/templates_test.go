@@ -71,3 +71,21 @@ func TestCodingTeamTemplate(t *testing.T) {
 		t.Error("no #coding channel with @planner")
 	}
 }
+
+// The Coding team doesn't need to know about the user: its agents don't
+// read About me.
+func TestCodingTeamSkipsAboutMe(t *testing.T) {
+	ts, err := (&Service{}).TeamTemplates()
+	if err != nil {
+		t.Fatal(err)
+	}
+	team, err := ParseTeam(ts[0].File)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range team.Agents {
+		if !a.SkipAboutMe {
+			t.Errorf("@%s reads About me", a.Handle)
+		}
+	}
+}

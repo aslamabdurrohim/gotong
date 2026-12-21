@@ -17,6 +17,7 @@ import "./appearance.js";
 import "./library.js";
 import "./search.js";
 import "./routines.js";
+import "./aboutme.js";
 import "./settings.js";
 import "./localmodels.js";
 import "./projects.js";

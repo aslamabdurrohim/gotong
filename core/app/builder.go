@@ -253,6 +253,8 @@ func (a *App) checkBuilderCall(ctx context.Context, svc func() *service.Service,
 		_, err = a.checkFix(args)
 	case agent.ToolInstallSkills:
 		_, err = a.prepareInstall(ctx, svc, args)
+	case agent.ToolUpdateAboutMe:
+		_, err = parseAboutMeArgs(args)
 	case agent.ToolCreateSkill, agent.ToolUpdateSkill:
 		_, err = a.saveSkillSpec(ctx, svc, args, name == agent.ToolCreateSkill, true)
 	case agent.ToolCreateRoutine, agent.ToolUpdateRoutine:

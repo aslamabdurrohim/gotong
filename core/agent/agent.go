@@ -50,6 +50,11 @@ type Agent struct {
 	// this on (agent editor); agents and team files cannot.
 	CanBuildAgents bool `json:"canBuildAgents,omitempty"`
 
+	// SkipAboutMe keeps the user's About me text out of this agent's
+	// instructions, and takes away update_about_me. Off (the default):
+	// the agent reads it.
+	SkipAboutMe bool `json:"skipAboutMe,omitempty"`
+
 	// AllTools sends every tool on every step. Off (the default), large
 	// groups (each MCP server, the agent-builder tools) wait until the
 	// model loads them with load_tools, so each step sends fewer tokens.
@@ -90,6 +95,10 @@ const (
 	ToolInstallSkills = "builtin__install_skills"
 )
 
+// ToolUpdateAboutMe changes the user's About me text. Every agent that
+// reads About me has it, and it always asks.
+const ToolUpdateAboutMe = "builtin__update_about_me"
+
 // BuilderTools are the tools that need CanBuildAgents.
 var BuilderTools = []string{ToolDesignGuide, ToolListModels, ToolListAgents, ToolListTools, ToolCreateAgent, ToolUpdateAgent,
 	ToolListSkills, ToolCreateSkill, ToolUpdateSkill, ToolListRoutines, ToolCreateRoutine, ToolUpdateRoutine,
@@ -110,7 +119,8 @@ func IsBuilderTool(tool string) bool {
 // that change agents, skills, routines or Gotong's own files (fix_issue).
 func AlwaysAsk(tool string) bool {
 	switch tool {
-	case ToolCreateAgent, ToolUpdateAgent, ToolCreateSkill, ToolUpdateSkill, ToolCreateRoutine, ToolUpdateRoutine, ToolFixIssue, ToolInstallSkills:
+	case ToolCreateAgent, ToolUpdateAgent, ToolCreateSkill, ToolUpdateSkill, ToolCreateRoutine, ToolUpdateRoutine, ToolFixIssue, ToolInstallSkills,
+		ToolUpdateAboutMe:
 		return true
 	}
 	return false
@@ -203,6 +213,12 @@ func (a Agent) models() []string {
 
 // PolicyFor returns the effective policy for a tool.
 func (a Agent) PolicyFor(tool string) string {
+	if tool == ToolUpdateAboutMe { // the "Reads About me" switch, then always ask
+		if a.SkipAboutMe || a.ToolPolicy[tool] == PolicyDeny {
+			return PolicyDeny
+		}
+		return PolicyAsk
+	}
 	if IsBuilderTool(tool) {
 		switch {
 		case !a.CanBuildAgents || a.ToolPolicy[tool] == PolicyDeny:

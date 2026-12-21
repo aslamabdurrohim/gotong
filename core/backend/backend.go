@@ -715,6 +715,24 @@ func (c *Backend) Health() ([]doctor.Finding, error) {
 	return a.Health(), nil
 }
 
+// AboutMe returns the user's About me text, which agents read.
+func (c *Backend) AboutMe() (string, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return "", err
+	}
+	return a.AboutMe(), nil
+}
+
+// SetAboutMe saves the About me text ("" clears it).
+func (c *Backend) SetAboutMe(text string) (string, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return "", err
+	}
+	return a.SetAboutMe(text)
+}
+
 // TeamLimits returns the limits on agents passing work to each other.
 func (c *Backend) TeamLimits() (app.TeamLimits, error) {
 	a, err := c.appCore()
