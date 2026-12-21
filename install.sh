@@ -334,7 +334,7 @@ EOF
     say "Next: connect the Gotong app (desktop app, or the web app in a browser)"
     echo "   Address:  $address"
     "$BIN" pair 2>&1 | sed 's/^/   /' || warn "Could not make a pairing code; make one on the setup page."
-    echo "   The app then asks for your OpenRouter key (or a local models address)."
+    echo "   If the server has no OpenRouter key yet, the app asks for it (or a local models address)."
     echo
     say "The setup page has more pairing codes, the keys and your devices"
   else
