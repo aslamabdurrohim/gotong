@@ -1975,3 +1975,51 @@ test("MCP tokens stay on the server: masked in the form, not in mcp.json, kept w
   expect(secretsFile()).not.toContain(token);
   await press(page.locator("#mcp-close"), testInfo);
 });
+
+test("About me: write it in Settings, an agent reads it, suggests a change on a card, and the editor switch", async ({ page }, testInfo) => {
+  // iPhone and desktop run at the same time on one server: each writes its own text,
+  // and the checks accept either.
+  const me = `I am tester ${testInfo.project.name}-${Date.now()}.`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+
+  // Settings: a too long text is refused; a good one is saved.
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  const box = page.locator("#about-text");
+  await expect(box).toBeVisible();
+  await box.fill("x".repeat(4001));
+  await expect(page.locator("#about-count")).toHaveText("4001 / 4000");
+  await press(page.locator("#about-save"), testInfo);
+  await expect(page.locator("#about-msg")).toContainText("at most 4000 characters");
+  await box.fill(me);
+  await press(page.locator("#about-save"), testInfo);
+  await expect(page.locator("#about-msg")).toContainText("Saved");
+  await page.locator("#about-section").screenshot({ path: testInfo.outputPath("about-settings.png") });
+  await press(page.locator("#settings-close"), testInfo);
+
+  // The agent's instructions have it.
+  await send(page, "@assistant E2E whoami");
+  await expect(page.locator("#messages .msg.agent", { hasText: "About me says: I am tester" }).last()).toBeVisible();
+
+  // The agent suggests a change: the card shows the old and the new text.
+  const next = `${me} I am vegetarian now.`;
+  await send(page, `@assistant E2E aboutme ${next}`);
+  const card = page.locator(".approval.about-approval").last();
+  await expect(card).toContainText("wants to change About me");
+  await expect(card.locator(".about-new")).toHaveText(next);
+  await expect(card.locator(".about-old")).toContainText("I am tester");
+  await expect(card.getByRole("button", { name: /Always/ })).toHaveCount(0);
+  const cb = await card.boundingBox(), vw = page.viewportSize().width;
+  expect(cb.x + cb.width).toBeLessThanOrEqual(vw);
+  await card.screenshot({ path: testInfo.outputPath("about-card.png") });
+  await press(card.getByRole("button", { name: "Save change" }), testInfo);
+  await expect(page.locator("#messages .msg.agent", { hasText: "Done: Saved" }).last()).toBeVisible();
+
+  // The editor: the switch is on, and the tool is not in the per-tool list.
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator('#agent-list li[data-h="assistant"]').click();
+  await expect(page.locator("#af-aboutme")).toBeChecked();
+  await expect(page.locator("#af-policies")).not.toContainText(/about me/i);
+});

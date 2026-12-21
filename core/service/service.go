@@ -133,6 +133,8 @@ type Service struct {
 	built    map[string][]string  // builder handle -> agents it created/changed in its current run
 	precheck func(ctx context.Context, by string, call llm.ToolCall) error
 	describe func(call llm.ToolCall) string
+	// aboutText gives the user's About me text (SetAboutMe).
+	aboutText func() string
 	// imageCheck reports whether a model can see images (SetImageCheck).
 	imageCheck func(model string) bool
 	// filesCleaned is when unsent files were last removed (files.go).
@@ -661,7 +663,7 @@ func (s *Service) withHints(a agent.Agent, ch Channel, threadRootID string) (age
 	notes, _ := s.st.ListNotes(context.Background(), a.Handle) // no notes is fine
 	docs, _ := s.st.ListDocuments(context.Background(), a.Handle)
 	pins, _ := s.st.ListPinned(context.Background(), ch.ID)
-	a.SystemPrompt += knowledgeHint(docs) + skillHint(a, s.skillsOf(a)) + builderHint(a, ch.Kind == store.KindDM)
+	a.SystemPrompt += aboutMeHint(a, s.aboutMe()) + knowledgeHint(docs) + skillHint(a, s.skillsOf(a)) + builderHint(a, ch.Kind == store.KindDM)
 	if ch.Project != "" && threadRootID != "" && a.UseTools {
 		if p, ok := s.Project(ch.Project); ok {
 			var task *store.Task

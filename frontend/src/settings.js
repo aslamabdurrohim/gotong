@@ -12,6 +12,7 @@ import {showThemeChoice} from "./appearance.js";
 import {loadLocalModels} from "./localmodels.js";
 import {loadClaudeCode, loadProjects} from "./projects.js";
 import {b64ToBytes, loadPush} from "./webapp.js";
+import {loadAboutMe} from "./aboutme.js";
 
 // ---------- settings ----------
 
@@ -234,6 +235,7 @@ export async function openSettings() {
         loadOpenRouterKey(ks);
         loadWebSearch();
     });
+    loadAboutMe();
     loadTeamLimits();
     loadLocalModels();
     loadProjects();

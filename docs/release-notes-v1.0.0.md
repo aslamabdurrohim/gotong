@@ -90,6 +90,8 @@ data, files and apps: see `docs/compatibility.md`.
   After restoring on a new machine, type them again in Tools (#135).
 - A new server starts with `@assistant` only (no `@writer`); add more agents yourself or
   ask `@assistant` to build them. Existing servers keep their agents (#131).
+- **About me:** Settings → About me is one text about you that every agent reads (turn it
+  off per agent). An agent can suggest a change; a card shows the old and new text (#145).
 - **Connect first, key later:** a new install ends with the server's address and a
   pairing code. Connect the app, and it asks for the OpenRouter key, or a local models
   address for a server with only local models. The setup page lists "Connect a device"

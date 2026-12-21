@@ -912,3 +912,13 @@ p.hint { margin: 0; }
 .tg-token-row input { flex: 1; min-width: 0; }
 .tg-box .row .key-error { flex: 1; } /* buttons go to the right */
 .tg-code { font-size: 18px; font-weight: 700; letter-spacing: 2px; user-select: all; -webkit-user-select: all; }
+
+/* Settings → About me, and the card when an agent suggests a change */
+#about-text { width: 100%; box-sizing: border-box; height: auto; min-height: 120px; resize: vertical; font-family: inherit; font-size: 13px; }
+#about-section .row { align-items: center; gap: 8px; }
+#about-section .row .key-error { flex: 1; margin-top: 0; }
+.about-approval .about-diff { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 6px 0; }
+.about-approval .about-diff p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 220px; overflow-y: auto; }
+.about-approval .about-old { color: var(--muted); }
+.about-approval .hint { margin: 0 0 8px; }
+@media (max-width: 700px) { .about-approval .about-diff { grid-template-columns: 1fr; } }

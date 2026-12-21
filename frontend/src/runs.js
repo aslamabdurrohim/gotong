@@ -103,6 +103,39 @@ export function detailApprovalCard(a, kind) {
     return card;
 }
 
+// update_about_me: the old and the new About me text, side by side on a
+// wide screen. It asks every time, so there are no "Always" buttons.
+export function aboutMeApprovalCard(a) {
+    let text = "";
+    try { text = JSON.parse(a.args || "{}").text || ""; } catch { text = a.args || ""; }
+    const card = document.createElement("div");
+    card.className = "approval about-approval";
+    card.id = `approval-${a.id}`;
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to change About me</span></div>
+        <div class="about-diff">
+            <div><small class="hint">Now</small><p class="about-old"></p></div>
+            <div><small class="hint">New</small><p class="about-new"></p></div>
+        </div>
+        <p class="hint">Every agent that reads About me uses the new text from its next reply. You can also edit it in Settings.</p>
+        <div class="buttons">
+            <button class="allow" data-allow="1">Save change</button>
+            <button class="deny" data-allow="0">Deny</button>
+        </div>`;
+    card.querySelector(".about-old").textContent = a.detail || "(empty)";
+    card.querySelector(".about-new").textContent = text;
+    for (const b of card.querySelectorAll("button")) {
+        b.onclick = async () => {
+            card.querySelectorAll("button").forEach((x) => (x.disabled = true));
+            try {
+                await go.resolveApproval(a.id, b.dataset.allow === "1", false);
+            } catch (err) {
+                showBanner(errText(err));
+            }
+        };
+    }
+    return card;
+}
+
 export function toolApprovalCard(a) {
     const card = document.createElement("div");
     card.className = "approval";
@@ -139,6 +172,9 @@ export const BUILDER_TOOLS = ["builtin__agent_design_guide", "builtin__list_mode
     "builtin__list_skills", "builtin__create_skill", "builtin__update_skill",
     "builtin__list_routines", "builtin__create_routine", "builtin__update_routine",
     "builtin__diagnose", "builtin__fix_issue", "builtin__install_skills"];
+
+// Tools that a switch in the agent editor controls, not the per-tool list.
+export const SWITCH_TOOLS = [...BUILDER_TOOLS, "builtin__update_about_me"];
 export const SKILL_ROUTINE_TOOLS = ["builtin__create_skill", "builtin__update_skill", "builtin__create_routine", "builtin__update_routine"];
 export const AGENT_CHANGE_TOOLS = ["builtin__create_agent", "builtin__update_agent"];
 // Built-in tools that ask first unless set otherwise; keep in sync with

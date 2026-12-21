@@ -106,6 +106,11 @@ phone clears the number on the desktop too. After an upgrade every channel start
 - **Activity:** Agents → an agent → **Activity** (or tap an agent in the usage view) shows
   its last 7 days: replies, cost, failed runs with the reason, replies that stopped at a
   limit, and each run's model, steps, time and tokens, with **Open** to jump to the reply.
+- **About me:** Settings → About me holds one text about you (name, work, family, what you
+  like, your language; at most 4,000 characters). Every agent reads it, so you don't tell each
+  one the same things; turn it off for one agent with **Reads About me** in the agent editor.
+  An agent can suggest a change with `update_about_me`: a card shows the old and the new text,
+  and it asks every time.
 - **Memory:** agents save short notes with `remember` and remove them with `forget_note`.
   Every change is kept in the agent's History, newest first, with Undo.
 - **Knowledge files:** give an agent text, Markdown, CSV or JSON files; it searches them.
@@ -142,7 +147,8 @@ phone clears the number on the desktop too. After an upgrade every channel start
 
 ## Tools
 
-- Built-in: `current_time`, `remember` / `forget_note`, `search_knowledge`, `use_skill`,
+- Built-in: `current_time`, `remember` / `forget_note`, `update_about_me` (always asks),
+  `search_knowledge`, `use_skill`,
   `read_file` (open a file sent earlier in the channel; at most 5 per reply),
   `read_page`, and `web_search` (with a key).
 - **MCP servers:** add, edit, turn off, restart and remove them in the **Tools** screen

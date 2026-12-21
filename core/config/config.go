@@ -202,6 +202,10 @@ type Settings struct {
 	// Telegram: per agent handle, its bot and the Telegram account linked
 	// to it. The bot tokens are secrets (TelegramTokenSecret), not here.
 	Telegram map[string]TelegramLink `json:"telegram,omitempty"`
+
+	// AboutMe is one text about the user (name, work, family,
+	// preferences) that agents read unless their SkipAboutMe is set.
+	AboutMe string `json:"aboutMe,omitempty"`
 }
 
 // Project is a git folder agents can work on (checked in core/project).

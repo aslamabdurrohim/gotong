@@ -419,3 +419,22 @@ func TestDefaultPolicyBuiltins(t *testing.T) {
 		t.Error("the agent's own policy should win over the default")
 	}
 }
+
+// update_about_me always asks, and only agents that read About me get it.
+func TestPolicyFor_UpdateAboutMe(t *testing.T) {
+	a := Agent{Handle: "pa"}
+	if p := a.PolicyFor(ToolUpdateAboutMe); p != PolicyAsk || !AlwaysAsk(ToolUpdateAboutMe) {
+		t.Errorf("default: %s", p)
+	}
+	a.ToolPolicy = map[string]string{ToolUpdateAboutMe: PolicyAuto} // "Always allow" can't be saved for it
+	if p := a.PolicyFor(ToolUpdateAboutMe); p != PolicyAsk {
+		t.Errorf("auto in the policy: %s", p)
+	}
+	a.ToolPolicy[ToolUpdateAboutMe] = PolicyDeny
+	if p := a.PolicyFor(ToolUpdateAboutMe); p != PolicyDeny {
+		t.Errorf("denied: %s", p)
+	}
+	if p := (Agent{SkipAboutMe: true}).PolicyFor(ToolUpdateAboutMe); p != PolicyDeny {
+		t.Errorf("switch off: %s", p)
+	}
+}

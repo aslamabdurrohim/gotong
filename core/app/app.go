@@ -213,6 +213,7 @@ func (a *App) addBuiltinTools(svc func() *service.Service) {
 	a.addDoctorTools(b, svc)
 	a.addSkillRoutineTools(b, svc)
 	a.addInstallSkillsTool(b, svc)
+	a.addAboutMeTool(b, svc)
 	a.addWebTools()
 }
 
@@ -271,6 +272,7 @@ func (a *App) connectService(svc *service.Service, settings config.Settings) {
 		return a.checkBuilderCall(ctx, func() *service.Service { return svc }, call)
 	})
 	svc.SetDescribe(a.describeCall)
+	svc.SetAboutMe(a.AboutMe)
 	schedCtx, stop := context.WithCancel(context.Background())
 	a.stop = stop
 	svc.StartScheduler(schedCtx, 30*time.Second)
