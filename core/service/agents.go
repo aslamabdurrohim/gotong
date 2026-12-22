@@ -277,3 +277,31 @@ func (s *Service) prepareAgentBy(by string, a agent.Agent, isNew bool) (agent.Ag
 	}
 	return a, nil
 }
+
+// LimitNewServer gives a newly added MCP server's tools only to the agent
+// keep (normally @assistant): every other agent gets "<server>__*" = deny
+// (its tools are not offered at all), unless it already has a setting for
+// that server. You give the server to another agent by ticking it in that
+// agent's editor. Like a new app on a shared computer: only the owner's
+// account gets it until you add it for others.
+func (s *Service) LimitNewServer(server, keep string) error {
+	wild := server + "__*"
+	for _, a := range s.Agents() {
+		if a.Handle == keep {
+			continue
+		}
+		if _, set := a.ToolPolicy[wild]; set {
+			continue
+		}
+		p := make(map[string]string, len(a.ToolPolicy)+1)
+		for k, v := range a.ToolPolicy {
+			p[k] = v
+		}
+		p[wild] = agent.PolicyDeny
+		a.ToolPolicy = p
+		if _, err := s.SaveAgent(a, false); err != nil {
+			return fmt.Errorf("@%s: %w", a.Handle, err)
+		}
+	}
+	return nil
+}

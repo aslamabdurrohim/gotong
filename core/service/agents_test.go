@@ -93,3 +93,32 @@ func TestDeleteAgentCleansUp(t *testing.T) {
 		}
 	}
 }
+
+func TestLimitNewServer(t *testing.T) {
+	svc, _ := newSvc(t)
+	coder, err := svc.SaveAgent(agent.Agent{Handle: "coder", Model: "m", UseTools: true,
+		ToolPolicy: map[string]string{"notion__*": agent.PolicyAsk}}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := svc.LimitNewServer("notion", "assistant"); err != nil {
+		t.Fatal(err)
+	}
+	a, _ := svc.Agent("assistant")
+	w, _ := svc.Agent("writer")
+	c, _ := svc.Agent("coder")
+	if a.PolicyFor("notion__search") == agent.PolicyDeny {
+		t.Error("@assistant lost the new server")
+	}
+	if w.PolicyFor("notion__search") != agent.PolicyDeny || w.ToolPolicy["notion__*"] != agent.PolicyDeny {
+		t.Errorf("@writer got the new server: %v", w.ToolPolicy)
+	}
+	// An agent that already has a setting for the server keeps it.
+	if c.PolicyFor("notion__search") != agent.PolicyAsk {
+		t.Errorf("@coder's own setting changed: %v (was %v)", c.ToolPolicy, coder.ToolPolicy)
+	}
+	// Other servers are not touched.
+	if w.PolicyFor("github__list_issues") != agent.PolicyAsk {
+		t.Error("another server changed")
+	}
+}

@@ -111,6 +111,9 @@ data, files and apps: see `docs/compatibility.md`.
   Airtable, Canva, Miro, Linear, Jira and Confluence, ClickUp or monday.com with one tap:
   you sign in on the app's own page, and Gotong keeps and renews the sign-in on the server.
   Any other MCP server with OAuth sign-in works too ("Sign in with OAuth").
+- **Pick tools per agent:** the agent editor shows tools in closed sections (Built-in and
+  each MCP server) with a count; tick only the tools an agent needs. New agents start
+  without MCP servers, and a newly added server goes to @assistant only.
 - **Cleaner code:** leftovers of removed features are gone (the iOS and Android build
   files, Docker files for the server, `gotong-server import`), and big code files are
   split into smaller ones that are easier to read (#137, #138, #139).

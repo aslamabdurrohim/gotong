@@ -144,7 +144,7 @@ async function editAgent(handle) {
     $("af-activity").classList.toggle("hidden", handle === "");
     $("af-error").textContent = "";
     $("af-help-msg").textContent = "";
-    renderPolicies(a.toolPolicy || {});
+    renderPolicies(a.toolPolicy || {}, {newAgent: handle === ""});
     $("af-skills").innerHTML = a.handle && (a.skills || []).length
         ? `Skills: ${a.skills.map(esc).join(", ")}. Change them in Skills.`
         : a.handle ? "No skills yet. Give it some in Skills." : "";
@@ -243,41 +243,77 @@ function renderColors(current) {
         `<span class="bot">${icon("agents", c)}</span></label>`).join("");
 }
 
-// Tools with Auto / Ask / Deny. Built-in tools default to Auto, others to Ask.
-function renderPolicies(policy) {
+// The agent's tools, one accordion section per group (Built-in, then each
+// MCP server). Each tool has a checkbox (off: the agent doesn't get it at all;
+// stored as "deny") and, when on, Run without asking / Ask me first. A server
+// also has "New tools from this server" ("<server>__*"), for tools it adds
+// later. New agents start with every MCP server off: pick what they need.
+const PERMS = [["auto", "Run without asking"], ["ask", "Ask me first"]];
+const permSelect = (key, cur, label, extra = "", withDeny = false) =>
+    `<select data-tool="${esc(key)}" aria-label="${esc(label)}"${extra}>` +
+    [...PERMS, ...(withDeny ? [["deny", "Don't use"]] : [])]
+        .map(([v, text]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${text}</option>`).join("") +
+    `</select>`;
+
+function renderPolicies(policy, {newAgent = false} = {}) {
     const box = $("af-policies");
     box.classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
-    const select = (key, cur, label, extra = "") => {
-        const opt = (v, text) => `<option value="${v}" ${cur === v ? "selected" : ""}>${text}</option>`;
-        return `<select data-tool="${esc(key)}" aria-label="${esc(label)}"${extra}>
-                ${opt("auto", "Run without asking")}${opt("ask", "Ask me first")}${opt("deny", "Never")}</select>`;
-    };
+    const open = new Set([...box.querySelectorAll("details[open]")].map((d) => d.dataset.src));
     box.innerHTML = groupTools(state.tools.filter((t) => !SWITCH_TOOLS.includes(t))).map(([source, ids]) => {
         const builtin = ids[0].startsWith("builtin__");
-        // "<server>__*": the setting for this server's tools without their
-        // own setting, also for tools the server adds later.
         const wild = builtin ? "" : ids[0].slice(0, ids[0].indexOf("__")) + "__*";
+        const wildCur = wild ? (policy[wild] || (newAgent ? "deny" : "ask")) : "";
         const ro = !builtin && readOnlyServers.has(serverOf(ids[0])) ? ' <span class="ro-label">read-only</span>' : "";
-        const setAll = wild ? `<div class="pol pol-all"><span>Set all tools</span><select data-all="${esc(wild)}"><option value="">Choose…</option><option value="auto">Run without asking</option><option value="ask">Ask me first</option><option value="deny">Never</option></select></div>` : "";
-        const head = `<div class="pol-source">${esc(source)}${ro}</div>` + setAll + (wild
-            ? `<div class="pol pol-new"><span>New tools from this server</span>${select(wild, policy[wild] || "ask", "New tools from " + source, ' data-wild="1"')}</div>` : "");
-        return head + ids.map((t) => {
-            const cur = policy[t] || (wild && policy[wild]) || defaultPolicy(t);
-            return `<div class="pol"><span title="${esc(t)}">${esc(toolName(t))}</span>${select(t, cur, toolName(t))}</div>`;
+        const rows = ids.map((t) => {
+            const cur = policy[t] || (wild && policy[wild]) || (wildCur === "deny" ? "deny" : defaultPolicy(t));
+            const on = cur !== "deny";
+            const perm = on ? cur : defaultPolicy(t);
+            return `<div class="pol${on ? "" : " off"}"><label class="check"><input type="checkbox" data-use="${esc(t)}"${on ? " checked" : ""}/>` +
+                `<span title="${esc(t)}">${esc(toolName(t))}</span></label>${permSelect(t, perm, toolName(t), on ? "" : " disabled")}</div>`;
         }).join("");
+        const all = `<div class="pol pol-all"><label class="check"><input type="checkbox" data-group-use/> Use all</label>` +
+            `<select data-all aria-label="Permission for all tools of ${esc(source)}"><option value="">Set all to…</option>` +
+            PERMS.map(([v, text]) => `<option value="${v}">${text}</option>`).join("") + `</select></div>`;
+        const newRow = wild ? `<div class="pol pol-new"><span>New tools from this server</span>` +
+            permSelect(wild, wildCur, "New tools from " + source, ' data-wild="1"', true) + `</div>` : "";
+        return `<details class="pol-group" data-src="${esc(source)}"${open.has(source) ? " open" : ""}>` +
+            `<summary><span class="pol-source">${esc(source)}${ro}</span><span class="pol-count"></span></summary>` +
+            all + newRow + rows + `</details>`;
     }).join("");
-    // "Set all tools": sets every tool of that server (not "New tools from
-    // this server"), then shows "Choose…" again.
-    for (const all of box.querySelectorAll("select[data-all]")) {
-        all.onchange = () => {
-            if (!all.value) return;
-            const prefix = all.dataset.all.replace(/__\*$/, "__");
-            for (const sel of box.querySelectorAll("select[data-tool]:not([data-wild])")) {
-                if (sel.dataset.tool.startsWith(prefix)) sel.value = all.value;
-            }
-            all.value = "";
-        };
-    }
+    for (const g of box.querySelectorAll("details.pol-group")) wireGroup(g);
+}
+
+// wireGroup keeps a section's count, "Use all" and selects in step.
+function wireGroup(g) {
+    const uses = [...g.querySelectorAll("input[data-use]")];
+    const groupUse = g.querySelector("input[data-group-use]");
+    const update = () => {
+        const n = uses.filter((u) => u.checked).length;
+        g.querySelector(".pol-count").textContent = `${n} of ${uses.length} on`;
+        groupUse.checked = n === uses.length;
+        groupUse.indeterminate = n > 0 && n < uses.length;
+        for (const u of uses) {
+            const row = u.closest(".pol");
+            row.classList.toggle("off", !u.checked);
+            row.querySelector("select").disabled = !u.checked;
+        }
+    };
+    for (const u of uses) u.onchange = update;
+    const wild = g.querySelector("select[data-wild]");
+    groupUse.onchange = () => {
+        for (const u of uses) u.checked = groupUse.checked;
+        // All off: new tools from this server stay off too; all on: they come too.
+        if (wild) wild.value = groupUse.checked ? (wild.value === "deny" ? "ask" : wild.value) : "deny";
+        update();
+    };
+    // "Set all to…": the permission of every tool that is on, then back to "Set all to…".
+    const all = g.querySelector("select[data-all]");
+    all.onchange = () => {
+        if (!all.value) return;
+        for (const u of uses) if (u.checked) u.closest(".pol").querySelector("select").value = all.value;
+        all.value = "";
+    };
+    update();
 }
 
 $("af-tools").onchange = () => $("af-policies").classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
@@ -304,11 +340,13 @@ $("agent-form").onsubmit = async (e) => {
     }
     for (const sel of $("af-policies").querySelectorAll("select[data-tool]:not([data-wild])")) {
         const t = sel.dataset.tool;
+        const use = $("af-policies").querySelector(`input[data-use="${CSS.escape(t)}"]`);
+        const value = use && !use.checked ? "deny" : sel.value; // off: the agent doesn't get it
         const def = defaultPolicy(t);
         // With a server setting, each tool keeps its own value explicitly,
         // so it doesn't follow the server's setting by accident.
         const wild = t.startsWith("builtin__") ? "" : t.slice(0, t.indexOf("__")) + "__*";
-        if (sel.value !== def || wilds[wild]) policy[t] = sel.value;
+        if (value !== def || wilds[wild]) policy[t] = value;
     }
     const temp = $("af-temp").value;
     const agent = {
