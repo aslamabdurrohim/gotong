@@ -170,7 +170,8 @@ phone clears the number on the desktop too. After an upgrade every channel start
 - **Connect an app (one tap):** Tools → **+ Connect an app** lists apps with an official
   MCP server and OAuth sign-in: Notion, Todoist, Calendly, Airtable, Canva, Miro, Linear,
   Jira and Confluence, ClickUp and monday.com. Tap one and sign in on the app's own page
-  (a tab opens; in the desktop app, your browser). Gotong registers itself with the app,
+  (a tab opens; in the desktop app, your browser; in the iPhone Home Screen app, Gotong's own
+  window, and the last page's **Back to Gotong** button returns to Tools). Gotong registers itself with the app,
   keeps the sign-in token on the server (`secrets.json`), renews it by itself, and shows
   **Sign in again** when the app no longer accepts it. **Sign out** forgets it. Any other
   remote server with OAuth works too: + Add MCP server, its URL, and "Sign in with OAuth".

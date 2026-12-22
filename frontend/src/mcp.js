@@ -36,6 +36,12 @@ async function refreshMCPList() {
     if (s) showMCPStatus(s);
 }
 
+// openToolsAt opens Tools on one server (the sign-in page's Back to Gotong
+// button comes back to /#tools=<server>).
+export function openToolsAt(name) {
+    return openMCP(name);
+}
+
 async function openMCP(select) {
     $("mcp-modal").classList.remove("hidden");
     await refreshMCP(select ?? (editingMCP === null ? (mcpServers[0]?.name ?? "builtin") : editingMCP));
@@ -231,11 +237,17 @@ async function loadCatalog() {
     }
 }
 
+// The iPhone Home Screen app has no tabs, so a window it opens can't be
+// closed: there the sign-in happens in Gotong's own window, and the sign-in's
+// last page has a Back to Gotong button.
+const homeScreenApp = () =>
+    window.matchMedia?.("(display-mode: standalone)").matches || navigator.standalone === true;
+
 // signInWindow opens the browser tab for the sign-in right away, while the
 // tap still counts as a tap: phones block a tab opened later, after the
 // server answers. The desktop app opens the system browser later instead.
 function signInWindow() {
-    if (platform !== "web") return null;
+    if (platform !== "web" || homeScreenApp()) return null;
     const w = window.open("", "_blank");
     if (!w) return null;
     try {
@@ -278,6 +290,10 @@ async function signIn(name, win) {
         }
         if (win) {
             win.location.href = r.url;
+        } else if (platform === "web" && homeScreenApp()) {
+            msg.textContent = "Opening the sign-in page…";
+            location.href = r.url; // comes back with the page's Back to Gotong button
+            return;
         } else if (platform === "web") {
             // The browser blocked the tab: a link works, because tapping it is a tap.
             msg.innerHTML = `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Open the sign-in page</a>`;

@@ -4,6 +4,7 @@ import (
 	"html"
 	"log"
 	"net/http"
+	"net/url"
 
 	"github.com/aslamabdurrohim/gotong/core/app"
 )
@@ -56,7 +57,7 @@ func (c *Backend) OAuthCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	core, err := c.appCore()
 	if err != nil {
-		writeSignInPage(w, http.StatusServiceUnavailable, "Gotong isn't ready", "Try again in a moment.")
+		writeSignInPage(w, http.StatusServiceUnavailable, "Gotong isn't ready", "Try again in a moment.", "/")
 		return
 	}
 	q := r.URL.Query()
@@ -65,18 +66,30 @@ func (c *Backend) OAuthCallback(w http.ResponseWriter, r *http.Request) {
 		if name != "" {
 			log.Printf("sign-in to MCP server %q did not finish: %v", name, err)
 		}
-		writeSignInPage(w, http.StatusBadRequest, "Sign-in did not finish", "Gotong: "+err.Error()+". Go back to Gotong and press Sign in again.")
+		back := "/"
+		if name != "" {
+			back = "/#tools=" + url.PathEscape(name)
+		}
+		writeSignInPage(w, http.StatusBadRequest, "Sign-in did not finish", "Gotong: "+err.Error()+". Go back to Gotong and press Sign in again.", back)
 		return
 	}
 	log.Printf("sign-in to MCP server %q: the browser came back", name)
-	writeSignInPage(w, http.StatusOK, "Signed in to "+name, "Gotong is connecting now. You can close this page and go back to Gotong.")
+	writeSignInPage(w, http.StatusOK, "Signed in to "+name, "Gotong is connecting now.", "/#tools="+url.PathEscape(name))
 }
 
-func writeSignInPage(w http.ResponseWriter, code int, title, text string) {
+// writeSignInPage shows the result with a Back to Gotong button. In the
+// iPhone Home Screen app the sign-in happens in Gotong's own window (it has
+// no tabs to close), so the button is the way back; it opens Tools on the
+// server. In a browser tab you can also just close the tab.
+func writeSignInPage(w http.ResponseWriter, code int, title, text, back string) {
 	w.WriteHeader(code)
 	_, _ = w.Write([]byte(`<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>` + html.EscapeString(title) + `</title>
 <style>body{font:16px/1.5 system-ui,sans-serif;max-width:32em;margin:15vh auto;padding:0 1.2em;color:#222}
+a.back{display:inline-block;margin:1em 0;padding:.7em 1.4em;border-radius:10px;background:#7c9cff;color:#111;font-weight:600;text-decoration:none}
+.hint{color:#777;font-size:14px}
 @media (prefers-color-scheme:dark){body{background:#111;color:#eee}}</style></head>
-<body><h1>` + html.EscapeString(title) + `</h1><p>` + html.EscapeString(text) + `</p></body></html>`))
+<body><h1>` + html.EscapeString(title) + `</h1><p>` + html.EscapeString(text) + `</p>
+<p><a class="back" href="` + html.EscapeString(back) + `">Back to Gotong</a></p>
+<p class="hint">On a computer, you can also close this tab.</p></body></html>`))
 }
