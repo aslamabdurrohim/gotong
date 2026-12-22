@@ -2230,6 +2230,7 @@ test("connect an app: the list of apps; sign in with OAuth on the app's page, to
   const [tab] = await Promise.all([page.waitForEvent("popup"), page.locator("#mf-signin").click()]);
   await expect(tab.locator("h1")).toHaveText(`Signed in to ${name}`, { timeout: 30000 });
   expect(new URL(tab.url()).pathname).toBe("/v1/oauth/callback");
+  await expect(tab.locator("a.back")).toHaveAttribute("href", `/#tools=${name}`);
   await tab.screenshot({ path: testInfo.outputPath("connect-callback.png") });
   // The page can't reach back into Gotong.
   expect(await tab.evaluate(() => window.opener)).toBeNull();
@@ -2274,4 +2275,39 @@ plain("connect an app: the sign-in return page refuses an unknown sign-in and sh
   expect(html).not.toContain("<script>");
   expect(r.headers()["content-security-policy"]).toContain("default-src 'none'");
   expect(r.headers()["referrer-policy"]).toBe("no-referrer");
+});
+
+test("connect an app from the iPhone Home Screen app: the sign-in stays in Gotong's window and Back to Gotong returns to Tools", async ({ page }, testInfo) => {
+  // The Home Screen app has no tabs: a window it opens can't be closed.
+  await page.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true, configurable: true }));
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const name = `oh${isPhone(testInfo) ? "i" : "d"}${Date.now() % 100000}`;
+  await openMenu(page, testInfo);
+  await press(page.locator("#mcp-btn"), testInfo);
+  await press(page.locator('#mcp-list li.new[data-name=""]'), testInfo);
+  await page.locator("#mf-name").fill(name);
+  await page.locator("#mcp-form input[name=mf-type][value=url]").check();
+  await page.locator("#mf-url").fill("http://127.0.0.1:8794/mcp");
+  await page.locator("#mf-oauth").check();
+  await press(page.locator("#mf-save"), testInfo);
+  await expect(page.locator("#mf-status")).toContainText("Not signed in yet", { timeout: 30000 });
+
+  // No new window: this page goes to the sign-in and comes back.
+  let popups = 0;
+  page.on("popup", () => { popups++; });
+  await page.locator("#mf-signin").click();
+  await expect(page.locator("h1")).toHaveText(`Signed in to ${name}`, { timeout: 30000 });
+  expect(popups).toBe(0);
+  await page.screenshot({ path: testInfo.outputPath("connect-back.png") });
+
+  await press(page.locator("a.back"), testInfo);
+  await expect(page.locator("#mcp-modal")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#mf-name")).toHaveValue(name);
+  await expect(page.locator("#mf-status")).toContainText("Connected · 1 tool · signed in", { timeout: 30000 });
+  expect(page.url()).not.toContain("#tools");
+
+  await press(page.locator("#mf-delete"), testInfo);
+  await press(page.locator("#mf-delete"), testInfo);
+  await expect(page.locator("#mcp-list li", { hasText: name })).toHaveCount(0);
 });

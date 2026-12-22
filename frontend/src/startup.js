@@ -9,6 +9,7 @@ import {loadRoutineCount} from "./routines.js";
 import {openSettings} from "./settings.js";
 import {parsePairLink, takePairLink} from "./pairlink.js";
 import {loadSkills} from "./skills.js";
+import {openToolsAt} from "./mcp.js";
 
 // A pairing link's code (<address>/#pair=…), taken out of the address bar
 // before anything else runs. Kept only here, in memory.
@@ -56,6 +57,12 @@ async function initRemote() {
         // An already connected device never swaps its token for a link's.
         if (linkCode) showBanner("This device is already connected, so the pairing link was not used.", {info: true});
         linkCode = "";
+        // Back from an MCP sign-in (/#tools=<server>): open Tools on it.
+        const back = /^#tools=([a-z0-9_-]{1,32})$/.exec(location.hash);
+        if (back) {
+            history.replaceState(null, "", location.pathname + location.search);
+            openToolsAt(back[1]);
+        }
         const rs = await local("RemoteState");
         $("conn-state").classList.toggle("down", !rs.up);
     } catch (err) {
