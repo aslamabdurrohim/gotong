@@ -255,7 +255,8 @@ test("agent editor: 'New tools from this server' is saved, each tool keeps its o
   const wild = page.locator('#af-policies select[data-tool="gotools__*"]');
   await expect(wild).toBeVisible(); // "Ask me first" on a fresh agent; repeats find the saved value
   // Other tests may connect another server meanwhile (one server for both sizes): look at gotools' row.
-  await expect(page.locator("#af-policies .pol-new", { has: wild })).toContainText("New tools from this server");
+  await expect(page.locator("#af-policies .pol-new", { has: page.locator('select[data-tool="gotools__*"]') }))
+    .toContainText("New tools from this server");
   await wild.selectOption("auto");
   await page.locator('#af-policies select[data-tool="gotools__gofmt"]').selectOption("deny");
   await page.locator("#agent-modal button[type=submit]").click();
