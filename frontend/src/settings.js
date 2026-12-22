@@ -271,6 +271,7 @@ export async function openSettings() {
     loadKeys().catch(() => null).then((ks) => {
         loadOpenRouterKey(ks);
         loadWebSearch();
+        loadPDFReader();
     });
     loadAboutMe();
     loadTeamLimits();
@@ -455,4 +456,43 @@ $("ws-remove").onclick = async () => {
     }
     b.dataset.confirm = "";
     b.textContent = "Remove key";
+};
+
+// ---------- settings: PDF reader ----------
+
+const pdfMode = () => document.querySelector('input[name="pdf-mode"]:checked')?.value ?? "";
+
+function showPDFReader(st) {
+    for (const r of document.querySelectorAll('input[name="pdf-mode"]')) r.checked = r.value === (st.mode || "");
+    $("pdf-model").value = st.model || "";
+    $("pdf-model-row").classList.toggle("hidden", pdfMode() !== "model");
+}
+
+async function loadPDFReader() {
+    $("pdf-msg").textContent = "";
+    $("pdf-msg").classList.remove("ok");
+    try {
+        showPDFReader(await go.pdfReader());
+        $("pdf-section").classList.remove("hidden");
+    } catch {
+        $("pdf-section").classList.add("hidden"); // an older server
+    }
+}
+
+for (const r of document.querySelectorAll('input[name="pdf-mode"]')) {
+    r.onchange = () => {
+        $("pdf-model-row").classList.toggle("hidden", pdfMode() !== "model");
+        if (pdfMode() === "model") $("pdf-model").focus();
+    };
+}
+
+$("pdf-save").onclick = async () => {
+    try {
+        showPDFReader(await go.setPDFReader(pdfMode(), $("pdf-model").value.trim()));
+        $("pdf-msg").textContent = "Saved.";
+        $("pdf-msg").classList.add("ok");
+    } catch (err) {
+        $("pdf-msg").textContent = errText(err);
+        $("pdf-msg").classList.remove("ok");
+    }
 };

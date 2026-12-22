@@ -49,6 +49,7 @@ type App struct {
 	db      *sqlitestore.DB
 	builtin *tools.FuncHost
 	web     *webState
+	pdfs    pdfCache // text that the PDF reader model wrote, per file
 	push    *pushState
 	tg      *telegram.Bridge
 	view    *viewers // which channel each open window shows (no push for those)
@@ -80,6 +81,8 @@ type ModelOption struct {
 	CompletionPerM float64 `json:"completionPerM"`
 	// Images: the model can see images sent in chat.
 	Images bool `json:"images,omitempty"`
+	// PDFs: the model reads PDFs itself (see llm.Client.ReadsPDFs).
+	PDFs bool `json:"pdfs,omitempty"`
 }
 
 // Models lists OpenRouter models that support tool calling (cached for an
@@ -110,7 +113,7 @@ func (a *App) remoteModels(ctx context.Context) ([]ModelOption, error) {
 		out = append(out, ModelOption{
 			ID: m.ID, Name: m.Name, ContextLength: m.ContextLength,
 			PromptPerM: perMillion(m.Pricing.Prompt), CompletionPerM: perMillion(m.Pricing.Completion),
-			Images: m.SupportsImages(),
+			Images: m.SupportsImages(), PDFs: m.SupportsFiles(),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
@@ -272,6 +275,9 @@ func (a *App) connectService(svc *service.Service, settings config.Settings) {
 	a.LLM.SetLocalServers(toLLMServers(settings.Locals()))
 	svc.SetLimits(limitsFrom(settings))
 	svc.SetImageCheck(a.seesImages)
+	a.LLM.ReadsPDFs = a.readsPDFs
+	a.LLM.PDFEngine = a.pdfEngine
+	svc.SetPDFReader(a.pdfText)
 	svc.SetProjects(a.projects, filepath.Join(a.dir, "worktrees"))
 	svc.SetSummarizer(a.summarizeConversation)
 	svc.SetPrecheck(func(ctx context.Context, _ string, call llm.ToolCall) error {
@@ -303,6 +309,26 @@ func (a *App) Close() {
 	if a.db != nil {
 		a.db.Close()
 	}
+}
+
+// readsPDFs reports whether an OpenRouter model reads PDFs itself (from the
+// cached model list).
+func (a *App) readsPDFs(model string) bool {
+	if llm.IsLocal(model) {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	ms, err := a.remoteModels(ctx)
+	if err != nil {
+		return false
+	}
+	for _, m := range ms {
+		if m.ID == model {
+			return m.PDFs
+		}
+	}
+	return false
 }
 
 // seesImages reports whether an OpenRouter model can see images (from the

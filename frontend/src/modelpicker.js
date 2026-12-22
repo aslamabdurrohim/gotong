@@ -2,7 +2,8 @@
 // filters by what you type, groups models by provider and shows prices.
 // The input stays a normal text field, so any model ID can still be typed.
 //
-//   attachModelPicker(input, {load, multi, onPick})
+//   attachModelPicker(input, {load, multi, onPick, only})
+// only(model) keeps a model in the list (for example: reads PDFs).
 //     load():  Promise of [{id, name, contextLength, promptPerM, completionPerM}]
 //     multi:   the input holds a comma-separated list (fallbacks); picking
 //              replaces the part being typed
@@ -38,7 +39,7 @@ const provider = (m) => (m.id.includes("/") ? m.id.split("/")[0] : "other");
 
 let open = null; // the picker that is showing
 
-export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
+export function attachModelPicker(input, {load, multi = false, onPick, only} = {}) {
     input.removeAttribute("list");
     input.setAttribute("autocomplete", "off");
     input.setAttribute("role", "combobox");
@@ -95,7 +96,7 @@ export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
         const q = query();
         const words = q.split(/\s+/).filter(Boolean);
         const pass = FILTERS.find((f) => f[0] === filter)[2];
-        shown = (models || []).filter((m) => pass(m) &&
+        shown = (models || []).filter((m) => pass(m) && (!only || only(m)) &&
             words.every((w) => m.id.toLowerCase().includes(w) || (m.name || "").toLowerCase().includes(w)));
         if (active >= shown.length) active = Math.max(0, shown.length - 1);
 
@@ -114,11 +115,12 @@ export function attachModelPicker(input, {load, multi = false, onPick} = {}) {
                 }
                 rows += `<div class="mp-row${i === active ? " active" : ""}" role="option" data-i="${i}">
                     <span class="mp-name">${esc(m.name || m.id)}</span>
-                    <span class="mp-meta">${esc(price(m))}${context(m) ? ` · ${esc(context(m))}` : ""}</span>
+                    <span class="mp-meta">${esc(price(m))}${context(m) ? ` · ${esc(context(m))}` : ""}${m.pdfs ? " · reads PDFs" : ""}</span>
                     <span class="mp-id">${esc(m.id)}</span></div>`;
             });
         }
-        const count = models ? `<span class="mp-count">${shown.length} of ${models.length}</span>` : "";
+        const total = (models || []).filter((m) => !only || only(m)).length;
+        const count = models ? `<span class="mp-count">${shown.length} of ${total}</span>` : "";
         panel.innerHTML = `<div class="mp-head">${chips}${count}</div><div class="mp-list">${rows}</div>`;
         panel.querySelector(".mp-row.active")?.scrollIntoView({block: "nearest"});
     }

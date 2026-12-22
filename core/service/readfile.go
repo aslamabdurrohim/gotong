@@ -63,7 +63,7 @@ func (s *Service) ReadFile(ctx context.Context, id string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	part := s.filePart(f.FileRef, s.seesImages(conv.model), llm.IsLocal(conv.model))
+	part := s.filePart(f.FileRef, conv.model, s.seesImages(conv.model))
 	turn.Attach(llm.Message{Role: llm.RoleUser, Content: "[@gotong]: the file you opened with read_file:",
 		Parts: []llm.ContentPart{part}})
 	if part.Type == "text" && strings.HasPrefix(part.Text, "[") {

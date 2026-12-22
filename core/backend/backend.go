@@ -715,6 +715,25 @@ func (c *Backend) SetWebReadModel(model string) (app.WebStatus, error) {
 	return a.SetWebReadModel(model)
 }
 
+// PDFReader returns how PDFs are read for models that can't read them.
+func (c *Backend) PDFReader() (app.PDFReaderStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.PDFReaderStatus{}, err
+	}
+	return a.PDFReader(), nil
+}
+
+// SetPDFReader sets it: mode "" (free reader), "ocr" or "model" (with a
+// model that reads PDFs).
+func (c *Backend) SetPDFReader(mode, model string) (app.PDFReaderStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.PDFReaderStatus{}, err
+	}
+	return a.SetPDFReader(mode, model)
+}
+
 // Health lists the problems the server finds in itself (the doctor
 // checks, plus MCP servers that failed): the app shows a notice with
 // Diagnose. Empty when all is well.

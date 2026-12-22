@@ -180,8 +180,17 @@ type PDFPlugin struct {
 }
 
 // FreePDFEngine reads PDFs into text for free on OpenRouter (the default
-// may be a paid OCR).
+// may be a paid OCR). It only finds text: a PDF made of pictures (a
+// scanned page, some resumes) comes out empty.
 const FreePDFEngine = "cloudflare-ai"
+
+// NativePDFEngine gives the PDF to the model as it is, for models that
+// read files themselves (Claude, Gemini, GPT-4o …).
+const NativePDFEngine = "native"
+
+// OCRPDFEngine reads PDFs with OCR on OpenRouter (paid per page): it also
+// finds the text in pictures.
+const OCRPDFEngine = "mistral-ocr"
 
 // StreamOptions are the OpenAI stream options.
 type StreamOptions struct {

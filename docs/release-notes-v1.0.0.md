@@ -99,6 +99,10 @@ data, files and apps: see `docs/compatibility.md`.
   still import (#154).
 - **"Thinking…"** shows while an agent works and has not written anything yet, also
   after each tool, so you can see it is still busy (#155).
+- **PDFs are read by the agent's model** when it can read PDFs itself (Claude, Gemini,
+  GPT-4o …), so scanned PDFs and resumes made of pictures work. For other models,
+  Settings → PDF reader picks the free text reader (default), OCR, or a model that reads
+  PDFs and writes out the text (#156).
 - **About me:** Settings → About me is one text about you that every agent reads (turn it
   off per agent). An agent can suggest a change; a card shows the old and new text (#145).
 - **Connect first, key later:** a new install ends with the server's address and a

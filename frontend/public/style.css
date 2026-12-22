@@ -966,3 +966,10 @@ p.hint { margin: 0; }
 .policies .pol select { flex: 0 0 auto; max-width: 55%; }
 .policies .pol select:disabled { opacity: 0.35; }
 .policies .pol-all { border-bottom: 1px solid var(--line-soft); padding-bottom: 6px; margin-bottom: 2px; }
+
+/* Settings → PDF reader: one choice per line, its note under the name. */
+.pdf-modes { display: flex; flex-direction: column; gap: 8px; margin: 6px 0; }
+.pdf-modes label.check { align-items: flex-start; }
+.pdf-modes label.check input { margin-top: 3px; }
+.pdf-modes label.check > span { display: flex; flex-direction: column; gap: 2px; }
+.pdf-modes .hint { margin: 0; }

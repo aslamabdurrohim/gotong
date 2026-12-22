@@ -177,6 +177,15 @@ func (s *Service) SetImageCheck(f func(model string) bool) {
 	s.mu.Unlock()
 }
 
+// SetPDFReader sets how a PDF becomes text for a model that can't read
+// PDFs itself (Settings → PDF reader, "A model"). Without it, or when it
+// returns ok false, the PDF goes to OpenRouter as it is.
+func (s *Service) SetPDFReader(f func(model string, file store.File) (string, bool)) {
+	s.mu.Lock()
+	s.pdfText = f
+	s.mu.Unlock()
+}
+
 func (s *Service) seesImages(model string) bool {
 	s.mu.Lock()
 	f := s.imageCheck
@@ -224,22 +233,22 @@ func filesNote(files []store.FileRef) string {
 }
 
 // fileParts returns what the model gets for files: images (if model can see
-// them), PDFs (OpenRouter reads them; not local models) and text files as
+// them), PDFs (the model itself when it reads PDFs, else OpenRouter's text reader; not local models) and text files as
 // text. Files it can't get become a short note, so the agent doesn't guess.
 func (s *Service) fileParts(model string) func(store.Message) []llm.ContentPart {
 	images := s.seesImages(model)
-	local := llm.IsLocal(model)
 	return func(m store.Message) []llm.ContentPart {
 		var parts []llm.ContentPart
 		for _, ref := range m.Files {
-			parts = append(parts, s.filePart(ref, images, local))
+			parts = append(parts, s.filePart(ref, model, images))
 		}
 		return parts
 	}
 }
 
 // filePart is one file as the model gets it (see fileParts).
-func (s *Service) filePart(ref store.FileRef, images, local bool) llm.ContentPart {
+func (s *Service) filePart(ref store.FileRef, model string, images bool) llm.ContentPart {
+	local := llm.IsLocal(model)
 	f, err := s.st.GetFile(context.Background(), ref.ID)
 	if err != nil {
 		return llm.ContentPart{Type: "text", Text: fmt.Sprintf("[%s: the file is gone]", ref.Name)}
@@ -256,6 +265,14 @@ func (s *Service) filePart(ref store.FileRef, images, local bool) llm.ContentPar
 		if local {
 			return llm.ContentPart{Type: "text", Text: fmt.Sprintf(
 				"[%s: PDFs can't be read with a local model. Say so.]", f.Name)}
+		}
+		s.mu.Lock()
+		read := s.pdfText
+		s.mu.Unlock()
+		if read != nil {
+			if text, ok := read(model, f); ok {
+				return llm.ContentPart{Type: "text", Text: text}
+			}
 		}
 		return llm.ContentPart{Type: "file", File: &llm.FileData{Filename: f.Name, FileData: dataURL}}
 	}
