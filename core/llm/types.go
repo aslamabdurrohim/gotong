@@ -188,6 +188,10 @@ const FreePDFEngine = "cloudflare-ai"
 // read files themselves (Claude, Gemini, GPT-4o …).
 const NativePDFEngine = "native"
 
+// OCRPDFEngine reads PDFs with OCR on OpenRouter (paid per page): it also
+// finds the text in pictures.
+const OCRPDFEngine = "mistral-ocr"
+
 // StreamOptions are the OpenAI stream options.
 type StreamOptions struct {
 	IncludeUsage bool `json:"include_usage"`

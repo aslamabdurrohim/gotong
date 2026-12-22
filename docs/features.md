@@ -22,8 +22,9 @@ Everything Gotong does, in more detail than the [README](../README.md).
   models that can see images (others are told they can't; for local models Gotong asks
   Ollama, and the model picker says "sees images", for example `gemma3`), PDFs go as they are to models
   that read PDFs themselves (Claude, Gemini, GPT-4o …: they also see pictures and layout;
-  paid as input tokens), other OpenRouter models get OpenRouter's free text reader (it
-  finds no text in a PDF made of pictures), local models can't read PDFs, text files go in as text (30,000 characters).
+  paid as input tokens), for other OpenRouter models, Settings → PDF reader
+  chooses: the free text reader (default; it finds no text in a PDF made of pictures), OCR
+  ($2 per 1,000 pages), or a model that reads PDFs, which writes out the text once, local models can't read PDFs, text files go in as text (30,000 characters).
   Only the files of the newest 3 messages with files are sent again; older ones show by
   name and id, and the agent opens one again with `read_file` (only files sent in the
   same channel). Files are kept in the database, so backups have them.

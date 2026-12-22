@@ -85,6 +85,7 @@ const modelPickers = [
     attachModelPicker($("af-model"), {load: loadModels}),
     attachModelPicker($("af-fallbacks"), {load: loadModels, multi: true}),
     attachModelPicker($("ws-model"), {load: loadModels}),
+    attachModelPicker($("pdf-model"), {load: loadModels, only: (m) => m.pdfs}),
 ];
 
 // forgetModels makes the pickers load the list again (local models changed).

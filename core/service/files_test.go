@@ -108,6 +108,17 @@ func TestSendFilesAndWhatAgentsGet(t *testing.T) {
 	if p[2].Type != "text" || !strings.Contains(p[2].Text, "local model") {
 		t.Errorf("local model gets a note for the PDF: %+v", p[2])
 	}
+	// Settings → PDF reader → a model: the hook gives the PDF's text.
+	svc.SetPDFReader(func(model string, f store.File) (string, bool) {
+		return "File " + f.Name + " as text: hello", model == "text/model"
+	})
+	p = parts("text/model", false)
+	if p[2].Type != "text" || p[2].Text != "File report.pdf as text: hello" {
+		t.Errorf("PDF reader text: %+v", p[2])
+	}
+	if p = parts("vision/model", true); p[2].Type != "file" {
+		t.Errorf("hook said no: the PDF goes as it is: %+v", p[2])
+	}
 }
 
 func TestOnlyNewestFilesAreSent(t *testing.T) {

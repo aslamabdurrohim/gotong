@@ -49,6 +49,7 @@ type App struct {
 	db      *sqlitestore.DB
 	builtin *tools.FuncHost
 	web     *webState
+	pdfs    pdfCache // text that the PDF reader model wrote, per file
 	push    *pushState
 	tg      *telegram.Bridge
 	view    *viewers // which channel each open window shows (no push for those)
@@ -275,6 +276,8 @@ func (a *App) connectService(svc *service.Service, settings config.Settings) {
 	svc.SetLimits(limitsFrom(settings))
 	svc.SetImageCheck(a.seesImages)
 	a.LLM.ReadsPDFs = a.readsPDFs
+	a.LLM.PDFEngine = a.pdfEngine
+	svc.SetPDFReader(a.pdfText)
 	svc.SetProjects(a.projects, filepath.Join(a.dir, "worktrees"))
 	svc.SetSummarizer(a.summarizeConversation)
 	svc.SetPrecheck(func(ctx context.Context, _ string, call llm.ToolCall) error {

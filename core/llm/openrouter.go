@@ -42,6 +42,8 @@ type Client struct {
 	// tokens), so they also see pictures and layout. Other models, or all
 	// when this is nil, get the free text reader (FreePDFEngine).
 	ReadsPDFs func(model string) bool
+	// PDFEngine is the reader for the other models (default FreePDFEngine).
+	PDFEngine func() string
 
 	keyMu  sync.RWMutex
 	newKey string        // set by SetAPIKey while requests may be running
@@ -256,6 +258,11 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 		}
 		if HasFileParts(req.Messages) && len(req.Plugins) == 0 {
 			engine := FreePDFEngine
+			if c.PDFEngine != nil {
+				if e := c.PDFEngine(); e != "" {
+					engine = e
+				}
+			}
 			// The agent's own model decides (a backup model is only used
 			// when it fails).
 			if c.ReadsPDFs != nil && c.ReadsPDFs(req.Model) {

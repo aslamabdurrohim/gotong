@@ -608,6 +608,24 @@
                 <button type="button" id="ws-save" class="small">Save</button></div>
             <hr/>
             </div>
+            <div id="pdf-section">
+            <b>PDF reader</b>
+            <p class="hint">Agents whose model reads PDFs itself (Claude, Gemini, GPT-4o …) always get the PDF as it is.
+                This setting is for the other agents.</p>
+            <div class="pdf-modes" role="radiogroup" aria-label="PDF reader">
+                <label class="check"><input type="radio" name="pdf-mode" value=""/><span>Free text reader
+                    <small class="hint">Free. Finds no text in a PDF made of pictures (a scan, some resumes).</small></span></label>
+                <label class="check"><input type="radio" name="pdf-mode" value="ocr"/><span>OCR
+                    <small class="hint">Also reads pictures of text. $2 per 1,000 pages (OpenRouter).</small></span></label>
+                <label class="check"><input type="radio" name="pdf-mode" value="model"/><span>A model that reads PDFs
+                    <small class="hint">It writes out the PDF's text once; the agent reads that text. Costs that model's tokens.</small></span></label>
+            </div>
+            <label id="pdf-model-row" class="hidden">Reader model <small>(only models that read PDFs)</small>
+                <input id="pdf-model" autocomplete="off" spellcheck="false" placeholder="google/gemini-2.5-flash"/></label>
+            <div class="row"><span id="pdf-msg" class="key-error"></span>
+                <button type="button" id="pdf-save" class="small">Save</button></div>
+            <hr/>
+            </div>
             <b>Webhook</b>
             <p id="wh-remote" class="hint"></p>
         </div>

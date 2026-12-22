@@ -171,6 +171,12 @@ type Settings struct {
 	// (default DefaultWebReadModel).
 	WebReadModel string `json:"webReadModel,omitempty"`
 
+	// PDFReader is how PDFs are read for agents whose model can't read
+	// PDFs itself: "" = OpenRouter's free text reader, "ocr" = OpenRouter's
+	// OCR (paid per page), "model" = PDFReadModel turns the PDF into text.
+	PDFReader    string `json:"pdfReader,omitempty"`
+	PDFReadModel string `json:"pdfReadModel,omitempty"`
+
 	// MaxHops and ChainCostCapUSD limit agents passing work to each other
 	// after one message (0 = the defaults: 3 hand-offs, $0.25).
 	MaxHops         int     `json:"maxHops,omitempty"`

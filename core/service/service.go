@@ -137,6 +137,9 @@ type Service struct {
 	aboutText func() string
 	// imageCheck reports whether a model can see images (SetImageCheck).
 	imageCheck func(model string) bool
+	// pdfText turns a PDF into text for a model that can't read PDFs
+	// (SetPDFReader); ok false = send the PDF as it is.
+	pdfText func(model string, f store.File) (text string, ok bool)
 	// filesCleaned is when unsent files were last removed (files.go).
 	filesCleaned time.Time
 

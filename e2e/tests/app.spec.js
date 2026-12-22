@@ -1127,6 +1127,42 @@ test("MCP editor: the two kinds of server are radio buttons next to their text",
   await press(page.locator("#mcp-close"), testInfo);
 });
 
+test("settings: PDF reader for models that can't read PDFs", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  const section = page.locator("#pdf-section");
+  await section.scrollIntoViewIfNeeded();
+  await expect(section).toContainText("PDF reader");
+  await expect(section.locator('input[name="pdf-mode"][value=""]')).toBeChecked(); // the free reader by default
+  await expect(page.locator("#pdf-model-row")).toBeHidden();
+  // A model: the model field shows; Save without one is refused.
+  await section.locator("label", { hasText: "A model that reads PDFs" }).click();
+  await expect(page.locator("#pdf-model-row")).toBeVisible();
+  await page.locator("#pdf-model").fill("");
+  await press(page.locator("#pdf-save"), testInfo);
+  await expect(page.locator("#pdf-msg")).toContainText("pick a model that reads PDFs");
+  const box = await page.locator("#settings-modal .json-body").boundingBox();
+  const r = await section.boundingBox();
+  expect(r.x + r.width).toBeLessThanOrEqual(box.x + box.width + 1);
+  await section.screenshot({ path: testInfo.outputPath("pdf-reader.png") });
+  if (!isPhone(testInfo)) { // one size only: the setting is the whole server's
+    await section.locator("label", { hasText: "OCR" }).click();
+    await expect(page.locator("#pdf-model-row")).toBeHidden();
+    await press(page.locator("#pdf-save"), testInfo);
+    await expect(page.locator("#pdf-msg")).toHaveText("Saved.");
+    await page.reload();
+    await openMenu(page, testInfo);
+    await press(page.locator("#settings-btn"), testInfo);
+    await expect(page.locator('#pdf-section input[name="pdf-mode"][value="ocr"]')).toBeChecked();
+    await page.locator("#pdf-section label", { hasText: "Free text reader" }).click();
+    await press(page.locator("#pdf-save"), testInfo);
+    await expect(page.locator("#pdf-msg")).toHaveText("Saved.");
+  }
+  await press(page.locator("#settings-close"), testInfo);
+});
+
 test("settings: set the server's keys from the app, never see them", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
