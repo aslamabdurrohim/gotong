@@ -51,6 +51,18 @@ func (e *events) Emit(ev string, data any) {
 	}
 }
 
+// sent reports whether an event with this name was emitted.
+func (e *events) sent(ev string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	for _, n := range e.all {
+		if n == ev {
+			return true
+		}
+	}
+	return false
+}
+
 // has reports whether a message-like event contained text.
 func (e *events) has(ev, text string) bool {
 	e.mu.Lock()

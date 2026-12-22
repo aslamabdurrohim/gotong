@@ -209,6 +209,12 @@ func (s *Service) clock() time.Time {
 // due several times while Gotong was closed runs once ("catch up once").
 // It returns how many routines ran.
 func (s *Service) Tick(now time.Time) int {
+	s.mu.Lock()
+	stopping := s.stopping
+	s.mu.Unlock()
+	if stopping {
+		return 0 // they catch up when the server is back
+	}
 	rs, err := s.Routines()
 	if err != nil {
 		return 0

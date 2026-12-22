@@ -27,6 +27,7 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 	adminAddr := fs.String("admin-addr", "", "setup page address, this computer only (default: 127.0.0.1 and the -addr port + 1)")
 	backupDir := fs.String("backup-dir", "", "folder for the daily database backup (default: <data folder>/backups)")
 	keep := fs.Int("backup-keep", 14, "daily backups to keep; 0 turns daily backups off")
+	stopWait := fs.Duration("stop-wait", DefaultStopWait, "on stop, how long to wait for agent replies that are running (a second stop signal stops them at once)")
 	fs.Parse(args)
 	if *adminAddr == "" {
 		*adminAddr = defaultAdminAddr(*addr)
@@ -92,11 +93,11 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 		go autoBackup(bctx, dir, *backupDir, *keep)
 	}
 
-	done := make(chan os.Signal, 1)
+	done := make(chan os.Signal, 2)
 	signal.Notify(done, os.Interrupt, syscall.SIGTERM)
 	go func() {
 		<-done
-		log.Printf("stopping")
+		waitForWork(b, done, *stopWait)
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		ahs.Shutdown(ctx)
@@ -197,4 +198,65 @@ func warnAddr(addr string) {
 func isTailscale(ip net.IP) bool {
 	_, cgnat, _ := net.ParseCIDR("100.64.0.0/10")
 	return cgnat.Contains(ip)
+}
+
+// DefaultStopWait is how long a stopping server waits for agent work in
+// progress. The service files give the server a little more than this
+// (launchd ExitTimeOut, systemd TimeoutStopSec), so it is not killed first.
+const DefaultStopWait = 60 * time.Minute
+
+// waitForWork is the graceful stop: no new agent work starts, and the
+// server waits for the replies in progress (and the ones queued behind
+// them) to finish. The app keeps working meanwhile, so you can watch them
+// or press Stop. A second stop signal, or the wait limit, stops them at
+// once; they end as "stopped" and keep what they wrote.
+func waitForWork(b *backend.Backend, again <-chan os.Signal, limit time.Duration) {
+	b.StopStarting()
+	n := b.Working()
+	if n == 0 {
+		log.Printf("stopping")
+		return
+	}
+	log.Printf("stopping: waiting for %d agent repl%s to finish (stop again to stop them now)", n, plural(n, "y", "ies"))
+	tick := time.NewTicker(time.Second)
+	defer tick.Stop()
+	deadline := time.After(limit)
+	last := n
+	for {
+		select {
+		case <-tick.C:
+			n = b.Working()
+			if n == 0 {
+				log.Printf("stopping: the agents finished their work")
+				return
+			}
+			if n != last {
+				log.Printf("stopping: %d agent repl%s still working", n, plural(n, "y", "ies"))
+				last = n
+			}
+		case <-again:
+			log.Printf("stopping now: stopping %d agent repl%s", n, plural(n, "y", "ies"))
+			cancelAndWait(b)
+			return
+		case <-deadline:
+			log.Printf("stopping: waited %s; stopping %d agent repl%s", limit, n, plural(n, "y", "ies"))
+			cancelAndWait(b)
+			return
+		}
+	}
+}
+
+// cancelAndWait stops every reply and gives them a moment to save.
+func cancelAndWait(b *backend.Backend) {
+	b.CancelAll()
+	for i := 0; i < 50 && b.Working() > 0; i++ {
+		time.Sleep(200 * time.Millisecond)
+	}
+}
+
+func plural(n int, one, many string) string {
+	if n == 1 {
+		return one
+	}
+	return many
 }

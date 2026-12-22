@@ -105,6 +105,9 @@ data, files and apps: see `docs/compatibility.md`.
   PDFs and writes out the text (#156).
 - **Enter key:** Settings → Appearance picks what Enter does on this device: send the
   message, or start a new line (then Ctrl+Enter or ⌘+Enter sends) (#157).
+- **Restarts and updates wait for the agents:** a stopping server first finishes the agent
+  replies in progress (at most 60 minutes), starts no new ones, and the app says so.
+  A second Ctrl+C stops at once (#158).
 - **About me:** Settings → About me is one text about you that every agent reads (turn it
   off per agent). An agent can suggest a change; a card shows the old and new text (#145).
 - **Connect first, key later:** a new install ends with the server's address and a

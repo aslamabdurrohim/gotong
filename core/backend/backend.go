@@ -68,6 +68,30 @@ func (c *Backend) Close() {
 	c.core = nil
 }
 
+// StopStarting starts a graceful stop: no new agent work; the work in
+// progress goes on (see service.StopStarting). Without a running core it
+// does nothing.
+func (c *Backend) StopStarting() {
+	if s, err := c.svc(); err == nil {
+		s.StopStarting()
+	}
+}
+
+// Working is how much agent work is still running or waiting its turn.
+func (c *Backend) Working() int {
+	if s, err := c.svc(); err == nil {
+		return s.Working()
+	}
+	return 0
+}
+
+// CancelAll stops every running agent reply.
+func (c *Backend) CancelAll() {
+	if s, err := c.svc(); err == nil {
+		s.CancelAll()
+	}
+}
+
 // Svc returns the running service.
 func (c *Backend) Svc() (*service.Service, error) { return c.svc() }
 
