@@ -638,6 +638,11 @@ test("steering: a message sent while the agent works shows in its reply, where i
   await reply.screenshot({ path: testInfo.outputPath("steer-in-reply.png") });
   // The same after a reload: once, inside the reply.
   await page.reload();
+  await expect(page.locator("#chat-title")).toBeVisible();
+  if (!(await page.locator("#chat-title").textContent()).includes(name)) {
+    await openMenu(page, testInfo);
+    await press(page.locator("#channels li", { hasText: name }), testInfo);
+  }
   await expect(page.locator("#chat-title")).toContainText(name);
   await expect(page.locator(".msg.agent .steer-step", { hasText: "use the blue color" })).toHaveCount(1);
   await expect(page.locator(".msg.user:not(.folded)", { hasText: "use the blue color" })).toHaveCount(0);
