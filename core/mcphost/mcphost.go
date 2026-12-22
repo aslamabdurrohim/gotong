@@ -19,6 +19,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/aslamabdurrohim/gotong/core/tools"
@@ -38,6 +39,13 @@ type ServerConfig struct {
 	URL      string            `json:"url,omitempty"`
 	Headers  map[string]string `json:"headers,omitempty"`
 	Disabled bool              `json:"disabled,omitempty"`
+	// OAuth: the server signs in with OAuth (a remote URL only). The
+	// sign-in and its tokens are kept by Gotong, not in this file.
+	OAuth bool `json:"oauth,omitempty"`
+
+	// OAuthHandler signs requests for an OAuth server (set by Gotong when it
+	// connects; never saved).
+	OAuthHandler auth.OAuthHandler `json:"-"`
 }
 
 // Config is the whole MCP config file.
@@ -94,7 +102,7 @@ func Connect(ctx context.Context, name string, cfg ServerConfig) (*Server, error
 			}
 			hc.Transport = headerTransport{headers: cfg.Headers, scheme: u.Scheme, host: u.Host, base: http.DefaultTransport}
 		}
-		transport = &mcp.StreamableClientTransport{Endpoint: cfg.URL, HTTPClient: hc}
+		transport = &mcp.StreamableClientTransport{Endpoint: cfg.URL, HTTPClient: hc, OAuthHandler: cfg.OAuthHandler}
 	default:
 		return nil, fmt.Errorf("mcp server %q: needs either command or url", name)
 	}

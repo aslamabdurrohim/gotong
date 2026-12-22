@@ -31,6 +31,9 @@ type Backend struct {
 	// Backups makes and lists database backups; gotong-server sets it.
 	// Nil means this build can't (then BackupNow says so).
 	Backups Backuper
+	// OAuthBases lists this server's own addresses, for MCP sign-ins (see
+	// app.App.OAuthBases); gotong-server sets it. Nil allows no sign-in.
+	OAuthBases func() []string
 
 	mu       sync.Mutex
 	emit     service.Emitter
@@ -44,6 +47,14 @@ var errNotReady = errors.New("not ready")
 // reported by Status instead of failing.
 func (c *Backend) Start(ctx context.Context, emit service.Emitter) {
 	core, err := app.Start(ctx, emit)
+	if core != nil {
+		core.OAuthBases = func() []string {
+			if c.OAuthBases == nil {
+				return nil
+			}
+			return c.OAuthBases()
+		}
+	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.emit, c.core, c.startErr = emit, core, err

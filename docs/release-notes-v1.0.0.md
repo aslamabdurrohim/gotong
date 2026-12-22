@@ -107,6 +107,10 @@ data, files and apps: see `docs/compatibility.md`.
   link. Scan it with the phone's camera. The app draws it; the server only sends its
   Tailscale address, so the desktop app on the server computer shows a link that works on
   a phone.
+- **Connect an app:** Tools → + Connect an app connects Notion, Todoist, Calendly,
+  Airtable, Canva, Miro, Linear, Jira and Confluence, ClickUp or monday.com with one tap:
+  you sign in on the app's own page, and Gotong keeps and renews the sign-in on the server.
+  Any other MCP server with OAuth sign-in works too ("Sign in with OAuth").
 - **Cleaner code:** leftovers of removed features are gone (the iOS and Android build
   files, Docker files for the server, `gotong-server import`), and big code files are
   split into smaller ones that are easier to read (#137, #138, #139).

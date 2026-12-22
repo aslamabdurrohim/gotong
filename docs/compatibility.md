@@ -17,7 +17,7 @@ a way around this list.
 | Events | `chat:*`, `run:*`, `task:update` | Only add event names and fields. |
 | `settings.json` | `core/config` (`Settings`) | Only add fields, each with `omitempty` and a safe empty value. `localModelsUrl` stays the first local server (older versions read only it); `localServers` holds all of them. |
 | `agents.json` (agent JSON) | `core/config`, `core/agent` | Only add fields. Old files load without them. |
-| `mcp.json` | `core/mcphost` | Keep the usual `mcpServers` shape that other MCP apps use. Since #135 a secret header or env value is `${keychain}`; the value is in the secrets store (`secrets.json` on the server, the OS keychain for `gotong-cli local`) under `mcp-<server>-header-<name lowercased>` or `mcp-<server>-env-<NAME>`. |
+| `mcp.json` | `core/mcphost` | Keep the usual `mcpServers` shape that other MCP apps use. Since #135 a secret header or env value is `${keychain}`; the value is in the secrets store (`secrets.json` on the server, the OS keychain for `gotong-cli local`) under `mcp-<server>-header-<name lowercased>` or `mcp-<server>-env-<NAME>`. A server may have `"oauth": true` (sign-in); its sign-in (client and tokens, JSON) is in the secrets store under `mcp-<server>-oauth`. The sign-in return address is `/v1/oauth/callback`. |
 | MCP server tools | `core/mcpserver` (`/v1/mcp`) | Only add tools and optional arguments. |
 | Model IDs | `core/llm` | `local/<model>`, `local@<name>/<model>` and OpenRouter IDs keep their form. |
 | Team file | `ExportTeam`, `ImportTeam` | New Gotong versions read every older team file. Only add sections and fields. |

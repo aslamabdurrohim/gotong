@@ -157,6 +157,8 @@ The full list, with what each format holds today, is in
   (the fake model also serves a fake
   GitHub tarball through `GOTONG_GITHUB_API`). Add a
   phrase when a test needs the model to call a new tool.
+- `e2e/fake-oauth-app.mjs` is a fake app with OAuth sign-in and an MCP server (one tool,
+  `hello`) for the "Connect an app" tests. Never click the real apps in the list in a test.
 
 ## Common changes
 

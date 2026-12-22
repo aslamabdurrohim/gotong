@@ -145,6 +145,23 @@ An agent can only use the tools you give it.
   `••••••••`; typing a new value replaces it). Tokens that were in `mcp.json`
   before #135 are moved at the next start; export files made before that still
   have them.
+- **Connected apps (OAuth sign-in to MCP servers).** You sign in on the app's
+  own page; Gotong never sees your password. The MCP SDK does the OAuth steps
+  with PKCE, a one-time `state` and an issuer check. Gotong registers itself
+  with the app (dynamic client registration) as a public client. The sign-in
+  page may only send the browser back to this server's own addresses
+  (`http://127.0.0.1:<port>`, `http://localhost:<port>`, its Tailscale address),
+  at `/v1/oauth/callback`. That page needs no device token: it only finishes a
+  sign-in an app of yours started in the last 10 minutes, each `state` works
+  once, at most 5 wait at a time, and it shows nothing from the link back on
+  the page (strict CSP, no referrer, not cached). The tokens are kept in the
+  server's `secrets.json` (`mcp-<server>-oauth`), never in `mcp.json`,
+  backups, logs or the apps. A server never opens a sign-in by itself: when a
+  token can't be renewed, it says "Sign in again". The sign-in steps (finding
+  the sign-in server, registering, tokens) may only reach public addresses,
+  unless the MCP server itself is on this computer. **Sign out** forgets the
+  token; to remove Gotong's access completely, also remove it in the app's own
+  settings. Tools of a connected app ask first, like other MCP tools.
 - **Telegram approval cards** show the whole tool input. When it is too long
   for a Telegram message, the card has only Deny: open Gotong to see it all
   and allow it there.

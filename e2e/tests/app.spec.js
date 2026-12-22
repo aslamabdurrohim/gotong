@@ -1023,7 +1023,7 @@ test("MCP editor: the two kinds of server are radio buttons next to their text",
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   await press(page.locator("#mcp-btn"), testInfo);
-  await press(page.locator("#mcp-list li.new"), testInfo);
+  await press(page.locator("#mcp-list li.new[data-name=\"\"]"), testInfo);
   const radios = page.locator("#mcp-form input[name=mf-type]");
   await expect(radios).toHaveCount(2);
   for (let i = 0; i < 2; i++) {
@@ -1996,7 +1996,7 @@ test("MCP tokens stay on the server: masked in the form, not in mcp.json, kept w
   const token = `e2e-secret-${name}`;
   await openMenu(page, testInfo);
   await press(page.locator("#mcp-btn"), testInfo);
-  await press(page.locator("#mcp-list li.new"), testInfo);
+  await press(page.locator("#mcp-list li.new[data-name=\"\"]"), testInfo);
   await page.locator("#mf-name").fill(name);
   await page.locator("#mcp-form input[name=mf-type][value=url]").check();
   await page.locator("#mf-url").fill("http://127.0.0.1:1/mcp"); // nothing listens: it stays not connected
@@ -2196,4 +2196,80 @@ test.describe("pairing QR code", () => {
     await expect(page.locator("#dv-code")).toContainText("That code has expired", { timeout: 3000 });
     await expect(page.locator("#dv-code .dv-qr")).toHaveCount(0);
   });
+});
+
+test("connect an app: the list of apps; sign in with OAuth on the app's page, tools appear, sign out", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#mcp-btn"), testInfo);
+
+  // The list of apps (not clicked: they are real apps).
+  await press(page.locator('#mcp-list li[data-name="+catalog"]'), testInfo);
+  const apps = page.locator("#mcp-catalog-list .catalog-app");
+  await expect(apps).toHaveCount(10);
+  await expect(apps.first()).toContainText("Notion");
+  await expect(page.locator("#mcp-catalog")).toContainText("Gmail and Google Calendar need a Google Cloud setup first");
+  await page.locator("#mcp-catalog").screenshot({ path: testInfo.outputPath("connect-catalog.png") });
+
+  // Any server with sign-in: the fake app (fake-oauth-app.mjs).
+  const name = `oa${isPhone(testInfo) ? "i" : "d"}${Date.now() % 100000}`;
+  await press(page.locator('#mcp-list li.new[data-name=""]'), testInfo);
+  await page.locator("#mf-name").fill(name);
+  await page.locator("#mcp-form input[name=mf-type][value=url]").check();
+  await page.locator("#mf-url").fill("http://127.0.0.1:8794/mcp");
+  await page.locator("#mf-oauth").check();
+  await press(page.locator("#mf-save"), testInfo);
+  await expect(page.locator("#mf-status")).toContainText("Not signed in yet", { timeout: 30000 });
+  await expect(page.locator("#mf-signin")).toHaveText("Sign in");
+  await expect(page.locator("#mf-signout")).toBeHidden();
+
+  // Sign in: a tab opens on the app's page, which sends it back to Gotong.
+  const [tab] = await Promise.all([page.waitForEvent("popup"), page.locator("#mf-signin").click()]);
+  await expect(tab.locator("h1")).toHaveText(`Signed in to ${name}`, { timeout: 30000 });
+  expect(new URL(tab.url()).pathname).toBe("/v1/oauth/callback");
+  await tab.screenshot({ path: testInfo.outputPath("connect-callback.png") });
+  // The page can't reach back into Gotong.
+  expect(await tab.evaluate(() => window.opener)).toBeNull();
+  await tab.close();
+
+  await expect(page.locator("#mf-status")).toContainText("Connected · 1 tool · signed in", { timeout: 30000 });
+  await expect(page.locator("#mf-tools")).toContainText("hello");
+  await expect(page.locator("#mf-signin")).toHaveText("Sign in again");
+  await expect(page.locator("#mf-signout")).toBeVisible();
+  await page.locator("#mcp-form").screenshot({ path: testInfo.outputPath("connect-signed-in.png") });
+  // The token stays on the server: not in mcp.json, never sent to the app.
+  const mcp = fs.readFileSync(path.join(state().data, "mcp.json"), "utf8");
+  expect(mcp).not.toContain("access-");
+  expect(mcp).toContain('"oauth": true');
+  const servers = await page.evaluate(async () => {
+    const r = await fetch("/v1/rpc/MCPServers", { method: "POST", headers: {
+      Authorization: "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" }, body: "[]" });
+    return JSON.stringify(await r.json());
+  });
+  expect(servers).not.toContain("access-");
+  expect(servers).not.toContain("refresh-");
+
+  // A used return link does nothing.
+  const again = await page.request.get(tab.url());
+  expect(again.status()).toBe(400);
+
+  // Sign out.
+  await press(page.locator("#mf-signout"), testInfo);
+  await expect(page.locator("#mf-status")).toContainText("Not signed in yet");
+  await expect(page.locator("#mf-signin-msg")).toContainText("Signed out");
+  await press(page.locator("#mf-delete"), testInfo);
+  await press(page.locator("#mf-delete"), testInfo);
+  await expect(page.locator("#mcp-list li", { hasText: name })).toHaveCount(0);
+  await press(page.locator("#mcp-close"), testInfo);
+});
+
+plain("connect an app: the sign-in return page refuses an unknown sign-in and shows nothing from the link", async ({ request }) => {
+  const r = await request.get("/v1/oauth/callback?state=made-up&code=x&error=%3Cscript%3Ealert(1)%3C%2Fscript%3E");
+  expect(r.status()).toBe(400);
+  const html = await r.text();
+  expect(html).toContain("Sign-in did not finish");
+  expect(html).not.toContain("<script>");
+  expect(r.headers()["content-security-policy"]).toContain("default-src 'none'");
+  expect(r.headers()["referrer-policy"]).toBe("no-referrer");
 });

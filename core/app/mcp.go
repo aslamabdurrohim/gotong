@@ -33,6 +33,8 @@ type MCPServer struct {
 	Error   string               `json:"error,omitempty"`
 	Tools   []string             `json:"tools"` // model-facing names, e.g. "proton__send_email"
 	Warning string               `json:"warning,omitempty"`
+	// SignedIn: an OAuth server has a saved sign-in.
+	SignedIn bool `json:"signedIn,omitempty"`
 }
 
 var mcpNameRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]|_[a-z0-9-]){0,31}$`)
@@ -57,6 +59,9 @@ func (a *App) MCPServers() ([]MCPServer, error) {
 	out := []MCPServer{}
 	for name, sc := range cfg.MCPServers {
 		srv := MCPServer{Name: name, Config: sc, Tools: []string{}, Warning: protectedFolderWarning(runtime.GOOS, home, sc.Args)}
+		if sc.OAuth {
+			srv.SignedIn = oauthSignedIn(Keychain, name)
+		}
 		running, serr := a.pool.Status(name)
 		srv.Running = running
 		if serr != nil {
@@ -87,6 +92,10 @@ func validateMCP(name string, sc mcphost.ServerConfig) error {
 	case strings.HasPrefix(sc.URL, "http://") && !loopbackURL(sc.URL):
 		// Plain http sends the server's headers (often a token) unencrypted.
 		return errors.New("URL: use https://; http:// is only for a server on this machine (localhost or 127.0.0.1)")
+	case sc.OAuth && sc.URL == "":
+		return errors.New("sign-in (OAuth) works only with a remote server (URL)")
+	case sc.OAuth && hasHeader(sc.Headers, "Authorization"):
+		return errors.New("remove the Authorization header: with sign-in, Gotong adds it itself")
 	}
 	return nil
 }
@@ -155,6 +164,15 @@ func (a *App) restartMCP(name string, sc mcphost.ServerConfig) {
 	_ = a.pool.Restart(context.Background(), name, r, a.host, MCPConnectTimeout)
 }
 
+func hasHeader(h map[string]string, name string) bool {
+	for k := range h {
+		if strings.EqualFold(k, name) {
+			return true
+		}
+	}
+	return false
+}
+
 func copyMap(m map[string]string) map[string]string {
 	if m == nil {
 		return nil
@@ -201,6 +219,7 @@ func (a *App) DeleteMCPServer(name string) error {
 		return err
 	}
 	deleteSecrets(Keychain, name, old)
+	_ = Keychain.Delete(oauthKey(name)) // its sign-in, if it had one
 	a.pool.Remove(name, a.host)
 	a.refreshTools()
 	return nil

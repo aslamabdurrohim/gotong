@@ -62,6 +62,12 @@ type App struct {
 	settingsMu sync.Mutex // guards settings
 	settings   config.Settings
 	stop       context.CancelFunc // stops the routine scheduler
+
+	// OAuthBases lists this server's own addresses (http://127.0.0.1:8787,
+	// its Tailscale address). A sign-in to an MCP server returns only to one
+	// of them. gotong-server sets it; nil allows no sign-in.
+	OAuthBases func() []string
+	signIns    signIns // sign-ins waiting for the browser
 }
 
 // ModelOption is one entry in the model picker.
