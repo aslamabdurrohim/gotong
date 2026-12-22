@@ -87,8 +87,8 @@ func TestMCPServerLifecycle(t *testing.T) {
 	if info := a.CurrentInfo(); info.MCPErrors["broken"] == "" {
 		t.Fatalf("error not in Info: %+v", info.MCPErrors)
 	}
-	if len(ev.names) == 0 || ev.names[len(ev.names)-1] != EvTools {
-		t.Fatalf("no %s event: %v", EvTools, ev.names)
+	if n := ev.list(); len(n) == 0 || n[len(n)-1] != EvTools {
+		t.Fatalf("no %s event: %v", EvTools, n)
 	}
 	st, err := os.Stat(filepath.Join(a.dir, "mcp.json"))
 	if err != nil {
