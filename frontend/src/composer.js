@@ -8,6 +8,7 @@ import {botIcon} from "./sidebar.js";
 import {openThread} from "./channels.js";
 import {esc} from "./markdown.js";
 import {b64ToBytes} from "./webapp.js";
+import {enterChoice, isSendKey} from "./keys.js";
 
 // ---------- composers + @mention autocomplete ----------
 
@@ -274,6 +275,8 @@ function setupComposer(form, send) {
         }
     });
 
+    // The phone keyboard's Enter key says what it will do.
+    input.addEventListener("focus", () => { input.enterKeyHint = enterChoice() === "send" ? "send" : "enter"; });
     input.addEventListener("keydown", (e) => {
         if (!menu.classList.contains("hidden")) {
             const items = [...menu.querySelectorAll("div")];
@@ -292,7 +295,7 @@ function setupComposer(form, send) {
             }
             if (e.key === "Escape") return hideMenu();
         }
-        if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+        if (isSendKey(e)) {
             e.preventDefault();
             form.requestSubmit();
         }

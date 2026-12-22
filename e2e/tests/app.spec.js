@@ -657,6 +657,45 @@ test("appearance: light theme from Settings, kept after a reload; System follows
   expect(await bg()).toBe("rgb(24, 24, 27)");
 });
 
+test("enter key: Settings picks Send or New line for this device", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await expect(page.locator('input[name="enter-key"][value="send"]')).toBeChecked(); // the default
+  await press(page.locator(".theme-pick label", { hasText: "New line" }), testInfo);
+  await page.locator("#theme-section").screenshot({ path: testInfo.outputPath("enter-key-settings.png") });
+  await press(page.locator("#settings-close"), testInfo);
+
+  // New line: Enter adds a line; Ctrl+Enter sends.
+  const box = page.locator("#composer textarea");
+  const word = `nl${testInfo.project.name}${Date.now()}`.toLowerCase();
+  await box.click();
+  await expect(box).toHaveAttribute("enterkeyhint", "enter");
+  await box.fill(`@assistant E2E echo ${word}`);
+  await box.press("Enter");
+  await box.type("second line");
+  await expect(box).toHaveValue(`@assistant E2E echo ${word}\nsecond line`);
+  await expect(page.locator(".msg.user", { hasText: word })).toHaveCount(0);
+  await box.press("Control+Enter");
+  await expect(page.locator(".msg.user", { hasText: word })).toHaveCount(1);
+  await expect(box).toHaveValue("");
+
+  // Kept after a reload; back to Send: Enter sends again.
+  await page.reload();
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await expect(page.locator('input[name="enter-key"][value="newline"]')).toBeChecked();
+  await press(page.locator(".theme-pick label", { hasText: "Sends" }), testInfo);
+  await press(page.locator("#settings-close"), testInfo);
+  const word2 = `${word}b`;
+  await box.click();
+  await expect(box).toHaveAttribute("enterkeyhint", "send");
+  await box.fill(`@assistant E2E echo ${word2}`);
+  await box.press("Enter");
+  await expect(page.locator(".msg.user", { hasText: word2 })).toHaveCount(1);
+});
+
 test("an empty channel shows No messages yet", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
