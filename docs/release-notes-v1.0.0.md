@@ -97,6 +97,8 @@ data, files and apps: see `docs/compatibility.md`.
   channels and scheduled tasks. Gotong checks the file when it makes it and when it reads it;
   a mistake is refused with where it is, like `agents[0].model`. Older Markdown team files
   still import (#154).
+- **"Thinking…"** shows while an agent works and has not written anything yet, also
+  after each tool, so you can see it is still busy (#155).
 - **PDFs are read by the agent's model** when it can read PDFs itself (Claude, Gemini,
   GPT-4o …), so scanned PDFs and resumes made of pictures work. Other models still get
   the free text reader (#156).
