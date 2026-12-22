@@ -188,11 +188,17 @@ phone clears the number on the desktop too. After an upgrade every channel start
   `read_lines` to read part of a file with line numbers (up to 400 lines; hidden files and links
   out of the folder are refused). `gotools -readonly <folder>` is for
   reviewers: no `go_mod_tidy`, and `gofmt` only lists files.
-- **Tool settings per agent:** each tool runs without asking, asks first, or never runs.
-  Tools from MCP servers ask first by default, and so do the built-in tools that change
-  things or run code (`run_go`, `claude_code`, `write_file`, `edit_file`, `delete_file`,
-  `remember`). Per server, "New tools from this server"
-  sets what tools the server adds later do for that agent.
+- **Tool settings per agent:** the agent editor has one closed section per group (Built-in,
+  then each MCP server) with a count ("3 of 12 on"). Open one to pick the tools this agent
+  gets: a tool that is off is not offered to the agent at all (saved as `deny`); a tool
+  that is on runs without asking or asks first. Each section has **Use all** and **Set
+  all to…**; per server, "New tools from this server" (Run without asking, Ask me first,
+  Don't use) is for tools the server adds later. Tools from MCP servers ask first by
+  default, and so do the built-in tools that change things or run code (`run_go`,
+  `claude_code`, `write_file`, `edit_file`, `delete_file`, `remember`).
+- **Each agent picks its servers:** a new agent starts with the built-in tools and no MCP
+  server. A newly added MCP server (or connected app) goes to @assistant only; tick it in
+  another agent's editor to give it to that agent (a coding agent doesn't need Notion).
 - **Tools load when needed:** every step of a reply sends the tool list, so big groups
   (each MCP server's tools, the agent-builder tools) wait. The agent sees their names and
   calls `load_tools` with a group when it needs it; small groups are sent right away. Turn

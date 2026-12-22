@@ -115,6 +115,7 @@ function editMCP(name) {
     $("mf-headers").value = unpairs(hideSecrets(c.headers), ": ");
     $("mf-oauth").checked = !!c.oauth;
     $("mf-signin-msg").textContent = "";
+    $("mf-new-note").textContent = "";
     $("mf-enabled").checked = !c.disabled;
     $("mf-error").textContent = "";
     $("mf-restart").classList.toggle("hidden", name === "");
@@ -180,6 +181,7 @@ $("mcp-form").onsubmit = async (e) => {
         const s = await go.saveMCPServer($("mf-name").value.trim(), mcpConfig(), isNew);
         mcpServers = (await go.mcpServers()) || [];
         editMCP(s.name);
+        if (isNew) $("mf-new-note").textContent = NEW_SERVER_NOTE;
     } catch (err) {
         $("mf-status").innerHTML = "";
         $("mf-error").textContent = errText(err);
@@ -258,6 +260,8 @@ function signInWindow() {
     return w;
 }
 
+const NEW_SERVER_NOTE = "Only @assistant gets this server's tools. To give them to another agent, open Agents → that agent → Tools.";
+
 async function connectApp(app, btn) {
     if (app.added) {
         editMCP(app.id);
@@ -270,6 +274,7 @@ async function connectApp(app, btn) {
         mcpServers = (await go.mcpServers()) || [];
         editMCP(app.id);
         await signIn(app.id, win);
+        $("mf-new-note").textContent = NEW_SERVER_NOTE;
     } catch (err) {
         win?.close();
         $("mcp-catalog-error").textContent = errText(err);

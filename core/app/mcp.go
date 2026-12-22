@@ -37,6 +37,9 @@ type MCPServer struct {
 	SignedIn bool `json:"signedIn,omitempty"`
 }
 
+// NewServerAgent is the only agent that gets a newly added MCP server's tools.
+const NewServerAgent = "assistant"
+
 var mcpNameRE = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]|_[a-z0-9-]){0,31}$`)
 
 // CurrentInfo returns the latest Info (tools and MCP status).
@@ -147,6 +150,13 @@ func (a *App) SaveMCPServer(name string, sc mcphost.ServerConfig, isNew bool) (M
 	cfg.MCPServers[name] = sc
 	if err := mcphost.SaveConfig(a.mcpPath(), cfg); err != nil {
 		return MCPServer{}, err
+	}
+	if isNew && a.Service != nil {
+		// A new server's tools go to @assistant only; tick it in other
+		// agents' editors to give it to them (a coding agent needs no Notion).
+		if err := a.Service.LimitNewServer(name, NewServerAgent); err != nil {
+			return MCPServer{}, fmt.Errorf("saved, but could not keep it from the other agents: %v", err)
+		}
 	}
 	a.restartMCP(name, sc)
 	a.refreshTools()

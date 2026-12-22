@@ -288,11 +288,12 @@ Set file writes to *Ask* for the agents that should not change code.
 For reviewers, add a second server `gotools-ro` with the arguments
 `gotools`, `-readonly`, `<folder>`: it has no `go_mod_tidy`, and `gofmt` only
 lists files, so a reviewer can check the code but never change it. Give
-reviewers `gotools-ro` and set `gotools` to *Never* for them.
+reviewers `gotools-ro` and untick `gotools` for them.
 
-New tools that a server adds later ask first for every agent. To let a
-trusted agent use them right away, set "New tools from this server" in the
-agent's tool list.
+A server you add goes to @assistant only. Give it to another agent in that
+agent's editor: Tools → open the server's section → tick the tools (or **Use
+all**). New tools that a server adds later ask first; to let a trusted agent
+use them right away, set "New tools from this server" in its section.
 
 **On a Mac, don't put the folder in Desktop, Documents or Downloads.** macOS
 asks before a background program may open those folders, and that question

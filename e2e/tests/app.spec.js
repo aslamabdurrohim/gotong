@@ -141,6 +141,10 @@ test("approval card out of view: a bar says so, Show brings the card", async ({ 
   await page.locator("#af-model").fill("local/fake");
   await page.locator("#af-prompt").fill("You are a test agent for approvals.");
   await page.locator("#af-tools").check();
+  // A new agent starts without MCP servers: give it gotools (its tools ask first).
+  const gotools = page.locator('#af-policies details[data-src="Gotools"]');
+  await gotools.locator("summary").click();
+  await gotools.locator("input[data-group-use]").check();
   await page.locator("#agent-modal button[type=submit]").click();
   await expect(page.locator("#af-error")).toHaveText("Saved.");
   await press(page.locator("#agent-close"), testInfo);
@@ -216,13 +220,13 @@ test("agent limits: set in the editor; a reply that stops at a limit offers Cont
   await expect(page.locator(`.msg.agent[data-author="${handle}"] button.continue:visible`)).toHaveCount(0);
 });
 
-test("read-only server is labelled; 'Set all tools' sets every tool of that server", async ({ page }, testInfo) => {
+test("agent tools: one closed section per server; a new agent starts with servers off; Use all and Set all", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   // The test setup adds gotools -readonly as the server "gotools".
-  const group = page.locator('#tools details[data-src="Gotools"]');
-  await expect(group.locator(".ro-label")).toHaveText("read-only");
+  const sideGroup = page.locator('#tools details[data-src="Gotools"]');
+  await expect(sideGroup.locator(".ro-label")).toHaveText("read-only");
   await page.screenshot({ path: testInfo.outputPath("sidebar.png") });
   await press(page.locator("#agents-btn"), testInfo);
   await page.locator('#agent-list li[data-h=""]').click();
@@ -230,21 +234,41 @@ test("read-only server is labelled; 'Set all tools' sets every tool of that serv
   // default model arrives: wait for it, or the list is drawn again later.
   await expect(page.locator("#af-model")).not.toHaveValue("");
   await page.locator("#af-tools").check();
-  await expect(page.locator("#af-policies .pol-source", { hasText: "Gotools" }).locator(".ro-label")).toHaveText("read-only");
-  const all = page.locator('#af-policies select[data-all="gotools__*"]');
-  await all.selectOption("deny");
-  const tools = page.locator('#af-policies select[data-tool^="gotools__"]:not([data-wild])');
-  const n = await tools.count();
+  const builtin = page.locator('#af-policies details[data-src="Built-in"]');
+  const group = page.locator('#af-policies details[data-src="Gotools"]');
+  // Closed sections with a count; built-in tools on, the server off.
+  await expect(group).not.toHaveAttribute("open", "");
+  await expect(group.locator(".ro-label")).toHaveText("read-only");
+  await expect(builtin.locator(".pol-count")).not.toContainText(/^0 of/);
+  await expect(group.locator(".pol-count")).toContainText(/^0 of \d+ on$/);
+  await page.locator("#af-policies").screenshot({ path: testInfo.outputPath("tools-closed.png") });
+
+  await group.locator("summary").click();
+  const uses = group.locator("input[data-use]");
+  const n = await uses.count();
   expect(n).toBeGreaterThan(2);
-  for (let i = 0; i < n; i++) await expect(tools.nth(i)).toHaveValue("deny");
-  await expect(all).toHaveValue(""); // back to "Choose…"
-  await expect(page.locator('#af-policies select[data-tool="gotools__*"]')).toHaveValue("ask"); // not changed
-  await page.locator("#af-policies").screenshot({ path: testInfo.outputPath("set-all.png") });
-  await all.selectOption("auto");
+  for (let i = 0; i < n; i++) await expect(uses.nth(i)).not.toBeChecked();
+  await expect(group.locator('select[data-tool="gotools__*"]')).toHaveValue("deny"); // new tools: Don't use
+  // Use all: every tool on, and new tools from the server too.
+  await group.locator("input[data-group-use]").check();
+  for (let i = 0; i < n; i++) await expect(uses.nth(i)).toBeChecked();
+  await expect(group.locator(".pol-count")).toHaveText(`${n} of ${n} on`);
+  await expect(group.locator('select[data-tool="gotools__*"]')).toHaveValue("ask");
+  // Set all to…: the permission of every tool that is on.
+  const tools = group.locator("select[data-tool]:not([data-wild])");
+  await expect(group.locator("select[data-all] option").first()).toBeDisabled(); // only a title
+  await group.locator("select[data-all]").selectOption("auto");
   for (let i = 0; i < n; i++) await expect(tools.nth(i)).toHaveValue("auto");
+  await expect(group.locator("select[data-all]")).toHaveValue("");
+  // One off: its permission is greyed out, the count says so.
+  await uses.first().uncheck();
+  await expect(tools.first()).toBeDisabled();
+  await expect(group.locator(".pol-count")).toHaveText(`${n - 1} of ${n} on`);
+  await expect(group.locator("input[data-group-use]")).not.toBeChecked();
+  await page.locator("#af-policies").screenshot({ path: testInfo.outputPath("tools-open.png") });
 });
 
-test("agent editor: 'New tools from this server' is saved, each tool keeps its own setting", async ({ page }, testInfo) => {
+test("agent tools: ticks and permissions are saved; off means the tool is not given; new tools follow the server setting", async ({ page }, testInfo) => {
   const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
@@ -252,29 +276,36 @@ test("agent editor: 'New tools from this server' is saved, each tool keeps its o
   await press(page.locator("#agents-btn"), testInfo);
   await page.locator(`#agent-list li[data-h="${who}"]`).click();
   await page.locator("#af-tools").check();
-  const wild = page.locator('#af-policies select[data-tool="gotools__*"]');
-  await expect(wild).toBeVisible(); // "Ask me first" on a fresh agent; repeats find the saved value
-  // Other tests may connect another server meanwhile (one server for both sizes): look at gotools' row.
-  await expect(page.locator("#af-policies .pol-new", { has: page.locator('select[data-tool="gotools__*"]') }))
-    .toContainText("New tools from this server");
-  await wild.selectOption("auto");
-  await page.locator('#af-policies select[data-tool="gotools__gofmt"]').selectOption("deny");
+  const group = page.locator('#af-policies details[data-src="Gotools"]');
+  await group.locator("summary").click();
+  await group.locator("input[data-group-use]").check();
+  await group.locator('select[data-tool="gotools__*"]').selectOption("auto");
+  await group.locator('input[data-use="gotools__gofmt"]').uncheck();
+  await group.locator('select[data-tool="gotools__go_vet"]').selectOption("ask");
   await page.locator("#agent-modal button[type=submit]").click();
   await expect(page.locator("#af-error")).toHaveText("Saved.");
-  // Load it again: the server setting and the tool's own setting are both kept.
+  // What was saved: gofmt never offered, go_vet asks, the rest auto (from "new tools").
+  const saved = await page.evaluate(async (h) => {
+    const r = await fetch("/v1/rpc/Status", { method: "POST", headers: {
+      Authorization: "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" }, body: "[]" });
+    return (await r.json()).result.agents.find((a) => a.handle === h).toolPolicy;
+  }, who);
+  expect(saved["gotools__gofmt"]).toBe("deny");
+  expect(saved["gotools__go_vet"]).toBe("ask");
+  expect(saved["gotools__*"]).toBe("auto");
+  // Load it again: the same ticks and choices.
   await page.locator('#agent-list li[data-h=""]').click();
   await expect(page.locator("#af-handle")).toHaveValue("");
   await page.locator(`#agent-list li[data-h="${who}"]`).click();
   await expect(page.locator("#af-handle")).toHaveValue(who);
-  await expect(page.locator('#af-policies select[data-tool="gotools__*"]')).toHaveValue("auto");
-  await expect(page.locator('#af-policies select[data-tool="gotools__gofmt"]')).toHaveValue("deny");
-  // Tools that exist now keep what they showed ("Ask me first"); the server
-  // setting is for tools the server adds later.
-  await expect(page.locator('#af-policies select[data-tool="gotools__go_vet"]')).toHaveValue("ask");
-  await wild.scrollIntoViewIfNeeded();
+  await group.locator("summary").click();
+  await expect(group.locator('select[data-tool="gotools__*"]')).toHaveValue("auto");
+  await expect(group.locator('input[data-use="gotools__gofmt"]')).not.toBeChecked();
+  await expect(group.locator('input[data-use="gotools__go_vet"]')).toBeChecked();
+  await expect(group.locator('select[data-tool="gotools__go_vet"]')).toHaveValue("ask");
   await page.screenshot({ path: testInfo.outputPath("tool-settings.png") }); // for a look by a person
   // Read-only gotools has no tool that changes files.
-  await expect(page.locator('#af-policies select[data-tool="gotools__go_mod_tidy"]')).toHaveCount(0);
+  await expect(group.locator('input[data-use="gotools__go_mod_tidy"]')).toHaveCount(0);
 });
 
 test("telegram: give an agent a bot, link it with the code, chat from Telegram, remove it", async ({ page }, testInfo) => {
@@ -370,6 +401,7 @@ test("import team: the ready-made Coding team fills the box and shows what it ad
   await press(page.locator("#agents-import"), testInfo);
   const pick = page.locator("#team-template");
   await expect(pick).toBeVisible();
+  await expect(pick.locator("option").first()).toBeDisabled(); // the title line can't be picked
   await pick.selectOption({ label: "Coding team" });
   await expect(page.locator("#json-text")).toHaveValue(/# Team: Coding team/);
   const preview = page.locator("#team-preview");
