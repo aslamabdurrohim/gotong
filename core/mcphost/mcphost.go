@@ -86,6 +86,7 @@ func Connect(ctx context.Context, name string, cfg ServerConfig) (*Server, error
 	client := mcp.NewClient(&mcp.Implementation{Name: "gotong", Version: "0.1.0"}, nil)
 
 	var transport mcp.Transport
+	var signIn *stopOnAuthError
 	switch {
 	case cfg.Command != "":
 		// Not exec.CommandContext: the process must outlive the setup ctx.
@@ -102,12 +103,28 @@ func Connect(ctx context.Context, name string, cfg ServerConfig) (*Server, error
 			}
 			hc.Transport = headerTransport{headers: cfg.Headers, scheme: u.Scheme, host: u.Host, base: http.DefaultTransport}
 		}
-		transport = &mcp.StreamableClientTransport{Endpoint: cfg.URL, HTTPClient: hc, OAuthHandler: cfg.OAuthHandler}
+		st := &mcp.StreamableClientTransport{Endpoint: cfg.URL, HTTPClient: hc}
+		if cfg.OAuthHandler != nil {
+			// The SDK keeps the connection attempt open when a sign-in
+			// fails (denied, or a token the app no longer takes); stop it
+			// at once instead, so the error shows now, not after a timeout.
+			cctx, cancel := context.WithCancel(ctx)
+			defer cancel()
+			ctx = cctx
+			signIn = &stopOnAuthError{OAuthHandler: cfg.OAuthHandler, cancel: cancel}
+			st.OAuthHandler = signIn
+		}
+		transport = st
 	default:
 		return nil, fmt.Errorf("mcp server %q: needs either command or url", name)
 	}
 
 	session, err := client.Connect(ctx, transport, nil)
+	if err != nil && signIn != nil {
+		if aerr := signIn.failed(); aerr != nil {
+			err = aerr // the sign-in's own error says what to do
+		}
+	}
 	if err != nil {
 		if errors.Is(err, exec.ErrNotFound) {
 			return nil, fmt.Errorf("connect mcp server %q: %w (Gotong looks for programs in: %s; use the full path, or reinstall the server from a terminal where the program works)", name, err, os.Getenv("PATH"))
@@ -115,6 +132,32 @@ func Connect(ctx context.Context, name string, cfg ServerConfig) (*Server, error
 		return nil, fmt.Errorf("connect mcp server %q: %w", name, err)
 	}
 	return &Server{Name: name, cfg: cfg, session: session}, nil
+}
+
+// stopOnAuthError cancels the connection setup when signing in fails.
+type stopOnAuthError struct {
+	auth.OAuthHandler
+	cancel context.CancelFunc
+
+	mu  sync.Mutex
+	err error
+}
+
+func (s *stopOnAuthError) Authorize(ctx context.Context, req *http.Request, resp *http.Response) error {
+	err := s.OAuthHandler.Authorize(ctx, req, resp)
+	if err != nil {
+		s.mu.Lock()
+		s.err = err
+		s.mu.Unlock()
+		s.cancel()
+	}
+	return err
+}
+
+func (s *stopOnAuthError) failed() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.err
 }
 
 // List returns all tools of the server (pagination handled by the SDK).
