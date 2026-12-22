@@ -426,7 +426,7 @@ test("team file: export is checked JSON, and import says where a mistake is", as
   const box = page.locator("#json-text");
   await expect(box).toHaveValue(/"format": "gotong-team"/);
   const team = JSON.parse(await box.inputValue());
-  expect(team.version).toBe(2);
+  expect(team.version).toBe(3);
   expect(team.agents.some((a) => a.handle === "assistant" && typeof a.instructions === "string")).toBe(true);
   expect(Array.isArray(team.channels) && Array.isArray(team.routines) && Array.isArray(team.skills)).toBe(true);
   await page.locator("#json-modal .modal-box").screenshot({ path: testInfo.outputPath("team-export-json.png") });
@@ -561,6 +561,55 @@ test("working agent: shows Thinking… until it writes, then the reply", async (
   const done = page.locator(".msg.agent", { hasText: "Done thinking." }).last();
   await expect(done).toBeVisible({ timeout: 15000 });
   await expect(done.locator(".thinking")).toHaveCount(0);
+});
+
+test("working agent: the model's thinking and the tool call it writes show live", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  // Its own channel: other tests' agents work in #main at the same time.
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `reason-${testInfo.project.name}-${Date.now()}`.toLowerCase();
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-agent").selectOption("assistant");
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await send(page, "E2E reason");
+  const running = page.locator(".msg.agent.running").last();
+  const box = running.locator(".thinking-box .reasoning");
+  await expect(box).toContainText("Step one: read the question.");
+  await expect(box).toContainText("Step three: answer.");
+  await running.screenshot({ path: testInfo.outputPath("thinking-live.png") });
+  await expect(running.locator(".think-label")).toContainText(/Writing Current time · \d/);
+  await running.screenshot({ path: testInfo.outputPath("thinking-writing.png") });
+  // The tool card comes, then the answer; the thinking is not kept.
+  const done = page.locator(".msg.agent", { hasText: "Done:" }).last();
+  await expect(done).toBeVisible({ timeout: 15000 });
+  await expect(done.locator(".tool")).toHaveCount(1);
+  await expect(done.locator(".thinking-box")).toHaveCount(0);
+});
+
+test("agent editor: Thinking is saved", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator('#agent-list li[data-h=""]').click(); // a new agent
+  await expect(page.locator("#af-thinking")).toHaveValue("");
+  const who = `think${testInfo.project.name}${Date.now()}`.toLowerCase().slice(0, 30);
+  await page.locator("#af-handle").fill(who);
+  await page.locator("#af-model").fill("local/fake");
+  await page.locator("#af-thinking").selectOption("medium");
+  await page.locator("#af-thinking").scrollIntoViewIfNeeded();
+  await page.locator("#agent-modal .modal-box").screenshot({ path: testInfo.outputPath("thinking-setting.png") });
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator("#af-error")).toHaveText("Saved.");
+  await page.locator('#agent-list li[data-h=""]').click();
+  await page.locator(`#agent-list li[data-h="${who}"]`).click();
+  await expect(page.locator("#af-thinking")).toHaveValue("medium");
+  await page.locator("#af-delete").click();
+  await page.locator("#af-delete").click(); // click again to delete
+  await expect(page.locator(`#agent-list li[data-h="${who}"]`)).toHaveCount(0);
 });
 
 test("unread counts: a reply in another channel shows a number; reading it on another device clears it", async ({ page }, testInfo) => {

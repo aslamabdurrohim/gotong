@@ -397,7 +397,35 @@ on("run:steer", (ev) => {
 
 // THINKING shows that an agent is working while it has written nothing yet
 // (before its first words, and after a tool, until it writes again).
-const THINKING = '<span class="thinking" role="status">Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></span>';
+// Under it, the model's thinking streams in when it sends it (agent setting
+// Thinking), and "Writing <tool>… 3.2 KB" while it writes a big tool call.
+const THINKING = '<div class="thinking-box"><span class="thinking" role="status"><span class="think-label">Thinking</span>' +
+    '<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></span>' +
+    '<div class="reasoning hidden"></div></div>';
+
+// MAX_REASONING keeps the live thinking box small (the newest part shows).
+const MAX_REASONING = 4000;
+
+function kb(n) {
+    return n < 1024 ? `${n} bytes` : `${(n / 1024).toFixed(1)} KB`;
+}
+
+// showWorking updates the Thinking line of a run that has written nothing
+// yet in this step.
+function showWorking(run, d) {
+    const box = run.body.querySelector(".thinking-box");
+    if (!box) return;
+    if (d.reasoning) {
+        run.reasoning = (run.reasoning + d.reasoning).slice(-MAX_REASONING);
+        const r = box.querySelector(".reasoning");
+        r.textContent = run.reasoning;
+        r.classList.remove("hidden");
+        r.scrollTop = r.scrollHeight;
+    }
+    if (d.writing) {
+        box.querySelector(".think-label").textContent = `Writing ${toolName(d.writing)} · ${kb(d.writingBytes || 0)}`;
+    }
+}
 
 // startRun draws a working agent (from run:start, or from ActiveRuns
 // when this app missed the start).
@@ -408,7 +436,7 @@ function startRun(r) {
     stop.textContent = "Stop";
     stop.onclick = () => go.cancel(r.runId);
     el.querySelector(".meta").appendChild(stop);
-    const run = {channelId: r.channelId, threadRootId: r.threadRootId || "", agent: r.agent, el, body: el.querySelector(".body"), text: "", tools: new Map()};
+    const run = {channelId: r.channelId, threadRootId: r.threadRootId || "", agent: r.agent, el, body: el.querySelector(".body"), text: "", reasoning: "", tools: new Map()};
     run.body.innerHTML = THINKING;
     state.runs.set(r.runId, run);
     const list = targetList(run.channelId, run.threadRootId);
@@ -444,7 +472,11 @@ export function syncRuns(id, active) {
 
 on("run:delta", (ev) => {
     const run = state.runs.get(ev.data.runId);
-    if (!run || !ev.data.text) return;
+    if (!run) return;
+    if (!ev.data.text) {
+        if (!run.text) showWorking(run, ev.data);
+        return;
+    }
     run.text += ev.data.text;
     run.body.innerHTML = render(run.text) + '<span class="cursor">▍</span>';
     scrollIfShown(run);
@@ -469,12 +501,15 @@ function drawTool(run, t) {
             const next = document.createElement("div");
             next.className = "body";
             next.innerHTML = THINKING;
+            run.reasoning = "";
             run.body.after(card);
             card.after(next);
             run.body = next;
             run.text = "";
         } else {
             run.el.insertBefore(card, run.body);
+            run.body.innerHTML = THINKING; // a fresh Thinking line for the next step
+            run.reasoning = "";
         }
         run.tools.set(t.callId, card);
     }

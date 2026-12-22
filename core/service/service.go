@@ -66,6 +66,10 @@ type RunDelta struct {
 	RunID     string `json:"runId"`
 	Text      string `json:"text,omitempty"`
 	Reasoning string `json:"reasoning,omitempty"`
+	// Writing: the model is writing a call to this tool (WritingBytes of
+	// arguments so far). Its card comes when the call is complete.
+	Writing      string `json:"writing,omitempty"`
+	WritingBytes int    `json:"writingBytes,omitempty"`
 }
 
 // RunTool is the payload of EvRunTool.
@@ -630,8 +634,8 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 		return end
 	}
 
-	batch := newBatcher(40*time.Millisecond, func(text, reasoning string) {
-		s.emit.Emit(EvRunDelta, RunDelta{RunID: runID, Text: text, Reasoning: reasoning})
+	batch := newBatcher(40*time.Millisecond, func(text, reasoning, tool string, toolBytes int) {
+		s.emit.Emit(EvRunDelta, RunDelta{RunID: runID, Text: text, Reasoning: reasoning, Writing: tool, WritingBytes: toolBytes})
 	})
 	a, notes, pins := s.withHints(a, ch, threadRootID)
 	started := time.Now()
@@ -701,7 +705,13 @@ func (s *Service) withHints(a agent.Agent, ch Channel, threadRootID string) (age
 // tools used, to keep with the reply.
 func (s *Service) runHooks(a agent.Agent, runID string, ch Channel, threadRootID string, batch *batcher, box *steerBox, steps *[]store.ToolStep) agent.Hooks {
 	return agent.Hooks{
-		OnDelta: func(d llm.Delta) { batch.add(d.Content, d.Reasoning) },
+		OnDelta: func(d llm.Delta) {
+			if d.Tool != "" {
+				batch.writing(d.Tool, d.ToolBytes)
+				return
+			}
+			batch.add(d.Content, d.Reasoning)
+		},
 		OnToolCall: func(c llm.ToolCall) {
 			batch.flush() // keep text and tool cards in order
 			s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: c.ID, Tool: c.Function.Name, Args: c.Function.Arguments, Phase: "start"})

@@ -1,6 +1,6 @@
 // A fake OpenAI-compatible model server (like Ollama) for the UI tests.
 // It streams one reply; "E2E create" makes the agent call create_agent;
-// "E2E files" says which files it got; "E2E readfile <name>" opens that file with read_file and quotes it; "E2E write <path>" writes a file with write_file (in a project task); "E2E claude <job>" hands the job to claude_code; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E think" waits 3 seconds before it writes anything; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
+// "E2E files" says which files it got; "E2E readfile <name>" opens that file with read_file and quotes it; "E2E write <path>" writes a file with write_file (in a project task); "E2E claude <job>" hands the job to claude_code; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E think" waits 3 seconds before it writes anything; "E2E reason" streams thinking, then writes a 3 KB tool call slowly; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
 // result it answers, so an agent with 1 step stops at its limit).
 import http from "node:http";
 import zlib from "node:zlib";
@@ -143,6 +143,24 @@ http.createServer((req, res) => {
         ? { name: "builtin__create_skill", arguments: JSON.stringify({ name, description: "Use when writing release notes", instructions: "1. List the changes.\n2. Group them.", agents: ["assistant"] }) }
         : { name: "builtin__create_routine", arguments: JSON.stringify({ name, agent: "assistant", channel: "main", schedule: "weekdays 08:00", prompt: "Post a short standup.", enabled: false }) };
       return send(res, r.model, { tool_calls: [{ index: 0, id: "c1", type: "function", function: call }] }, "tool_calls");
+    }
+    if (text.includes("E2E reason")) {
+      // Thinks out loud for 2 s, then writes a big tool call slowly (3 KB in
+      // 2 s), like a model writing a whole file.
+      res.writeHead(200, { "Content-Type": "text/event-stream" });
+      const piece = (delta, finish) => `data: ${JSON.stringify({ id: "x", model: r.model,
+        choices: [{ delta, finish_reason: finish }],
+        usage: finish ? { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, cost: 0.0001 } : undefined })}\n\n`;
+      const steps = ["Step one: read the question. ", "Step two: check the clock. ", "Step three: answer."]
+        .map((t) => () => res.write(piece({ reasoning: t })));
+      const pad = "x".repeat(1000);
+      steps.push(() => res.write(piece({ tool_calls: [{ index: 0, id: "r1", type: "function",
+        function: { name: "builtin__current_time", arguments: `{"note":"${pad}` } }] })));
+      steps.push(() => res.write(piece({ tool_calls: [{ index: 0, function: { arguments: pad } }] })));
+      steps.push(() => res.write(piece({ tool_calls: [{ index: 0, function: { arguments: `${pad}"}` } }] })));
+      steps.push(() => res.end(piece({}, "tool_calls") + "data: [DONE]\n\n"));
+      steps.forEach((f, i) => setTimeout(f, 700 * (i + 1)));
+      return;
     }
     if (text.includes("E2E think")) {
       // Says nothing for 3 s (like a model that thinks first), then answers.

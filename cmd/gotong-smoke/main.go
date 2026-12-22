@@ -382,6 +382,49 @@ func main() {
 		return nil
 	}())
 
+	// 6a. Thinking with tools: a Claude model thinks (agent setting), calls
+	// a tool, and the next step works (its thinking went back with the
+	// tool call, as Anthropic requires). The thinking streams to the apps.
+	check("thinking with a tool (Claude, low)", func() error {
+		_, err := svc.SaveAgent(agent.Agent{Handle: "thinker", Model: "anthropic/claude-haiku-4.5", UseTools: true, Thinking: "low",
+			MaxSteps: 4, SystemPrompt: "Call the current_time tool first, then say the hour in one short sentence."}, true)
+		if err != nil {
+			return err
+		}
+		ch, err := svc.CreateChannel("smoke-thinking", "")
+		if err != nil {
+			return err
+		}
+		m := rec.mark()
+		if _, err := svc.Send(ch.ID, "", "@thinker what hour is it?"); err != nil {
+			return err
+		}
+		evs, err := rec.waitRunEnds(m, 1)
+		if err != nil {
+			return err
+		}
+		if err := failedRuns(evs); err != nil {
+			return err
+		}
+		thought, tool := false, false
+		for _, e := range evs {
+			if d, ok := e.data.(service.RunDelta); ok && d.Reasoning != "" {
+				thought = true
+			}
+			if t, ok := e.data.(service.RunTool); ok && strings.HasSuffix(t.Tool, "current_time") {
+				tool = true
+			}
+		}
+		ends := runEnds(evs)
+		if msg := ends[len(ends)-1].Message; msg == nil || strings.TrimSpace(msg.Text) == "" {
+			return fmt.Errorf("no answer after the tool")
+		}
+		if !thought || !tool {
+			return fmt.Errorf("thinking streamed %v, tool used %v", thought, tool)
+		}
+		return nil
+	}())
+
 	// 6b. Step limit: the agent stops and says where it got to, in plain
 	// words (no tool call written as text), and the reply keeps the limit.
 	check("step limit (stops with a plain summary)", func() error {

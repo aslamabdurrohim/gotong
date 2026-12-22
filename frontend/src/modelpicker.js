@@ -115,7 +115,7 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
                 }
                 rows += `<div class="mp-row${i === active ? " active" : ""}" role="option" data-i="${i}">
                     <span class="mp-name">${esc(m.name || m.id)}</span>
-                    <span class="mp-meta">${esc(price(m))}${context(m) ? ` · ${esc(context(m))}` : ""}${m.pdfs ? " · reads PDFs" : ""}</span>
+                    <span class="mp-meta">${esc(price(m))}${context(m) ? ` · ${esc(context(m))}` : ""}${m.thinks ? " · thinks" : ""}${m.pdfs ? " · reads PDFs" : ""}</span>
                     <span class="mp-id">${esc(m.id)}</span></div>`;
             });
         }

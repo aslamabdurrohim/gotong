@@ -250,7 +250,8 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 		}
 		ep = endpoint{base: base, local: true}
 		req.Model = localName
-		req.Models = nil // fallbacks are an OpenRouter feature
+		req.Models = nil    // fallbacks are an OpenRouter feature
+		req.Reasoning = nil // an OpenRouter parameter; local servers may refuse it
 		req.StreamOptions = &StreamOptions{IncludeUsage: true}
 	} else {
 		if c.apiKey() == "" {
@@ -449,9 +450,10 @@ type streamChunk struct {
 	Model   string `json:"model"`
 	Choices []struct {
 		Delta struct {
-			Content   string `json:"content"`
-			Reasoning string `json:"reasoning"`
-			ToolCalls []struct {
+			Content          string          `json:"content"`
+			Reasoning        string          `json:"reasoning"`
+			ReasoningDetails json.RawMessage `json:"reasoning_details"`
+			ToolCalls        []struct {
 				Index    int    `json:"index"`
 				ID       string `json:"id"`
 				Type     string `json:"type"`
@@ -474,6 +476,7 @@ type streamChunk struct {
 func parseStream(r io.Reader, onDelta func(Delta)) (*Result, error) {
 	res := &Result{}
 	var content, reasoning strings.Builder
+	var details detailsAcc
 	calls := map[int]*ToolCall{} // tool calls arrive in pieces, keyed by index
 
 	handle := func(data string) (done bool, err error) {
@@ -499,6 +502,11 @@ func parseStream(r io.Reader, onDelta func(Delta)) (*Result, error) {
 		}
 		for _, c := range ch.Choices {
 			d := c.Delta
+			if len(d.ReasoningDetails) > 0 && string(d.ReasoningDetails) != "null" {
+				if shown := details.add(d.ReasoningDetails); d.Reasoning == "" {
+					d.Reasoning = shown // some providers send only the blocks
+				}
+			}
 			if d.Content != "" || d.Reasoning != "" {
 				content.WriteString(d.Content)
 				reasoning.WriteString(d.Reasoning)
@@ -519,6 +527,9 @@ func parseStream(r io.Reader, onDelta func(Delta)) (*Result, error) {
 					call.Function.Name = tc.Function.Name
 				}
 				call.Function.Arguments += tc.Function.Arguments
+				if onDelta != nil && call.Function.Name != "" {
+					onDelta(Delta{Tool: call.Function.Name, ToolBytes: len(call.Function.Arguments)})
+				}
 			}
 			if c.FinishReason != nil && *c.FinishReason != "" {
 				res.FinishReason = *c.FinishReason
@@ -543,7 +554,7 @@ func parseStream(r io.Reader, onDelta func(Delta)) (*Result, error) {
 		switch {
 		case line == "":
 			if done, err := flush(); err != nil || done {
-				return finish(res, &content, &reasoning, calls), err
+				return finish(res, &content, &reasoning, &details, calls), err
 			}
 		case strings.HasPrefix(line, ":"):
 			// SSE comment, e.g. ": OPENROUTER PROCESSING" keep-alives. Ignore.
@@ -552,15 +563,16 @@ func parseStream(r io.Reader, onDelta func(Delta)) (*Result, error) {
 		}
 	}
 	if err := sc.Err(); err != nil {
-		return finish(res, &content, &reasoning, calls), fmt.Errorf("read stream: %w", err)
+		return finish(res, &content, &reasoning, &details, calls), fmt.Errorf("read stream: %w", err)
 	}
 	_, err := flush()
-	return finish(res, &content, &reasoning, calls), err
+	return finish(res, &content, &reasoning, &details, calls), err
 }
 
-func finish(res *Result, content, reasoning *strings.Builder, calls map[int]*ToolCall) *Result {
+func finish(res *Result, content, reasoning *strings.Builder, details *detailsAcc, calls map[int]*ToolCall) *Result {
 	res.Content = content.String()
 	res.Reasoning = reasoning.String()
+	res.ReasoningDetails = details.result()
 	idx := make([]int, 0, len(calls))
 	for i := range calls {
 		idx = append(idx, i)
@@ -605,6 +617,17 @@ func (m Model) SupportsImages() bool {
 func (m Model) SupportsFiles() bool {
 	for _, x := range m.Architecture.InputModalities {
 		if x == "file" {
+			return true
+		}
+	}
+	return false
+}
+
+// SupportsReasoning reports whether the model can think first (the
+// "reasoning" parameter).
+func (m Model) SupportsReasoning() bool {
+	for _, p := range m.SupportedParameters {
+		if p == "reasoning" {
 			return true
 		}
 	}

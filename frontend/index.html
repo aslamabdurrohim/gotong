@@ -141,6 +141,13 @@
                 <div id="af-help-msg" class="key-error" role="alert"></div>
                 <label>Temperature <input id="af-temp" type="number" min="0" max="2" step="0.1" placeholder="model default"/>
                     <small class="field-note">Low (0–0.3): focused and repeatable, good for code and tools. About 0.7: more varied, good for writing. Empty: the model's default.</small></label>
+                <label>Thinking <select id="af-thinking">
+                        <option value="">Off (the model's default)</option>
+                        <option value="low">Low</option>
+                        <option value="medium">Medium</option>
+                        <option value="high">High</option>
+                    </select>
+                    <small class="field-note">Models that can think (the model list says "thinks": Claude, Gemini 2.5, GPT-5, DeepSeek R1 …) think before each answer: better plans and code, but slower, and the thinking is paid as output tokens. Low costs least. You see the thinking live while the agent works; it is not kept.</small></label>
                 <fieldset class="limits" id="af-limits">
                     <legend>Limits for one reply</legend>
                     <div class="limit-grid">

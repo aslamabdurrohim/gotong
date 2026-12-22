@@ -25,6 +25,9 @@ type Message struct {
 	// Parts are images and files sent after Content (user messages only).
 	// With parts, "content" is sent as a list: the text first, then them.
 	Parts []ContentPart `json:"-"`
+	// ReasoningDetails are an assistant step's thinking blocks, sent back
+	// unchanged with its tool calls (see reasoning.go).
+	ReasoningDetails json.RawMessage `json:"-"`
 }
 
 // ContentPart is an image or a file in a user message (OpenAI / OpenRouter
@@ -48,16 +51,18 @@ type FileData struct {
 }
 
 type messageJSON struct {
-	Role       string     `json:"role"`
-	Content    any        `json:"content"`
-	ToolCalls  []ToolCall `json:"tool_calls,omitempty"`
-	ToolCallID string     `json:"tool_call_id,omitempty"`
+	Role             string          `json:"role"`
+	Content          any             `json:"content"`
+	ToolCalls        []ToolCall      `json:"tool_calls,omitempty"`
+	ToolCallID       string          `json:"tool_call_id,omitempty"`
+	ReasoningDetails json.RawMessage `json:"reasoning_details,omitempty"`
 }
 
 // MarshalJSON sends content as a string, or as a list of parts when the
 // message has images or files.
 func (m Message) MarshalJSON() ([]byte, error) {
-	out := messageJSON{Role: m.Role, Content: m.Content, ToolCalls: m.ToolCalls, ToolCallID: m.ToolCallID}
+	out := messageJSON{Role: m.Role, Content: m.Content, ToolCalls: m.ToolCalls, ToolCallID: m.ToolCallID,
+		ReasoningDetails: m.ReasoningDetails}
 	if len(m.Parts) > 0 {
 		parts := make([]ContentPart, 0, len(m.Parts)+1)
 		if m.Content != "" {
@@ -75,11 +80,12 @@ func (m *Message) UnmarshalJSON(b []byte) error {
 		Content    json.RawMessage `json:"content"`
 		ToolCalls  []ToolCall      `json:"tool_calls,omitempty"`
 		ToolCallID string          `json:"tool_call_id,omitempty"`
+		Details    json.RawMessage `json:"reasoning_details,omitempty"`
 	}
 	if err := json.Unmarshal(b, &in); err != nil {
 		return err
 	}
-	*m = Message{Role: in.Role, ToolCalls: in.ToolCalls, ToolCallID: in.ToolCallID}
+	*m = Message{Role: in.Role, ToolCalls: in.ToolCalls, ToolCallID: in.ToolCallID, ReasoningDetails: in.Details}
 	if len(in.Content) == 0 || string(in.Content) == "null" {
 		return nil
 	}
@@ -160,6 +166,8 @@ type Request struct {
 	// CacheControl turns on Anthropic's prompt caching (OpenRouter's
 	// automatic mode). StreamChat sets it for Anthropic models.
 	CacheControl *CacheControl `json:"cache_control,omitempty"`
+	// Reasoning asks the model to think first (nil = the model's default).
+	Reasoning *Reasoning `json:"reasoning,omitempty"`
 }
 
 // CacheControl asks the provider to cache the prompt so later steps of the
@@ -246,6 +254,10 @@ func (u Usage) Add(o Usage) Usage {
 type Delta struct {
 	Content   string
 	Reasoning string
+	// Tool and ToolBytes: the model is writing a call to Tool, ToolBytes
+	// of arguments so far (a big call, like a whole file, takes a while).
+	Tool      string
+	ToolBytes int
 }
 
 // Result is the fully assembled response of one streamed call.
@@ -254,9 +266,12 @@ type Result struct {
 	Model        string
 	Content      string
 	Reasoning    string
-	ToolCalls    []ToolCall
-	FinishReason string
-	Usage        Usage
+	// ReasoningDetails are the thinking blocks, to send back with the
+	// tool calls (Message.ReasoningDetails).
+	ReasoningDetails json.RawMessage
+	ToolCalls        []ToolCall
+	FinishReason     string
+	Usage            Usage
 }
 
 // APIError is an error returned by OpenRouter, either as an HTTP error

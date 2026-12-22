@@ -59,6 +59,12 @@ type Agent struct {
 	// groups (each MCP server, the agent-builder tools) wait until the
 	// model loads them with load_tools, so each step sends fewer tokens.
 	AllTools bool `json:"allTools,omitempty"`
+
+	// Thinking asks a model that can think (Claude, Gemini 2.5, GPT-5,
+	// DeepSeek R1 …) to think before each answer: "low", "medium" or
+	// "high" (llm.ThinkingLevels); "" = off (the model's default). Thinking
+	// is paid as output tokens. Models that can't think ignore it.
+	Thinking string `json:"thinking,omitempty"`
 }
 
 // CheckError is returned by Hooks.Approve when a tool call was checked and

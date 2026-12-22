@@ -108,6 +108,10 @@ data, files and apps: see `docs/compatibility.md`.
 - **Restarts and updates wait for the agents:** a stopping server first finishes the agent
   replies in progress (at most 60 minutes), starts no new ones, and the app says so.
   A second Ctrl+C stops at once (#158).
+- **See the agent think:** while an agent works, its model's thinking streams under
+  "Thinking…", and "Writing <tool> · 3.2 KB" shows while it writes a big tool call. A new
+  per-agent **Thinking** setting (Off/Low/Medium/High) makes models that can think (Claude,
+  Gemini 2.5, GPT-5 …) think first; it costs output tokens (#159).
 - **About me:** Settings → About me is one text about you that every agent reads (turn it
   off per agent). An agent can suggest a change; a card shows the old and new text (#145).
 - **Connect first, key later:** a new install ends with the server's address and a

@@ -178,6 +178,9 @@ html, body { margin: 0; height: 100%; }
 .thinking .dots span:nth-child(3) { animation-delay: 0.4s; }
 @keyframes think { 0%, 60%, 100% { opacity: 0.2; } 30% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .thinking .dots span { animation: none; opacity: 1; } }
+/* The model's thinking, live, while it works (not kept). */
+.thinking-box .reasoning { margin-top: 4px; max-height: 7.5em; overflow-y: auto; white-space: pre-wrap; font-size: 12px;
+    line-height: 1.5; color: var(--muted); border-left: 2px solid var(--line); padding-left: 8px; overflow-wrap: anywhere; }
 @keyframes blink { 50% { opacity: 0; } }
 
 .stop { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 4px; font-size: 11px; padding: 1px 8px; cursor: pointer; }

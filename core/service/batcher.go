@@ -11,12 +11,17 @@ import (
 type batcher struct {
 	mu        sync.Mutex
 	text, rsn strings.Builder
-	send      func(text, reasoning string)
+	// tool and toolBytes: the tool call the model is writing now (the
+	// latest size is enough; sent once per flush).
+	tool      string
+	toolBytes int
+	sent      int // toolBytes last sent
+	send      func(text, reasoning string, tool string, toolBytes int)
 	done      chan struct{}
 	wg        sync.WaitGroup
 }
 
-func newBatcher(every time.Duration, send func(text, reasoning string)) *batcher {
+func newBatcher(every time.Duration, send func(text, reasoning string, tool string, toolBytes int)) *batcher {
 	b := &batcher{send: send, done: make(chan struct{})}
 	b.wg.Add(1)
 	go func() {
@@ -42,16 +47,28 @@ func (b *batcher) add(text, reasoning string) {
 	b.mu.Unlock()
 }
 
+// writing notes the tool call the model is writing and its size so far.
+func (b *batcher) writing(tool string, n int) {
+	b.mu.Lock()
+	b.tool, b.toolBytes = tool, n
+	b.mu.Unlock()
+}
+
 func (b *batcher) flush() {
 	b.mu.Lock()
 	defer b.mu.Unlock() // held while sending, so pieces stay in order
-	if b.text.Len() == 0 && b.rsn.Len() == 0 {
+	newTool := b.tool != "" && b.toolBytes != b.sent
+	if b.text.Len() == 0 && b.rsn.Len() == 0 && !newTool {
 		return
 	}
 	text, rsn := b.text.String(), b.rsn.String()
 	b.text.Reset()
 	b.rsn.Reset()
-	b.send(text, rsn)
+	tool, n := "", 0
+	if newTool {
+		tool, n, b.sent = b.tool, b.toolBytes, b.toolBytes
+	}
+	b.send(text, rsn, tool, n)
 }
 
 func (b *batcher) stop() {
