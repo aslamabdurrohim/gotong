@@ -33,12 +33,14 @@ import (
 var Hidden = map[string]bool{
 	"Start": true, "Close": true, "Svc": true, "App": true,
 	"SetAPIKey": true, "SetOpenRouterKey": true, "SetTavilyKey": true, "KeyStatus": true, "SetLocalModelsURL": true,
+	"OAuthCallback": true, // an HTTP page (OAuthCallback field), not an RPC
 }
 
 // Logged methods are written to the server log with the device that called
 // them (never their arguments): changes to the server's keys and bots.
 var Logged = map[string]bool{"SaveOpenRouterKey": true, "SaveTavilyKey": true, "SaveLocalModelsURL": true,
-	"SetTelegramBot": true, "RemoveTelegramBot": true, "UnlinkTelegram": true}
+	"SetTelegramBot": true, "RemoveTelegramBot": true, "UnlinkTelegram": true,
+	"StartMCPSignIn": true, "SignOutMCP": true}
 
 // MaxRPCBody limits an RPC request. Knowledge files are sent through RPC:
 // the largest allowed (service.MaxDocumentChars, 2 million characters) can
@@ -61,9 +63,13 @@ type Server struct {
 	// with a pairing link, so an app connected through 127.0.0.1 can still
 	// show a link (and a QR code) that works on a phone.
 	Address func() string
-	Version string
-	Ping    time.Duration // keep-alive for /v1/events; default 25s
-	Log     func(format string, args ...any)
+	// OAuthCallback is optional: the page an MCP server's sign-in sends the
+	// browser back to (app.OAuthCallbackPath). It has no device token: the
+	// one-time state of a sign-in an app started is the proof.
+	OAuthCallback http.HandlerFunc
+	Version       string
+	Ping          time.Duration // keep-alive for /v1/events; default 25s
+	Log           func(format string, args ...any)
 }
 
 var errorType = reflect.TypeOf((*error)(nil)).Elem()
@@ -95,6 +101,9 @@ func (s *Server) Handler() http.Handler {
 	})
 	mux.HandleFunc("/v1/pair", s.handlePair) // no token yet: the pairing code is the proof
 	mux.HandleFunc("/v1/rpc/", s.auth(s.rpc))
+	if s.OAuthCallback != nil {
+		mux.HandleFunc("/v1/oauth/callback", s.OAuthCallback)
+	}
 	mux.HandleFunc("/v1/events", s.auth(s.events))
 	// A routine's trigger link: its token is the key, so no device token.
 	mux.HandleFunc("/v1/hook/", func(w http.ResponseWriter, r *http.Request) {

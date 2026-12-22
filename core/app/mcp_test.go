@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -13,9 +14,23 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/tools"
 )
 
-type emits struct{ names []string }
+// emits records event names. Background work (a sign-in) emits too, so it locks.
+type emits struct {
+	mu    sync.Mutex
+	names []string
+}
 
-func (e *emits) Emit(name string, _ any) { e.names = append(e.names, name) }
+func (e *emits) Emit(name string, _ any) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.names = append(e.names, name)
+}
+
+func (e *emits) list() []string {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return append([]string(nil), e.names...)
+}
 
 func testApp(t *testing.T) (*App, *emits) {
 	dir := t.TempDir()
@@ -72,8 +87,8 @@ func TestMCPServerLifecycle(t *testing.T) {
 	if info := a.CurrentInfo(); info.MCPErrors["broken"] == "" {
 		t.Fatalf("error not in Info: %+v", info.MCPErrors)
 	}
-	if len(ev.names) == 0 || ev.names[len(ev.names)-1] != EvTools {
-		t.Fatalf("no %s event: %v", EvTools, ev.names)
+	if n := ev.list(); len(n) == 0 || n[len(n)-1] != EvTools {
+		t.Fatalf("no %s event: %v", EvTools, n)
 	}
 	st, err := os.Stat(filepath.Join(a.dir, "mcp.json"))
 	if err != nil {

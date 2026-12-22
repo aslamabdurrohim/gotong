@@ -167,6 +167,15 @@ phone clears the number on the desktop too. After an upgrade every channel start
   Tokens in headers or environment values (Authorization, `GITHUB_TOKEN`, …) are kept in
   the server's `secrets.json`, not in `mcp.json`; the form shows
   `••••••••` and keeps the saved token unless you type a new one.
+- **Connect an app (one tap):** Tools → **+ Connect an app** lists apps with an official
+  MCP server and OAuth sign-in: Notion, Todoist, Calendly, Airtable, Canva, Miro, Linear,
+  Jira and Confluence, ClickUp and monday.com. Tap one and sign in on the app's own page
+  (a tab opens; in the desktop app, your browser). Gotong registers itself with the app,
+  keeps the sign-in token on the server (`secrets.json`), renews it by itself, and shows
+  **Sign in again** when the app no longer accepts it. **Sign out** forgets it. Any other
+  remote server with OAuth works too: + Add MCP server, its URL, and "Sign in with OAuth".
+  Gmail and Google Calendar need your own Google Cloud client first, so they aren't in the
+  list yet.
 - **Web:** `read_page` opens public web pages (long pages are read by a cheap model that
   answers the agent's question). With a free [Tavily](https://tavily.com) key agents also
   get `web_search`. Local, private and Tailscale addresses are refused; at most 5 searches

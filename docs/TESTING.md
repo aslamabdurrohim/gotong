@@ -41,7 +41,8 @@ An **OpenRouter key** for the smoke test, either:
 
 `scripts/e2e.sh` runs the web app's main flows twice: as an **iPhone** (WebKit,
 touch, 390 px wide) and on a **desktop** (Chromium). It builds `gotong-server`,
-starts it on a fresh data folder with a fake model (`e2e/fake-llm.mjs`), and
+starts it on a fresh data folder with a fake model (`e2e/fake-llm.mjs`) and a fake app with
+OAuth sign-in and an MCP server (`e2e/fake-oauth-app.mjs`, port 8794), and
 stops it afterwards. Tests are in `e2e/tests/app.spec.js` (about 55, each run on both
 sizes): sending a message and formatted replies with times, the side menu (channels,
 agents, routines, tools groups), the create-agent card and "Open in editor", making an
@@ -405,6 +406,10 @@ updates. It leaves the test server running; `uninstall-test.command` removes it 
 - [ ] The code box also shows its pairing link with Copy link; `gotong-server pair` prints it. Open the
       link in a new private window → the code is filled in, the address bar has no `#pair`, Connect logs in
 - [ ] Real iPhone: open a pairing link from Settings → Devices in Safari → tap Connect → it works.
+- [ ] Connect an app for real (needs your account): Tools → + Connect an app → Notion (or Todoist) →
+      sign in on its page → the tab says "Signed in to notion" → Tools shows Connected with its tools →
+      an agent uses one (it asks first) → restart the server: still connected → Sign out
+- [ ] The same from the phone (web app in the tailnet): the sign-in returns to the Tailscale address
 - [ ] Real iPhone camera: desktop app → Settings → Devices → Pair a new device → scan the QR code →
       Safari opens the server's Tailscale address with the code filled in → Connect works.
       (The Home Screen app keeps its own login: pair inside it, not in Safari.)

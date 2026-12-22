@@ -135,6 +135,7 @@ installer takes from the machine (check with `gotong-server info`).
 | Use local models | Settings → Local models, e.g. `http://127.0.0.1:11434/v1` for Ollama on the server machine (models `local/…`). Add a server on another computer in your network with **Add a server**, a short name and its address (models `local@name/…`; on that computer, let Ollama listen on the network: `OLLAMA_HOST=0.0.0.0`). Give Ollama a context of at least 16,000 tokens (`OLLAMA_CONTEXT_LENGTH=16384`); Settings warns when it is smaller |
 | Local models only, no OpenRouter key | the app's "OpenRouter key needed" screen → Or only local models, setup page → Local models, or `gotong-server set-local-models http://127.0.0.1:11434/v1` and restart. Then give each agent a `local/…` model |
 | Limit monthly spending | Settings → Agent teams → Monthly limit |
+| Connect an app (Notion, Todoist, …) | side menu → Tools → + Connect an app → tap the app → sign in on its page. The page sends your browser back to `<server address>/v1/oauth/callback`, so sign in from a device that can open the server's address (the desktop app on the server, or a phone in your tailnet) |
 | Health check | `curl http://127.0.0.1:8787/healthz` |
 
 ## Gotong in the terminal

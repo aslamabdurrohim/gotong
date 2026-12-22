@@ -345,6 +345,14 @@
                 <p><b>Built-in tools</b> come with Gotong and can't be removed. Turn them on or off per agent in the agent editor.</p>
                 <ul id="mcp-builtin-tools" class="mf-tools"></ul>
             </div>
+            <div id="mcp-catalog" class="agent-form hidden">
+                <p><b>Connect an app</b>: pick one, then sign in on the app's own page. Gotong never sees your password;
+                    it keeps a sign-in token on the server, and you can sign out any time.</p>
+                <ul id="mcp-catalog-list" class="catalog"></ul>
+                <p class="hint">Another app with its own MCP server? Use <b>+ Add MCP server</b> with its URL and turn on
+                    "Sign in with OAuth". Gmail and Google Calendar need a Google Cloud setup first, so they aren't here yet.</p>
+                <div id="mcp-catalog-error" class="key-error"></div>
+            </div>
             <form id="mcp-form" class="agent-form">
                 <label>Name <small>(lowercase; shown as the tools' source)</small>
                     <input id="mf-name" required autocomplete="off" placeholder="everything"/></label>
@@ -361,12 +369,18 @@
                 </div>
                 <div id="mf-url-box" class="mf-box hidden">
                     <label>URL <input id="mf-url" autocomplete="off" spellcheck="false" placeholder="https://mcp.example.com/mcp"/></label>
+                    <label class="check"><input id="mf-oauth" type="checkbox"/> Sign in with OAuth <small>(you sign in on the app's own page; no token to copy)</small></label>
                     <label>Headers <small>Name: value, one per line (for example Authorization: Bearer …). Tokens are kept in the server's keychain and show as ••••••••; type a new value to change one.</small>
                         <textarea id="mf-headers" rows="2" spellcheck="false"></textarea></label>
                 </div>
                 <label class="check"><input id="mf-enabled" type="checkbox" checked/> Turned on</label>
                 <p class="hint">Only add servers you trust. A program runs with your account's permissions; a remote server sees what your agents send it.</p>
                 <div id="mf-status" class="mf-status"></div>
+                <div id="mf-signin-box" class="mf-signin hidden">
+                    <button type="button" id="mf-signin" class="small">Sign in</button>
+                    <button type="button" id="mf-signout" class="small secondary-btn hidden">Sign out</button>
+                    <div id="mf-signin-msg" class="hint" role="status"></div>
+                </div>
                 <ul id="mf-tools" class="mf-tools"></ul>
                 <div id="mf-error" class="key-error"></div>
                 <div class="row actions">

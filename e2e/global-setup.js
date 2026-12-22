@@ -11,6 +11,7 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 export const FAKE_PORT = 8799; // not 8796: the server's setup page uses its port + 1
 export const TELEGRAM_PORT = 8798; // the fake Telegram Bot API
+export const OAUTH_APP_PORT = 8794; // fake-oauth-app.mjs: an app with OAuth sign-in and an MCP server
 
 async function waitFor(url, tries = 80) {
   for (let i = 0; i < tries; i++) {
@@ -60,10 +61,12 @@ async function start() {
     { stdio: ["ignore", fakeLog, fakeLog] });
   const tg = spawn(process.execPath, [path.join(here, "fake-telegram.mjs"), String(TELEGRAM_PORT)],
     { stdio: ["ignore", fakeLog, fakeLog] });
+  const oapp = spawn(process.execPath, [path.join(here, "fake-oauth-app.mjs"), String(OAUTH_APP_PORT)],
+    { stdio: ["ignore", fakeLog, fakeLog] });
   const log = fs.openSync(path.join(here, ".run", "server.log"), "w");
   const server = spawn(bin, ["-addr", `127.0.0.1:${PORT}`], { env, stdio: ["ignore", log, log] });
   fs.writeFileSync(path.join(here, ".run", "state.json"),
-    JSON.stringify({ token, data, pids: [server.pid, fake.pid, tg.pid] }));
+    JSON.stringify({ token, data, pids: [server.pid, fake.pid, tg.pid, oapp.pid] }));
   await waitFor(`http://127.0.0.1:${PORT}/healthz`);
   await waitFor(`http://127.0.0.1:${FAKE_PORT}/v1/models`);
 

@@ -99,9 +99,24 @@ func deleteSecrets(ks secrets.Store, server string, sc mcphost.ServerConfig) {
 	}
 }
 
-// resolveSecrets returns sc with SecretRef values taken from the keychain,
-// for connecting. The config on disk is not changed.
+// resolveSecrets returns sc ready to connect: SecretRef values taken from the
+// keychain, and an OAuth server's saved sign-in attached. The config on disk
+// is not changed.
 func resolveSecrets(ks secrets.Store, server string, sc mcphost.ServerConfig) (mcphost.ServerConfig, error) {
+	r, err := resolveHeaderSecrets(ks, server, sc)
+	if err != nil || !sc.OAuth {
+		return r, err
+	}
+	h, err := savedOAuthHandler(ks, server, sc)
+	if err != nil {
+		return sc, err
+	}
+	r.OAuthHandler = h
+	return r, nil
+}
+
+// resolveHeaderSecrets fills in the headers' and env values' secrets.
+func resolveHeaderSecrets(ks secrets.Store, server string, sc mcphost.ServerConfig) (mcphost.ServerConfig, error) {
 	fill := func(kind string, m map[string]string) (map[string]string, error) {
 		if m == nil {
 			return nil, nil
