@@ -309,8 +309,15 @@ func TestMCPSignInDeniedAndDelete(t *testing.T) {
 		!strings.Contains(err.Error(), "did not allow") {
 		t.Fatalf("denied: %v", err)
 	}
-	s := waitRunning(t, a, "fake", false)
-	if s.SignedIn || !strings.Contains(s.Error, "did not allow") {
+	// The sign-in ends in the background: wait for its error.
+	var s MCPServer
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		s, _ = a.mcpServer("fake")
+		if s.Error != "" || time.Now().After(deadline) {
+			break
+		}
+	}
+	if s.Running || s.SignedIn || !strings.Contains(s.Error, "did not allow") {
 		t.Fatalf("after deny: %+v", s)
 	}
 	if _, err := a.FinishMCPSignIn("made-up", "code", "", ""); err == nil {
