@@ -254,7 +254,8 @@ test("agent editor: 'New tools from this server' is saved, each tool keeps its o
   await page.locator("#af-tools").check();
   const wild = page.locator('#af-policies select[data-tool="gotools__*"]');
   await expect(wild).toBeVisible(); // "Ask me first" on a fresh agent; repeats find the saved value
-  await expect(page.locator("#af-policies .pol-new")).toContainText("New tools from this server");
+  // Other tests may connect another server meanwhile (one server for both sizes): look at gotools' row.
+  await expect(page.locator("#af-policies .pol-new", { has: wild })).toContainText("New tools from this server");
   await wild.selectOption("auto");
   await page.locator('#af-policies select[data-tool="gotools__gofmt"]').selectOption("deny");
   await page.locator("#agent-modal button[type=submit]").click();
@@ -2234,7 +2235,7 @@ test("connect an app: the list of apps; sign in with OAuth on the app's page, to
   await tab.close();
 
   await expect(page.locator("#mf-status")).toContainText("Connected · 1 tool · signed in", { timeout: 30000 });
-  await expect(page.locator("#mf-tools")).toContainText("hello");
+  await expect(page.locator("#mf-tools li")).toHaveAttribute("title", `${name}__hello`);
   await expect(page.locator("#mf-signin")).toHaveText("Sign in again");
   await expect(page.locator("#mf-signout")).toBeVisible();
   await page.locator("#mcp-form").screenshot({ path: testInfo.outputPath("connect-signed-in.png") });
