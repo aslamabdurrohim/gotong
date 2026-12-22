@@ -138,7 +138,8 @@ if command -v node >/dev/null; then
   for i in $(seq 1 25); do kill -0 $PID 2>/dev/null || break; sleep 0.2; done
   ! kill -0 $PID 2>/dev/null && grep -q "stopping now" "$TMP/stop2.log" && ok "a second stop signal stops at once" || { bad "second stop"; cat "$TMP/stop2.log"; }
   wait $PID 2>/dev/null; PID=""
-  kill $FAKE 2>/dev/null
+  kill $FAKE 2>/dev/null; wait $FAKE 2>/dev/null
+  "$BIN" token revoke stopper >/dev/null # the -data check below counts devices
 else
   echo "SKIP  graceful stop (needs node for the fake model)"
 fi
