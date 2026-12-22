@@ -53,6 +53,17 @@ Where things go:
 Run `bash install.sh` again to **update**, `bash install.sh status` to check it,
 and `bash install.sh uninstall` to remove it (your data folder is kept).
 
+**A stop or an update waits for the agents.** When the server is stopped (an update,
+`launchctl bootout`, `systemctl stop`, Ctrl+C), it first finishes the agent replies in
+progress, also the ones waiting their turn in the same chat, and the agents they pass work
+to. Meanwhile the app keeps working: you can watch the replies or press Stop. New messages
+are saved but start no agent (a notice says so), and scheduled tasks catch up after the
+restart. It waits at most 60 minutes (`-stop-wait`), then stops the replies; they keep what
+they wrote. A second stop signal (Ctrl+C again) stops them at once. The service files give
+it time for this (launchd `ExitTimeOut`, systemd `TimeoutStopSec` and `KillMode=mixed`, so
+MCP servers and Claude Code jobs are not stopped before the server); run `bash install.sh`
+once to get them.
+
 **Updates are safe to undo.** When a new version needs to change the database, it
 first copies it to `<data>/backups/before-upgrade-<old>-to-<new>-<time>.db` (the
 newest 3 are kept); if the copy can't be made (a full disk), it doesn't start and

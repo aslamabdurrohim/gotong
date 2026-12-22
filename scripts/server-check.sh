@@ -103,6 +103,46 @@ sleep 1; ls "$GOTONG_HOME/backups"/gotong-*.db >/dev/null 2>&1 && ok "daily back
 kill -TERM $PID; wait $PID 2>/dev/null; grep -q "stopped" "$TMP/serve.log" && ok "clean stop on SIGTERM" || bad "clean stop"
 PID=""
 
+# Graceful stop: a stop waits for an agent reply in progress (the fake model
+# takes 5 s for "E2E slow"), starts no new one, and a second stop is at once.
+if command -v node >/dev/null; then
+  node e2e/fake-llm.mjs 18899 >"$TMP/fake.log" 2>&1 &
+  FAKE=$!
+  trap 'kill $PID $FAKE 2>/dev/null; rm -rf "$TMP"' EXIT
+  TOKEN=$("$BIN" token add stopper | grep -o 'gts_[0-9a-f]*')
+  rpc() { local m=$1; shift; curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$1" "http://127.0.0.1:18787/v1/rpc/$m"; }
+  startsrv() {
+    "$BIN" -addr 127.0.0.1:18787 -admin-addr 127.0.0.1:18788 >"$TMP/$1" 2>&1 &
+    PID=$!
+    for i in $(seq 1 50); do curl -s http://127.0.0.1:18787/healthz | grep -q '"ready":true' && break; sleep 0.2; done
+  }
+  for i in $(seq 1 50); do curl -s http://127.0.0.1:18899/v1/models >/dev/null && break; sleep 0.2; done
+  startsrv stop1.log
+  rpc SetLocalModels '["http://127.0.0.1:18899/v1"]' >/dev/null
+  rpc SaveAgent '[{"id":"assistant","handle":"assistant","name":"Assistant","model":"local/fake","systemPrompt":"Help."},false]' >/dev/null
+  OTHER=$(rpc CreateChannel '["stopcheck","assistant"]' | grep -o '"id":"[^"]*"' | head -1 | cut -d'"' -f4)
+  rpc Send '["main","","E2E slow graceful"]' >/dev/null
+  sleep 1
+  kill -TERM $PID; sleep 1.5
+  kill -0 $PID 2>/dev/null && grep -q "waiting for 1 agent reply" "$TMP/stop1.log" && ok "stop waits for the agent reply in progress" || { bad "graceful stop waits"; cat "$TMP/stop1.log"; }
+  rpc Send "[\"$OTHER\",\"\",\"hello while stopping\"]" | grep -q '"agents":null\|"agents":\[\]' && ok "no new agent reply while stopping" || bad "new reply while stopping"
+  for i in $(seq 1 50); do kill -0 $PID 2>/dev/null || break; sleep 0.2; done
+  wait $PID 2>/dev/null
+  grep -q "the agents finished their work" "$TMP/stop1.log" && grep -q "stopped" "$TMP/stop1.log" && ok "stops after the reply finished" || { bad "stop after the reply"; cat "$TMP/stop1.log"; }
+  startsrv stop2.log
+  rpc History '["main"]' | grep -q "slow job finished." && ok "the reply in progress was saved" || bad "reply saved after the stop"
+  rpc History "[\"$OTHER\"]" | grep -q "Gotong is restarting" && ok "a message sent while stopping gets a notice" || bad "notice while stopping"
+  rpc Send '["main","","E2E slow again"]' >/dev/null
+  sleep 1
+  kill -TERM $PID; sleep 0.5; kill -TERM $PID
+  for i in $(seq 1 25); do kill -0 $PID 2>/dev/null || break; sleep 0.2; done
+  ! kill -0 $PID 2>/dev/null && grep -q "stopping now" "$TMP/stop2.log" && ok "a second stop signal stops at once" || { bad "second stop"; cat "$TMP/stop2.log"; }
+  wait $PID 2>/dev/null; PID=""
+  kill $FAKE 2>/dev/null
+else
+  echo "SKIP  graceful stop (needs node for the fake model)"
+fi
+
 "$BIN" backup -keep 2 >/dev/null && "$BIN" backup -keep 2 >/dev/null && "$BIN" backup -keep 2 >/dev/null
 [ "$(ls "$GOTONG_HOME/backups"/gotong-*.db | wc -l | tr -d ' ')" = 2 ] && ok "backup command keeps the newest 2" || bad "backup keep"
 unset GOTONG_HOME

@@ -131,6 +131,9 @@ type Service struct {
 	linkRuns map[string]time.Time // routine ID -> last run from its link
 	busy     map[string]bool      // routine ID -> its last run has not finished
 	built    map[string][]string  // builder handle -> agents it created/changed in its current run
+	stopping bool                 // the server is stopping: no new agent work (stopping.go)
+	working  int                  // messages whose agents are running or waiting their turn
+	halted   bool                 // CancelAll: no agent turn starts any more
 	precheck func(ctx context.Context, by string, call llm.ToolCall) error
 	describe func(call llm.ToolCall) string
 	// aboutText gives the user's About me text (SetAboutMe).
@@ -494,12 +497,26 @@ func (s *Service) sendMsg(channelID, threadRootID, text string, files []store.Fi
 		lock = &sync.Mutex{}
 		s.locks[key] = lock
 	}
+	stopping := s.stopping && len(handles) > 0
+	if stopping {
+		handles = nil
+	} else if len(handles) > 0 {
+		s.working++
+	}
 	s.mu.Unlock()
 	s.emit.Emit(EvMessage, msg)
+	if stopping {
+		s.notice(ch, threadRootID, stoppingNote)
+	}
 
 	if len(handles) > 0 {
 		started = true
 		go func() {
+			defer func() {
+				s.mu.Lock()
+				s.working--
+				s.mu.Unlock()
+			}()
 			if done != nil {
 				defer done()
 			}

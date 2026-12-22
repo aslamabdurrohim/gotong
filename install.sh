@@ -94,14 +94,18 @@ svc_stop() {
 svc_start() {
   if [ "$OS" = darwin ]; then
     launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
-    for _ in 1 2 3 4 5 6 7 8 9 10; do # bootout finishes in the background
+    # bootout finishes in the background. A running server first finishes
+    # the agent replies in progress (up to an hour), so wait for it.
+    for i in $(seq 1 3800); do
       launchctl bootstrap "gui/$(id -u)" "$PLIST" 2>/dev/null && return 0
+      [ $((i % 30)) = 10 ] && echo "   waiting for the server to stop: it finishes the agent replies in progress first…"
       sleep 1
     done
     launchctl bootstrap "gui/$(id -u)" "$PLIST"
   else
     $SUDO systemctl daemon-reload
     $SUDO systemctl enable "$UNIT" >/dev/null 2>&1
+    systemctl is-active --quiet "$UNIT" 2>/dev/null && echo "   restarting: a running server first finishes the agent replies in progress…"
     $SUDO systemctl restart "$UNIT"
   fi
 }
@@ -258,6 +262,7 @@ EOF
     <key>RunAtLoad</key><true/>
     <key>KeepAlive</key><true/>
     <key>ThrottleInterval</key><integer>10</integer>
+    <key>ExitTimeOut</key><integer>3720</integer>
     <key>StandardOutPath</key><string>$DATA/server.log</string>
     <key>StandardErrorPath</key><string>$DATA/server.log</string>
 </dict>
@@ -291,6 +296,11 @@ Environment=TZ=$tz
 ExecStart=$BIN_REAL -addr 127.0.0.1:$PORT -admin-addr 127.0.0.1:$ADMIN_PORT
 Restart=always
 RestartSec=5
+# A stop waits for agent replies in progress (up to 60 minutes, then it
+# stops them itself): give it a little longer, and send the stop signal
+# only to the server, not to the MCP servers and jobs it runs.
+TimeoutStopSec=62min
+KillMode=mixed
 NoNewPrivileges=true
 ProtectSystem=full
 PrivateTmp=true

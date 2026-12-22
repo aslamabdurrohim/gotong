@@ -41,6 +41,15 @@ on("app:update", () => {
     showUpdate();
 });
 
+// The server is stopping (a restart or an update): it waits for the agent
+// replies in progress, but starts no new ones.
+on("server:stopping", (ev) => {
+    const n = ev.data?.working || 0;
+    showBanner(n
+        ? `The server is restarting. It waits for ${n === 1 ? "the agent reply" : `${n} agent replies`} in progress first; new messages get no reply until it is back.`
+        : "The server is restarting. New messages get no reply until it is back.", {info: !n});
+});
+
 export function hideBanner() {
     clearTimeout(bannerTimer);
     if (updateWaiting) return showUpdate();

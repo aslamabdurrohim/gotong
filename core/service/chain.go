@@ -48,6 +48,13 @@ func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
 				return
 			}
 		}
+		s.mu.Lock()
+		halted := s.halted
+		s.mu.Unlock()
+		if halted {
+			s.notice(ch, threadRootID, fmt.Sprintf("Stopped before @%s answered: the server was stopped.", j.handle))
+			return
+		}
 		if lim.CostCapUSD > 0 && spent >= lim.CostCapUSD {
 			s.notice(ch, threadRootID, fmt.Sprintf(
 				"Stopped before @%s answered: replies to this message already cost $%.4f (limit $%.2f, set in Settings → Agent teams).",

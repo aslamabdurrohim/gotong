@@ -33,7 +33,8 @@ import (
 var Hidden = map[string]bool{
 	"Start": true, "Close": true, "Svc": true, "App": true,
 	"SetAPIKey": true, "SetOpenRouterKey": true, "SetTavilyKey": true, "KeyStatus": true, "SetLocalModelsURL": true,
-	"OAuthCallback": true, // an HTTP page (OAuthCallback field), not an RPC
+	"OAuthCallback": true,                                     // an HTTP page (OAuthCallback field), not an RPC
+	"StopStarting":  true, "Working": true, "CancelAll": true, // the server's graceful stop
 }
 
 // Logged methods are written to the server log with the device that called
