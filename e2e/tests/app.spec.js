@@ -141,6 +141,10 @@ test("approval card out of view: a bar says so, Show brings the card", async ({ 
   await page.locator("#af-model").fill("local/fake");
   await page.locator("#af-prompt").fill("You are a test agent for approvals.");
   await page.locator("#af-tools").check();
+  // A new agent starts without MCP servers: give it gotools (its tools ask first).
+  const gotools = page.locator('#af-policies details[data-src="Gotools"]');
+  await gotools.locator("summary").click();
+  await gotools.locator("input[data-group-use]").check();
   await page.locator("#agent-modal button[type=submit]").click();
   await expect(page.locator("#af-error")).toHaveText("Saved.");
   await press(page.locator("#agent-close"), testInfo);
