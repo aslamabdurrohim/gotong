@@ -384,16 +384,24 @@ on("chat:message", (ev) => {
 
 // A message you sent while an agent was working went to that agent, which
 // reads it before its next step (no new turn starts).
-on("run:steer", (ev) => {
+// The event can come before this app has drawn the message (it draws your
+// message when the send returns): try again for a moment.
+on("run:steer", (ev) => noteSteer(ev, 10));
+
+function noteSteer(ev, tries) {
+    let found = false;
     for (const box of [$("messages"), $("thread-messages")]) {
         const el = box.querySelector(`.msg[data-id="${CSS.escape(ev.messageId)}"]`);
-        if (!el || el.querySelector(".steer-note")) continue;
+        if (!el) continue;
+        found = true;
+        if (el.querySelector(".steer-note")) continue;
         const note = document.createElement("div");
         note.className = "steer-note";
         note.textContent = `Sent to @${ev.agent} while it was working; it reads this before its next step.`;
         el.querySelector(".body")?.after(note);
     }
-});
+    if (!found && tries > 0) setTimeout(() => noteSteer(ev, tries - 1), 200);
+}
 
 // THINKING shows that an agent is working while it has written nothing yet
 // (before its first words, and after a tool, until it writes again).
