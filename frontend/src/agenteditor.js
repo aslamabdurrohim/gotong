@@ -25,6 +25,7 @@ export async function openAgentDraft(ag, isNew, by) {
     $("af-prompt").value = ag.systemPrompt || "";
     setLimitFields(ag);
     $("af-temp").value = ag.temperature ?? "";
+    $("af-thinking").value = ag.thinking || "";
     $("af-tools").checked = !!ag.useTools;
     $("af-fallbacks").value = (ag.fallbacks || []).join(", ");
     renderPolicies(ag.toolPolicy || {});
@@ -132,6 +133,7 @@ async function editAgent(handle) {
     $("af-prompt").value = a.systemPrompt || "";
     setLimitFields(a);
     $("af-temp").value = a.temperature ?? "";
+    $("af-thinking").value = a.thinking || "";
     $("af-tools").checked = !!a.useTools;
     $("af-build").checked = !!a.canBuildAgents;
     $("af-aboutme").checked = !a.skipAboutMe;
@@ -362,6 +364,7 @@ $("agent-form").onsubmit = async (e) => {
         maxMinutes: Number($("af-minutes").value || 0),
         repeatLimit: Number($("af-repeat").value || 0),
         temperature: temp === "" ? null : Number(temp),
+        thinking: $("af-thinking").value,
         useTools: $("af-tools").checked,
         canBuildAgents: $("af-build").checked,
         skipAboutMe: !$("af-aboutme").checked,

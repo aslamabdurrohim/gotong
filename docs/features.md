@@ -7,7 +7,13 @@ Everything Gotong does, in more detail than the [README](../README.md).
 - **Like Slack:** channels, one DM per agent, threads. `@mention` picks who
   answers; several mentions answer one after another. Replies stream live, with a
   Stop button, token count and cost. While an agent works and has written nothing yet
-  (also after a tool), it shows "Thinking…".
+  (also after a tool), it shows "Thinking…", with the model's thinking streaming under it when
+  the model sends it, and "Writing <tool> · 3.2 KB" while the model writes a big tool call (a
+  whole file, say). The thinking is not kept.
+- **Thinking (per agent):** the agent editor's Thinking setting (Off, Low, Medium, High) asks
+  a model that can think (the model list says "thinks": Claude, Gemini 2.5, GPT-5 …) to think
+  before each answer. Better plans and code, but slower, and the thinking is paid as output
+  tokens.
 - **Formatted replies:** agents' Markdown shows as links, headings, numbered and bullet
   lists, tables, quotes, bold, italics and code. Long bare links are shortened; on the
   desktop app links open in your browser. Every message shows its time (`14:05`,

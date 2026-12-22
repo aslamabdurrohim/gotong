@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
+	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/store"
 )
 
@@ -52,6 +53,8 @@ func validateAgent(a agent.Agent) (agent.Agent, error) {
 		return a, errors.New("repeat limit must be at least 2 (or -1 for off)")
 	case a.Temperature != nil && (*a.Temperature < 0 || *a.Temperature > 2):
 		return a, errors.New("temperature must be between 0 and 2")
+	case !llm.ValidThinking(a.Thinking):
+		return a, fmt.Errorf("thinking: use off, %s", strings.Join(llm.ThinkingLevels, ", "))
 	}
 	if a.Name == "" {
 		a.Name = a.Handle

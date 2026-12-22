@@ -182,13 +182,17 @@ func (t *turnRun) askModel(ctx context.Context) (*llm.Result, error) {
 	t.out.Steps++
 	// OpenRouter requires the tools list on every request, not only the first.
 	sent := compactOld(t.msgs, len(t.history), keepToolResults, oldToolLimit)
-	res, err := t.r.LLM.StreamChat(ctx, llm.Request{
+	req := llm.Request{
 		Model:       t.a.Model,
 		Models:      t.a.models(),
 		Messages:    sent,
 		Tools:       t.toolDefs,
 		Temperature: t.a.Temperature,
-	}, t.h.OnDelta)
+	}
+	if t.a.Thinking != "" {
+		req.Reasoning = &llm.Reasoning{Effort: t.a.Thinking}
+	}
+	res, err := t.r.LLM.StreamChat(ctx, req, t.h.OnDelta)
 	if res != nil {
 		logStep(&t.a, t.out.Steps, sent, t.toolDefs, res)
 		t.out.Usage = t.out.Usage.Add(res.Usage)
@@ -203,6 +207,11 @@ func (t *turnRun) askModel(ctx context.Context) (*llm.Result, error) {
 		return nil, err
 	}
 	assistant := llm.Message{Role: llm.RoleAssistant, Content: res.Content, ToolCalls: res.ToolCalls}
+	if len(res.ToolCalls) > 0 {
+		// The thinking goes back with the tool calls: some providers
+		// (Anthropic) refuse the next step without it.
+		assistant.ReasoningDetails = res.ReasoningDetails
+	}
 	t.msgs = append(t.msgs, assistant)
 	t.out.Messages = append(t.out.Messages, assistant)
 	return res, nil

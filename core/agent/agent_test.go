@@ -438,3 +438,36 @@ func TestPolicyFor_UpdateAboutMe(t *testing.T) {
 		t.Errorf("switch off: %s", p)
 	}
 }
+
+// Thinking: the agent's level goes in each request, and a step's thinking
+// blocks go back with its tool calls.
+func TestRun_ThinkingGoesBackWithToolCalls(t *testing.T) {
+	details := json.RawMessage(`[{"type":"reasoning.text","text":"hmm","signature":"s"}]`)
+	llmFake := &scripted{results: []*llm.Result{
+		{ToolCalls: []llm.ToolCall{call("c1", "echo", `{"text":"hi"}`)}, ReasoningDetails: details},
+		{Content: "done", ReasoningDetails: details},
+	}}
+	r := &Runner{LLM: llmFake, Tools: echoHost()}
+	if _, err := r.Run(context.Background(), Agent{Model: "m", UseTools: true, Thinking: "medium"},
+		[]llm.Message{{Role: llm.RoleUser, Content: "go"}}, Hooks{}); err != nil {
+		t.Fatal(err)
+	}
+	for i, req := range llmFake.reqs {
+		if req.Reasoning == nil || req.Reasoning.Effort != "medium" {
+			t.Errorf("request %d reasoning = %+v", i, req.Reasoning)
+		}
+	}
+	second := llmFake.reqs[1].Messages
+	if string(second[1].ReasoningDetails) != string(details) {
+		t.Errorf("thinking not sent back: %+v", second[1])
+	}
+	// Off: no reasoning parameter.
+	llmFake = &scripted{results: []*llm.Result{{Content: "ok"}}}
+	r = &Runner{LLM: llmFake, Tools: echoHost()}
+	if _, err := r.Run(context.Background(), Agent{Model: "m"}, []llm.Message{{Role: llm.RoleUser, Content: "go"}}, Hooks{}); err != nil {
+		t.Fatal(err)
+	}
+	if llmFake.reqs[0].Reasoning != nil {
+		t.Error("thinking off sent a reasoning parameter")
+	}
+}

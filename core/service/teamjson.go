@@ -22,7 +22,9 @@ import (
 )
 
 // TeamJSONVersion is the version of the JSON team file.
-const TeamJSONVersion = 2
+// Version 3 (#159) added the agent field "thinking"; versions 2 and 3
+// read the same way.
+const TeamJSONVersion = 3
 
 // MaxTeamName is the longest team name.
 const MaxTeamName = 100

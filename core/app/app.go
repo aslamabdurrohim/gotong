@@ -83,6 +83,8 @@ type ModelOption struct {
 	Images bool `json:"images,omitempty"`
 	// PDFs: the model reads PDFs itself (see llm.Client.ReadsPDFs).
 	PDFs bool `json:"pdfs,omitempty"`
+	// Thinks: the model can think first (agent setting Thinking).
+	Thinks bool `json:"thinks,omitempty"`
 }
 
 // Models lists OpenRouter models that support tool calling (cached for an
@@ -113,7 +115,7 @@ func (a *App) remoteModels(ctx context.Context) ([]ModelOption, error) {
 		out = append(out, ModelOption{
 			ID: m.ID, Name: m.Name, ContextLength: m.ContextLength,
 			PromptPerM: perMillion(m.Pricing.Prompt), CompletionPerM: perMillion(m.Pricing.Completion),
-			Images: m.SupportsImages(), PDFs: m.SupportsFiles(),
+			Images: m.SupportsImages(), PDFs: m.SupportsFiles(), Thinks: m.SupportsReasoning(),
 		})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
