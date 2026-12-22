@@ -6,7 +6,8 @@ Everything Gotong does, in more detail than the [README](../README.md).
 
 - **Like Slack:** channels, one DM per agent, threads. `@mention` picks who
   answers; several mentions answer one after another. Replies stream live, with a
-  Stop button, token count and cost.
+  Stop button, token count and cost. While an agent works and has written nothing yet
+  (also after a tool), it shows "Thinking…".
 - **Formatted replies:** agents' Markdown shows as links, headings, numbered and bullet
   lists, tables, quotes, bold, italics and code. Long bare links are shortened; on the
   desktop app links open in your browser. Every message shows its time (`14:05`,

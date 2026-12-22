@@ -97,6 +97,8 @@ data, files and apps: see `docs/compatibility.md`.
   channels and scheduled tasks. Gotong checks the file when it makes it and when it reads it;
   a mistake is refused with where it is, like `agents[0].model`. Older Markdown team files
   still import (#154).
+- **"Thinking…"** shows while an agent works and has not written anything yet, also
+  after each tool, so you can see it is still busy (#155).
 - **About me:** Settings → About me is one text about you that every agent reads (turn it
   off per agent). An agent can suggest a change; a card shows the old and new text (#145).
 - **Connect first, key later:** a new install ends with the server's address and a
