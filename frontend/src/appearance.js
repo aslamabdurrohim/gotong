@@ -1,4 +1,6 @@
-// Light, dark or system theme.
+// Light, dark or system theme, and what the Enter key does.
+
+import {enterChoice, setEnterChoice} from "./keys.js";
 
 // The theme is a choice on this device: "system" (follow the computer or
 // phone), "light" or "dark". theme.js sets it before the page is drawn; this
@@ -36,4 +38,9 @@ for (const r of document.querySelectorAll('input[name="theme"]')) {
 export function showThemeChoice() {
     const c = themeChoice();
     for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === c;
+    const k = enterChoice();
+    for (const r of document.querySelectorAll('input[name="enter-key"]')) r.checked = r.value === k;
+}
+for (const r of document.querySelectorAll('input[name="enter-key"]')) {
+    r.onchange = () => r.checked && setEnterChoice(r.value);
 }

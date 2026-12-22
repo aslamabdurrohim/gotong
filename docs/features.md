@@ -80,7 +80,9 @@ in a new browser tab, or save any file (up to 10 MB). You can't change files her
 files (names that start with a dot), `node_modules` and links are not shown.
 
 **Appearance:** Settings → Appearance: System (follows the computer's or phone's light or
-dark mode), Light or Dark. The choice is saved on each device.
+dark mode), Light or Dark. Also what the Enter key does when you write: **Sends** (default;
+Shift+Enter is a new line) or **New line** (tap Send, or Ctrl+Enter / ⌘+Enter). Both choices are
+saved on each device.
 
 **Unread counts:** a channel or DM shows how many agent messages (thread replies too) came
 since you last opened it. The server keeps the read state, so reading a channel on the

@@ -8,6 +8,7 @@ import {agentColor, botIcon, channelLabel, plainText, YOU_RE, youIcon} from "./s
 import {isArchived, openChannel, openThread} from "./channels.js";
 import {esc, mdBlocks} from "./markdown.js";
 import {filesHTML, wireFiles} from "./composer.js";
+import {isSendKey} from "./keys.js";
 
 // ---------- dates ----------
 
@@ -277,7 +278,7 @@ function startEdit(el, m) {
     box.querySelector("[data-save]").onclick = save;
     input.addEventListener("keydown", (e) => {
         if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); cancel(); }
-        else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); save(); }
+        else if (isSendKey(e)) { e.preventDefault(); save(); }
     });
 }
 
