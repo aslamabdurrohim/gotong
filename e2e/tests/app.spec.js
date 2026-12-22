@@ -612,6 +612,38 @@ test("agent editor: Thinking is saved", async ({ page }, testInfo) => {
   await expect(page.locator(`#agent-list li[data-h="${who}"]`)).toHaveCount(0);
 });
 
+test("steering: a message sent while the agent works shows in its reply, where it read it", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `steer-${testInfo.project.name}-${Date.now()}`.toLowerCase();
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-agent").selectOption("assistant");
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await send(page, "E2E steerme");
+  const running = page.locator(".msg.agent.running").last();
+  await expect(running).toContainText("Starting the work.");
+  await send(page, "use the blue color");
+  await expect(page.locator(".steer-note")).toContainText("Sent to @assistant while it was working");
+  // Read after the tool: it moves into the reply, after the tool card.
+  const reply = page.locator(".msg.agent", { hasText: "Changed course: use the blue color" });
+  await expect(reply).toBeVisible({ timeout: 15000 });
+  const step = reply.locator(".steer-step");
+  await expect(step).toContainText("use the blue color");
+  const order = await reply.evaluate((el) => [...el.querySelectorAll(".tool, .steer-step")].map((x) => x.className.split(" ")[0]));
+  expect(order).toEqual(["tool", "steer-step"]);
+  await expect(page.locator(".msg.user:not(.folded)", { hasText: "use the blue color" })).toHaveCount(0);
+  await reply.screenshot({ path: testInfo.outputPath("steer-in-reply.png") });
+  // The same after a reload: once, inside the reply.
+  await page.reload();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await expect(page.locator(".msg.agent .steer-step", { hasText: "use the blue color" })).toHaveCount(1);
+  await expect(page.locator(".msg.user:not(.folded)", { hasText: "use the blue color" })).toHaveCount(0);
+  await expect(page.locator(".msg.user", { hasText: "E2E steerme" })).toBeVisible();
+});
+
 test("unread counts: a reply in another channel shows a number; reading it on another device clears it", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");

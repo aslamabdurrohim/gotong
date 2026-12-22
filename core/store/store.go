@@ -135,6 +135,10 @@ type ToolStep struct {
 	Args   string `json:"args,omitempty"`
 	Result string `json:"result,omitempty"`
 	Failed bool   `json:"failed,omitempty"`
+	// Kind "steer": not a tool, but your message (MessageID, its text in
+	// Result) that the agent read at this point of its work.
+	Kind      string `json:"kind,omitempty"`
+	MessageID string `json:"messageId,omitempty"`
 }
 
 // Run is one finished agent run.

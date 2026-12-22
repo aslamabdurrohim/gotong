@@ -76,6 +76,7 @@ func TestSteer_RunningAgentReadsNewMessage(t *testing.T) {
 	if err != nil || !res.Steered || len(res.Agents) != 1 || res.Agents[0] != "dev" {
 		t.Fatalf("steer: %+v, %v", res, err)
 	}
+	res0 := res
 	if !ev.hasEvent(EvSteer) {
 		t.Error("no steer event")
 	}
@@ -103,6 +104,16 @@ func TestSteer_RunningAgentReadsNewMessage(t *testing.T) {
 	}
 	if !found {
 		t.Error("steered message not saved")
+	}
+	// The reply keeps where @dev read it: after the tool, as a "steer"
+	// step with the message's ID, so the app shows it at that point.
+	steer := res0.Message.ID
+	tl := ends[0].Message.Tools
+	if len(tl) != 2 || tl[0].Tool != "wait" || tl[1].Kind != StepSteer || tl[1].MessageID != steer || tl[1].Result != "actually use sqlite" {
+		t.Errorf("reply steps = %+v", tl)
+	}
+	if !ev.hasEvent(EvRunTool) {
+		t.Error("no run:tool event for the steer step")
 	}
 }
 

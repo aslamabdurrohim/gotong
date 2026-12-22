@@ -36,7 +36,9 @@ Everything Gotong does, in more detail than the [README](../README.md).
   same channel). Files are kept in the database, so backups have them.
 - **Talk to a working agent:** a message you send while an agent is working in the same
   channel or thread (without @mentioning another agent) goes to that agent, which reads it
-  before its next step and can change course.
+  before its next step and can change course. Once it reads it, your message moves into the
+  agent's reply at that point of the work (after the tool it was running), so the chat shows
+  the work in order; it stays there after a reload.
 - **Agents working together:** in a channel, an agent that mentions another hands over the
   work, with limits (3 hand-offs, $0.25 per chain; Settings → Agent teams). A DM stays
   one-to-one: an @mention there is a link to that agent's DM, not a call.
