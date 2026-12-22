@@ -115,7 +115,9 @@ phone clears the number on the desktop too. After an upgrade every channel start
   Every change is kept in the agent's History, newest first, with Undo.
 - **Knowledge files:** give an agent text, Markdown, CSV or JSON files; it searches them.
 - **Team files:** Agents → Export team writes your agents, skills, channels and scheduled tasks as
-  one Markdown file (no chats, notes, keys or devices). Import team shows what it will add
+  one JSON file (no chats, notes, keys or devices). The file is checked when it is made and
+  when it is read: a mistake (a typo in a field name, text where a number goes, a bad schedule)
+  is refused with where it is, like `agents[0].model`. Older Markdown team files still import. Import team shows what it will add
   or update first; imported scheduled tasks are paused, MCP tools ask before running, and skills
   with warnings go to no agent.
 

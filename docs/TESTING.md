@@ -277,7 +277,8 @@ with a copy of your chats and a dummy OpenRouter key, so agent runs show *failed
 - [ ] Phone: update the server while the Home Screen app is open; reopening it shows "Gotong was updated. Tap here to reload."
 
 **Team files**
-- [ ] Agents → Export team: the file lists agents, skills, channels and routines; Download saves `team-<name>.md`
+- [ ] Agents → Export team: the file lists agents, skills, channels and routines; Download saves `team-<name>.json`
+- [ ] Import an older Markdown team file (`team-<name>.md` from before #154): Check and Import still work
 - [ ] Import team on another data folder: Check shows add/update/skip with notes; Import creates them, routines
       paused; importing again skips channels and routines
 

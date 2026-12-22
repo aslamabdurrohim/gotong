@@ -93,6 +93,10 @@ data, files and apps: see `docs/compatibility.md`.
 - **Everyday teams:** four new ready-made teams in Import team: Personal assistant (to-dos and a
   daily brief), Researcher (web answers with sources), Writer (emails and messages) and Money
   tracker (a spending log with a weekly summary). Their scheduled tasks come paused (#146).
+- **Team files are JSON:** Export team saves a `.json` file with a list of agents, skills,
+  channels and scheduled tasks. Gotong checks the file when it makes it and when it reads it;
+  a mistake is refused with where it is, like `agents[0].model`. Older Markdown team files
+  still import (#154).
 - **About me:** Settings → About me is one text about you that every agent reads (turn it
   off per agent). An agent can suggest a change; a card shows the old and new text (#145).
 - **Connect first, key later:** a new install ends with the server's address and a
