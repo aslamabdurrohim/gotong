@@ -26,7 +26,8 @@ async function loadTemplates() {
     } catch {
         teamTemplates = [];
     }
-    sel.innerHTML = `<option value="">Ready-made team…</option>` +
+    // The title line can't be picked: on an iPhone it shows as a choice otherwise.
+    sel.innerHTML = `<option value="" disabled>Ready-made team…</option>` +
         teamTemplates.map((t) => `<option value="${esc(t.id)}" title="${esc(t.description)}">${esc(t.name)}</option>`).join("");
     sel.value = "";
     sel.classList.toggle("hidden", !teamTemplates.length);

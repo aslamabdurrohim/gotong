@@ -272,7 +272,7 @@ function renderPolicies(policy, {newAgent = false} = {}) {
                 `<span title="${esc(t)}">${esc(toolName(t))}</span></label>${permSelect(t, perm, toolName(t), on ? "" : " disabled")}</div>`;
         }).join("");
         const all = `<div class="pol pol-all"><label class="check"><input type="checkbox" data-group-use/> Use all</label>` +
-            `<select data-all aria-label="Permission for all tools of ${esc(source)}"><option value="">Set all to…</option>` +
+            `<select data-all aria-label="Permission for all tools of ${esc(source)}"><option value="" disabled selected>Set all to…</option>` +
             PERMS.map(([v, text]) => `<option value="${v}">${text}</option>`).join("") + `</select></div>`;
         const newRow = wild ? `<div class="pol pol-new"><span>New tools from this server</span>` +
             permSelect(wild, wildCur, "New tools from " + source, ' data-wild="1"', true) + `</div>` : "";

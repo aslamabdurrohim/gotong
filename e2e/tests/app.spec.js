@@ -256,6 +256,7 @@ test("agent tools: one closed section per server; a new agent starts with server
   await expect(group.locator('select[data-tool="gotools__*"]')).toHaveValue("ask");
   // Set all to…: the permission of every tool that is on.
   const tools = group.locator("select[data-tool]:not([data-wild])");
+  await expect(group.locator("select[data-all] option").first()).toBeDisabled(); // only a title
   await group.locator("select[data-all]").selectOption("auto");
   for (let i = 0; i < n; i++) await expect(tools.nth(i)).toHaveValue("auto");
   await expect(group.locator("select[data-all]")).toHaveValue("");
@@ -400,6 +401,7 @@ test("import team: the ready-made Coding team fills the box and shows what it ad
   await press(page.locator("#agents-import"), testInfo);
   const pick = page.locator("#team-template");
   await expect(pick).toBeVisible();
+  await expect(pick.locator("option").first()).toBeDisabled(); // the title line can't be picked
   await pick.selectOption({ label: "Coding team" });
   await expect(page.locator("#json-text")).toHaveValue(/# Team: Coding team/);
   const preview = page.locator("#team-preview");
