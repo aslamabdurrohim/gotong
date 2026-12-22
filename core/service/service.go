@@ -81,9 +81,18 @@ type RunTool struct {
 	Phase   string `json:"phase"` // "start" or "end"
 	Result  string `json:"result,omitempty"`
 	IsError bool   `json:"isError,omitempty"`
+	// Kind "steer": your message MessageID (text in Result), read by the
+	// agent at this point of its work; not a tool call.
+	Kind      string `json:"kind,omitempty"`
+	MessageID string `json:"messageId,omitempty"`
 }
 
-// RunEnd is the payload of EvRunEnd.
+// StepSteer is the Kind of a run step that is a message you sent while
+// the agent worked (RunTool, store.ToolStep).
+const StepSteer = "steer"
+
+// steerMsg is a message waiting in a steerBox.
+type steerMsg struct{ id, text string }
 type RunEnd struct {
 	RunID   string    `json:"runId"`
 	Status  string    `json:"status"` // "done", "failed", "cancelled"
@@ -113,7 +122,7 @@ type Steer struct {
 // steerBox collects messages for the agent working in one conversation.
 type steerBox struct {
 	handle, runID string
-	msgs          []string
+	msgs          []steerMsg
 }
 
 // Service is safe for concurrent use.
@@ -488,7 +497,7 @@ func (s *Service) sendMsg(channelID, threadRootID, text string, files []store.Fi
 	if box := s.steer[key]; box != nil && authorType == "user" && agent == "" && len(files) == 0 {
 		named := s.mentionedLocked(text)
 		if len(named) == 0 || (len(named) == 1 && named[0] == box.handle) || ch.Kind == store.KindDM {
-			box.msgs = append(box.msgs, text)
+			box.msgs = append(box.msgs, steerMsg{id: msg.ID, text: text})
 			handle, runID := box.handle, box.runID
 			s.mu.Unlock()
 			s.emit.Emit(EvMessage, msg)
@@ -728,10 +737,19 @@ func (s *Service) runHooks(a agent.Agent, runID string, ch Channel, threadRootID
 		},
 		Steer: func() []string {
 			s.mu.Lock()
-			defer s.mu.Unlock()
 			msgs := box.msgs
 			box.msgs = nil
-			return msgs
+			s.mu.Unlock()
+			// Kept in the reply where the agent read them, so the chat
+			// shows your message at that point of the work.
+			texts := make([]string, 0, len(msgs))
+			for _, m := range msgs {
+				texts = append(texts, m.text)
+				*steps = append(*steps, store.ToolStep{Tool: "you", Kind: StepSteer, MessageID: m.id, Result: truncate(m.text, 4000)})
+				s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: "steer-" + m.id, Tool: "you", Phase: "end",
+					Kind: StepSteer, MessageID: m.id, Result: truncate(m.text, 4000)})
+			}
+			return texts
 		},
 	}
 }

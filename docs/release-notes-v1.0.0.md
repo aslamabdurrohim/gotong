@@ -112,6 +112,8 @@ data, files and apps: see `docs/compatibility.md`.
   "Thinking…", and "Writing <tool> · 3.2 KB" shows while it writes a big tool call. A new
   per-agent **Thinking** setting (Off/Low/Medium/High) makes models that can think (Claude,
   Gemini 2.5, GPT-5 …) think first; it costs output tokens (#159).
+- **Messages to a working agent show in order:** once the agent reads your message, it
+  moves into the agent's reply at that point of the work (#160).
 - **About me:** Settings → About me is one text about you that every agent reads (turn it
   off per agent). An agent can suggest a change; a card shows the old and new text (#145).
 - **Connect first, key later:** a new install ends with the server's address and a

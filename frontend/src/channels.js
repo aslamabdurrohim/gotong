@@ -9,7 +9,7 @@ import {
     aboutMeApprovalCard, AGENT_CHANGE_TOOLS, agentApprovalCard, DETAIL_CARDS, detailApprovalCard, SKILL_ROUTINE_TOOLS,
     specApprovalCard, syncRuns, toolApprovalCard, updateDock, watchApproval,
 } from "./runs.js";
-import {loadPins, messageEl, scrollDown} from "./messages.js";
+import {foldSteered, loadPins, messageEl, scrollDown} from "./messages.js";
 import {esc} from "./markdown.js";
 import {saveDownload, savedText, textToB64} from "./composer.js";
 import {renderAgentList} from "./agenteditor.js";
@@ -94,6 +94,7 @@ export async function openChannel(id) {
     for (const run of state.runs.values()) {
         if (run.channelId === id && !run.threadRootId) list.appendChild(run.el);
     }
+    foldSteered(list);
     scrollDown(list);
     $("composer").querySelector("textarea").focus();
 }
@@ -122,6 +123,7 @@ export async function openThread(rootId) {
     for (const run of state.runs.values()) {
         if (run.threadRootId === rootId) list.appendChild(run.el);
     }
+    foldSteered(list);
     scrollDown(list);
     loadTask(rootId);
     $("thread-composer").querySelector("textarea").focus();

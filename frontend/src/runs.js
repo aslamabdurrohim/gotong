@@ -6,8 +6,8 @@ import {askDiagnose, errText, showBanner} from "./notices.js";
 import {channelLabel, YOU_RE} from "./sidebar.js";
 import {addApprovalCard, bumpReplies, isArchived, markUnread, targetList} from "./channels.js";
 import {
-    addContinue, addEndReact, addMsgActions, addThreadLinks, messageEl, render, scrollDown,
-    timeHTML,
+    addContinue, addEndReact, addMsgActions, addThreadLinks, foldSteered, messageEl, render, scrollDown,
+    steerStepHTML, timeHTML,
 } from "./messages.js";
 import {esc} from "./markdown.js";
 import {loadModels, openAgentDraft} from "./agenteditor.js";
@@ -384,16 +384,24 @@ on("chat:message", (ev) => {
 
 // A message you sent while an agent was working went to that agent, which
 // reads it before its next step (no new turn starts).
-on("run:steer", (ev) => {
+// The event can come before this app has drawn the message (it draws your
+// message when the send returns): try again for a moment.
+on("run:steer", (ev) => noteSteer(ev.data || {}, 10));
+
+function noteSteer(ev, tries) {
+    let found = false;
     for (const box of [$("messages"), $("thread-messages")]) {
         const el = box.querySelector(`.msg[data-id="${CSS.escape(ev.messageId)}"]`);
-        if (!el || el.querySelector(".steer-note")) continue;
+        if (!el) continue;
+        found = true;
+        if (el.querySelector(".steer-note")) continue;
         const note = document.createElement("div");
         note.className = "steer-note";
         note.textContent = `Sent to @${ev.agent} while it was working; it reads this before its next step.`;
         el.querySelector(".body")?.after(note);
     }
-});
+    if (!found && tries > 0) setTimeout(() => noteSteer(ev, tries - 1), 200);
+}
 
 // THINKING shows that an agent is working while it has written nothing yet
 // (before its first words, and after a tool, until it writes again).
@@ -489,28 +497,48 @@ on("run:tool", (ev) => {
     drawTool(run, t);
 });
 
+// placeStep puts a tool card (or your steered message) at the current
+// point of the work.
+function placeStep(run, card) {
+    if (run.text.trim()) {
+        // Keep the order of the work: the text so far stays above this
+        // step, and what the agent writes next goes below it.
+        run.body.innerHTML = render(run.text);
+        run.body.classList.add("step-text");
+        const next = document.createElement("div");
+        next.className = "body";
+        next.innerHTML = THINKING;
+        run.reasoning = "";
+        run.body.after(card);
+        card.after(next);
+        run.body = next;
+        run.text = "";
+    } else {
+        run.el.insertBefore(card, run.body);
+        run.body.innerHTML = THINKING; // a fresh Thinking line for the next step
+        run.reasoning = "";
+    }
+}
+
 function drawTool(run, t) {
     let card = run.tools.get(t.callId);
+    if (!card && t.kind === "steer") {
+        // Your message, read by the agent now: it moves into the reply, at
+        // this point of the work.
+        const tmp = document.createElement("div");
+        tmp.innerHTML = steerStepHTML(t);
+        card = tmp.firstElementChild;
+        placeStep(run, card);
+        run.tools.set(t.callId, card);
+        const list = run.el.parentElement;
+        if (list) foldSteered(list);
+        scrollIfShown(run);
+        return;
+    }
+    if (card && t.kind === "steer") return;
     if (!card) {
         card = document.createElement("details");
-        if (run.text.trim()) {
-            // Keep the order of the work: the text so far stays above this
-            // tool, and what the agent writes next goes below it.
-            run.body.innerHTML = render(run.text);
-            run.body.classList.add("step-text");
-            const next = document.createElement("div");
-            next.className = "body";
-            next.innerHTML = THINKING;
-            run.reasoning = "";
-            run.body.after(card);
-            card.after(next);
-            run.body = next;
-            run.text = "";
-        } else {
-            run.el.insertBefore(card, run.body);
-            run.body.innerHTML = THINKING; // a fresh Thinking line for the next step
-            run.reasoning = "";
-        }
+        placeStep(run, card);
         run.tools.set(t.callId, card);
     }
     const label = t.phase === "start" ? "Running…" : (t.isError ? "Failed" : "Done");

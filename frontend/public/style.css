@@ -976,3 +976,13 @@ p.hint { margin: 0; }
 .pdf-modes label.check input { margin-top: 3px; }
 .pdf-modes label.check > span { display: flex; flex-direction: column; gap: 2px; }
 .pdf-modes .hint { margin: 0; }
+
+/* Your message, read by a working agent: shown inside its reply, where it
+   read it. The same message in the chat list is folded away. */
+.msg.folded { display: none; }
+.steer-step { display: flex; gap: 8px; align-items: flex-start; margin: 6px 0; padding: 6px 10px;
+    border-left: 2px solid var(--accent); background: var(--hover); border-radius: 0 8px 8px 0; }
+.steer-step .who { font-size: 13px; }
+.steer-step small { color: var(--muted); margin-left: 4px; }
+.steer-step .steer-text { overflow-wrap: anywhere; }
+.steer-step .steer-text p { margin: 2px 0; }

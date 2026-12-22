@@ -66,7 +66,7 @@ export function messageEl(m, topLevel) {
     const bot = m.authorType === "agent" ? botIcon(m.author) : m.authorType === "user" ? youIcon() : "";
     if (m.authorType === "agent" && YOU_RE.test(m.text || "")) el.classList.add("asks-you");
     el.innerHTML = `<div class="meta">${bot}<b class="who">${who}</b>${timeHTML(m.createdAt)}</div>` +
-        (m.tools || []).map(toolLogCard).join("") +
+        (m.tools || []).map((t) => (t.kind === "steer" ? steerStepHTML(t) : toolLogCard(t))).join("") +
         (m.status === "deleted" ? `<div class="body">This message was deleted.</div>`
             : `<div class="body">${render(m.text || "")}</div>` + filesHTML(m.files));
     wireFiles(el);
@@ -351,6 +351,22 @@ export function addContinue(el, m) {
 
 // A tool call saved with an agent's reply (shown after a reload; inputs and
 // results are shortened by the server).
+// steerStepHTML is your message that a working agent read at this point of
+// its work (a "steer" step): shown in its reply, in the order of the work.
+export function steerStepHTML(t) {
+    return `<div class="steer-step" data-mid="${esc(t.messageId || "")}">${youIcon()}<div><b class="who">you</b>` +
+        `<small>sent while it worked</small><div class="steer-text">${render(t.result || "")}</div></div></div>`;
+}
+
+// foldSteered hides your messages that appear inside an agent's reply (as
+// steer steps), so each shows once, where the agent read it.
+export function foldSteered(list) {
+    for (const s of list.querySelectorAll(".steer-step[data-mid]")) {
+        const id = s.dataset.mid;
+        if (id) list.querySelector(`.msg[data-id="${CSS.escape(id)}"]`)?.classList.add("folded");
+    }
+}
+
 function toolLogCard(t) {
     return `<details class="tool ${t.failed ? "err" : "ok"}"><summary title="${esc(t.tool)}">${icon("tool")}` +
         `<span>${esc(toolName(t.tool))}</span><span class="tool-state">${t.failed ? "Failed" : "Done"}</span></summary>` +
