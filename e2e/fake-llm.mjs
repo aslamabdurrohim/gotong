@@ -1,6 +1,6 @@
 // A fake OpenAI-compatible model server (like Ollama) for the UI tests.
 // It streams one reply; "E2E create" makes the agent call create_agent;
-// "E2E files" says which files it got; "E2E readfile <name>" opens that file with read_file and quotes it; "E2E write <path>" writes a file with write_file (in a project task); "E2E claude <job>" hands the job to claude_code; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
+// "E2E files" says which files it got; "E2E readfile <name>" opens that file with read_file and quotes it; "E2E write <path>" writes a file with write_file (in a project task); "E2E claude <job>" hands the job to claude_code; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E think" waits 3 seconds before it writes anything; "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
 // result it answers, so an agent with 1 step stops at its limit).
 import http from "node:http";
 import zlib from "node:zlib";
@@ -143,6 +143,10 @@ http.createServer((req, res) => {
         ? { name: "builtin__create_skill", arguments: JSON.stringify({ name, description: "Use when writing release notes", instructions: "1. List the changes.\n2. Group them.", agents: ["assistant"] }) }
         : { name: "builtin__create_routine", arguments: JSON.stringify({ name, agent: "assistant", channel: "main", schedule: "weekdays 08:00", prompt: "Post a short standup.", enabled: false }) };
       return send(res, r.model, { tool_calls: [{ index: 0, id: "c1", type: "function", function: call }] }, "tool_calls");
+    }
+    if (text.includes("E2E think")) {
+      // Says nothing for 3 s (like a model that thinks first), then answers.
+      return setTimeout(() => send(res, r.model, { content: "Done thinking." }, "stop"), 3000);
     }
     if (text.includes("E2E slow")) {
       // Streams a first piece, then works for 5 s before it ends, so a

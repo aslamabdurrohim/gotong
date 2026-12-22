@@ -171,6 +171,13 @@ html, body { margin: 0; height: 100%; }
 .usage { color: var(--muted); font-size: 11px; }
 .mention { color: var(--accent); background: var(--mention-bg); border-radius: 4px; padding: 0 3px; }
 .cursor { animation: blink 1s steps(2) infinite; color: var(--accent); }
+/* An agent that is working but has written nothing yet. */
+.thinking { color: var(--muted); font-style: italic; }
+.thinking .dots span { animation: think 1.2s infinite; opacity: 0.2; }
+.thinking .dots span:nth-child(2) { animation-delay: 0.2s; }
+.thinking .dots span:nth-child(3) { animation-delay: 0.4s; }
+@keyframes think { 0%, 60%, 100% { opacity: 0.2; } 30% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .thinking .dots span { animation: none; opacity: 1; } }
 @keyframes blink { 50% { opacity: 0; } }
 
 .stop { background: none; border: 1px solid var(--line); color: var(--muted); border-radius: 4px; font-size: 11px; padding: 1px 8px; cursor: pointer; }

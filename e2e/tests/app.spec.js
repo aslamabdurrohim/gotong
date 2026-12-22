@@ -550,6 +550,19 @@ test.describe("message list states", () => {
   });
 });
 
+test("working agent: shows Thinking… until it writes, then the reply", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, `@assistant E2E think ${testInfo.project.name}${Date.now()}`);
+  const running = page.locator(".msg.agent.running").last();
+  await expect(running.locator(".thinking")).toBeVisible();
+  await expect(running.locator(".thinking")).toHaveText("Thinking...");
+  await running.screenshot({ path: testInfo.outputPath("thinking.png") });
+  const done = page.locator(".msg.agent", { hasText: "Done thinking." }).last();
+  await expect(done).toBeVisible({ timeout: 15000 });
+  await expect(done.locator(".thinking")).toHaveCount(0);
+});
+
 test("unread counts: a reply in another channel shows a number; reading it on another device clears it", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");

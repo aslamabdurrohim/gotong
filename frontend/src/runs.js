@@ -395,6 +395,10 @@ on("run:steer", (ev) => {
     }
 });
 
+// THINKING shows that an agent is working while it has written nothing yet
+// (before its first words, and after a tool, until it writes again).
+const THINKING = '<span class="thinking" role="status">Thinking<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></span>';
+
 // startRun draws a working agent (from run:start, or from ActiveRuns
 // when this app missed the start).
 function startRun(r) {
@@ -405,6 +409,7 @@ function startRun(r) {
     stop.onclick = () => go.cancel(r.runId);
     el.querySelector(".meta").appendChild(stop);
     const run = {channelId: r.channelId, threadRootId: r.threadRootId || "", agent: r.agent, el, body: el.querySelector(".body"), text: "", tools: new Map()};
+    run.body.innerHTML = THINKING;
     state.runs.set(r.runId, run);
     const list = targetList(run.channelId, run.threadRootId);
     if (list) {
@@ -463,6 +468,7 @@ function drawTool(run, t) {
             run.body.classList.add("step-text");
             const next = document.createElement("div");
             next.className = "body";
+            next.innerHTML = THINKING;
             run.body.after(card);
             card.after(next);
             run.body = next;
