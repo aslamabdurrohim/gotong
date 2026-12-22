@@ -19,18 +19,20 @@ func validSchedule(s string) bool {
 	return err == nil
 }
 
-// A team package is one Markdown file with a team's agents, skills,
-// channels and routines, to share a setup or move it to another Gotong.
-// Each item is a heading, a small JSON block (```gotong-agent …) and, for
-// long text (instructions, prompts), a plain text block after it. It never
-// holds chats, agent notes, knowledge files, keys, devices or MCP servers.
+// A team file holds a team's agents, skills, channels and routines, to
+// share a setup or move it to another Gotong. Gotong writes it as one JSON
+// object (teamjson.go). Older team files were Markdown, with a small JSON
+// block (```gotong-agent …) and a text block per item; they still import.
+// It never holds chats, agent notes, knowledge files, keys, devices or MCP
+// servers.
 //
 // Importing is careful, because a team file can come from someone else:
 // routines arrive paused, MCP tools set to "run without asking" become
 // "ask first", and skills with warnings (ScanSkill) go to no agent.
 
 const (
-	TeamFormat  = "gotong-team"
+	TeamFormat = "gotong-team"
+	// TeamVersion is the version of the older Markdown team file.
 	TeamVersion = 1
 	// MaxTeamSize is the largest team file Gotong reads.
 	MaxTeamSize = 2 << 20
@@ -72,34 +74,13 @@ type Team struct {
 
 // ---- writing ----
 
-// fence returns a code fence longer than any run of backticks in text.
-func fence(text string) string {
-	longest, run := 0, 0
-	for _, r := range text {
-		if r == '`' {
-			run++
-			if run > longest {
-				longest = run
-			}
-		} else {
-			run = 0
-		}
-	}
-	return strings.Repeat("`", max(3, longest+1))
-}
+// teamAbout is the note at the top of an exported team file.
+const teamAbout = "A Gotong team. To use it: Agents → Import team. " +
+	"Not included: chats, agent notes, knowledge files, keys, devices and MCP servers."
 
-func writeJSONBlock(b *strings.Builder, kind string, v any) {
-	data, _ := json.MarshalIndent(v, "", "  ")
-	fmt.Fprintf(b, "```%s\n%s\n```\n\n", kind, data)
-}
-
-func writeTextBlock(b *strings.Builder, label, text string) {
-	f := fence(text)
-	fmt.Fprintf(b, "%s:\n\n%stext\n%s\n%s\n\n", label, f, text, f)
-}
-
-// ExportTeam writes all agents, skills, channels and routines as a team
-// file called name.
+// ExportTeam writes all agents, skills, channels and routines as a JSON
+// team file called name (see teamjson.go). The file is checked before it
+// is returned.
 func (s *Service) ExportTeam(name string) (string, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
@@ -122,50 +103,28 @@ func (s *Service) ExportTeam(name string) (string, error) {
 		chanName[c.ID] = c.Name
 	}
 
-	var b strings.Builder
-	fmt.Fprintf(&b, "# Team: %s\n\n", name)
-	fmt.Fprintf(&b, "A Gotong team, exported %s. To use it: Agents → Import team.\n", s.clock().Format("2 January 2006"))
-	b.WriteString("Not included: chats, agent notes, knowledge files, keys, devices and MCP servers.\n\n")
-	writeJSONBlock(&b, TeamFormat, teamHeader{Format: TeamFormat, Version: TeamVersion, Name: name})
-
+	t := Team{Name: name}
 	for _, a := range s.Agents() {
-		fmt.Fprintf(&b, "## Agent @%s", a.Handle)
-		if a.Name != "" && !strings.EqualFold(a.Name, a.Handle) {
-			fmt.Fprintf(&b, " (%s)", a.Name)
-		}
-		b.WriteString("\n\n")
-		prompt := a.SystemPrompt
-		var fields map[string]any // the agent without its ID and instructions
-		raw, _ := json.Marshal(a)
-		_ = json.Unmarshal(raw, &fields)
-		delete(fields, "id")
-		delete(fields, "systemPrompt")
-		delete(fields, "canBuildAgents") // only set by the user, on each server
-		writeJSONBlock(&b, "gotong-agent", fields)
-		writeTextBlock(&b, "Instructions", prompt)
+		a.ID, a.CanBuildAgents = "", false // canBuildAgents is only set by the user, on each server
+		t.Agents = append(t.Agents, a)
 	}
 	for _, k := range skills {
-		fmt.Fprintf(&b, "## Skill %s\n\n", k.Name)
-		writeJSONBlock(&b, "gotong-skill", teamSkill{Name: k.Name, Description: k.Description})
-		writeTextBlock(&b, "Instructions", k.Instructions)
+		t.Skills = append(t.Skills, Skill{Name: k.Name, Description: k.Description, Instructions: k.Instructions})
 	}
 	for _, c := range chans {
-		if c.Kind != store.KindChannel || c.Archived {
-			continue
+		if exportableChannel(c) {
+			t.Channels = append(t.Channels, teamChannel{Name: c.Name, Topic: c.Topic, DefaultAgent: c.DefaultAgent})
 		}
-		fmt.Fprintf(&b, "## Channel #%s\n\n", c.Name)
-		writeJSONBlock(&b, "gotong-channel", teamChannel{Name: c.Name, Topic: c.Topic, DefaultAgent: c.DefaultAgent})
 	}
 	for _, r := range routines {
 		cn := chanName[r.ChannelID]
 		if cn == "" {
 			continue // its channel is a DM or gone
 		}
-		fmt.Fprintf(&b, "## Routine %s\n\n", r.Name)
-		writeJSONBlock(&b, "gotong-routine", teamRoutine{Name: r.Name, Agent: r.Agent, Channel: cn, Schedule: r.Schedule})
-		writeTextBlock(&b, "Prompt", r.Prompt)
+		t.Routines = append(t.Routines, teamRoutine{Name: r.Name, Agent: r.Agent, Channel: cn, Schedule: r.Schedule})
+		t.prompts = append(t.prompts, r.Prompt)
 	}
-	return b.String(), nil
+	return WriteTeamJSON(t, teamAbout, s.clock().Format("2006-01-02"))
 }
 
 // ---- reading ----
@@ -198,13 +157,25 @@ func codeBlocks(md string) ([]mdBlock, error) {
 	return out, nil
 }
 
-// ParseTeam reads a team file made by ExportTeam (or written by hand in
-// the same shape).
-func ParseTeam(md string) (Team, error) {
-	var t Team
-	if len(md) > MaxTeamSize {
-		return t, fmt.Errorf("the team file is too large (at most %d MB)", MaxTeamSize>>20)
+// ParseTeam reads a team file: the JSON file ExportTeam writes, or an
+// older Markdown team file (format version 1).
+func ParseTeam(text string) (Team, error) {
+	if len(text) > MaxTeamSize {
+		return Team{}, fmt.Errorf("the team file is too large (at most %d MB)", MaxTeamSize>>20)
 	}
+	if strings.TrimSpace(text) == "" {
+		return Team{}, errors.New("the team file is empty: paste a team file or open one")
+	}
+	if looksJSON(text) {
+		return parseTeamJSON(text)
+	}
+	return parseTeamMarkdown(text)
+}
+
+// parseTeamMarkdown reads an older team file: Markdown with ```gotong-*
+// blocks. Gotong no longer writes these, but still reads them.
+func parseTeamMarkdown(md string) (Team, error) {
+	var t Team
 	blocks, err := codeBlocks(md)
 	if err != nil {
 		return t, err
@@ -299,8 +270,8 @@ type TeamReport struct {
 // its items. Without apply it only reports what would happen (a preview).
 // The order matters: skills first (agents name them), then agents,
 // channels, and routines (they need an agent and a channel).
-func (s *Service) ImportTeam(md string, apply bool) (TeamReport, error) {
-	t, err := ParseTeam(md)
+func (s *Service) ImportTeam(text string, apply bool) (TeamReport, error) {
+	t, err := ParseTeam(text)
 	if err != nil {
 		return TeamReport{}, err
 	}

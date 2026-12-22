@@ -772,13 +772,14 @@ func (c *Backend) ExportTeam(name string) (string, error) {
 	return svc.ExportTeam(name)
 }
 
-// ImportTeam reads a team file; with apply false it only previews.
-func (c *Backend) ImportTeam(markdown string, apply bool) (service.TeamReport, error) {
+// ImportTeam reads a team file (JSON, or an older Markdown one); with
+// apply false it only previews.
+func (c *Backend) ImportTeam(text string, apply bool) (service.TeamReport, error) {
 	svc, err := c.Svc()
 	if err != nil {
 		return service.TeamReport{}, err
 	}
-	return svc.ImportTeam(markdown, apply)
+	return svc.ImportTeam(text, apply)
 }
 
 // NewRoutineLink makes a new trigger link token for a routine (an older

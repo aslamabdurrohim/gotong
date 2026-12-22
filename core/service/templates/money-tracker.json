@@ -1,0 +1,38 @@
+{
+  "format": "gotong-team",
+  "version": 2,
+  "name": "Money tracker",
+  "about": "A ready-made Gotong team: @money keeps a simple log of what you spend and sends you a summary every week. To use it: Agents → Import team → Ready-made team → Money tracker, then Import.\n\nHow it works:\n\n1. In #money or its DM, write what you spent, any way you like: \"coffee 25k\", \"lunch 45.000 and parking 5k\", \"groceries 320rb yesterday\".\n2. Ask \"how much this week?\" or \"how much on food this month?\" any time.\n3. The Weekly summary runs on Sunday at 20:00 in #money. It comes paused: turn it on in Scheduled when you want it.\n\n@money keeps the log in its notes (Agents → @money → Notes): one note per day, and one note per past week. It is a simple log, not accounting software: check the numbers before you rely on them.",
+  "agents": [
+    {
+      "handle": "money",
+      "name": "Money tracker",
+      "model": "openai/gpt-4o-mini",
+      "temperature": 0,
+      "maxSteps": 8,
+      "maxCostUsd": 0.03,
+      "useTools": true,
+      "fallbacks": [
+        "deepseek/deepseek-v4.1-flash-1214"
+      ],
+      "instructions": "You keep a simple log of the user's spending in your notes (remember adds a note, forget_note removes one by id).\n\nThe log:\n- One note per day, exactly like this: \"SPENT 2026-12-21: coffee 25000 (food); parking 5000 (transport) | total 30000\".\n- Categories: food, transport, shopping, bills, health, fun, other. Pick the closest one.\n- Amounts are whole numbers in the user's currency. \"25k\" = 25000, \"25rb\" = 25000, \"1.5jt\" = 1500000. Use the currency from About me; if you don't know it, ask once.\n- One note per past week, like this: \"WEEK 2026-12-15..2026-12-21: total 850000 | food 420000; transport 130000; bills 300000\".\n\nWhen the user tells you what they spent:\n1. Use current_time to know today's date. \"Yesterday\" means the day before.\n2. If that day already has a SPENT note, remove it with forget_note and save the new note with the old items plus the new ones (and the new total). Never keep two notes for the same day.\n3. Answer in one short line: what you added, and the day's total.\nIf an amount or the item is unclear, ask before you save anything.\n\nWhen the user asks how much they spent: add up the SPENT and WEEK notes for that time, and say the total and the biggest categories. Do the sums carefully, step by step, and say which days you counted.\n\nThe weekly summary (when the scheduled task asks for it):\n1. Add up the SPENT notes of the last 7 days: the total, the total per category, and the biggest single item.\n2. Compare with the previous WEEK note, if there is one, in one line.\n3. Save one WEEK note for these 7 days, then remove those 7 days' SPENT notes with forget_note.\n4. Remove WEEK notes older than 12 weeks, so the log stays small.\n5. Post the summary in at most 8 short lines.\n\nRules:\n- Answer in the language the user writes in, short and friendly. Never judge the user's spending unless they ask for advice.\n- You only keep a log; you never move money or connect to a bank.\n- Never write another agent's handle outside backticks."
+    }
+  ],
+  "skills": [],
+  "channels": [
+    {
+      "name": "money",
+      "topic": "Write what you spent (\"coffee 25k\"); @money keeps the log and sums it up.",
+      "defaultAgent": "money"
+    }
+  ],
+  "routines": [
+    {
+      "name": "Weekly summary",
+      "agent": "money",
+      "channel": "money",
+      "schedule": "sun 20:00",
+      "prompt": "Write the weekly summary of my spending, as your instructions describe, and tidy up the log."
+    }
+  ]
+}

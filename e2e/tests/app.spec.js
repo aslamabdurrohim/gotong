@@ -403,7 +403,8 @@ test("import team: the ready-made Coding team fills the box and shows what it ad
   await expect(pick).toBeVisible();
   await expect(pick.locator("option").first()).toBeDisabled(); // the title line can't be picked
   await pick.selectOption({ label: "Coding team" });
-  await expect(page.locator("#json-text")).toHaveValue(/# Team: Coding team/);
+  await expect(page.locator("#json-text")).toHaveValue(/"name": "Coding team"/);
+  expect(JSON.parse(await page.locator("#json-text").inputValue()).format).toBe("gotong-team");
   const preview = page.locator("#team-preview");
   await expect(preview).toContainText("Coding team");
   for (const name of ["@planner", "@coder", "@code-reviewer", "write-spec", "make-plan", "review-checklist", "#coding"]) {
@@ -414,6 +415,46 @@ test("import team: the ready-made Coding team fills the box and shows what it ad
   // Nothing changes until Import: close without importing.
   await press(page.locator("#json-close"), testInfo);
   await expect(page.locator('#agent-list li[data-h="planner"]')).toHaveCount(0);
+});
+
+test("team file: export is checked JSON, and import says where a mistake is", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await press(page.locator("#agents-export"), testInfo);
+  const box = page.locator("#json-text");
+  await expect(box).toHaveValue(/"format": "gotong-team"/);
+  const team = JSON.parse(await box.inputValue());
+  expect(team.version).toBe(2);
+  expect(team.agents.some((a) => a.handle === "assistant" && typeof a.instructions === "string")).toBe(true);
+  expect(Array.isArray(team.channels) && Array.isArray(team.routines) && Array.isArray(team.skills)).toBe(true);
+  await page.locator("#json-modal .modal-box").screenshot({ path: testInfo.outputPath("team-export-json.png") });
+  await press(page.locator("#json-close"), testInfo);
+
+  // Import: a typo in a field name is refused, with the field.
+  await press(page.locator("#agents-import"), testInfo);
+  const who = `json${testInfo.project.name.replace(/\W/g, "")}${Date.now()}`.toLowerCase().slice(0, 30);
+  const file = {format: "gotong-team", version: 2, name: "Typo team",
+    agents: [{handle: who, modle: "openai/gpt-4o-mini", instructions: "Hi"}], skills: [], channels: [], routines: []};
+  await box.fill(JSON.stringify(file, null, 2));
+  await press(page.locator("#team-check"), testInfo);
+  await expect(page.locator("#json-msg")).toContainText('unknown field "modle"');
+  await expect(page.locator("#json-apply")).toBeDisabled();
+  // Broken JSON says the line.
+  await box.fill('{\n  "format": "gotong-team",\n  "version": 2,,\n}');
+  await press(page.locator("#team-check"), testInfo);
+  await expect(page.locator("#json-msg")).toContainText("line 3");
+  await page.locator("#json-modal .modal-box").screenshot({ path: testInfo.outputPath("team-import-error.png") });
+  // Fixed, it can be imported.
+  file.agents[0].model = file.agents[0].modle;
+  delete file.agents[0].modle;
+  await box.fill(JSON.stringify(file, null, 2));
+  await press(page.locator("#team-check"), testInfo);
+  await expect(page.locator("#team-preview")).toContainText(`@${who}`);
+  await expect(page.locator("#json-apply")).toBeEnabled();
+  await press(page.locator("#json-close"), testInfo); // nothing imported
+  await expect(page.locator(`#agent-list li[data-h="${who}"]`)).toHaveCount(0);
 });
 
 test("import team: the everyday teams are listed, with what each one does", async ({ page }, testInfo) => {

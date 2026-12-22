@@ -76,7 +76,7 @@ $("team-name").onchange = refreshTeamExport;
 $("team-download").onclick = async () => {
     const name = ($("team-name").value.trim() || "my-team").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
     try {
-        await saveDownload(`team-${name || "export"}.md`, async (put) => put(textToB64($("json-text").value)));
+        await saveDownload(`team-${name || "export"}.json`, async (put) => put(textToB64($("json-text").value)));
     } catch (err) {
         showBanner(errText(err));
     }
