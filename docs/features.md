@@ -19,8 +19,10 @@ Everything Gotong does, in more detail than the [README](../README.md).
   PDFs and text files, up to 10 MB each and 10 per message. Images show in the chat (tap
   for a big view); other files are chips you can save. Agents get them: images go to
   models that can see images (others are told they can't; for local models Gotong asks
-  Ollama, and the model picker says "sees images", for example `gemma3`), PDFs are read by OpenRouter's
-  free PDF reader (not with local models), text files go in as text (30,000 characters).
+  Ollama, and the model picker says "sees images", for example `gemma3`), PDFs go as they are to models
+  that read PDFs themselves (Claude, Gemini, GPT-4o …: they also see pictures and layout;
+  paid as input tokens), other OpenRouter models get OpenRouter's free text reader (it
+  finds no text in a PDF made of pictures), local models can't read PDFs, text files go in as text (30,000 characters).
   Only the files of the newest 3 messages with files are sent again; older ones show by
   name and id, and the agent opens one again with `read_file` (only files sent in the
   same channel). Files are kept in the database, so backups have them.

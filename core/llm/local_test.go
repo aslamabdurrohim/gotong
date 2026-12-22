@@ -182,6 +182,36 @@ func TestPDFPluginOnlyForOpenRouter(t *testing.T) {
 	}
 }
 
+// A model that reads PDFs itself gets the PDF as it is; others get the
+// free text reader.
+func TestPDFNativeForModelsThatReadFiles(t *testing.T) {
+	var got Request
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = json.NewDecoder(r.Body).Decode(&got)
+		fmt.Fprint(w, sse(`{"id":"g","model":"x","choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}`, "[DONE]"))
+	}))
+	defer srv.Close()
+	c := &Client{BaseURL: srv.URL, APIKey: "k", ReadsPDFs: func(m string) bool { return m == "anthropic/sonnet" }}
+	pdf := []Message{{Role: RoleUser, Content: "read", Parts: []ContentPart{{Type: "file", File: &FileData{Filename: "a.pdf", FileData: "data:application/pdf;base64,AA=="}}}}}
+	for model, want := range map[string]string{"anthropic/sonnet": NativePDFEngine, "deepseek/x": FreePDFEngine} {
+		got = Request{}
+		if _, err := c.StreamChat(context.Background(), Request{Model: model, Messages: pdf}, nil); err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Plugins) != 1 || got.Plugins[0].PDF.Engine != want {
+			t.Errorf("%s: plugins = %+v, want engine %s", model, got.Plugins, want)
+		}
+	}
+	// The agent's own model decides, not its backup models.
+	got = Request{}
+	if _, err := c.StreamChat(context.Background(), Request{Model: "anthropic/sonnet", Models: []string{"anthropic/sonnet", "deepseek/x"}, Messages: pdf}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Plugins) != 1 || got.Plugins[0].PDF.Engine != NativePDFEngine {
+		t.Errorf("with a backup: plugins = %+v", got.Plugins)
+	}
+}
+
 func TestSplitLocal(t *testing.T) {
 	for id, want := range map[string][3]string{
 		"local/qwen3:4b":             {"", "qwen3:4b", "true"},

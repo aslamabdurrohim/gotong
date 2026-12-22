@@ -37,6 +37,12 @@ type Client struct {
 	// silence means a stuck connection). Default DefaultIdleTimeout.
 	IdleTimeout time.Duration
 
+	// ReadsPDFs reports whether a model reads PDFs itself (OpenRouter's
+	// "file" input). Those models get the PDF as it is (paid as input
+	// tokens), so they also see pictures and layout. Other models, or all
+	// when this is nil, get the free text reader (FreePDFEngine).
+	ReadsPDFs func(model string) bool
+
 	keyMu  sync.RWMutex
 	newKey string        // set by SetAPIKey while requests may be running
 	locals []LocalServer // set by SetLocalServers; none = local models are off
@@ -249,7 +255,13 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 			return nil, ErrNoKey
 		}
 		if HasFileParts(req.Messages) && len(req.Plugins) == 0 {
-			req.Plugins = []Plugin{{ID: "file-parser", PDF: &PDFPlugin{Engine: FreePDFEngine}}}
+			engine := FreePDFEngine
+			// The agent's own model decides (a backup model is only used
+			// when it fails).
+			if c.ReadsPDFs != nil && c.ReadsPDFs(req.Model) {
+				engine = NativePDFEngine
+			}
+			req.Plugins = []Plugin{{ID: "file-parser", PDF: &PDFPlugin{Engine: engine}}}
 		}
 		// OpenRouter can't serve local fallbacks; keep the others.
 		var keep []string
@@ -576,6 +588,16 @@ type Model struct {
 func (m Model) SupportsImages() bool {
 	for _, x := range m.Architecture.InputModalities {
 		if x == "image" {
+			return true
+		}
+	}
+	return false
+}
+
+// SupportsFiles reports whether the model reads files (PDFs) itself.
+func (m Model) SupportsFiles() bool {
+	for _, x := range m.Architecture.InputModalities {
+		if x == "file" {
 			return true
 		}
 	}

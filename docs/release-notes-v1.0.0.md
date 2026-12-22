@@ -97,6 +97,9 @@ data, files and apps: see `docs/compatibility.md`.
   channels and scheduled tasks. Gotong checks the file when it makes it and when it reads it;
   a mistake is refused with where it is, like `agents[0].model`. Older Markdown team files
   still import (#154).
+- **PDFs are read by the agent's model** when it can read PDFs itself (Claude, Gemini,
+  GPT-4o …), so scanned PDFs and resumes made of pictures work. Other models still get
+  the free text reader (#156).
 - **About me:** Settings → About me is one text about you that every agent reads (turn it
   off per agent). An agent can suggest a change; a card shows the old and new text (#145).
 - **Connect first, key later:** a new install ends with the server's address and a

@@ -224,7 +224,7 @@ func filesNote(files []store.FileRef) string {
 }
 
 // fileParts returns what the model gets for files: images (if model can see
-// them), PDFs (OpenRouter reads them; not local models) and text files as
+// them), PDFs (the model itself when it reads PDFs, else OpenRouter's text reader; not local models) and text files as
 // text. Files it can't get become a short note, so the agent doesn't guess.
 func (s *Service) fileParts(model string) func(store.Message) []llm.ContentPart {
 	images := s.seesImages(model)
