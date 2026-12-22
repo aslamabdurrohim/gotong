@@ -386,7 +386,7 @@ on("chat:message", (ev) => {
 // reads it before its next step (no new turn starts).
 // The event can come before this app has drawn the message (it draws your
 // message when the send returns): try again for a moment.
-on("run:steer", (ev) => noteSteer(ev, 10));
+on("run:steer", (ev) => noteSteer(ev.data || {}, 10));
 
 function noteSteer(ev, tries) {
     let found = false;
