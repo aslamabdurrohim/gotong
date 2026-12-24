@@ -216,6 +216,7 @@ func checkMCPPrograms(e Env) []Finding {
 			// The service may have a different PATH than this terminal.
 			f.Status = Warn
 			f.Detail = fmt.Sprintf("its program %q was not found here (%v). If the server reports this MCP server as failed, install the program or turn the server off in Tools.", s.Command, err)
+			f.Fix = MCPOffFix(n)
 		} else {
 			f.Status, f.Detail = OK, "program "+s.Command+" found"
 		}
@@ -234,6 +235,10 @@ func checkJSON(e Env, name, title string) Finding {
 		f.Status, f.Detail = Problem, err.Error()
 	case !json.Valid(b):
 		f.Status, f.Detail = Problem, name+" is not valid JSON."
+		if name == "devices.json" {
+			f.Fix = &Fix{ID: "aside:devices.json", Label: "Move the broken devices.json aside",
+				Change: "devices.json is removed (backed up first in doctor-backups/). Every phone and computer must pair again (a new pairing code on the setup page)."}
+		}
 	default:
 		f.Status, f.Detail = OK, ""
 	}
@@ -288,6 +293,7 @@ func checkDB(e Env) Finding {
 	if err := e.DBCheck(path); err != nil {
 		f.Status = Problem
 		f.Detail = fmt.Sprintf("the quick check failed: %v. Stop the server and restore the newest backup from %s (see docs/server-setup.md).", err, e.backupDir())
+		f.Fix = dbRestoreFix(e)
 		return f
 	}
 	f.Status, f.Detail = OK, "quick check passed"
@@ -341,6 +347,21 @@ func checkBackups(e Env) Finding {
 		f.Status, f.Detail = OK, fmt.Sprintf("%d, newest %s", len(files), newest.Format("2006-01-02 15:04"))
 	}
 	return f
+}
+
+// serverStopped: doctor runs from the command line (HealthURL is set) and
+// the server doesn't answer there. Only then may the database be swapped.
+func serverStopped(e Env) bool {
+	if e.HealthURL == "" {
+		return false // the running server itself
+	}
+	c := &http.Client{Timeout: 3 * time.Second}
+	res, err := c.Get(e.HealthURL)
+	if err != nil {
+		return true
+	}
+	res.Body.Close()
+	return false
 }
 
 func checkServer(e Env) Finding {
