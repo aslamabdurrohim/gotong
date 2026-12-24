@@ -1864,6 +1864,21 @@ test("watcher: Check now shows what a tool finds; the first check remembers; a n
   await expect(posted).not.toContainText("first thing");
   await expect(page.locator(".msg.agent", { hasText: `Echo: watched${id}` })).toBeVisible({ timeout: 15_000 });
 
+  // The smart filter: a cheap model says no, so the agent sleeps.
+  await openMenu(page, testInfo);
+  await press(page.locator("#routines-btn"), testInfo);
+  await press(page.locator("#routine-list li", { hasText: name }), testInfo);
+  await page.locator("#rf-ask").fill("Is any of these SMARTNO worth a look?");
+  await press(page.locator("#routine-form button[type=submit]"), testInfo);
+  await expect(page.locator("#rf-error")).toHaveText("Saved.");
+  fs.writeFileSync(path.join(proj, `w-${id}-c.txt`), `${word} third thing\n`);
+  await press(page.locator("#rf-run"), testInfo);
+  await expect(page.locator("#rf-watch-state")).toContainText("1 new, but the model said no", { timeout: 15_000 });
+  await page.locator("#rf-watch").scrollIntoViewIfNeeded();
+  await page.locator("#routine-form").screenshot({ path: testInfo.outputPath("watcher-filter.png") });
+  await press(page.locator("#routine-close"), testInfo);
+  await expect(page.locator(".msg", { hasText: "third thing" })).toHaveCount(0);
+
   // Clean up.
   await openMenu(page, testInfo);
   await press(page.locator("#routines-btn"), testInfo);

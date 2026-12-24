@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aslamabdurrohim/gotong/core/agent"
+	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/store"
 	"github.com/aslamabdurrohim/gotong/core/watch"
 )
@@ -28,12 +30,25 @@ const (
 	WatchSeenMax      = 1000 // item keys remembered per watcher
 	WatchFailsToPause = 3    // failed checks in a row before it pauses
 	WatchMaxWords     = 10   // include / exclude words each
+	WatchMaxAsk       = 300  // characters of the smart filter's question
 	watchCheckTimeout = 60 * time.Second
 )
 
 // WatchChecker calls a watcher's tool and returns its answer as text. A
 // tool that reports a failure is an error.
 type WatchChecker func(ctx context.Context, tool string, args json.RawMessage) (string, error)
+
+// WatchAsker answers a watcher's smart-filter question about new items
+// (a cheap model): yes wakes the agent. model and usage are recorded as a
+// run, so the cost shows in Usage.
+type WatchAsker func(ctx context.Context, question, items string) (yes bool, model string, usage llm.Usage, err error)
+
+// SetWatchAsker connects the smart filter's model (the app does this).
+func (s *Service) SetWatchAsker(a WatchAsker) {
+	s.mu.Lock()
+	s.watchAsk = a
+	s.mu.Unlock()
+}
 
 // SetWatchChecker connects the tools (the app does this: it has the MCP
 // servers). Without it, watchers fail their checks.
@@ -73,8 +88,14 @@ func cleanWatch(w *Watch) error {
 	if w.Include, err = cleanWords("include", w.Include); err != nil {
 		return err
 	}
-	w.Exclude, err = cleanWords("exclude", w.Exclude)
-	return err
+	if w.Exclude, err = cleanWords("exclude", w.Exclude); err != nil {
+		return err
+	}
+	w.Ask = strings.TrimSpace(w.Ask)
+	if len([]rune(w.Ask)) > WatchMaxAsk {
+		return fmt.Errorf("watch: the question for the smart filter is at most %d characters", WatchMaxAsk)
+	}
+	return nil
 }
 
 func cleanWords(field string, ws []string) ([]string, error) {
@@ -108,13 +129,14 @@ func publicWatch(w *Watch) *Watch {
 func keepWatchState(r *Routine, old Routine) {
 	if r.Watch == nil || old.Watch == nil || !r.Watch.SameCheck(old.Watch) {
 		if r.Watch != nil {
-			*r.Watch = Watch{Tool: r.Watch.Tool, Args: r.Watch.Args, When: r.Watch.When, Include: r.Watch.Include, Exclude: r.Watch.Exclude}
+			*r.Watch = Watch{Tool: r.Watch.Tool, Args: r.Watch.Args, When: r.Watch.When, Include: r.Watch.Include, Exclude: r.Watch.Exclude, Ask: r.Watch.Ask}
 		}
 		return
 	}
 	o := old.Watch
 	r.Watch.Seen, r.Watch.LastHash, r.Watch.Primed = o.Seen, o.LastHash, o.Primed
 	r.Watch.LastError, r.Watch.LastCheck, r.Watch.LastNew, r.Watch.Fails = o.LastError, o.LastCheck, o.LastNew, o.Fails
+	r.Watch.LastAsk = o.LastAsk
 	if r.Enabled && !old.Enabled {
 		r.Watch.Fails = 0 // turned on again after a pause: three new tries
 	}
@@ -165,7 +187,7 @@ func (s *Service) fireWatch(r Routine, now time.Time) error {
 			cur.Enabled, paused = false, true
 		}
 	} else {
-		w.Fails, w.LastError = 0, ""
+		w.Fails, w.LastError, w.LastAsk = 0, "", ""
 		switch w.When {
 		case "changed":
 			fp := watch.Fingerprint(items)
@@ -198,8 +220,61 @@ func (s *Service) fireWatch(r Routine, now time.Time) error {
 	if len(fresh) == 0 {
 		return nil // nothing new: no message, no cost
 	}
+	if w.Ask != "" && !s.smartFilterSaysYes(cur, fresh) {
+		return nil
+	}
 	_, err = s.startRoutine(cur, watchPrompt(cur, fresh))
 	return err
+}
+
+// smartFilterSaysYes asks the watcher's question about the new items. When
+// the model can't answer (no asker, an error, the monthly limit), it says
+// yes: new items are never dropped because the filter failed.
+func (s *Service) smartFilterSaysYes(r Routine, fresh []watch.Item) bool {
+	s.mu.Lock()
+	ask, lim := s.watchAsk, s.limits
+	s.mu.Unlock()
+	answer, yes := "", true
+	switch {
+	case ask == nil:
+		answer = "the smart filter is not ready; the agent was woken"
+	case lim.MonthlyCapUSD > 0 && s.monthSpentAtLeast(lim.MonthlyCapUSD):
+		answer = "the monthly spending limit is reached; the agent was woken without asking"
+	default:
+		// The agent in ctx: a server with only local models asks with its model.
+		ctx, cancel := context.WithTimeout(agent.WithAgent(context.Background(), r.Agent), watchCheckTimeout)
+		started := time.Now()
+		ok, model, usage, err := ask(ctx, r.Watch.Ask, watch.Text(fresh, WatchMaxItems, WatchMaxChars))
+		cancel()
+		if model != "" {
+			_ = s.st.AddRun(context.Background(), store.Run{
+				ID: s.newID("run"), Agent: "gotong", ChannelID: r.ChannelID, Model: model, Status: "watch-filter",
+				PromptTokens: usage.PromptTokens, CompletionTokens: usage.CompletionTokens, CostUSD: usage.Cost,
+				StartedAt: started, FinishedAt: time.Now(),
+			})
+		}
+		switch {
+		case err != nil:
+			answer = "the smart filter failed (" + err.Error() + "); the agent was woken"
+		case ok:
+			answer = "yes"
+		default:
+			answer, yes = "no", false
+		}
+	}
+	s.routineMu.Lock()
+	if cur, found, err := s.routineByID(r.ID); err == nil && found && cur.Watch != nil {
+		cur.Watch.LastAsk = answer
+		_ = s.st.SaveRoutine(context.Background(), cur)
+	}
+	s.routineMu.Unlock()
+	s.emitRoutines()
+	return yes
+}
+
+func (s *Service) monthSpentAtLeast(capUSD float64) bool {
+	spent, err := s.MonthSpent()
+	return err == nil && spent >= capUSD
 }
 
 func watchPrompt(r Routine, items []watch.Item) string {

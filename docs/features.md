@@ -191,6 +191,10 @@ phone clears the number on the desktop too. After an upgrade every channel start
   gets just the new items (at most 20, as outside data). The first check only remembers
   what is there. **Check now** shows what the tool finds and how many would wake the agent.
   A JSON answer is read as a list (by `id`, `number`, `url` …); other answers line by line.
+  **Ask a cheap model first** (optional smart filter): a yes/no question, like "Is any of
+  these a real bug report?", that the helper model (Settings → Web search's reading model)
+  answers about the new items; no keeps the agent asleep. It runs only when there are new
+  items, its cost shows in Usage, and when it can't answer the agent is woken anyway.
   Three failed checks in a row pause the watcher with a notice. Agents can make one with
   `create_routine` / `update_routine` (`watch`), after an approval card. Watchers are not in
   team files.

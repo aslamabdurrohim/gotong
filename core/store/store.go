@@ -242,6 +242,9 @@ type Watch struct {
 	When    string          `json:"when,omitempty"`    // "new" (default): new items; "changed": the answer changed
 	Include []string        `json:"include,omitempty"` // only items with one of these words
 	Exclude []string        `json:"exclude,omitempty"` // and none of these
+	// Ask: a yes/no question a cheap model answers about the new items
+	// before the agent wakes (the smart filter; costs a little). "" = off.
+	Ask string `json:"ask,omitempty"`
 
 	// Seen: keys of items already seen, newest first (never sent to apps).
 	Seen      []string  `json:"seen,omitempty"`
@@ -251,10 +254,14 @@ type Watch struct {
 	LastError string    `json:"lastError,omitempty"`
 	LastCheck time.Time `json:"lastCheck,omitempty"`
 	LastNew   int       `json:"lastNew"` // new items found by the last check
+	// LastAsk: the smart filter's last answer: "yes", "no", or why it
+	// couldn't answer (then the agent was woken anyway).
+	LastAsk string `json:"lastAsk,omitempty"`
 }
 
 // SameCheck: the user's part of two watches is the same, so what the
-// server remembers still fits.
+// server remembers still fits. The smart filter's question is not part of
+// it: changing the question keeps what was seen.
 func (w *Watch) SameCheck(o *Watch) bool {
 	if w == nil || o == nil {
 		return w == o

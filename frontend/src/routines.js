@@ -99,6 +99,7 @@ function fillWatch(r) {
     $("rf-cond").value = w?.when || "new";
     $("rf-include").value = (w?.include || []).join(", ");
     $("rf-exclude").value = (w?.exclude || []).join(", ");
+    $("rf-ask").value = w?.ask || "";
     $("rf-check-msg").textContent = "";
     $("rf-check-items").innerHTML = "";
     $("rf-watch-state").textContent = w ? watchState(w) : "";
@@ -110,7 +111,10 @@ function watchState(w) {
     const when = friendlyWhen(new Date(w.lastCheck));
     if (w.lastError) return `Last check ${when} failed (${w.fails} in a row; it pauses after 3): ${w.lastError}`;
     if (!w.primed) return `Last check ${when}.`;
-    return `Last check ${when}: ${w.lastNew ? `${w.lastNew} new, sent to the agent` : "nothing new"}.`;
+    if (!w.lastNew) return `Last check ${when}: nothing new.`;
+    if (w.lastAsk === "no") return `Last check ${when}: ${w.lastNew} new, but the model said no, so the agent wasn't woken.`;
+    const note = w.lastAsk && w.lastAsk !== "yes" ? ` (${w.lastAsk})` : "";
+    return `Last check ${when}: ${w.lastNew} new, sent to the agent${note}.`;
 }
 
 // watchFromForm is the watch to save, or null for a plain scheduled task.
@@ -123,7 +127,7 @@ function watchFromForm() {
         try { args = JSON.parse(text); } catch { throw new Error('arguments: write a JSON object, like {"state": "open"}'); }
     }
     return {tool: $("rf-tool").value, args, when: $("rf-cond").value,
-        include: words($("rf-include").value), exclude: words($("rf-exclude").value)};
+        include: words($("rf-include").value), exclude: words($("rf-exclude").value), ask: $("rf-ask").value.trim()};
 }
 
 $("rf-check").onclick = async () => {

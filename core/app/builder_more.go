@@ -145,6 +145,9 @@ func (a *App) addSkillRoutineTools(h *tools.FuncHost, svc func() *service.Servic
 					if len(w.Exclude) > 0 {
 						kind += ", exclude " + strings.Join(w.Exclude, "/")
 					}
+					if w.Ask != "" {
+						kind += ", smart filter: " + w.Ask
+					}
 					if w.LastError != "" {
 						kind += ", last check failed: " + w.LastError
 					}
@@ -181,7 +184,8 @@ func (a *App) addSkillRoutineTools(h *tools.FuncHost, svc func() *service.Servic
 				"args":    {"type":"object","description":"The tool's arguments, sent every time"},
 				"when":    {"type":"string","enum":["new","changed"],"description":"new (default): new items in the answer; changed: the answer changed"},
 				"include": {"type":"array","items":{"type":"string"},"description":"Only items with one of these words"},
-				"exclude": {"type":"array","items":{"type":"string"},"description":"Leave out items with one of these words"}},
+				"exclude": {"type":"array","items":{"type":"string"},"description":"Leave out items with one of these words"},
+				"ask":     {"type":"string","description":"Optional smart filter: a yes/no question a cheap model answers about the new items before the agent wakes, e.g. Is any of these a real bug report? (costs a little per check with new items)"}},
 			"required":["tool"]}`
 	h.Add(tools.FuncTool{
 		Tool: tools.Tool{
@@ -413,11 +417,12 @@ func (a *App) saveRoutineSpec(ctx context.Context, svc func() *service.Service, 
 				When    string          `json:"when"`
 				Include []string        `json:"include"`
 				Exclude []string        `json:"exclude"`
+				Ask     string          `json:"ask"`
 			}
 			if err := json.Unmarshal(in.Watch, &w); err != nil {
 				return "", fmt.Errorf("watch: %v", err)
 			}
-			r.Watch = &store.Watch{Tool: w.Tool, Args: w.Args, When: w.When, Include: w.Include, Exclude: w.Exclude}
+			r.Watch = &store.Watch{Tool: w.Tool, Args: w.Args, When: w.When, Include: w.Include, Exclude: w.Exclude, Ask: w.Ask}
 		}
 	}
 	if err := s.CheckRoutine(r); err != nil {
