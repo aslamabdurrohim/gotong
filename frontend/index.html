@@ -85,6 +85,7 @@
             <button type="button" class="icon-btn attach-btn" title="Attach images, PDFs or text files" data-icon="attach"></button>
             <input type="file" class="file-input hidden" multiple/>
             <textarea rows="1" placeholder="Message" autocomplete="off"></textarea>
+            <button type="button" class="icon-btn mic-btn hidden" title="Record a voice note" aria-label="Record a voice note" data-icon="mic"></button>
             <button type="submit">Send</button>
         </form>
         <div id="archived-bar" class="archived-bar hidden">
@@ -106,6 +107,7 @@
             <button type="button" class="icon-btn attach-btn" title="Attach images, PDFs or text files" data-icon="attach"></button>
             <input type="file" class="file-input hidden" multiple/>
             <textarea rows="1" placeholder="Reply in thread" autocomplete="off"></textarea>
+            <button type="button" class="icon-btn mic-btn hidden" title="Record a voice note" aria-label="Record a voice note" data-icon="mic"></button>
             <button type="submit">Reply</button>
         </form>
     </aside>
@@ -643,6 +645,22 @@
                 <input id="pdf-model" autocomplete="off" spellcheck="false" placeholder="google/gemini-2.5-flash"/></label>
             <div class="row"><span id="pdf-msg" class="key-error"></span>
                 <button type="button" id="pdf-save" class="small">Save</button></div>
+            <hr/>
+            </div>
+            <div id="voice-section" class="hidden">
+            <b>Voice notes</b>
+            <p class="hint">The mic button next to Send records you. The server turns the recording into text with this
+                model, and the text goes into the message box, so you can fix a word before you send it.
+                Speech-to-text models are paid per minute of audio (OpenRouter).</p>
+            <p id="voice-ready" class="key-error hidden">Voice notes need an OpenRouter key on the server.</p>
+            <label>Speech-to-text model <select id="voice-model"></select></label>
+            <label>Language you speak <select id="voice-language">
+                <option value="">Any (the model guesses)</option>
+                <option value="en">English</option>
+                <option value="id">Bahasa Indonesia</option>
+            </select></label>
+            <div class="row"><span id="voice-msg" class="key-error"></span>
+                <button type="button" id="voice-save" class="small">Save</button></div>
             <hr/>
             </div>
             <b>Webhook</b>

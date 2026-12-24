@@ -58,7 +58,7 @@ Use this as the starting point. When you add something, add it here too.
   server) next to `servers`. Added before v1.0: `ExportChannel`, `MarkRead`,
   `UnreadCounts`, `ListFiles`, `TeamTemplates`, `TelegramStatus`,
   `SetTelegramBot`, `RemoveTelegramBot`, `UnlinkTelegram`, `ListAgentFiles`,
-  `GetAgentFile`, `Health` (doctor findings; #133), `AboutMe`, `SetAboutMe`, `AddCatalogApp` (#162; `MCPCatalog` items gained `kind`), `Retry` (#165). `ListBackups` gained `db_size` and `backups_size`.
+  `GetAgentFile`, `Health` (doctor findings; #133), `AboutMe`, `SetAboutMe`, `AddCatalogApp` (#162; `MCPCatalog` items gained `kind`), `Retry` (#165), `Voice`, `SetVoice`, `VoiceModels`, `Transcribe` (#169; `settings.json` gained `voiceModel` and `voiceLanguage`). `ListBackups` gained `db_size` and `backups_size`.
   `run:approval` gained `detail` (#133).
 - **Built-in tool names** (agents' tool settings refer to them): the doctor tools
   `builtin__diagnose` and `builtin__fix_issue` were added in #133; `builtin__install_skills`

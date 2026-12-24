@@ -22,6 +22,8 @@
 		<string>0.1.0</string>
 		<key>LSMinimumSystemVersion</key>
 		<string>12.0.0</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>Gotong records voice notes when you press the mic button. The recording is turned into text for your message.</string>
 		<key>NSHighResolutionCapable</key>
 		<string>true</string>
 		<key>NSHumanReadableCopyright</key>
