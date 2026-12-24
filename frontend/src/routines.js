@@ -31,7 +31,11 @@ function renderRoutinesSide(list) {
 on("chat:routines", (ev) => {
     routines = ev.data || [];
     renderRoutinesSide(routines);
-    if (!$("routine-modal").classList.contains("hidden")) renderRoutineList();
+    if (!$("routine-modal").classList.contains("hidden")) {
+        renderRoutineList();
+        const r = routines.find((x) => x.id === editingRoutine);
+        if (r?.watch) $("rf-watch-state").textContent = watchState(r.watch); // a check just ran
+    }
 });
 
 async function openRoutines(id) {
@@ -62,8 +66,83 @@ const routineState = (r) => (r.enabled ? "" : ` <small class="hint">${routineDon
 
 function routineWhen(r) {
     const fmt = (t) => (t && !t.startsWith("0001") ? friendlyWhen(new Date(t)) : "never");
-    return `Next run: ${r.enabled ? fmt(r.nextRun) : routineDone(r) ? "none (it ran once)" : "off"} · Last run: ${fmt(r.lastRun)}`;
+    const what = r.watch ? "Next check" : "Next run";
+    return `${what}: ${r.enabled ? fmt(r.nextRun) : routineDone(r) ? "none (it ran once)" : "off"} · Last run: ${fmt(r.lastRun)}`;
 }
+
+// ---------- watchers: "When something new appears" ----------
+
+const kind = () => document.querySelector('input[name="rf-kind"]:checked')?.value || "schedule";
+const words = (s) => s.split(",").map((w) => w.trim()).filter(Boolean);
+
+function showKind() {
+    $("rf-watch").classList.toggle("hidden", kind() !== "watch");
+}
+for (const el of document.querySelectorAll('input[name="rf-kind"]')) el.onchange = showKind;
+
+// The tools a watcher can call: those of connected apps (MCP servers),
+// not Gotong's built-in tools.
+function fillTools(current) {
+    const names = state.tools.filter((t) => t.includes("__") && !t.startsWith("builtin__"));
+    if (current && !names.includes(current)) names.unshift(current);
+    $("rf-tool").innerHTML = names.length
+        ? names.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("")
+        : `<option value="">(connect an app in Tools first)</option>`;
+    if (current) $("rf-tool").value = current;
+}
+
+function fillWatch(r) {
+    const w = r.watch;
+    document.querySelector(`input[name="rf-kind"][value="${w ? "watch" : "schedule"}"]`).checked = true;
+    fillTools(w?.tool || "");
+    $("rf-args").value = w?.args ? JSON.stringify(w.args, null, 2) : "";
+    $("rf-cond").value = w?.when || "new";
+    $("rf-include").value = (w?.include || []).join(", ");
+    $("rf-exclude").value = (w?.exclude || []).join(", ");
+    $("rf-check-msg").textContent = "";
+    $("rf-check-items").innerHTML = "";
+    $("rf-watch-state").textContent = w ? watchState(w) : "";
+    showKind();
+}
+
+function watchState(w) {
+    if (!w.lastCheck || w.lastCheck.startsWith("0001")) return "Not checked yet.";
+    const when = friendlyWhen(new Date(w.lastCheck));
+    if (w.lastError) return `Last check ${when} failed (${w.fails} in a row; it pauses after 3): ${w.lastError}`;
+    if (!w.primed) return `Last check ${when}.`;
+    return `Last check ${when}: ${w.lastNew ? `${w.lastNew} new, sent to the agent` : "nothing new"}.`;
+}
+
+// watchFromForm is the watch to save, or null for a plain scheduled task.
+// Bad JSON throws, so Save shows the error.
+function watchFromForm() {
+    if (kind() !== "watch") return null;
+    const text = $("rf-args").value.trim();
+    let args = null;
+    if (text) {
+        try { args = JSON.parse(text); } catch { throw new Error('arguments: write a JSON object, like {"state": "open"}'); }
+    }
+    return {tool: $("rf-tool").value, args, when: $("rf-cond").value,
+        include: words($("rf-include").value), exclude: words($("rf-exclude").value)};
+}
+
+$("rf-check").onclick = async () => {
+    const msg = $("rf-check-msg"), list = $("rf-check-items");
+    list.innerHTML = "";
+    let w;
+    try { w = watchFromForm(); } catch (err) { msg.textContent = errText(err); return; }
+    msg.textContent = "Checking…";
+    try {
+        const p = await go.checkWatch(w, editingRoutine);
+        const more = p.total > p.items.length ? ` (showing ${p.items.length})` : "";
+        msg.textContent = `Found ${p.total} item(s)${more}. ` + (p.new < 0
+            ? "The first check after saving only remembers these; later, only new ones wake the agent."
+            : `${p.new} of them would wake the agent now.`);
+        list.innerHTML = p.items.map((it) => `<li>${esc(it.text)}</li>`).join("");
+    } catch (err) {
+        msg.textContent = errText(err);
+    }
+};
 
 // DIGEST is a ready-made task: a short summary each morning of what the
 // agents did, what went wrong and what waits for you (recent_activity).
@@ -87,6 +166,7 @@ function editRoutine(id, template) {
     $("rf-schedule").value = r.schedule;
     $("rf-prompt").value = r.prompt;
     $("rf-enabled").checked = r.enabled;
+    fillWatch(r);
     $("rf-error").textContent = "";
     $("rf-run").classList.toggle("hidden", id === "");
     $("rf-delete").classList.toggle("hidden", id === "");
@@ -102,6 +182,7 @@ $("routine-form").onsubmit = async (e) => {
             ...old, id: editingRoutine || "",
             name: $("rf-name").value, agent: $("rf-agent").value, channelId: $("rf-channel").value,
             schedule: $("rf-schedule").value, prompt: $("rf-prompt").value, enabled: $("rf-enabled").checked,
+            watch: watchFromForm(),
         });
         routines = (await go.routines()) || [];
         editRoutine(saved.id);
@@ -167,7 +248,10 @@ $("rf-link-remove").onclick = async () => {
 $("rf-run").onclick = async () => {
     try {
         await go.runRoutine(editingRoutine);
-        $("rf-error").textContent = "Started. The answer appears in the task's channel.";
+        const r = routines.find((x) => x.id === editingRoutine);
+        $("rf-error").textContent = r?.watch
+            ? "Checked. If there was something new, the agent answers in the task's channel."
+            : "Started. The answer appears in the task's channel.";
     } catch (err) {
         $("rf-error").textContent = errText(err);
     }

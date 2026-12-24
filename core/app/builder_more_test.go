@@ -128,3 +128,29 @@ func TestSkillAndRoutineChangesAlwaysAsk(t *testing.T) {
 		t.Errorf("list_routines without Can build agents = %s", p)
 	}
 }
+
+// An agent can make a scheduled task a watcher (and back); what the server
+// remembers can't be set by the agent.
+func TestRoutineToolsWatch(t *testing.T) {
+	svc, fn, ctx := builderSvc(t)
+	a := &App{}
+	create := args(map[string]any{"name": "Issues", "agent": "writer", "schedule": "every 10m", "prompt": "Validate each new issue",
+		"watch": map[string]any{"tool": "github__list_issues", "args": map[string]any{"state": "open"}, "include": []string{"bug"}, "primed": true}})
+	out, err := a.saveRoutineSpec(ctx, fn, create, true, false)
+	if err != nil || !strings.Contains(out, "checks github__list_issues every 10m") {
+		t.Fatalf("create = %q, %v", out, err)
+	}
+	rs, _ := svc.Routines()
+	if w := rs[0].Watch; w == nil || w.When != "new" || string(w.Args) != `{"state":"open"}` || w.Primed || len(w.Include) != 1 {
+		t.Fatalf("watch = %+v", rs[0].Watch)
+	}
+	if _, err := a.saveRoutineSpec(ctx, fn, args(map[string]any{"routine": "Issues", "watch": map[string]any{"tool": "builtin__web_search"}}), false, true); err == nil {
+		t.Error("a built-in tool passed the check")
+	}
+	if _, err := a.saveRoutineSpec(ctx, fn, json.RawMessage(`{"routine":"Issues","watch":null}`), false, false); err != nil {
+		t.Fatal(err)
+	}
+	if rs, _ := svc.Routines(); rs[0].Watch != nil {
+		t.Error("watch null kept the watcher")
+	}
+}

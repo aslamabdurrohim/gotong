@@ -1812,6 +1812,67 @@ test("scheduled: a one-time task runs at a date and time; a time that has passed
   await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(0);
 });
 
+test("watcher: Check now shows what a tool finds; the first check remembers; a new item wakes the agent with just that item", async ({ page }, testInfo) => {
+  const id = `${testInfo.project.name}${Date.now()}`;
+  const word = `WATCH${id}`;
+  const proj = path.join(state().data, "project");
+  fs.writeFileSync(path.join(proj, `w-${id}-a.txt`), `${word} first thing\n`);
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#routines-btn"), testInfo);
+  await press(page.locator("#routine-list li.new:not([data-template])"), testInfo);
+  const name = `watch-${id}`;
+  await page.locator("#rf-name").fill(name);
+  await page.locator("#rf-schedule").fill("every 1h");
+  await page.locator("#rf-prompt").fill(`E2E echo watched${id}`);
+  await expect(page.locator("#rf-watch")).toBeHidden();
+  await press(page.locator('#routine-form label:has(input[value="watch"])'), testInfo);
+  await expect(page.locator("#rf-watch")).toBeVisible();
+  await page.locator("#rf-tool").selectOption("gotools__search_code");
+  await page.locator("#rf-args").fill(`{"pattern": "${word}"}`);
+
+  // Bad JSON is caught before asking the server.
+  await page.locator("#rf-args").fill(`{"pattern": `);
+  await press(page.locator("#rf-check"), testInfo);
+  await expect(page.locator("#rf-check-msg")).toContainText("write a JSON object");
+  await page.locator("#rf-args").fill(`{"pattern": "${word}"}`);
+  await press(page.locator("#rf-check"), testInfo);
+  await expect(page.locator("#rf-check-msg")).toContainText("Found 1 item(s). The first check after saving only remembers these", { timeout: 15_000 });
+  await expect(page.locator("#rf-check-items li")).toContainText("first thing");
+  await page.locator("#rf-watch").scrollIntoViewIfNeeded();
+  await page.locator("#routine-form").screenshot({ path: testInfo.outputPath("watcher-check.png") });
+  await press(page.locator("#routine-form button[type=submit]"), testInfo);
+  await expect(page.locator("#rf-error")).toHaveText("Saved.");
+  await expect(page.locator("#rf-watch-state")).toHaveText("Not checked yet.");
+
+  // The first run only remembers: nothing is posted.
+  await press(page.locator("#rf-run"), testInfo);
+  await expect(page.locator("#rf-watch-state")).toContainText("nothing new", { timeout: 15_000 });
+
+  // A new match: Check now says it would wake the agent; Run now does.
+  fs.writeFileSync(path.join(proj, `w-${id}-b.txt`), `${word} second thing\n`);
+  await press(page.locator("#rf-check"), testInfo);
+  await expect(page.locator("#rf-check-msg")).toContainText("Found 2 item(s). 1 of them would wake the agent now.", { timeout: 15_000 });
+  await press(page.locator("#rf-run"), testInfo);
+  await expect(page.locator("#rf-watch-state")).toContainText("1 new, sent to the agent", { timeout: 15_000 });
+  await page.locator("#rf-watch").scrollIntoViewIfNeeded();
+  await page.locator("#routine-form").screenshot({ path: testInfo.outputPath("watcher-woke.png") });
+  await press(page.locator("#routine-close"), testInfo);
+  const posted = page.locator(".msg", { hasText: `E2E echo watched${id}` });
+  await expect(posted).toContainText("second thing", { timeout: 15_000 });
+  await expect(posted).not.toContainText("first thing");
+  await expect(page.locator(".msg.agent", { hasText: `Echo: watched${id}` })).toBeVisible({ timeout: 15_000 });
+
+  // Clean up.
+  await openMenu(page, testInfo);
+  await press(page.locator("#routines-btn"), testInfo);
+  await press(page.locator("#routine-list li", { hasText: name }), testInfo);
+  await press(page.locator("#rf-delete"), testInfo);
+  await press(page.locator("#rf-delete"), testInfo);
+  await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(0);
+});
+
 test("reactions and pins: react to an agent's reply, pin it, see it under Pinned, unpin", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");

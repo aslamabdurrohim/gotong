@@ -1007,3 +1007,14 @@ func (c *Backend) ParseSkill(markdown string) (service.SkillView, error) {
 func (c *Backend) SkillMarkdown(sk service.Skill) string {
 	return service.SkillMarkdown(sk)
 }
+
+// CheckWatch runs a watcher's check now and shows what it finds, without
+// waking an agent or remembering anything (Check now). routineID
+// (optional) compares with what that saved watcher has seen.
+func (c *Backend) CheckWatch(w service.Watch, routineID string) (service.WatchPreview, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.WatchPreview{}, err
+	}
+	return s.CheckWatch(w, routineID)
+}

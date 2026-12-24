@@ -183,6 +183,17 @@ phone clears the number on the desktop too. After an upgrade every channel start
   picks the model (OpenRouter's list; default `openai/whisper-large-v3`) and the language
   (Any, English, Bahasa Indonesia). Needs an OpenRouter key on the server, and a secure page
   (the app over https, or on the server's own computer). The recording itself is not kept.
+- **Watchers:** Scheduled → a task → **When something new appears**: pick a tool of a
+  connected app (an MCP server, like `github__list_issues`), its arguments (JSON), and
+  whether new items or any change wakes the agent; words to include or leave out are
+  optional. At each run (its schedule says how often) the server calls the tool without a
+  model, so a check costs nothing; the agent wakes only when there is something new, and
+  gets just the new items (at most 20, as outside data). The first check only remembers
+  what is there. **Check now** shows what the tool finds and how many would wake the agent.
+  A JSON answer is read as a list (by `id`, `number`, `url` …); other answers line by line.
+  Three failed checks in a row pause the watcher with a notice. Agents can make one with
+  `create_routine` / `update_routine` (`watch`), after an approval card. Watchers are not in
+  team files.
 - **Morning digest:** Scheduled → **+ Morning digest (ready-made)** fills in a task for
   @assistant (daily 07:30 in #main; change anything before saving). It uses the
   `recent_activity` tool: the replies agents finished, failed or stopped (and why),
