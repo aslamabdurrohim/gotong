@@ -39,3 +39,32 @@ func (c *Backend) UnlinkTelegram(handle string) (telegram.Status, error) {
 	}
 	return a.UnlinkTelegram(handle)
 }
+
+// TelegramGroup reports the Telegram group linked to a channel, or the
+// bots that can link one.
+func (c *Backend) TelegramGroup(channelID string) (telegram.GroupStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return telegram.GroupStatus{}, err
+	}
+	return a.TelegramGroup(channelID), nil
+}
+
+// LinkTelegramGroup makes a code: send "/link CODE" in a Telegram group
+// that has the agent's bot, and the group is linked to the channel.
+func (c *Backend) LinkTelegramGroup(channelID, handle string) (telegram.GroupStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return telegram.GroupStatus{}, err
+	}
+	return a.LinkTelegramGroup(channelID, handle)
+}
+
+// UnlinkTelegramGroup forgets a channel's Telegram group.
+func (c *Backend) UnlinkTelegramGroup(channelID string) (telegram.GroupStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return telegram.GroupStatus{}, err
+	}
+	return a.UnlinkTelegramGroup(channelID)
+}

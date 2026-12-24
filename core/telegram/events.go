@@ -115,6 +115,9 @@ func (b *Bridge) runEnded(ctx context.Context, end service.RunEnd) {
 	if handle == "" {
 		return
 	}
+	if m != nil && m.AuthorType == "agent" && channel != service.DMChannelID(handle) {
+		b.toGroup(ctx, channel, m, end)
+	}
 	bt, l, ok := b.botFor(handle)
 	if !ok {
 		return
@@ -130,7 +133,7 @@ func (b *Bridge) runEnded(ctx context.Context, end service.RunEnd) {
 	if fromRoutine {
 		prefix = "<b>Scheduled task " + escape(quote(routine)) + escape(b.where(channel)) + "</b>\n\n"
 	} else if !dm {
-		return // replies in channels stay in Gotong (groups come later)
+		return // channel replies go to the channel's group (toGroup), not the agent's chat
 	}
 	failed := dm && !fromRoutine && end.Status == "failed" && end.Error != ""
 	if failed && m.Text == "(failed)" {

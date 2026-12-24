@@ -185,6 +185,31 @@ type memStore struct {
 	mu     sync.Mutex
 	tokens map[string]string
 	links  map[string]Link
+	groups map[string]Group
+}
+
+func (m *memStore) Groups() map[string]Group {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := map[string]Group{}
+	for k, v := range m.groups {
+		out[k] = v
+	}
+	return out
+}
+
+func (m *memStore) SetGroup(ch string, g *Group) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.groups == nil {
+		m.groups = map[string]Group{}
+	}
+	if g == nil {
+		delete(m.groups, ch)
+	} else {
+		m.groups[ch] = *g
+	}
+	return nil
 }
 
 func (m *memStore) Token(h string) (string, error) {
@@ -382,7 +407,9 @@ func link(t *testing.T, b *Bridge, f *fakeTG, handle, token string, user int64) 
 		t.Fatal(err)
 	}
 	f.push(token, from(user, stt.Code))
-	f.waitSent(t, func(m sentMsg) bool { return m.ChatID == user && strings.HasPrefix(m.Text, "Linked.") })
+	f.waitSent(t, func(m sentMsg) bool {
+		return m.Token == token && m.ChatID == user && strings.HasPrefix(m.Text, "Linked.")
+	})
 }
 
 func TestBridge_ApprovalButtons(t *testing.T) {
@@ -699,6 +726,134 @@ func TestVoiceFormat(t *testing.T) {
 	for mime, want := range map[string]string{"audio/ogg": "ogg", "": "ogg", "audio/mpeg": "mp3", "audio/mp4; codecs=x": "m4a", "audio/x-wav": "wav"} {
 		if got := voiceFormat(mime); got != want {
 			t.Errorf("voiceFormat(%q) = %q, want %q", mime, got, want)
+		}
+	}
+}
+
+// inGroup is a message from user id in the Telegram group chat.
+func inGroup(chat, id int64, text string) Update {
+	u := from(id, text)
+	u.Message.Chat = Chat{ID: chat, Type: "supergroup", Title: "Team room"}
+	return u
+}
+
+func TestBridge_GroupPerChannel(t *testing.T) {
+	b, f, svc, st := setup(t)
+	link(t, b, f, "coder", tok1, 5)
+	link(t, b, f, "writer", tok2, 5)
+	const chat = -1001
+
+	// Only agents with a bot linked to you can be picked; DMs can't have a group.
+	gs := b.GroupStatus(service.MainChannelID)
+	if gs.Linked || len(gs.Bots) != 2 || gs.Bots[0] != "coder" {
+		t.Fatalf("status = %+v", gs)
+	}
+	if _, err := b.LinkGroup(service.DMChannelID("coder"), "coder"); err == nil {
+		t.Error("a DM got a group")
+	}
+	if _, err := b.LinkGroup(service.MainChannelID, "nobody"); err == nil {
+		t.Error("an agent without a bot got a group")
+	}
+	gs, err := b.LinkGroup(service.MainChannelID, "coder")
+	if err != nil || len(gs.Code) != 8 || gs.Bot != "coder" || gs.BotName != "coder_bot" {
+		t.Fatalf("link: %+v %v", gs, err)
+	}
+
+	// Before linking, and from other people, nothing goes to Gotong.
+	f.push(tok1, inGroup(chat, 5, "hello early"))
+	f.push(tok1, inGroup(chat, 77, "/link "+gs.Code)) // a stranger with the code
+	// The code through the other bot does not work.
+	f.push(tok2, inGroup(chat, 5, "/link "+gs.Code))
+	f.waitSent(t, func(m sentMsg) bool { return m.Token == tok2 && strings.Contains(m.Text, "doesn't work with this bot") })
+	// The right bot (command addressed to it) links the group.
+	f.push(tok1, inGroup(chat, 5, "/link@coder_bot "+strings.ToLower(gs.Code)))
+	f.waitSent(t, func(m sentMsg) bool { return m.ChatID == chat && strings.HasPrefix(m.Text, "Linked to in #main") })
+	if g := st.Groups()[service.MainChannelID]; g.ChatID != chat || g.Bot != "coder" || g.Title != "Team room" {
+		t.Fatalf("group = %+v", g)
+	}
+	if gs := b.GroupStatus(service.MainChannelID); !gs.Linked || gs.Code != "" || gs.Title != "Team room" {
+		t.Errorf("after link: %+v", gs)
+	}
+
+	// Your message: to #main, with the writer's bot mention turned into @writer;
+	// the reply comes back to the group with the agent's handle on top.
+	f.push(tok1, inGroup(chat, 5, "@writer_bot write a poem"))
+	got := f.waitSent(t, func(m sentMsg) bool {
+		return m.ChatID == chat && strings.HasPrefix(m.Text, "<b>@writer</b>\n") && strings.Contains(m.Text, "write a poem")
+	})
+	if got.Token != tok1 {
+		t.Error("the reply was not sent by the group's bot")
+	}
+	hist, _ := svc.History(service.MainChannelID)
+	var mine *service.Message
+	for i := range hist {
+		if hist[i].Text == "@writer write a poem" {
+			mine = &hist[i]
+		}
+	}
+	if mine == nil {
+		t.Fatal("the group message is not in #main")
+	}
+	// Reply in Telegram = the same thread in Gotong.
+	f.push(tok1, func() Update {
+		u := inGroup(chat, 5, "@writer shorter")
+		u.Message.ReplyTo = &Message{MessageID: got.ID}
+		return u
+	}())
+	f.waitSent(t, func(m sentMsg) bool { return m.ChatID == chat && strings.Contains(m.Text, "shorter") && m.ReplyTo != 0 })
+	svc.WaitBackground()
+	hist, _ = svc.History(service.MainChannelID)
+	for _, m := range hist {
+		if m.Text == "@writer shorter" && m.ThreadRootID != mine.ID {
+			t.Errorf("the reply is not in the thread: %+v", m)
+		}
+	}
+	// A stranger's message, and messages before the link, never reached Gotong.
+	for _, m := range hist {
+		if m.Text == "hello early" || strings.Contains(m.Text, "/link") {
+			t.Errorf("not yours, but sent: %q", m.Text)
+		}
+	}
+	// Agent replies in DMs don't go to the group.
+	n := f.count(func(m sentMsg) bool { return m.ChatID == chat })
+	if _, err := svc.Send(service.DMChannelID("coder"), "", "private thing"); err != nil {
+		t.Fatal(err)
+	}
+	f.waitSent(t, func(m sentMsg) bool { return m.ChatID == 5 && strings.Contains(m.Text, "private thing") })
+	if f.count(func(m sentMsg) bool { return m.ChatID == chat }) != n {
+		t.Error("a DM reply went to the group")
+	}
+
+	// The group becomes a supergroup: the link follows the new chat ID.
+	mv := inGroup(chat, 5, "")
+	mv.Message.MigrateTo = -1002
+	f.push(tok1, mv)
+	deadline := time.Now().Add(3 * time.Second)
+	for st.Groups()[service.MainChannelID].ChatID != -1002 && time.Now().Before(deadline) {
+		time.Sleep(20 * time.Millisecond)
+	}
+	if st.Groups()[service.MainChannelID].ChatID != -1002 {
+		t.Fatal("the link did not follow the supergroup")
+	}
+
+	// Unlink: the bot says so in the group.
+	if gs, err := b.UnlinkGroup(service.MainChannelID); err != nil || gs.Linked {
+		t.Fatalf("unlink: %+v %v", gs, err)
+	}
+	f.waitSent(t, func(m sentMsg) bool { return m.ChatID == -1002 && strings.Contains(m.Text, "no longer linked") })
+}
+
+func TestCommand(t *testing.T) {
+	for _, c := range []struct{ in, cmd, arg string }{
+		{"/link ABC", "link", "ABC"},
+		{"/link@coder_bot ABC", "link", "ABC"},
+		{"/link@Coder_Bot", "link", ""},
+		{"/link@other_bot ABC", "", ""},
+		{"/stop", "stop", ""},
+		{"hello /link", "", ""},
+	} {
+		if cmd, arg := command(c.in, "coder_bot"); cmd != c.cmd || arg != c.arg {
+			t.Errorf("command(%q) = %q, %q", c.in, cmd, arg)
 		}
 	}
 }

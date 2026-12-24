@@ -368,6 +368,81 @@ test("telegram: give an agent a bot, link it with the code, chat from Telegram, 
   await expect(page.locator("#af-tg-status")).toHaveText("No bot yet.");
 });
 
+test("telegram group: link a group to a channel; your messages come in, agents' replies go out; unlink", async ({ page }, testInfo) => {
+  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
+  const id = String(Date.now()).slice(-9);
+  const token = `${id}:E2Egroup_${testInfo.project.name}_abcdefghij`;
+  const tg = "http://127.0.0.1:8798";
+  const user = Number(id.slice(-6));
+  const group = -Number(id);
+  const tgSend = (text, inGroup) => page.request.post(`${tg}/test/send`, { data: { token, from: user, text, ...(inGroup ? { group } : {}) } });
+  const sentTexts = async () => (await (await page.request.get(`${tg}/test/sent?token=${encodeURIComponent(token)}`)).json())
+    .filter((m) => m.chat.id === group).map((m) => m.text).join("\n");
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+
+  // A bot for the agent, linked to you.
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator(`#agent-list li[data-h="${who}"]`).click();
+  await page.locator("#af-tg-token").fill(token);
+  await press(page.locator("#af-tg-save"), testInfo);
+  const code = (await page.locator("#af-tg-status .tg-code").textContent()).trim();
+  await tgSend(`/start ${code}`);
+  await expect(page.locator("#af-tg-status")).toContainText("Linked to @aslam", { timeout: 10_000 });
+  await press(page.locator("#agent-close"), testInfo);
+
+  // A channel: settings → Telegram group → pick the bot → a code.
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `tg-${testInfo.project.name}-${Date.now()}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await press(page.locator("#channel-opts-btn"), testInfo);
+  const box = page.locator("#co-tg");
+  await expect(box).toBeVisible();
+  await expect(page.locator("#co-tg-bot option", { hasText: `@${who}'s bot` })).toHaveCount(1);
+  await page.locator("#co-tg-bot").selectOption(who);
+  await press(page.locator("#co-tg-link"), testInfo);
+  const steps = page.locator("#co-tg-steps");
+  await expect(steps).toContainText(`add @e2e${id}_bot`);
+  const linkCmd = (await steps.locator(".tg-code").textContent()).trim();
+  expect(linkCmd).toMatch(/^\/link [A-Z2-9]{8}$/);
+  await box.scrollIntoViewIfNeeded();
+  await page.locator("#channel-opts-modal .modal-box").screenshot({ path: testInfo.outputPath("tggroup-code.png") });
+
+  // You send the code in the group: the settings show "Linked" by themselves.
+  await tgSend(linkCmd, true);
+  await expect(page.locator("#co-tg-hint")).toContainText("Linked to E2E group", { timeout: 10_000 });
+  await expect(page.locator("#co-tg-unlink")).toBeVisible();
+  await expect(page.locator("#co-tg-pick")).toBeHidden();
+  await page.locator("#channel-opts-modal .modal-box").screenshot({ path: testInfo.outputPath("tggroup-linked.png") });
+  await press(page.locator("#co-close"), testInfo);
+
+  // A message in the group comes to the channel; the reply goes to the group.
+  await tgSend(`@e2e${id}_bot E2E echo grp${id}`, true);
+  await expect(page.locator(".msg.user", { hasText: `@${who} E2E echo grp${id}` })).toBeVisible({ timeout: 10_000 });
+  await expect(page.locator(".msg.agent", { hasText: `Echo: grp${id}` })).toBeVisible({ timeout: 10_000 });
+  await expect.poll(sentTexts, { timeout: 10_000 }).toContain(`<b>@${who}</b>`);
+  expect(await sentTexts()).toContain(`Echo: grp${id}`);
+
+  // Unlink: back to picking a bot.
+  await press(page.locator("#channel-opts-btn"), testInfo);
+  await press(page.locator("#co-tg-unlink"), testInfo);
+  await expect(page.locator("#co-tg-pick")).toBeVisible();
+  await expect.poll(sentTexts, { timeout: 10_000 }).toContain("no longer linked");
+  await press(page.locator("#co-close"), testInfo);
+
+  // Clean up: remove the bot, so the other Telegram test starts with none.
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator(`#agent-list li[data-h="${who}"]`).click();
+  await press(page.locator("#af-tg-remove"), testInfo);
+  await press(page.locator("#af-tg-remove"), testInfo);
+  await expect(page.locator("#af-tg-status")).toHaveText("No bot yet.");
+});
+
 test("agent editor: 'Send all tools on every step' is saved", async ({ page }, testInfo) => {
   const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
   await page.goto("/");

@@ -20,12 +20,22 @@ type Link struct {
 	Name   string `json:"name,omitempty"` // your Telegram @username or first name
 }
 
+// Group is a Telegram group linked to a Gotong channel. Bot is the agent
+// whose bot is in the group; it speaks for every agent there.
+type Group struct {
+	Bot    string `json:"bot"`
+	ChatID int64  `json:"chatId"`
+	Title  string `json:"title,omitempty"`
+}
+
 // Store keeps the bots' tokens (secret) and links.
 type Store interface {
 	Token(handle string) (string, error) // "" when none
 	SetToken(handle, token string) error // "" deletes
 	Links() map[string]Link
-	SetLink(handle string, l *Link) error // nil removes
+	SetLink(handle string, l *Link) error      // nil removes
+	Groups() map[string]Group                  // channel ID → its group
+	SetGroup(channelID string, g *Group) error // nil removes
 }
 
 // Status is what the agent editor shows. Never the token.
@@ -70,6 +80,8 @@ type Bridge struct {
 	// failed: run ID → the error, for its Diagnose button (newest few).
 	failed     map[string]failedRun
 	failedRuns []string
+	// groupCodes: a code to send in a group → the channel it links.
+	groupCodes map[string]groupCode
 }
 
 type bot struct {
@@ -126,6 +138,7 @@ func (b *Bridge) init() {
 		b.asks = map[string]bool{}
 		b.failed = map[string]failedRun{}
 		b.approvals = map[string]sentApproval{}
+		b.groupCodes = map[string]groupCode{}
 		b.events = make(chan event, 512)
 		path := ""
 		if b.Dir != "" { // no data folder (tests): threads stay in memory

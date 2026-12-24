@@ -41,6 +41,7 @@ var Hidden = map[string]bool{
 // them (never their arguments): changes to the server's keys and bots.
 var Logged = map[string]bool{"SaveOpenRouterKey": true, "SaveTavilyKey": true, "SaveLocalModelsURL": true,
 	"SetTelegramBot": true, "RemoveTelegramBot": true, "UnlinkTelegram": true,
+	"LinkTelegramGroup": true, "UnlinkTelegramGroup": true,
 	"StartMCPSignIn": true, "SignOutMCP": true}
 
 // MaxRPCBody limits an RPC request. Knowledge files are sent through RPC:
