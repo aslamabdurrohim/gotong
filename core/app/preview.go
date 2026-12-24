@@ -37,6 +37,10 @@ const (
 	previewSetupTime = 10 * time.Minute
 )
 
+// previewFolderCheck is how often a running preview checks that its task's
+// folder is still there.
+var previewFolderCheck = 20 * time.Second
+
 type previewSet struct {
 	mu    sync.Mutex
 	m     map[string]*preview // per task (its thread's first message)
@@ -135,10 +139,27 @@ func (a *App) startPreview(ctx context.Context, w service.Workspace) (string, er
 	for _, o := range previewOrigins(port) {
 		mcphost.AllowPreview(o)
 	}
-	// It stops by itself too (it crashed, or the command ended).
+	// It stops by itself too (it crashed, or the command ended), and when
+	// the task's folder is gone (the task was merged, undone or closed).
 	go func() {
 		<-p.done
 		a.forgetPreview(key, p)
+	}()
+	every := previewFolderCheck // read here: tests change it
+	go func() {
+		t := time.NewTicker(every)
+		defer t.Stop()
+		for {
+			select {
+			case <-p.done:
+				return
+			case <-t.C:
+				if _, err := os.Stat(w.Dir); errors.Is(err, os.ErrNotExist) {
+					a.stopPreview(key)
+					return
+				}
+			}
+		}
 	}()
 	return fmt.Sprintf("The preview runs at %s. Open it with the web browser's tools (browser_navigate), "+
 		"look at it with browser_snapshot and browser_take_screenshot, and say what works and what doesn't. "+

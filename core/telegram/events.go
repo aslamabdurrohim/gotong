@@ -5,6 +5,7 @@ import (
 	"log"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/aslamabdurrohim/gotong/core/service"
 	"github.com/aslamabdurrohim/gotong/core/store"
@@ -176,7 +177,7 @@ func (b *Bridge) where(channelID string) string {
 			if c.Kind == store.KindDM {
 				return " (direct message with @" + c.DMAgent + ")"
 			}
-			return " in #" + c.Name
+			return " in " + channelTag(c.Name)
 		}
 	}
 	return ""
@@ -229,4 +230,17 @@ func (b *Bridge) agentsChanged() {
 	for _, h := range gone {
 		_, _ = b.Remove(h)
 	}
+}
+
+// channelTag is "#name" for a channel. Telegram turns "#word" into a hashtag
+// that stops at the first character that isn't a letter, digit or "_", so
+// "#about-me" would link only "#about". For such names an invisible word
+// joiner after "#" keeps Telegram from making a (broken) hashtag.
+func channelTag(name string) string {
+	for _, r := range name {
+		if !(unicode.IsLetter(r) || unicode.IsDigit(r) || r == '_') {
+			return "#\u2060" + name
+		}
+	}
+	return "#" + name
 }

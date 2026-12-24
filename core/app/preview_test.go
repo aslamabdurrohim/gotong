@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/mcphost"
@@ -128,4 +129,39 @@ func TestPreview_CommandThatEnds(t *testing.T) {
 	if _, err := a.startPreview(context.Background(), w); err == nil || !strings.Contains(err.Error(), "Settings → Projects") {
 		t.Errorf("no command: %v", err)
 	}
+}
+
+// A preview stops when its task's folder goes away (merged, undone, closed).
+func TestPreview_StopsWhenTheFolderIsGone(t *testing.T) {
+	py, err := exec.LookPath("python3")
+	if err != nil {
+		t.Skip("python3 not installed")
+	}
+	old := previewFolderCheck
+	previewFolderCheck = 100 * time.Millisecond
+	defer func() { previewFolderCheck = old }()
+	a := &App{}
+	defer a.stopAllPreviews()
+	dir := t.TempDir()
+	task := filepath.Join(dir, "task")
+	os.Mkdir(task, 0o755)
+	w := service.Workspace{Dir: task, Project: project.Project{Name: "x", Preview: py + " -m http.server {port} --bind 127.0.0.1"},
+		Task: &store.Task{RootID: "r"}}
+	if _, err := a.startPreview(context.Background(), w); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(task); err != nil {
+		t.Fatal(err)
+	}
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		a.previews.mu.Lock()
+		n := len(a.previews.m)
+		a.previews.mu.Unlock()
+		if n == 0 {
+			return
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	t.Fatal("the preview still runs after its folder was removed")
 }
