@@ -141,6 +141,8 @@ func (a *App) SaveMCPServer(name string, sc mcphost.ServerConfig, isNew bool) (M
 	}
 	if isNew {
 		old = mcphost.ServerConfig{}
+	} else if old.SafeBrowser {
+		sc.SafeBrowser = true // the browser's checks stay when its settings are edited
 	}
 	// Secrets go to the keychain; mcp.json keeps SecretRef.
 	sc.Headers, sc.Env = copyMap(sc.Headers), copyMap(sc.Env)

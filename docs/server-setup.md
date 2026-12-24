@@ -147,6 +147,7 @@ installer takes from the machine (check with `gotong-server info`).
 | Local models only, no OpenRouter key | the app's "OpenRouter key needed" screen → Or only local models, setup page → Local models, or `gotong-server set-local-models http://127.0.0.1:11434/v1` and restart. Then give each agent a `local/…` model |
 | Limit monthly spending | Settings → Agent teams → Monthly limit |
 | Connect an app (Notion, Todoist, …) | side menu → Tools → + Connect an app → tap the app → sign in on its page. The page sends your browser back to `<server address>/v1/oauth/callback`, so sign in from a device that can open the server's address (the desktop app on the server, or a phone in your tailnet) |
+| Let agents use a web browser | side menu → Tools → + Connect an app → Web browser → Add. Needs Node.js 20+ and Chrome, Brave, Edge or Chromium on the server (Linux: `sudo apt install chromium`). Headless, no logins, public addresses only |
 | Health check | `curl http://127.0.0.1:8787/healthz` |
 
 ## Gotong in the terminal

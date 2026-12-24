@@ -193,6 +193,15 @@ phone clears the number on the desktop too. After an upgrade every channel start
   remote server with OAuth works too: + Add MCP server, its URL, and "Sign in with OAuth".
   Gmail and Google Calendar need your own Google Cloud client first, so they aren't in the
   list yet.
+- **Web browser (one tap):** the first item in **+ Connect an app**. It adds Microsoft's
+  Playwright MCP server (pinned version) so agents can open, read and click through web
+  pages. It runs headless with a fresh empty profile each time (no logins), using a
+  Chrome-like browser already on the server (Chrome, Brave, Edge or Chromium), and needs
+  Node.js 20+. Gotong checks every call: only public `http(s)` addresses (not this
+  computer, the home network or the tailnet), no files saved by name, no uploads, no
+  Playwright code. Only @assistant gets it; reading pages runs at once, clicking and typing
+  ask first. This is a check on what the agent asks for, not a wall: a public page can
+  still redirect or call a local address from its own scripts.
 - **Web:** `read_page` opens public web pages (long pages are read by a cheap model that
   answers the agent's question). With a free [Tavily](https://tavily.com) key agents also
   get `web_search`. Local, private and Tailscale addresses are refused; at most 5 searches

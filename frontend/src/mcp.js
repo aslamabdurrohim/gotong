@@ -233,7 +233,7 @@ async function loadCatalog() {
     $("mcp-catalog-list").innerHTML = apps.map((a) =>
         `<li><button type="button" class="catalog-app" data-id="${esc(a.id)}">` +
         `<b>${esc(a.name)}</b><small>${esc(a.about)}</small>` +
-        `<span class="catalog-state">${a.added ? "Set up · open" : "Connect"}</span></button></li>`).join("");
+        `<span class="catalog-state">${a.added ? "Set up · open" : a.kind === "local" ? "Add" : "Connect"}</span></button></li>`).join("");
     for (const b of $("mcp-catalog-list").querySelectorAll(".catalog-app")) {
         b.onclick = () => connectApp(apps.find((a) => a.id === b.dataset.id), b);
     }
@@ -267,6 +267,10 @@ async function connectApp(app, btn) {
         editMCP(app.id);
         return;
     }
+    if (app.kind === "local") {
+        await addLocalApp(app, btn);
+        return;
+    }
     const win = signInWindow();
     btn.disabled = true;
     try {
@@ -278,6 +282,28 @@ async function connectApp(app, btn) {
     } catch (err) {
         win?.close();
         $("mcp-catalog-error").textContent = errText(err);
+        btn.disabled = false;
+    }
+}
+
+const BROWSER_NOTE = "Only @assistant can use the browser. Reading pages runs at once; clicking and typing ask you first. " +
+    "It opens only public web addresses, with no logins.";
+
+// addLocalApp sets up an app that runs on the server and needs no sign-in
+// (the web browser). The first time, the server downloads its program.
+async function addLocalApp(app, btn) {
+    btn.disabled = true;
+    const state = btn.querySelector(".catalog-state");
+    state.textContent = "Setting up… (up to a minute)";
+    $("mcp-catalog-error").textContent = "";
+    try {
+        await go.addCatalogApp(app.id);
+        mcpServers = (await go.mcpServers()) || [];
+        editMCP(app.id);
+        $("mf-new-note").textContent = BROWSER_NOTE;
+    } catch (err) {
+        $("mcp-catalog-error").textContent = errText(err);
+        state.textContent = "Add";
         btn.disabled = false;
     }
 }
