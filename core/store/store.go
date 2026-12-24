@@ -5,6 +5,7 @@ package store
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"time"
@@ -227,6 +228,40 @@ type Routine struct {
 	// "" = no link. The service never sends it to clients; they see HasLink.
 	HookHash string `json:"hookHash,omitempty"`
 	HasLink  bool   `json:"hasLink,omitempty"`
+	// Watch makes the routine a watcher: at each run the server first calls
+	// a tool (no model, free) and starts the agent only when the answer has
+	// something new. nil = a plain scheduled task.
+	Watch *Watch `json:"watch,omitempty"`
+}
+
+// Watch is a watcher's check. The first group is set by the user (or an
+// agent, after an approval card); the second is kept by the server.
+type Watch struct {
+	Tool    string          `json:"tool"`              // an MCP tool, "<server>__<tool>"
+	Args    json.RawMessage `json:"args,omitempty"`    // a JSON object, sent every time
+	When    string          `json:"when,omitempty"`    // "new" (default): new items; "changed": the answer changed
+	Include []string        `json:"include,omitempty"` // only items with one of these words
+	Exclude []string        `json:"exclude,omitempty"` // and none of these
+
+	// Seen: keys of items already seen, newest first (never sent to apps).
+	Seen      []string  `json:"seen,omitempty"`
+	LastHash  string    `json:"lastHash,omitempty"` // for "changed" (never sent to apps)
+	Primed    bool      `json:"primed,omitempty"`   // the first check (which only remembers) is done
+	Fails     int       `json:"fails,omitempty"`    // failed checks in a row
+	LastError string    `json:"lastError,omitempty"`
+	LastCheck time.Time `json:"lastCheck,omitempty"`
+	LastNew   int       `json:"lastNew"` // new items found by the last check
+}
+
+// SameCheck: the user's part of two watches is the same, so what the
+// server remembers still fits.
+func (w *Watch) SameCheck(o *Watch) bool {
+	if w == nil || o == nil {
+		return w == o
+	}
+	return w.Tool == o.Tool && string(w.Args) == string(o.Args) && w.When == o.When &&
+		strings.Join(w.Include, "\x00") == strings.Join(o.Include, "\x00") &&
+		strings.Join(w.Exclude, "\x00") == strings.Join(o.Exclude, "\x00")
 }
 
 // Document is a knowledge file attached to an agent.

@@ -34,6 +34,9 @@ type routineSpec struct {
 	Schedule *string `json:"schedule"`
 	Prompt   *string `json:"prompt"`
 	Enabled  *bool   `json:"enabled"`
+	// Watch: an object makes (or changes) a watcher; null makes it a
+	// plain scheduled task again.
+	Watch json.RawMessage `json:"watch"`
 }
 
 func (a *App) addSkillRoutineTools(h *tools.FuncHost, svc func() *service.Service) {
@@ -133,7 +136,21 @@ func (a *App) addSkillRoutineTools(h *tools.FuncHost, svc func() *service.Servic
 				if r.Enabled && !r.NextRun.IsZero() {
 					next = r.NextRun.Format("Mon 2 Jan 15:04")
 				}
-				return fmt.Sprintf("%s %q: @%s in %s, %s, %s, next run %s", r.ID, r.Name, r.Agent, channelName(s, r.ChannelID), r.Schedule, state, next)
+				kind := ""
+				if w := r.Watch; w != nil {
+					kind = fmt.Sprintf(", watcher of %s %s (when %s", w.Tool, string(w.Args), w.When)
+					if len(w.Include) > 0 {
+						kind += ", include " + strings.Join(w.Include, "/")
+					}
+					if len(w.Exclude) > 0 {
+						kind += ", exclude " + strings.Join(w.Exclude, "/")
+					}
+					if w.LastError != "" {
+						kind += ", last check failed: " + w.LastError
+					}
+					kind += ")"
+				}
+				return fmt.Sprintf("%s %q: @%s in %s, %s%s, %s, next run %s", r.ID, r.Name, r.Agent, channelName(s, r.ChannelID), r.Schedule, kind, state, next)
 			}
 			if in.Routine != "" {
 				r, err := findRoutine(rs, in.Routine)
@@ -157,7 +174,15 @@ func (a *App) addSkillRoutineTools(h *tools.FuncHost, svc func() *service.Servic
 		"channel":  {"type":"string","description":"Channel name to post in, e.g. main (default main)"},
 		"schedule": {"type":"string","description":"` + strings.ReplaceAll(scheduleHelp, `"`, `\"`) + `"},
 		"prompt":   {"type":"string","description":"The message the agent gets each time"},
-		"enabled":  {"type":"boolean","description":"Whether it runs on its schedule (default true)"}`
+		"enabled":  {"type":"boolean","description":"Whether it runs on its schedule (default true)"},
+		"watch":    {"type":["object","null"],"description":"Makes it a watcher: at each run the server first calls one tool of a connected app (no model, free) and wakes the agent only with new items (the first check only remembers what is there). null: a plain scheduled task again.",
+			"properties":{
+				"tool":    {"type":"string","description":"An MCP tool, <server>__<tool>, e.g. github__list_issues (not builtin__ tools)"},
+				"args":    {"type":"object","description":"The tool's arguments, sent every time"},
+				"when":    {"type":"string","enum":["new","changed"],"description":"new (default): new items in the answer; changed: the answer changed"},
+				"include": {"type":"array","items":{"type":"string"},"description":"Only items with one of these words"},
+				"exclude": {"type":"array","items":{"type":"string"},"description":"Leave out items with one of these words"}},
+			"required":["tool"]}`
 	h.Add(tools.FuncTool{
 		Tool: tools.Tool{
 			Name:        "create_routine",
@@ -378,6 +403,23 @@ func (a *App) saveRoutineSpec(ctx context.Context, svc func() *service.Service, 
 	if in.Enabled != nil {
 		r.Enabled = *in.Enabled
 	}
+	if len(in.Watch) > 0 {
+		if string(in.Watch) == "null" {
+			r.Watch = nil
+		} else {
+			var w struct {
+				Tool    string          `json:"tool"`
+				Args    json.RawMessage `json:"args"`
+				When    string          `json:"when"`
+				Include []string        `json:"include"`
+				Exclude []string        `json:"exclude"`
+			}
+			if err := json.Unmarshal(in.Watch, &w); err != nil {
+				return "", fmt.Errorf("watch: %v", err)
+			}
+			r.Watch = &store.Watch{Tool: w.Tool, Args: w.Args, When: w.When, Include: w.Include, Exclude: w.Exclude}
+		}
+	}
 	if err := s.CheckRoutine(r); err != nil {
 		return "", err
 	}
@@ -389,6 +431,9 @@ func (a *App) saveRoutineSpec(ctx context.Context, svc func() *service.Service, 
 		return "", err
 	}
 	state := "it runs " + saved.Schedule
+	if saved.Watch != nil {
+		state = fmt.Sprintf("it checks %s %s and wakes @%s only with new items (the first check only remembers what is there)", saved.Watch.Tool, saved.Schedule, saved.Agent)
+	}
 	if !saved.Enabled {
 		state = "it is paused"
 	}

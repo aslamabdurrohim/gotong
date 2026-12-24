@@ -1005,3 +1005,10 @@ p.hint { margin: 0; }
 .setup-list li .hint { display: block; margin: 2px 0 0; }
 .setup-list li button.small { flex: 0 0 auto; }
 .dot.warn { background: var(--warn); }
+
+/* Scheduled → watcher: what Check now found */
+.watch-items { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; }
+.watch-items li { font-size: 12px; font-family: var(--mono, ui-monospace, monospace); padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; overflow-wrap: anywhere; }
+.watch-items li.new { border-color: var(--accent); }
+#rf-watch .row { gap: 8px; flex-wrap: wrap; align-items: flex-end; }
+#rf-watch .row label { flex: 1; min-width: 140px; }

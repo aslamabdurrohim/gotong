@@ -134,23 +134,24 @@ type Service struct {
 	emit   Emitter
 	active *runTracker // runs that have not ended, for ActiveRuns
 
-	mu       sync.Mutex
-	agents   map[string]agent.Agent // by handle
-	order    []string               // handles in display order
-	defAgent string
-	locks    map[string]*sync.Mutex // one active turn per channel/thread
-	steer    map[string]*steerBox   // channel/thread -> the agent working there now
-	runs     map[string]context.CancelFunc
-	pending  map[string]pendingApproval // approval ID -> waiting run
-	limits   Limits
-	linkRuns map[string]time.Time // routine ID -> last run from its link
-	busy     map[string]bool      // routine ID -> its last run has not finished
-	built    map[string][]string  // builder handle -> agents it created/changed in its current run
-	stopping bool                 // the server is stopping: no new agent work (stopping.go)
-	working  int                  // messages whose agents are running or waiting their turn
-	halted   bool                 // CancelAll: no agent turn starts any more
-	precheck func(ctx context.Context, by string, call llm.ToolCall) error
-	describe func(call llm.ToolCall) string
+	mu         sync.Mutex
+	agents     map[string]agent.Agent // by handle
+	order      []string               // handles in display order
+	defAgent   string
+	locks      map[string]*sync.Mutex // one active turn per channel/thread
+	steer      map[string]*steerBox   // channel/thread -> the agent working there now
+	runs       map[string]context.CancelFunc
+	pending    map[string]pendingApproval // approval ID -> waiting run
+	limits     Limits
+	linkRuns   map[string]time.Time // routine ID -> last run from its link
+	busy       map[string]bool      // routine ID -> its last run has not finished
+	watchCheck WatchChecker         // calls a watcher's tool (set by the app)
+	built      map[string][]string  // builder handle -> agents it created/changed in its current run
+	stopping   bool                 // the server is stopping: no new agent work (stopping.go)
+	working    int                  // messages whose agents are running or waiting their turn
+	halted     bool                 // CancelAll: no agent turn starts any more
+	precheck   func(ctx context.Context, by string, call llm.ToolCall) error
+	describe   func(call llm.ToolCall) string
 	// aboutText gives the user's About me text (SetAboutMe).
 	aboutText func() string
 	// imageCheck reports whether a model can see images (SetImageCheck).

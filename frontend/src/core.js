@@ -71,6 +71,7 @@ export const go = {
     deleteAgent: (handle) => call("DeleteAgent", handle),
     health: () => call("Health"),
     setupCheck: () => call("SetupCheck"),
+    checkWatch: (w, id) => call("CheckWatch", w, id || ""),
     resolveApproval: (id, allow, always) => call("ResolveApproval", id, allow, always),
     models: () => call("Models"),
     defaultModel: () => call("DefaultModel"),

@@ -24,6 +24,7 @@ func (s *Service) Routines() ([]Routine, error) {
 	for i := range rs {
 		rs[i].HasLink = rs[i].HookHash != ""
 		rs[i].HookHash = ""
+		rs[i].Watch = publicWatch(rs[i].Watch)
 	}
 	return rs, err
 }
@@ -53,6 +54,13 @@ func (s *Service) cleanRoutine(r *Routine) (schedule.Schedule, error) {
 		return sch, errors.New("schedule: that time has already passed")
 	}
 	r.Schedule = sch.String()
+	if r.Watch != nil {
+		w := *r.Watch // the caller's copy stays as it was
+		if err := cleanWatch(&w); err != nil {
+			return sch, err
+		}
+		r.Watch = &w
+	}
 	s.mu.Lock()
 	_, ok := s.agents[r.Agent]
 	s.mu.Unlock()
@@ -83,10 +91,14 @@ func (s *Service) SaveRoutine(r Routine) (Routine, error) {
 	if r.ID == "" {
 		r.ID = s.newID("routine")
 		r.CreatedAt = s.clock()
+		keepWatchState(&r, Routine{})
 	} else if old, found, err := s.routineByID(r.ID); err != nil {
 		return r, err
 	} else if found {
 		r.HookHash = old.HookHash // clients never see it, so keep the stored one
+		keepWatchState(&r, old)
+	} else {
+		keepWatchState(&r, Routine{})
 	}
 	r.NextRun = sch.Next(s.clock())
 	if err := s.st.SaveRoutine(ctx, r); err != nil {
@@ -149,6 +161,9 @@ func (s *Service) fire(stale Routine, now time.Time) error {
 	s.mu.Unlock()
 	if !ok {
 		return fmt.Errorf("its agent @%s no longer exists; edit the task to pick another", r.Agent)
+	}
+	if r.Watch != nil {
+		return s.fireWatch(r, now)
 	}
 	_, err = s.startRoutine(r, r.Prompt)
 	return err

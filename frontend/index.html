@@ -336,6 +336,29 @@
                 </div>
                 <label>When <small>once 2026-12-24 09:00 · every 30m · every 2h · daily 08:00 · weekdays 08:00 · weekends 10:00 · mon,wed,fri 09:30</small>
                     <input id="rf-schedule" required autocomplete="off" placeholder="weekdays 08:00"/></label>
+                <div class="theme-pick" role="radiogroup" aria-label="Runs">
+                    <label><input type="radio" name="rf-kind" value="schedule" checked/> On a schedule</label>
+                    <label><input type="radio" name="rf-kind" value="watch"/> When something new appears</label>
+                </div>
+                <div id="rf-watch" class="sf-agents-box hidden"><span class="label">Watch</span>
+                    <p class="hint">At each run (When says how often, like every 15m) the server calls this tool of a connected app,
+                        without a model, so a check costs nothing. The agent wakes only when the answer has something new,
+                        and gets just the new items. The first check only remembers what is there.</p>
+                    <label>Tool <select id="rf-tool"></select></label>
+                    <label>Arguments <small>(JSON, sent every time)</small>
+                        <textarea id="rf-args" rows="3" spellcheck="false" placeholder='{"state": "open"}'></textarea></label>
+                    <label>Wake the agent <select id="rf-cond">
+                        <option value="new">for new items</option>
+                        <option value="changed">when the answer changes</option></select></label>
+                    <div class="row">
+                        <label>Only items with <input id="rf-include" autocomplete="off" placeholder="bug, crash"/></label>
+                        <label>Not with <input id="rf-exclude" autocomplete="off" placeholder="wip"/></label>
+                    </div>
+                    <div class="row"><button type="button" id="rf-check" class="small">Check now</button>
+                        <span id="rf-check-msg" class="hint"></span></div>
+                    <ul id="rf-check-items" class="watch-items"></ul>
+                    <div id="rf-watch-state" class="hint"></div>
+                </div>
                 <label>Prompt <textarea id="rf-prompt" rows="5" required placeholder="What should the agent do each time?"></textarea></label>
                 <label class="check"><input id="rf-enabled" type="checkbox" checked/> Enabled</label>
                 <div id="rf-when" class="hint"></div>
