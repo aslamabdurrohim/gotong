@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"path"
 	"strings"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/store"
+	"github.com/aslamabdurrohim/gotong/core/tools"
 )
 
 // Files in chat. Analogy: a message with a photo stapled to it. The message
@@ -114,6 +116,45 @@ func (s *Service) UploadFile(name, dataBase64 string) (store.FileRef, error) {
 	}
 	s.cleanUnsentFiles()
 	return f.FileRef, nil
+}
+
+// saveToolImages keeps the pictures a tool returned as files, so the tool's
+// card can show them. A picture that isn't really an image is skipped.
+func (s *Service) saveToolImages(tool string, images []tools.Image) []store.FileRef {
+	var out []store.FileRef
+	for i, im := range images {
+		ext := strings.TrimPrefix(im.MIME, "image/")
+		if ext == "jpeg" {
+			ext = "jpg"
+		}
+		name := fmt.Sprintf("%s-%d.%s", shortToolName(tool), i+1, ext)
+		typ, err := fileType(name, im.Data)
+		if err != nil || !strings.HasPrefix(typ, "image/") || len(im.Data) > MaxFileBytes {
+			continue
+		}
+		f := store.File{
+			FileRef:   store.FileRef{ID: s.newID("file"), Name: name, Type: typ, Size: int64(len(im.Data))},
+			Data:      im.Data,
+			CreatedAt: time.Now(),
+		}
+		if err := s.st.AddFile(context.Background(), f); err != nil {
+			log.Printf("keep a picture from %s: %v", tool, err)
+			continue
+		}
+		out = append(out, f.FileRef)
+	}
+	return out
+}
+
+// shortToolName is "browser_take_screenshot" for "browser__browser_take_screenshot".
+func shortToolName(tool string) string {
+	if i := strings.LastIndex(tool, "__"); i >= 0 {
+		tool = tool[i+2:]
+	}
+	if tool == "" {
+		return "picture"
+	}
+	return tool
 }
 
 // UnsentFileAge: a file uploaded but not sent in a message for this long is

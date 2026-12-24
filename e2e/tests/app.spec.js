@@ -2556,6 +2556,44 @@ test.describe("connect an app: the web browser", () => {
   });
 });
 
+test("a picture from a tool shows under its card; a model that can't see pictures is told so", async ({ page }, testInfo) => {
+  // An MCP server whose tool returns a picture, like a browser screenshot.
+  const name = `pic${isPhone(testInfo) ? "i" : "d"}${Date.now() % 100000}`;
+  const script = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "fake-mcp-picture.mjs");
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const rpc = (method, ...args) => page.evaluate(async ([m, a]) => {
+    const r = await fetch(`/v1/rpc/${m}`, { method: "POST", headers: {
+      Authorization: "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" }, body: JSON.stringify(a) });
+    return r.json();
+  }, [method, args]);
+  const added = await rpc("SaveMCPServer", name, { command: process.execPath, args: [script] }, true);
+  expect(added.result?.tools).toContain(`${name}__snap`);
+
+  await send(page, `@assistant E2E picture ${name}`);
+  const approval = page.locator("#messages .approval").last();
+  await press(approval.getByRole("button", { name: "Allow once" }), testInfo);
+  const reply = page.locator(".msg.agent", { hasText: "can't see pictures" }).last();
+  await expect(reply).toBeVisible({ timeout: 20000 });
+  const pic = reply.locator(".tool-pics .att-img img");
+  await expect(pic).toBeVisible();
+  expect(await pic.evaluate((img) => img.naturalWidth)).toBe(96);
+  await reply.screenshot({ path: testInfo.outputPath("tool-picture-live.png") });
+
+  // After a reload the reply keeps the picture.
+  await page.reload();
+  const again = page.locator(".msg.agent", { hasText: "can't see pictures" }).last();
+  await expect(again.locator(".tool-pics .att-img img")).toBeVisible({ timeout: 15000 });
+  await again.screenshot({ path: testInfo.outputPath("tool-picture-saved.png") });
+
+  // Tap it: it opens in the viewer.
+  await press(again.locator(".tool-pics .att-img"), testInfo);
+  await expect(page.locator("#viewer-img")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("tool-picture-viewer.png") });
+
+  await rpc("DeleteMCPServer", name);
+});
+
 plain("connect an app: the sign-in return page refuses an unknown sign-in and shows nothing from the link", async ({ request }) => {
   const r = await request.get("/v1/oauth/callback?state=made-up&code=x&error=%3Cscript%3Ealert(1)%3C%2Fscript%3E");
   expect(r.status()).toBe(400);

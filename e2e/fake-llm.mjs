@@ -100,6 +100,12 @@ http.createServer((req, res) => {
       return send(res, r.model, { tool_calls: [{ index: 0, id: "rf1", type: "function",
         function: { name: "builtin__read_file", arguments: JSON.stringify({ id }) } }] }, "tool_calls");
     }
+    // "E2E picture <server>": the picture tool of fake-mcp-picture.mjs.
+    const pic = text.match(/E2E picture ([a-z0-9-]+)/);
+    if (pic && last.role !== "tool") {
+      return send(res, r.model, { tool_calls: [{ index: 0, id: "p1", type: "function",
+        function: { name: `${pic[1]}__snap`, arguments: "{}" } }] }, "tool_calls");
+    }
     if (last.role === "tool") return send(res, r.model, { content: "Done: " + text.slice(0, 200) }, "stop");
     // "E2E fix <id>": the fix_issue tool (doctor repairs).
     const fx = text.match(/E2E fix (\S+)/);

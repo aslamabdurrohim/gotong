@@ -7,8 +7,9 @@ import {channelLabel, YOU_RE} from "./sidebar.js";
 import {addApprovalCard, bumpReplies, isArchived, markUnread, targetList} from "./channels.js";
 import {
     addContinue, addEndReact, addMsgActions, addThreadLinks, foldSteered, messageEl, render, scrollDown,
-    steerStepHTML, timeHTML,
+    steerStepHTML, timeHTML, toolPicsHTML,
 } from "./messages.js";
+import {wireFiles} from "./composer.js";
 import {esc} from "./markdown.js";
 import {loadModels, openAgentDraft} from "./agenteditor.js";
 import {routines} from "./routines.js";
@@ -545,6 +546,10 @@ function drawTool(run, t) {
     card.className = `tool ${t.phase === "end" ? (t.isError ? "err" : "ok") : ""}`;
     card.innerHTML = `<summary title="${esc(t.tool)}">${icon("tool")}<span>${esc(toolName(t.tool))}</span><span class="tool-state">${label}</span></summary>
         <pre>Input: ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}`;
+    if (t.phase === "end" && t.files?.length && !card.nextElementSibling?.classList.contains("tool-pics")) {
+        card.insertAdjacentHTML("afterend", toolPicsHTML(t.files));
+        wireFiles(card.nextElementSibling);
+    }
     scrollIfShown(run);
 }
 

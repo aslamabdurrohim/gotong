@@ -613,12 +613,16 @@ func TestDeleteUnsentFiles(t *testing.T) {
 	add("file_old", old)
 	add("file_new", time.Now())
 	add("file_sen", old) // a prefix of another file's id: still unsent
+	shot := add("file_shot", old)
 	db.AddMessage(ctx, store.Message{ID: "m", ChannelID: "c", AuthorType: "user", Author: "you", Status: "done", CreatedAt: time.Now(), Files: []store.FileRef{sent}})
+	// A picture a tool returned, kept on the reply's tool step.
+	db.AddMessage(ctx, store.Message{ID: "r", ChannelID: "c", AuthorType: "agent", Author: "assistant", Status: "done", CreatedAt: time.Now(),
+		Tools: []store.ToolStep{{Tool: "browser__browser_take_screenshot", Files: []store.FileRef{shot}}}})
 	n, err := db.DeleteUnsentFiles(ctx, time.Now().Add(-24*time.Hour))
 	if err != nil || n != 2 {
 		t.Fatalf("deleted %d, %v", n, err)
 	}
-	for id, want := range map[string]bool{"file_sent": true, "file_new": true, "file_old": false, "file_sen": false} {
+	for id, want := range map[string]bool{"file_sent": true, "file_new": true, "file_old": false, "file_sen": false, "file_shot": true} {
 		if _, err := db.GetFile(ctx, id); (err == nil) != want {
 			t.Errorf("%s kept = %v, want %v", id, err == nil, want)
 		}

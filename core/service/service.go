@@ -85,6 +85,8 @@ type RunTool struct {
 	// agent at this point of its work; not a tool call.
 	Kind      string `json:"kind,omitempty"`
 	MessageID string `json:"messageId,omitempty"`
+	// Files: pictures the tool returned (phase "end").
+	Files []store.FileRef `json:"files,omitempty"`
 }
 
 // StepSteer is the Kind of a run step that is a message you sent while
@@ -726,11 +728,13 @@ func (s *Service) runHooks(a agent.Agent, runID string, ch Channel, threadRootID
 			s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: c.ID, Tool: c.Function.Name, Args: c.Function.Arguments, Phase: "start"})
 		},
 		OnToolResult: func(c llm.ToolCall, r tools.Result) {
+			files := s.saveToolImages(c.Function.Name, r.Images)
 			*steps = append(*steps, store.ToolStep{Tool: c.Function.Name, Args: truncate(c.Function.Arguments, 200),
-				Result: truncate(r.Text, 300), Failed: r.IsError})
+				Result: truncate(r.Text, 300), Failed: r.IsError, Files: files})
 			s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: c.ID, Tool: c.Function.Name, Args: c.Function.Arguments,
-				Phase: "end", Result: truncate(r.Text, 4000), IsError: r.IsError})
+				Phase: "end", Result: truncate(r.Text, 4000), IsError: r.IsError, Files: files})
 		},
+		SeesImages: s.seesImages(a.Model),
 		Approve: func(ctx context.Context, c llm.ToolCall) (bool, error) {
 			batch.flush()
 			return s.approve(ctx, a, runID, ch, threadRootID, c)

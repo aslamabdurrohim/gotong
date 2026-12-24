@@ -6,6 +6,8 @@ import (
 	"net/netip"
 	"strings"
 	"testing"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 func TestCheckPublicURL(t *testing.T) {
@@ -64,6 +66,28 @@ func TestCheckBrowserCall(t *testing.T) {
 	} {
 		if why := checkBrowserCall(ctx, tool, c.args); !strings.Contains(why, c.want) {
 			t.Errorf("%s: %q", tool, why)
+		}
+	}
+}
+
+func TestFlattenPictures(t *testing.T) {
+	png := []byte("\x89PNG fake")
+	res := &mcp.CallToolResult{Content: []mcp.Content{
+		&mcp.TextContent{Text: "shot taken"},
+		&mcp.ImageContent{MIMEType: "image/png", Data: png},
+		&mcp.ImageContent{MIMEType: "image/svg+xml", Data: []byte("<svg/>")},
+		&mcp.ImageContent{MIMEType: "image/jpeg", Data: make([]byte, MaxToolImageBytes+1)},
+		&mcp.ImageContent{MIMEType: "image/png", Data: png},
+		&mcp.ImageContent{MIMEType: "image/png", Data: png},
+		&mcp.ImageContent{MIMEType: "image/png", Data: png}, // the 4th picture
+	}}
+	text, images := flatten(res)
+	if len(images) != MaxToolImages || images[0].MIME != "image/png" || string(images[0].Data) != string(png) {
+		t.Fatalf("images = %d %+v", len(images), images)
+	}
+	for _, want := range []string{"shot taken", "[picture 1: image/png", "Gotong shows PNG", "larger than 4 MB", "at most 3 pictures"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("text misses %q:\n%s", want, text)
 		}
 	}
 }

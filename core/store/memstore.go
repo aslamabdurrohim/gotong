@@ -826,6 +826,11 @@ func (s *Mem) DeleteUnsentFiles(_ context.Context, before time.Time) (int, error
 		for _, f := range m.Files {
 			used[f.ID] = true
 		}
+		for _, st := range m.Tools {
+			for _, f := range st.Files {
+				used[f.ID] = true
+			}
+		}
 	}
 	n := 0
 	for id, f := range s.files {

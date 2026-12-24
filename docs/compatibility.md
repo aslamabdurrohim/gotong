@@ -41,7 +41,9 @@ Use this as the starting point. When you add something, add it here too.
 - **Events:** `chat:agents`, `chat:asks`, `chat:channel`, `chat:message`,
   `chat:notes`, `chat:notice`, `chat:read`, `chat:routines`, `chat:skills`,
   `chat:tools`, `run:approval`, `run:delta`, `run:end`, `run:start`, `run:steer`,
-  `run:tool`, `task:update`.
+  `run:tool`, `task:update`. `run:tool` (phase `end`) and a reply's tool steps
+  (`tools[]` in a message) gained `files`: pictures a tool returned (#163), kept in the
+  files table.
 - **MCP server tools:** `list_channels`, `list_agents`, `read_messages`,
   `send_message`, `ask_agent`.
 - **`settings.json` fields:** `mode`,

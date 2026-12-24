@@ -370,7 +370,14 @@ export function foldSteered(list) {
 function toolLogCard(t) {
     return `<details class="tool ${t.failed ? "err" : "ok"}"><summary title="${esc(t.tool)}">${icon("tool")}` +
         `<span>${esc(toolName(t.tool))}</span><span class="tool-state">${t.failed ? "Failed" : "Done"}</span></summary>` +
-        `<pre>Input: ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}</details>`;
+        `<pre>Input: ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}</details>` +
+        toolPicsHTML(t.files);
+}
+
+// toolPicsHTML shows the pictures a tool returned (a browser screenshot)
+// under its card, so you see what the agent saw. Tap one to open it.
+export function toolPicsHTML(files) {
+    return files?.length ? `<div class="tool-pics">${filesHTML(files)}</div>` : "";
 }
 
 export function addThreadLinks(el, m) {

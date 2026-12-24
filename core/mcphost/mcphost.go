@@ -217,20 +217,43 @@ func (s *Server) Call(ctx context.Context, name string, args json.RawMessage) (t
 			IsError: true,
 		}, nil
 	}
-	return tools.Result{Text: flatten(res), IsError: res.IsError}, nil
+	text, images := flatten(res)
+	return tools.Result{Text: text, IsError: res.IsError, Images: images}, nil
 }
+
+// Limits for pictures from tools: they go to the model (which pays per
+// picture) and are kept with the reply.
+const (
+	MaxToolImages     = 3
+	MaxToolImageBytes = 4 << 20
+)
+
+var toolImageTypes = map[string]bool{"image/png": true, "image/jpeg": true, "image/webp": true, "image/gif": true}
 
 // Close stops the server connection (and the process, for stdio).
 func (s *Server) Close() error { return s.session.Close() }
 
-func flatten(res *mcp.CallToolResult) string {
+// flatten turns a tool result into text for the model, and the pictures
+// that come with it.
+func flatten(res *mcp.CallToolResult) (string, []tools.Image) {
 	var parts []string
+	var images []tools.Image
 	for _, c := range res.Content {
 		switch v := c.(type) {
 		case *mcp.TextContent:
 			parts = append(parts, v.Text)
 		case *mcp.ImageContent:
-			parts = append(parts, fmt.Sprintf("[image %s, %d bytes, not shown]", v.MIMEType, len(v.Data)))
+			switch {
+			case !toolImageTypes[v.MIMEType]:
+				parts = append(parts, fmt.Sprintf("[image %s, %d bytes, not shown: Gotong shows PNG, JPEG, WebP and GIF]", v.MIMEType, len(v.Data)))
+			case len(v.Data) > MaxToolImageBytes:
+				parts = append(parts, fmt.Sprintf("[image %s, %d bytes, not shown: larger than %d MB; take a smaller one]", v.MIMEType, len(v.Data), MaxToolImageBytes>>20))
+			case len(images) >= MaxToolImages:
+				parts = append(parts, fmt.Sprintf("[image %s, not shown: at most %d pictures per tool call]", v.MIMEType, MaxToolImages))
+			default:
+				images = append(images, tools.Image{MIME: v.MIMEType, Data: v.Data})
+				parts = append(parts, fmt.Sprintf("[picture %d: %s, %d KB]", len(images), v.MIMEType, (len(v.Data)+1023)/1024))
+			}
 		case *mcp.AudioContent:
 			parts = append(parts, fmt.Sprintf("[audio %s, not shown]", v.MIMEType))
 		case *mcp.ResourceLink:
@@ -250,7 +273,7 @@ func flatten(res *mcp.CallToolResult) string {
 			parts = append(parts, string(b))
 		}
 	}
-	return strings.Join(parts, "\n")
+	return strings.Join(parts, "\n"), images
 }
 
 // Pool owns all configured servers. Add it to a tools.Multi with AddTo.

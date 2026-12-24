@@ -139,6 +139,9 @@ type ToolStep struct {
 	// Result) that the agent read at this point of its work.
 	Kind      string `json:"kind,omitempty"`
 	MessageID string `json:"messageId,omitempty"`
+	// Files: pictures the tool returned (a browser screenshot), kept in the
+	// files table; DeleteUnsentFiles keeps them while a reply lists them.
+	Files []FileRef `json:"files,omitempty"`
 }
 
 // Run is one finished agent run.
