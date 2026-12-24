@@ -2732,7 +2732,7 @@ test.describe("voice notes", () => {
     await press(mic, testInfo);
     await expect(page.locator("#composer")).toHaveClass(/recording/);
     await expect(mic).toHaveAttribute("title", "Stop and turn into text");
-    await expect(mic.locator(".rec-time")).toBeVisible();
+    await expect(mic.locator(".rec-time")).toHaveText(/^\d:\d\d$/);
     await page.locator("#composer").screenshot({ path: testInfo.outputPath("voice-recording.png") });
     await press(mic, testInfo);
     await expect(mic).toHaveAttribute("title", "Turning your voice into text…");
