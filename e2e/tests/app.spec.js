@@ -2898,16 +2898,21 @@ test.describe("setup check", () => {
     await sec.scrollIntoViewIfNeeded();
     await expect(sec).toBeVisible();
     await press(page.locator("#setup-run"), testInfo);
-    // The test server has no OpenRouter key, only the fake local model server.
+    // The test server's OpenRouter key is made up: OpenRouter refuses it (or
+    // can't be reached); either way the line says so and offers Open.
     const key = page.locator("#setup-list li", { hasText: "OpenRouter key" });
-    await expect(key).toContainText("only local models work", { timeout: 20_000 });
-    await expect(key.locator(".dot.warn")).toBeVisible();
+    await expect(key).toContainText(/refused the key|Could not ask OpenRouter|only local models work/, { timeout: 30_000 });
+    await expect(key.locator(".dot.off, .dot.warn")).toBeVisible();
     await expect(page.locator("#setup-list li", { hasText: "Local models" })).toBeVisible();
     await expect(page.locator("#setup-msg")).not.toHaveText(/Checking/);
     await sec.screenshot({ path: testInfo.outputPath("setup-check.png") });
-    // Open on the key line scrolls to the key setting.
-    await press(key.locator("button", { hasText: "Open" }), testInfo);
-    await expect(page.locator("#or-section")).toBeInViewport();
+    // Open on the key line scrolls to the key setting (no Open when OpenRouter
+    // couldn't be reached: then the fix is not in the app).
+    const open = key.locator("button", { hasText: "Open" });
+    if (await open.count()) {
+      await press(open, testInfo);
+      await expect(page.locator("#or-section")).toBeInViewport();
+    }
   });
 
   test("a new device runs it once: a notice for problems, tap → the list; Open on an agent → its editor", async ({ page }, testInfo) => {
