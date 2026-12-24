@@ -10,7 +10,12 @@ export const state = () => JSON.parse(fs.readFileSync(path.join(here, "..", ".ru
 export const test = base.extend({
   page: async ({ page }, use) => {
     const { token } = state();
-    await page.addInitScript((t) => localStorage.setItem("gotong.token", t), token);
+    await page.addInitScript((t) => {
+      localStorage.setItem("gotong.token", t);
+      // Like a device that already ran its first setup check: tests see only
+      // the health notice (the setup check tests remove this).
+      if (!sessionStorage.getItem("e2e.firstRun")) localStorage.setItem("gotong.setupChecked", "1");
+    }, token);
     await use(page);
   },
 });

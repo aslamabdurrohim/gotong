@@ -311,6 +311,14 @@ agent's own bot chat. When Telegram turns the group into a supergroup, the link 
 
 ## Server and devices
 
+- **Setup check** (Settings → Setup check → **Check now**): one list of what works and
+  what doesn't, problems first: the OpenRouter key (refused? credit under $1?), each
+  agent's model (gone from OpenRouter, can't use tools, an old fallback), local model
+  servers (not answering, no models, small context), MCP servers, Telegram bots, and
+  doctor's checks (settings files, database, disk, backups). **Open** goes where you fix
+  it (the key setting, the agent editor, Tools). A new device runs it once by itself and
+  shows a notice when something must be fixed; after that, only the health notice.
+
 - **Gotong Server** runs agents, scheduled tasks, tools and chats in the background on a Mac or
   Linux machine (launchd / systemd), with daily backups (the newest 14 are kept).
   **Settings → Backups → Back up now** makes one at once from any device (it stays on the

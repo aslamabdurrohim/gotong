@@ -3,6 +3,7 @@
 import {platform, pair as webPair, rpc as webRpc, token as webToken} from "gotong-runtime";
 import {$, conn, go, local, on, setConn, state} from "./core.js";
 import {errText, hideBanner, noteHealth, noteUpdate, showBanner} from "./notices.js";
+import {noteSetup, setupCheckedHere} from "./setupcheck.js";
 import {loadAsks, loadReadOnly, renderAgentSelect, renderSidebar, renderTools} from "./sidebar.js";
 import {loadUnread, openChannel, openThread, reportViewing} from "./channels.js";
 import {loadRoutineCount} from "./routines.js";
@@ -239,7 +240,9 @@ function showReady(st) {
     if (!updateNoted) {
         updateNoted = true;
         setTimeout(noteUpdate, 3000);
-        setTimeout(noteHealth, 2500);
+        // A new device runs the whole setup check once (it includes what
+        // the health notice would say); later, only the health notice.
+        setTimeout(() => (setupCheckedHere() ? noteHealth() : noteSetup()), 2500);
     }
     state.agents = st.agents || [];
     state.tools = st.info.tools || [];
