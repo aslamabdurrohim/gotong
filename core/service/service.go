@@ -599,11 +599,34 @@ func (s *Service) route(ch Channel, text string) []string {
 // runAgent runs one agent turn. hop is 0 for agents you mentioned, and
 // counts up when agents pass work to each other.
 func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) RunEnd {
+	return s.runAgentWith(ch, threadRootID, handle, hop, runOpts{})
+}
+
+// runOpts change one run (Retry): another model, and the conversation as
+// it was before an earlier reply.
+type runOpts struct {
+	model  string    // "" = the agent's own model
+	before time.Time // zero = all messages
+}
+
+func (s *Service) runAgentWith(ch Channel, threadRootID, handle string, hop int, opts runOpts) RunEnd {
 	history, err := s.conversation(ch.ID, threadRootID)
+	if !opts.before.IsZero() {
+		kept := history[:0:0]
+		for _, m := range history {
+			if m.CreatedAt.Before(opts.before) {
+				kept = append(kept, m)
+			}
+		}
+		history = kept
+	}
 	sum := s.summaryOf(convKey(ch.ID, threadRootID))
 
 	s.mu.Lock()
 	a := s.agents[handle]
+	if opts.model != "" {
+		a.Model, a.Fallbacks = opts.model, nil
+	}
 	delete(s.built, handle)
 	others := make([]string, 0, len(s.order))
 	for _, h := range s.order {

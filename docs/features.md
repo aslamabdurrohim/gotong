@@ -177,6 +177,9 @@ phone clears the number on the desktop too. After an upgrade every channel start
   `search_knowledge`, `use_skill`,
   `read_file` (open a file sent earlier in the channel; at most 5 per reply),
   `read_page`, and `web_search` (with a key).
+- **Try again with another model:** the ↻ button on an agent's reply opens a model
+  picker; the agent answers once more with that model, below a short note. The new answer
+  sees the conversation as it was before the old reply, and the agent keeps its own model.
 - **Pictures from tools:** when an MCP tool returns a picture (a browser screenshot), it
   shows under the tool's card (tap to open it). If the agent's model can see pictures, the
   model gets it too, after the tool results; older pictures are left out of later steps to

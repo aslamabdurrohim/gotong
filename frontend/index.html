@@ -721,6 +721,21 @@
     </div>
 </div>
 
+<div id="retry-modal" class="modal hidden">
+    <div class="modal-box small-box">
+        <header class="modal-head"><b>Try again with another model</b>
+            <button id="retry-close" class="icon-btn" title="Close" data-icon="close"></button></header>
+        <div class="agent-form">
+            <p id="retry-what" class="hint"></p>
+            <label>Model <input id="retry-model" autocomplete="off" spellcheck="false" placeholder="anthropic/claude-sonnet-4.6"/></label>
+            <p class="hint">Only this time: the agent keeps its own model. The new answer comes below, and doesn't see the old one.</p>
+            <div id="retry-error" class="key-error"></div>
+            <div class="row end"><button type="button" id="retry-cancel" class="small secondary-btn">Cancel</button>
+                <button type="button" id="retry-go" class="small">Try again</button></div>
+        </div>
+    </div>
+</div>
+
 <script type="module" src="/src/main.js"></script>
 <div id="viewer" class="viewer hidden" role="dialog" aria-label="File">
     <div class="viewer-bar"><span id="viewer-name"></span>
