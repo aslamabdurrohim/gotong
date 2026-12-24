@@ -69,8 +69,12 @@ func (b *Bridge) handleUpdate(ctx context.Context, bt *bot, u Update) {
 		return
 	}
 	m := u.Message
+	if m != nil && (m.Chat.Type == "group" || m.Chat.Type == "supergroup") {
+		b.handleGroup(ctx, bt, m)
+		return
+	}
 	if m == nil || m.From == nil || m.Chat.Type != "private" || m.From.IsBot {
-		return // groups come later
+		return
 	}
 	l, hasLink := b.Store.Links()[bt.handle]
 	if !hasLink || l.UserID == 0 {
@@ -95,11 +99,16 @@ func (b *Bridge) handleUpdate(ctx context.Context, bt *bot, u Update) {
 		b.reply(ctx, bt, m.Chat.ID, "Gotong is starting. Send it again in a moment.")
 		return
 	}
+	b.post(ctx, bt, svc, service.DMChannelID(bt.handle), bt.handle, m, m.Text)
+}
+
+// post sends a Telegram message (text, voice note, photo or file) to a
+// Gotong channel. threadKey keeps the chat's Reply ↔ thread map.
+func (b *Bridge) post(ctx context.Context, bt *bot, svc *service.Service, channel, threadKey string, m *Message, text string) {
 	root := ""
 	if m.ReplyTo != nil {
-		root = b.threads.root(bt.handle, m.ReplyTo.MessageID)
+		root = b.threads.root(threadKey, m.ReplyTo.MessageID)
 	}
-	dm := service.DMChannelID(bt.handle)
 	var res service.SendResult
 	var err error
 	if m.Voice != nil {
@@ -109,11 +118,11 @@ func (b *Bridge) handleUpdate(ctx context.Context, bt *bot, u Update) {
 			return
 		}
 		b.reply(ctx, bt, m.Chat.ID, "🎤 Heard: "+words)
-		res, err = svc.Send(dm, root, words)
+		res, err = svc.Send(channel, root, words)
 	} else if m.Photo != nil || m.Document != nil {
-		res, err = b.sendFile(ctx, bt, svc, dm, root, m)
-	} else if text != "" {
-		res, err = svc.Send(dm, root, m.Text)
+		res, err = b.sendFile(ctx, bt, svc, channel, root, m)
+	} else if strings.TrimSpace(text) != "" {
+		res, err = svc.Send(channel, root, text)
 	} else {
 		b.reply(ctx, bt, m.Chat.ID, "Gotong takes text, voice notes, photos and files.")
 		return
@@ -126,10 +135,10 @@ func (b *Bridge) handleUpdate(ctx context.Context, bt *bot, u Update) {
 	if r == "" {
 		r = res.Message.ID
 	}
-	b.threads.add(bt.handle, m.MessageID, r)
+	b.threads.add(threadKey, m.MessageID, r)
 }
 
-func (b *Bridge) sendFile(ctx context.Context, bt *bot, svc *service.Service, dm, root string, m *Message) (service.SendResult, error) {
+func (b *Bridge) sendFile(ctx context.Context, bt *bot, svc *service.Service, channel, root string, m *Message) (service.SendResult, error) {
 	var id, name string
 	var size int64
 	if m.Document != nil {
@@ -153,7 +162,7 @@ func (b *Bridge) sendFile(ctx context.Context, bt *bot, svc *service.Service, dm
 	if err != nil {
 		return service.SendResult{}, err
 	}
-	return svc.SendFiles(dm, root, m.Caption, []string{f.ID})
+	return svc.SendFiles(channel, root, m.Caption, []string{f.ID})
 }
 
 // hear turns a voice note into text with Gotong's speech-to-text model.

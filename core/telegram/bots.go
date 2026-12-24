@@ -118,13 +118,18 @@ func (bt *bot) newCode() {
 }
 
 func (bt *bot) newCodeLocked() {
+	bt.code, bt.codeAt = newLinkCode(), time.Now()
+}
+
+// newLinkCode is 8 random letters and digits that are easy to read.
+func newLinkCode() string {
 	const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 	var sb strings.Builder
 	for i := 0; i < 8; i++ {
 		n, _ := rand.Int(rand.Reader, big.NewInt(int64(len(letters))))
 		sb.WriteByte(letters[n.Int64()])
 	}
-	bt.code, bt.codeAt = sb.String(), time.Now()
+	return sb.String()
 }
 
 func validToken(t string) bool {

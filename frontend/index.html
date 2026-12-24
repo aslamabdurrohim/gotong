@@ -237,6 +237,20 @@
                     <p class="hint">Saves all messages and threads as a Markdown (.md) file on this device. Files are listed by name, without their contents.</p></div>
                 <button type="button" id="co-export" class="small">Export to Markdown</button>
             </div>
+            <div id="co-tg" class="co-manage hidden">
+                <hr/>
+                <div class="co-item">
+                    <div><b>Telegram group</b>
+                        <p id="co-tg-hint" class="hint"></p></div>
+                    <button type="button" id="co-tg-unlink" class="small hidden">Unlink</button>
+                </div>
+                <div id="co-tg-pick" class="row hidden">
+                    <label>Bot <select id="co-tg-bot"></select></label>
+                    <button type="button" id="co-tg-link" class="small">Get a code</button>
+                </div>
+                <ol id="co-tg-steps" class="co-tg-steps hidden"></ol>
+                <div id="co-tg-msg" class="key-error"></div>
+            </div>
             <div id="co-manage" class="co-manage">
                 <hr/>
                 <div class="co-item">

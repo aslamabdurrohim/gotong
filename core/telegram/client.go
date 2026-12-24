@@ -50,8 +50,9 @@ func (u User) Name() string {
 
 // Chat is a private chat, group or channel.
 type Chat struct {
-	ID   int64  `json:"id"`
-	Type string `json:"type"` // "private", "group", "supergroup", "channel"
+	ID    int64  `json:"id"`
+	Type  string `json:"type"` // "private", "group", "supergroup", "channel"
+	Title string `json:"title,omitempty"`
 }
 
 // PhotoSize is one size of a photo.
@@ -90,6 +91,8 @@ type Message struct {
 	Photo     []PhotoSize `json:"photo,omitempty"`
 	Document  *Document   `json:"document,omitempty"`
 	Voice     *Voice      `json:"voice,omitempty"`
+	// MigrateTo: the group became a supergroup with this new chat ID.
+	MigrateTo int64 `json:"migrate_to_chat_id,omitempty"`
 }
 
 // CallbackQuery is a tap on an inline button.

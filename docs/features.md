@@ -296,8 +296,18 @@ Telegram's **Reply** continues a thread. Photos and files up to 20 MB are sent t
 agent. A **voice note** is turned into text with the model from Settings → Voice notes;
 the bot answers "🎤 Heard: …" so you see the words, and the agent gets them as a message. `/stop` stops the agent. The bot also sends you its **Needs you** questions from
 channels, **Allow / Deny** buttons when it asks before using a tool, and the results of
-its **scheduled tasks**. Replies in channels stay in Gotong (Telegram groups for channels
-come later). Bot chats are not end-to-end encrypted.
+its **scheduled tasks**. Bot chats are not end-to-end encrypted.
+
+**Telegram groups (one per channel):** channel settings → **Telegram group** → pick an
+agent's bot (one already linked to you) → **Get a code**. Add that bot to a Telegram group,
+make it an admin (so it sees every message, not only commands), and send `/link CODE`
+there. Your messages in the group go to the channel (a mention of a bot, like
+`@sam_bot`, becomes that agent's `@sam`); Reply continues a thread; voice notes, photos
+and files work too; `/stop` stops the agents working in the channel. The agents' replies
+in the channel come back to the group, sent by that bot with the agent's `@handle` on
+top. Only your Telegram account (the one linked to the bot) is heard; other people in
+the group are ignored. Needs-you questions and Allow / Deny buttons still go to each
+agent's own bot chat. When Telegram turns the group into a supergroup, the link follows.
 
 ## Server and devices
 

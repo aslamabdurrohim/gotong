@@ -2,6 +2,7 @@
 
 import {$, go, on, state} from "./core.js";
 import {errText, hideBanner, showBanner} from "./notices.js";
+import {loadGroup} from "./tggroup.js";
 import {
     addChannel, botIcon, channelLabel, loadAsks, recolorMessages, renderAgentSelect, renderSidebar,
 } from "./sidebar.js";
@@ -296,6 +297,7 @@ export function fillChannelOpts(c) {
         : "Hides the channel from the list and makes it read-only. Messages stay and search still finds them. You can unarchive it any time.";
     $("co-archive").textContent = c.archived ? "Unarchive" : "Archive";
     if (canManage(c)) fillProjectSelect(c);
+    loadGroup(c);
     $("co-confirm").classList.add("hidden");
     $("co-msg").textContent = "";
     $("co-msg").classList.remove("ok");

@@ -1,7 +1,8 @@
 // A fake Telegram Bot API for the UI tests (the server gets its address in
 // GOTONG_TELEGRAM_API). Any token like "123:" + 20+ letters is a bot named
 // e2e<123>_bot. Tests drive it with:
-//   POST /test/send {token, from, text, replyTo}  a message from a Telegram user
+//   POST /test/send {token, from, text, replyTo, group}  a message from a Telegram
+//        user; with group (a chat ID) it is sent in that group
 //   GET  /test/sent?token=…                        what the bot sent
 import http from "node:http";
 
@@ -28,7 +29,7 @@ http.createServer((req, res) => {
       list(queues, p.token).push({ update_id: ++updateID, message: {
         message_id: id, date: Math.floor(Date.now() / 1000), text: p.text,
         from: { id: p.from, is_bot: false, first_name: "Aslam", username: "aslam" },
-        chat: { id: p.from, type: "private" },
+        chat: p.group ? { id: p.group, type: "supergroup", title: "E2E group" } : { id: p.from, type: "private" },
         ...(p.replyTo ? { reply_to_message: { message_id: p.replyTo } } : {}) } });
       return json(res, { id });
     }

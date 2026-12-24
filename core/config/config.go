@@ -214,6 +214,9 @@ type Settings struct {
 	// Telegram: per agent handle, its bot and the Telegram account linked
 	// to it. The bot tokens are secrets (TelegramTokenSecret), not here.
 	Telegram map[string]TelegramLink `json:"telegram,omitempty"`
+	// TelegramGroups: per channel ID, the Telegram group linked to it and
+	// the agent whose bot talks there.
+	TelegramGroups map[string]TelegramGroup `json:"telegramGroups,omitempty"`
 
 	// AboutMe is one text about the user (name, work, family,
 	// preferences) that agents read unless their SkipAboutMe is set.
@@ -313,6 +316,13 @@ func SaveSettings(dir string, s Settings) error {
 		return err
 	}
 	return os.WriteFile(filepath.Join(dir, "settings.json"), b, 0o600)
+}
+
+// TelegramGroup is a Telegram group linked to a channel.
+type TelegramGroup struct {
+	Bot    string `json:"bot"` // the agent handle whose bot is in the group
+	ChatID int64  `json:"chatId"`
+	Title  string `json:"title,omitempty"`
 }
 
 // TelegramLink is an agent's Telegram bot and the account it answers.
