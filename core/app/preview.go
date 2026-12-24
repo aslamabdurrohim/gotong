@@ -45,6 +45,7 @@ type previewSet struct {
 
 type preview struct {
 	cmd     *exec.Cmd
+	cancel  context.CancelFunc // stops cmd and the programs it started
 	port    int
 	done    chan struct{}
 	out     *tailBuffer
@@ -99,7 +100,9 @@ func (a *App) startPreview(ctx context.Context, w service.Workspace) (string, er
 		return "", err
 	}
 	args := project.PreviewArgs(w.Project.Preview, port)
-	cmd := exec.Command(args[0], args[1:]...)
+	// Its own context: the preview outlives this tool call.
+	pctx, cancel := context.WithCancel(context.Background())
+	cmd := exec.CommandContext(pctx, args[0], args[1:]...)
 	cmd.Dir = w.Dir
 	// The project's code runs here: it gets no keys from the server.
 	cmd.Env = append(codetools.RunEnv(os.Environ()), "PORT="+strconv.Itoa(port), "HOST=127.0.0.1", "BROWSER=none", "CI=1")
@@ -107,9 +110,10 @@ func (a *App) startPreview(ctx context.Context, w service.Workspace) (string, er
 	cmd.Stdout, cmd.Stderr = out, out
 	ownGroup(cmd)
 	if err := cmd.Start(); err != nil {
+		cancel()
 		return "", fmt.Errorf("could not start %s: %v", args[0], err)
 	}
-	p := &preview{cmd: cmd, port: port, done: make(chan struct{}), out: out, started: time.Now()}
+	p := &preview{cmd: cmd, cancel: cancel, port: port, done: make(chan struct{}), out: out, started: time.Now()}
 	go func() {
 		_ = cmd.Wait()
 		close(p.done)
@@ -183,11 +187,7 @@ func (a *App) stopAllPreviews() {
 }
 
 func stopProcess(p *preview) {
-	if p.cmd.Cancel != nil {
-		_ = p.cmd.Cancel()
-	} else if p.cmd.Process != nil {
-		_ = p.cmd.Process.Kill()
-	}
+	p.cancel() // CommandContext then kills it (its whole group on unix)
 	select {
 	case <-p.done:
 	case <-time.After(5 * time.Second):
