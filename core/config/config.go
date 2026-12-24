@@ -177,6 +177,12 @@ type Settings struct {
 	PDFReader    string `json:"pdfReader,omitempty"`
 	PDFReadModel string `json:"pdfReadModel,omitempty"`
 
+	// VoiceModel turns voice notes into text (an OpenRouter speech-to-text
+	// model; default llm.DefaultVoiceModel). VoiceLanguage is the language
+	// you speak ("en", "id"…; "" = the model guesses).
+	VoiceModel    string `json:"voiceModel,omitempty"`
+	VoiceLanguage string `json:"voiceLanguage,omitempty"`
+
 	// MaxHops and ChainCostCapUSD limit agents passing work to each other
 	// after one message (0 = the defaults: 3 hand-offs, $0.25).
 	MaxHops         int     `json:"maxHops,omitempty"`

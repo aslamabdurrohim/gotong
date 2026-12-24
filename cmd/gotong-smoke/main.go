@@ -180,6 +180,17 @@ func main() {
 		fmt.Println("files check: OK")
 		return
 	}
+	if len(os.Args) > 1 && os.Args[1] == "-voice" {
+		// go run ./cmd/gotong-smoke -voice: a spoken sentence to the real
+		// speech-to-text model (macOS only: it uses say and afconvert).
+		check("voice: a spoken note becomes text", voiceCheck(a))
+		a.Close()
+		if failures > 0 {
+			os.Exit(1)
+		}
+		fmt.Println("voice check: OK")
+		return
+	}
 	mainCh := service.MainChannelID
 	var toolReply *service.Message
 

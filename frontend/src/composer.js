@@ -9,6 +9,7 @@ import {openThread} from "./channels.js";
 import {esc} from "./markdown.js";
 import {b64ToBytes} from "./webapp.js";
 import {enterChoice, isSendKey} from "./keys.js";
+import {setupVoice} from "./voice.js";
 
 // ---------- composers + @mention autocomplete ----------
 
@@ -21,6 +22,7 @@ setupComposer($("composer"), (text, files) => sendTo(() => "")(text, files).then
     return res;
 }));
 setupComposer($("thread-composer"), sendTo(() => state.thread));
+setupVoice();
 
 // ---------- files in messages ----------
 

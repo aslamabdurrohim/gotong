@@ -2694,6 +2694,78 @@ test("scheduled: the ready-made morning digest fills the form; recent_activity r
   await expect(page.locator(".msg.agent", { hasText: "Done: Activity from" }).last()).toBeVisible({ timeout: 15000 });
 });
 
+test.describe("voice notes", () => {
+  test.use({ serviceWorkers: "block" });
+
+  test("record with the mic button; the text goes into the message box to check and send; Settings picks the model", async ({ page }, testInfo) => {
+    // A fake microphone: the test machine has none.
+    await page.addInitScript(() => {
+      // WebKit ignores a plain assignment to getUserMedia, so replace the whole object.
+      Object.defineProperty(navigator, "mediaDevices", { configurable: true,
+        value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } });
+      window.MediaRecorder = class {
+        static isTypeSupported(t) { return t === "audio/webm"; }
+        constructor() { this.state = "inactive"; this.mimeType = "audio/webm"; }
+        start() { this.state = "recording"; }
+        stop() {
+          this.state = "inactive";
+          this.ondataavailable?.({ data: new Blob(["fake audio"], { type: "audio/webm" }) });
+          this.onstop?.();
+        }
+      };
+    });
+    const sent = [];
+    await page.route("**/v1/rpc/Transcribe", async (route) => {
+      sent.push(route.request().postDataJSON());
+      await new Promise((r) => setTimeout(r, 800));
+      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ result: { text: "buy milk tomorrow", costUsd: 0.0001, seconds: 2 } }) });
+    });
+    await page.route("**/v1/rpc/VoiceModels", (route) => route.fulfill({ contentType: "application/json",
+      body: JSON.stringify({ result: [{ id: "cohere/transcribe-2", name: "Cohere: Transcribe 2" }, { id: "openai/whisper-large-v3", name: "OpenAI: Whisper Large V3" }] }) }));
+
+    await page.goto("/");
+    await expect(page.locator("#chat-title")).toContainText("main");
+    const box = page.locator("#composer textarea");
+    const mic = page.locator("#composer .mic-btn");
+    await expect(mic).toBeVisible();
+    await box.fill("Note:");
+    await press(mic, testInfo);
+    await expect(page.locator("#composer")).toHaveClass(/recording/);
+    await expect(mic).toHaveAttribute("title", "Stop and turn into text");
+    await expect(mic.locator(".rec-time")).toHaveText(/^\d:\d\d$/);
+    await page.locator("#composer").screenshot({ path: testInfo.outputPath("voice-recording.png") });
+    await press(mic, testInfo);
+    await expect(mic).toHaveAttribute("title", "Turning your voice into text…");
+    await expect(box).toHaveValue("Note: buy milk tomorrow", { timeout: 10000 });
+    await expect(page.locator("#composer")).not.toHaveClass(/recording/);
+    await expect(mic).toHaveAttribute("title", "Record a voice note");
+    expect(sent).toHaveLength(1);
+    expect(sent[0][1]).toBe("webm");
+    expect(Buffer.from(sent[0][0], "base64").toString()).toBe("fake audio");
+    await page.locator("#composer").screenshot({ path: testInfo.outputPath("voice-text.png") });
+    // Nothing was sent: you check the words first.
+    await expect(page.locator(".msg.user", { hasText: "buy milk tomorrow" })).toHaveCount(0);
+    await box.fill("");
+
+    // Settings → Voice notes.
+    await openMenu(page, testInfo);
+    await press(page.locator("#settings-btn"), testInfo);
+    const sec = page.locator("#voice-section");
+    await sec.scrollIntoViewIfNeeded();
+    await expect(sec).toBeVisible();
+    await expect(page.locator("#voice-model")).toHaveValue("openai/whisper-large-v3");
+    await expect(page.locator("#voice-model option")).toHaveCount(2);
+    await sec.screenshot({ path: testInfo.outputPath("voice-settings.png") });
+    await page.locator("#voice-language").selectOption("id");
+    await press(page.locator("#voice-save"), testInfo);
+    await expect(page.locator("#voice-msg")).toHaveText("Saved.");
+    // Back to the default, so the other size's test sees it.
+    await page.locator("#voice-language").selectOption("");
+    await press(page.locator("#voice-save"), testInfo);
+    await expect(page.locator("#voice-msg")).toHaveText("Saved.");
+  });
+});
+
 plain("connect an app: the sign-in return page refuses an unknown sign-in and shows nothing from the link", async ({ request }) => {
   const r = await request.get("/v1/oauth/callback?state=made-up&code=x&error=%3Cscript%3Ealert(1)%3C%2Fscript%3E");
   expect(r.status()).toBe(400);

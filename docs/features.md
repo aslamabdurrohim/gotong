@@ -177,6 +177,12 @@ phone clears the number on the desktop too. After an upgrade every channel start
   `search_knowledge`, `use_skill`,
   `read_file` (open a file sent earlier in the channel; at most 5 per reply),
   `read_page`, and `web_search` (with a key).
+- **Voice notes:** the mic button next to Send (main box and thread) records you, up to
+  5 minutes. The server turns it into text with an OpenRouter speech-to-text model, and the
+  text goes into the message box so you can fix it before you send. Settings → Voice notes
+  picks the model (OpenRouter's list; default `openai/whisper-large-v3`) and the language
+  (Any, English, Bahasa Indonesia). Needs an OpenRouter key on the server, and a secure page
+  (the app over https, or on the server's own computer). The recording itself is not kept.
 - **Morning digest:** Scheduled → **+ Morning digest (ready-made)** fills in a task for
   @assistant (daily 07:30 in #main; change anything before saving). It uses the
   `recent_activity` tool: the replies agents finished, failed or stopped (and why),

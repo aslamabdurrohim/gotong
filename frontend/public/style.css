@@ -202,6 +202,12 @@ pre code { background: none; padding: 0; }
 .composer .attach-btn { align-self: center; padding: 6px; background: none; color: var(--muted); font-weight: normal; }
 .composer .attach-btn:hover { color: var(--text); background: var(--hover); }
 .composer .attach-btn .icon { width: 20px; height: 20px; }
+.composer .mic-btn { align-self: center; padding: 6px; background: none; color: var(--muted); font-weight: normal; display: inline-flex; align-items: center; gap: 4px; }
+.composer .mic-btn:hover { color: var(--text); background: var(--hover); }
+.composer .mic-btn .icon { width: 20px; height: 20px; }
+.composer.recording .mic-btn { color: var(--err); }
+.composer .mic-btn .rec-time { font-size: 13px; font-variant-numeric: tabular-nums; }
+.composer .mic-btn.busy { opacity: 0.6; cursor: progress; }
 .attachments { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 6px; }
 .att-chip { display: inline-flex; align-items: center; gap: 6px; max-width: min(260px, 100%); min-width: 0; background: var(--panel); border: 1px solid var(--line);
   border-radius: 8px; padding: 4px 4px 4px 6px; font-size: 12px; }

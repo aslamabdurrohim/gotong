@@ -15,6 +15,7 @@ import {loadLocalModels} from "./localmodels.js";
 import {loadClaudeCode, loadProjects} from "./projects.js";
 import {b64ToBytes, loadPush, logOut} from "./webapp.js";
 import {loadAboutMe} from "./aboutme.js";
+import {loadVoiceSettings} from "./voice.js";
 
 // ---------- settings ----------
 
@@ -272,6 +273,7 @@ export async function openSettings() {
         loadOpenRouterKey(ks);
         loadWebSearch();
         loadPDFReader();
+        loadVoiceSettings();
     });
     loadAboutMe();
     loadTeamLimits();
