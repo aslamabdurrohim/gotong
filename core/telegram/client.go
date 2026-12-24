@@ -70,6 +70,14 @@ type Document struct {
 	FileSize int64  `json:"file_size,omitempty"`
 }
 
+// Voice is a voice note (Telegram records them as OGG/Opus).
+type Voice struct {
+	FileID   string `json:"file_id"`
+	Duration int    `json:"duration,omitempty"`
+	MimeType string `json:"mime_type,omitempty"`
+	FileSize int64  `json:"file_size,omitempty"`
+}
+
 // Message is a Telegram message.
 type Message struct {
 	MessageID int         `json:"message_id"`
@@ -81,6 +89,7 @@ type Message struct {
 	ReplyTo   *Message    `json:"reply_to_message,omitempty"`
 	Photo     []PhotoSize `json:"photo,omitempty"`
 	Document  *Document   `json:"document,omitempty"`
+	Voice     *Voice      `json:"voice,omitempty"`
 }
 
 // CallbackQuery is a tap on an inline button.

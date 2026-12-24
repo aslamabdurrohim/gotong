@@ -260,11 +260,14 @@ type nopEmit struct{}
 
 func (nopEmit) Emit(string, any) {}
 
-func setup(t *testing.T) (*Bridge, *fakeTG, *service.Service, *memStore) {
+func setup(t *testing.T, opts ...func(*Bridge)) (*Bridge, *fakeTG, *service.Service, *memStore) {
 	t.Helper()
 	f := newFakeTG(t)
 	st := &memStore{tokens: map[string]string{}, links: map[string]Link{}}
 	b := &Bridge{Store: st, BaseURL: f.srv.URL, Dir: t.TempDir()}
+	for _, o := range opts {
+		o(b) // before Start: the bridge's goroutines read these fields
+	}
 	host := tools.NewFuncHost(tools.FuncTool{Tool: tools.Tool{Name: "builtin__danger", Description: "d"},
 		Fn: func(context.Context, json.RawMessage) (string, error) { return "done", nil }})
 	svc, err := service.New(&agent.Runner{LLM: scriptLLM{}, Tools: host}, store.NewMem(), []agent.Agent{
@@ -607,6 +610,93 @@ func TestChannelTag(t *testing.T) {
 	} {
 		if got := channelTag(name); got != want {
 			t.Errorf("channelTag(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
+
+func TestBridge_VoiceNotes(t *testing.T) {
+	type call struct {
+		audio  string
+		format string
+	}
+	var mu sync.Mutex
+	var calls []call
+	b, f, svc, _ := setup(t, func(b *Bridge) {
+		b.Transcribe = func(_ context.Context, audio []byte, format string) (string, error) {
+			mu.Lock()
+			calls = append(calls, call{string(audio), format})
+			mu.Unlock()
+			switch string(audio) {
+			case "silence":
+				return "  ", nil
+			case "broken":
+				return "", errors.New("no OpenRouter key")
+			}
+			return "buy milk tomorrow", nil
+		}
+	})
+	link(t, b, f, "coder", tok1, 5)
+	voice := func(id string) Update {
+		u := from(5, "")
+		u.Message.Voice = &Voice{FileID: id, Duration: 2, MimeType: "audio/ogg", FileSize: 9}
+		return u
+	}
+	f.mu.Lock()
+	f.files["docs/v1"] = []byte("ogg bytes")
+	f.files["docs/v2"] = []byte("silence")
+	f.files["docs/v3"] = []byte("broken")
+	f.mu.Unlock()
+
+	// Heard: shown in Telegram, then sent to the agent as text.
+	f.push(tok1, voice("v1"))
+	f.waitSent(t, func(m sentMsg) bool { return m.Text == "🎤 Heard: buy milk tomorrow" })
+	f.waitSent(t, func(m sentMsg) bool {
+		return strings.HasPrefix(m.Text, "<b>heard</b>") && strings.Contains(m.Text, "buy milk tomorrow")
+	})
+	mu.Lock()
+	if len(calls) != 1 || calls[0] != (call{"ogg bytes", "ogg"}) {
+		t.Errorf("calls = %+v", calls)
+	}
+	mu.Unlock()
+	hist, _ := svc.History(service.DMChannelID("coder"))
+	found := false
+	for _, m := range hist {
+		found = found || m.Text == "buy milk tomorrow"
+	}
+	if !found {
+		t.Error("the words are not in the DM")
+	}
+
+	// Nothing heard, or the speech-to-text fails: a message, nothing sent.
+	f.push(tok1, voice("v2"))
+	f.waitSent(t, func(m sentMsg) bool { return m.Text == "Voice note not sent: no words were heard in the recording" })
+	f.push(tok1, voice("v3"))
+	f.waitSent(t, func(m sentMsg) bool { return m.Text == "Voice note not sent: no OpenRouter key" })
+	// Too big for a bot to download: not downloaded at all.
+	big := voice("v4")
+	big.Message.Voice.FileSize = MaxDownload + 1
+	f.push(tok1, big)
+	f.waitSent(t, func(m sentMsg) bool { return strings.Contains(m.Text, "Voice note not sent: the voice note is bigger than 20 MB") })
+	mu.Lock()
+	if len(calls) != 3 {
+		t.Errorf("transcribed %d times, want 3", len(calls))
+	}
+	mu.Unlock()
+}
+
+func TestBridge_VoiceNoteWithoutSpeechToText(t *testing.T) {
+	b, f, _, _ := setup(t)
+	link(t, b, f, "coder", tok1, 5)
+	u := from(5, "")
+	u.Message.Voice = &Voice{FileID: "v1", MimeType: "audio/ogg", FileSize: 9}
+	f.push(tok1, u)
+	f.waitSent(t, func(m sentMsg) bool { return m.Text == "Voice note not sent: this Gotong can't turn voice into text" })
+}
+
+func TestVoiceFormat(t *testing.T) {
+	for mime, want := range map[string]string{"audio/ogg": "ogg", "": "ogg", "audio/mpeg": "mp3", "audio/mp4; codecs=x": "m4a", "audio/x-wav": "wav"} {
+		if got := voiceFormat(mime); got != want {
+			t.Errorf("voiceFormat(%q) = %q, want %q", mime, got, want)
 		}
 	}
 }

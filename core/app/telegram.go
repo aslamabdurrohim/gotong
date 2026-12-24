@@ -1,7 +1,9 @@
 package app
 
 import (
+	"context"
 	"errors"
+	"log"
 	"os"
 	"strings"
 
@@ -58,7 +60,14 @@ func (s telegramStore) SetLink(handle string, l *telegram.Link) error {
 
 func newTelegram(a *App) *telegram.Bridge {
 	// GOTONG_TELEGRAM_API points the bots at a fake Telegram in tests.
-	return &telegram.Bridge{Store: telegramStore{a}, BaseURL: strings.TrimSpace(os.Getenv("GOTONG_TELEGRAM_API")), Dir: a.dir}
+	return &telegram.Bridge{Store: telegramStore{a}, BaseURL: strings.TrimSpace(os.Getenv("GOTONG_TELEGRAM_API")), Dir: a.dir,
+		Transcribe: func(ctx context.Context, audio []byte, format string) (string, error) {
+			tr, err := a.TranscribeAudio(ctx, audio, format)
+			if err == nil {
+				log.Printf("telegram: voice note, %.1f s of audio, $%.5f", tr.Seconds, tr.CostUSD)
+			}
+			return tr.Text, err
+		}}
 }
 
 // TelegramStatus reports an agent's Telegram bot (never its token).

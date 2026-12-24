@@ -44,6 +44,9 @@ type Bridge struct {
 	Store   Store
 	BaseURL string // Telegram's API (DefaultAPI when empty)
 	Dir     string // data folder, for the thread file
+	// Transcribe turns a voice note into text (Settings → Voice notes).
+	// Nil: voice notes are refused with a message.
+	Transcribe func(ctx context.Context, audio []byte, format string) (string, error)
 
 	svcMu sync.Mutex
 	svc   *service.Service

@@ -293,7 +293,8 @@ Each agent can have its own Telegram bot, so you can chat with it from Telegram.
 
 Your chat with the bot is the agent's direct message in Gotong: messages show in both.
 Telegram's **Reply** continues a thread. Photos and files up to 20 MB are sent to the
-agent. `/stop` stops the agent. The bot also sends you its **Needs you** questions from
+agent. A **voice note** is turned into text with the model from Settings → Voice notes;
+the bot answers "🎤 Heard: …" so you see the words, and the agent gets them as a message. `/stop` stops the agent. The bot also sends you its **Needs you** questions from
 channels, **Allow / Deny** buttons when it asks before using a tool, and the results of
 its **scheduled tasks**. Replies in channels stay in Gotong (Telegram groups for channels
 come later). Bot chats are not end-to-end encrypted.
