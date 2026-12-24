@@ -2456,8 +2456,9 @@ test("connect an app: the list of apps; sign in with OAuth on the app's page, to
   // The list of apps (not clicked: they are real apps).
   await press(page.locator('#mcp-list li[data-name="+catalog"]'), testInfo);
   const apps = page.locator("#mcp-catalog-list .catalog-app");
-  await expect(apps).toHaveCount(10);
-  await expect(apps.first()).toContainText("Notion");
+  await expect(apps).toHaveCount(11);
+  await expect(apps.first()).toContainText("Web browser");
+  await expect(apps.nth(1)).toContainText("Notion");
   await expect(page.locator("#mcp-catalog")).toContainText("Gmail and Google Calendar need a Google Cloud setup first");
   await page.locator("#mcp-catalog").screenshot({ path: testInfo.outputPath("connect-catalog.png") });
 
@@ -2512,6 +2513,47 @@ test("connect an app: the list of apps; sign in with OAuth on the app's page, to
   await press(page.locator("#mf-delete"), testInfo);
   await expect(page.locator("#mcp-list li", { hasText: name })).toHaveCount(0);
   await press(page.locator("#mcp-close"), testInfo);
+});
+
+test.describe("connect an app: the web browser", () => {
+  // The add call is answered here: a real add would start a browser on the
+  // shared test server, and both sizes use the same "browser" name.
+  test.use({ serviceWorkers: "block" });
+
+  test("Add shows that it is working, then the server's reason when it can't", async ({ page }, testInfo) => {
+    let calls = 0;
+    await page.route("**/v1/rpc/AddCatalogApp", async (route) => {
+      calls++;
+      expect(route.request().postDataJSON()).toEqual(["browser"]);
+      await new Promise((r) => setTimeout(r, 1500));
+      await route.fulfill({ status: 400, contentType: "application/json",
+        body: JSON.stringify({ error: "the browser needs Node.js 20 or newer on the server: install it from nodejs.org, then try again" }) });
+    });
+    await page.goto("/");
+    await expect(page.locator("#chat-title")).toContainText("main");
+    await openMenu(page, testInfo);
+    await press(page.locator("#mcp-btn"), testInfo);
+    await press(page.locator('#mcp-list li[data-name="+catalog"]'), testInfo);
+    const browser = page.locator("#mcp-catalog-list .catalog-app").first();
+    await expect(browser).toContainText("Web browser");
+    await expect(browser).toContainText("Agents open and read web pages (no logins)");
+    await expect(browser.locator(".catalog-state")).toHaveText("Add");
+    await expect(page.locator("#mcp-catalog")).toContainText("The web browser needs no sign-in.");
+
+    let popups = 0;
+    page.on("popup", () => { popups++; });
+    await press(browser, testInfo);
+    await expect(browser.locator(".catalog-state")).toHaveText("Setting up… (up to a minute)");
+    await expect(browser).toBeDisabled();
+    await page.locator("#mcp-catalog").screenshot({ path: testInfo.outputPath("browser-adding.png") });
+
+    await expect(page.locator("#mcp-catalog-error")).toContainText("needs Node.js 20 or newer", { timeout: 10000 });
+    await expect(browser.locator(".catalog-state")).toHaveText("Add");
+    await expect(browser).toBeEnabled();
+    expect(calls).toBe(1);
+    expect(popups).toBe(0); // no sign-in page for the browser
+    await page.locator("#mcp-catalog").screenshot({ path: testInfo.outputPath("browser-error.png") });
+  });
 });
 
 plain("connect an app: the sign-in return page refuses an unknown sign-in and shows nothing from the link", async ({ request }) => {

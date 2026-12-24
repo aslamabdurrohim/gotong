@@ -20,6 +20,16 @@ func (c *Backend) MCPCatalog() ([]app.CatalogApp, error) {
 	return core.MCPCatalog()
 }
 
+// AddCatalogApp sets up an app from "Connect an app" that needs no sign-in
+// (the web browser).
+func (c *Backend) AddCatalogApp(id string) (app.MCPServer, error) {
+	core, err := c.appCore()
+	if err != nil {
+		return app.MCPServer{}, err
+	}
+	return core.AddCatalogApp(id)
+}
+
 // StartMCPSignIn starts signing in to an OAuth MCP server. base is the
 // address the calling app uses for this server; the sign-in page sends the
 // browser back there.

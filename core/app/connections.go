@@ -16,12 +16,17 @@ type CatalogApp struct {
 	Name  string `json:"name"`
 	URL   string `json:"url"`
 	About string `json:"about"`
+	// Kind "local": runs on the server with no sign-in (the web browser);
+	// added with AddCatalogApp. "" is an app's remote server with sign-in.
+	Kind string `json:"kind,omitempty"`
 	// Added: a server with this name is already set up.
 	Added bool `json:"added,omitempty"`
 }
 
-// Catalog is the list "Connect an app" shows, most personal first.
+// Catalog is the list "Connect an app" shows: the web browser, then apps,
+// most personal first.
 var Catalog = []CatalogApp{
+	{ID: BrowserID, Name: "Web browser", Kind: "local", About: "Agents open and read web pages (no logins)"},
 	{ID: "notion", Name: "Notion", URL: "https://mcp.notion.com/mcp", About: "Notes, pages and databases"},
 	{ID: "todoist", Name: "Todoist", URL: "https://ai.todoist.net/mcp", About: "To-do lists and tasks"},
 	{ID: "calendly", Name: "Calendly", URL: "https://mcp.calendly.com", About: "Meeting bookings"},

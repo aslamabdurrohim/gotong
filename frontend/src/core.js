@@ -93,6 +93,7 @@ export const go = {
     restartMCPServer: (name) => call("RestartMCPServer", name),
     deleteMCPServer: (name) => call("DeleteMCPServer", name),
     mcpCatalog: () => call("MCPCatalog"),
+    addCatalogApp: (id) => call("AddCatalogApp", id),
     startMCPSignIn: (name, base) => call("StartMCPSignIn", name, base),
     signOutMCP: (name) => call("SignOutMCP", name),
     skills: () => call("Skills"),

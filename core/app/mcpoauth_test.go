@@ -370,6 +370,10 @@ func TestCatalog(t *testing.T) {
 	a, _ := testApp(t)
 	seen := map[string]bool{}
 	for _, c := range Catalog {
+		if c.Kind == "local" { // added by AddCatalogApp (browserapp_test.go)
+			seen[c.ID] = true
+			continue
+		}
 		if err := validateMCP(c.ID, mcphost.ServerConfig{URL: c.URL, OAuth: true}); err != nil || !strings.HasPrefix(c.URL, "https://") {
 			t.Errorf("%s: %v", c.ID, err)
 		}

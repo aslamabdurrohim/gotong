@@ -42,6 +42,10 @@ type ServerConfig struct {
 	// OAuth: the server signs in with OAuth (a remote URL only). The
 	// sign-in and its tokens are kept by Gotong, not in this file.
 	OAuth bool `json:"oauth,omitempty"`
+	// SafeBrowser: the browser from "Connect an app". Gotong checks each of
+	// its tool calls (public web addresses only, no files; see browser.go)
+	// and runs it in its own temp folder.
+	SafeBrowser bool `json:"safeBrowser,omitempty"`
 
 	// OAuthHandler signs requests for an OAuth server (set by Gotong when it
 	// connects; never saved).
@@ -93,6 +97,13 @@ func Connect(ctx context.Context, name string, cfg ServerConfig) (*Server, error
 		cmd := exec.Command(cfg.Command, cfg.Args...)
 		cmd.Env = ChildEnv(os.Environ(), cfg.Env)
 		cmd.Stderr = &prefixWriter{prefix: "[mcp:" + name + "] "}
+		if cfg.SafeBrowser {
+			dir, err := browserDir()
+			if err != nil {
+				return nil, fmt.Errorf("mcp server %q: %w", name, err)
+			}
+			cmd.Dir = dir
+		}
 		transport = &mcp.CommandTransport{Command: cmd}
 	case cfg.URL != "":
 		hc := &http.Client{}
@@ -187,6 +198,11 @@ func (s *Server) List(ctx context.Context) ([]tools.Tool, error) {
 
 // Call runs a tool and flattens its result into text for the model.
 func (s *Server) Call(ctx context.Context, name string, args json.RawMessage) (tools.Result, error) {
+	if s.cfg.SafeBrowser {
+		if why := checkBrowserCall(ctx, name, args); why != "" {
+			return tools.Result{Text: "Not done: " + why + ".", IsError: true}, nil
+		}
+	}
 	var arguments any
 	if len(args) > 0 {
 		arguments = args // json.RawMessage marshals as-is
