@@ -676,7 +676,9 @@ func TestBridge_VoiceNotes(t *testing.T) {
 	big := voice("v4")
 	big.Message.Voice.FileSize = MaxDownload + 1
 	f.push(tok1, big)
-	f.waitSent(t, func(m sentMsg) bool { return strings.Contains(m.Text, "Voice note not sent: the voice note is bigger than 20 MB") })
+	f.waitSent(t, func(m sentMsg) bool {
+		return strings.Contains(m.Text, "Voice note not sent: the voice note is bigger than 20 MB")
+	})
 	mu.Lock()
 	if len(calls) != 3 {
 		t.Errorf("transcribed %d times, want 3", len(calls))
