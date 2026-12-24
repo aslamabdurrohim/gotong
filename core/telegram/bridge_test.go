@@ -597,3 +597,16 @@ func TestApprovalCardDetail(t *testing.T) {
 		t.Errorf("long detail: %v", buttons)
 	}
 }
+
+func TestChannelTag(t *testing.T) {
+	for name, want := range map[string]string{
+		"main":     "#main",
+		"team_2":   "#team_2",
+		"about-me": "#\u2060about-me",
+		"ideas.v2": "#\u2060ideas.v2",
+	} {
+		if got := channelTag(name); got != want {
+			t.Errorf("channelTag(%q) = %q, want %q", name, got, want)
+		}
+	}
+}
