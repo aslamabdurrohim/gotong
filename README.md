@@ -107,7 +107,8 @@ bash install.sh --from-source     # build the server from source and install it
 wails3 package                    # desktop app → bin/gotong.app (macOS)
 wails3 dev                        # desktop app with hot reload
 scripts/build-server.sh           # gotong-server for Linux and macOS → dist/
-scripts/release.sh v0.9.0         # release files (binaries, SHA256SUMS, install.sh)
+scripts/release.sh v0.9.0         # release files (binaries, third-party licenses, SHA256SUMS, install.sh)
+scripts/third-party-licenses.sh   # licenses of the libraries inside gotong-server (after build-web.sh)
 go run ./cmd/gotong-cli local     # development: chat with a core running in the terminal
 python3 scripts/make-icons.py     # remake every icon from the logo (docs/icon-gen.py)
 scripts/readme-screenshot.sh      # remake docs/screenshot.png (demo server, scripted model)
@@ -184,3 +185,7 @@ You can also manage it in the app (sidebar → Tools). Agents without a model us
 ## License
 
 Apache License 2.0: see [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+Gotong Server also contains libraries from other people, under MIT, BSD, ISC,
+Apache-2.0 and public-domain licenses. Each release has their full license texts in
+`THIRD_PARTY_LICENSES.txt`, made by `scripts/third-party-licenses.sh`.
