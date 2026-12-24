@@ -148,6 +148,7 @@ installer takes from the machine (check with `gotong-server info`).
 | Limit monthly spending | Settings → Agent teams → Monthly limit |
 | Connect an app (Notion, Todoist, …) | side menu → Tools → + Connect an app → tap the app → sign in on its page. The page sends your browser back to `<server address>/v1/oauth/callback`, so sign in from a device that can open the server's address (the desktop app on the server, or a phone in your tailnet) |
 | Let agents use a web browser | side menu → Tools → + Connect an app → Web browser → Add. Needs Node.js 20+ and Chrome, Brave, Edge or Chromium on the server (Linux: `sudo apt install chromium`). Headless, no logins, public addresses only |
+| Let agents test a project's web page | Settings → Projects → Edit → Preview command (like `npx vite --port {port}`; `{port}` is a free port), and Preview setup (like `npm ci`). Then tick the browser's tools for the coding agent in its editor. In a task the agent calls `start_preview` (you allow it) |
 | Health check | `curl http://127.0.0.1:8787/healthz` |
 
 ## Gotong in the terminal
