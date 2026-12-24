@@ -7,6 +7,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -369,7 +370,7 @@ func TestMessageToolLog(t *testing.T) {
 	if msgs[0].Tools != nil {
 		t.Errorf("user message tools = %+v", msgs[0].Tools)
 	}
-	if len(msgs[1].Tools) != 2 || msgs[1].Tools[1] != steps[1] {
+	if len(msgs[1].Tools) != 2 || !reflect.DeepEqual(msgs[1].Tools[1], steps[1]) {
 		t.Errorf("agent tools = %+v", msgs[1].Tools)
 	}
 	if m, _ := db.GetMessage(ctx, "a"); len(m.Tools) != 2 || m.Limit != "cost" {
