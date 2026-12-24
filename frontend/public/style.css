@@ -996,3 +996,12 @@ p.hint { margin: 0; }
 .steer-step small { color: var(--muted); margin-left: 4px; }
 .steer-step .steer-text { overflow-wrap: anywhere; }
 .steer-step .steer-text p { margin: 2px 0; }
+
+/* Settings → Setup check */
+.setup-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.setup-list li { display: flex; gap: 10px; align-items: flex-start; }
+.setup-list li > .dot { margin-top: 6px; flex: 0 0 auto; }
+.setup-list li > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.setup-list li .hint { display: block; margin: 2px 0 0; }
+.setup-list li button.small { flex: 0 0 auto; }
+.dot.warn { background: var(--warn); }

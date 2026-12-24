@@ -109,6 +109,12 @@ async function openAgentEditor() {
     loadModels().catch((err) => ($("af-model-info").textContent = `(could not load models: ${errText(err)})`));
 }
 
+// openAgentEditorAt opens the editor on one agent (the setup check's Open).
+export function openAgentEditorAt(handle) {
+    openAgentEditor();
+    editAgent(handle);
+}
+
 export function renderAgentList() {
     $("agent-list").innerHTML = state.agents.map((a) =>
         `<li data-h="${esc(a.handle)}" class="${a.handle === editing ? "active" : ""}">${botIcon(a.handle)}@${esc(a.handle)}</li>`).join("") +

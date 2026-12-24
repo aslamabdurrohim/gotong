@@ -70,6 +70,7 @@ export const go = {
     saveAgent: (agent, isNew) => call("SaveAgent", agent, isNew),
     deleteAgent: (handle) => call("DeleteAgent", handle),
     health: () => call("Health"),
+    setupCheck: () => call("SetupCheck"),
     resolveApproval: (id, allow, always) => call("ResolveApproval", id, allow, always),
     models: () => call("Models"),
     defaultModel: () => call("DefaultModel"),

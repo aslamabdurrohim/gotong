@@ -2885,3 +2885,70 @@ test("connect an app from the iPhone Home Screen app: the sign-in stays in Goton
   await press(page.locator("#mf-delete"), testInfo);
   await expect(page.locator("#mcp-list li", { hasText: name })).toHaveCount(0);
 });
+
+test.describe("setup check", () => {
+  test.use({ serviceWorkers: "block" }); // page.route must see every call
+
+  test("Settings → Setup check lists what works and what doesn't; Open goes to the fix", async ({ page }, testInfo) => {
+    await page.goto("/");
+    await expect(page.locator("#chat-title")).toContainText("main");
+    await openMenu(page, testInfo);
+    await press(page.locator("#settings-btn"), testInfo);
+    const sec = page.locator("#setup-section");
+    await sec.scrollIntoViewIfNeeded();
+    await expect(sec).toBeVisible();
+    await press(page.locator("#setup-run"), testInfo);
+    // The test server has no OpenRouter key, only the fake local model server.
+    const key = page.locator("#setup-list li", { hasText: "OpenRouter key" });
+    await expect(key).toContainText("only local models work", { timeout: 20_000 });
+    await expect(key.locator(".dot.warn")).toBeVisible();
+    await expect(page.locator("#setup-list li", { hasText: "Local models" })).toBeVisible();
+    await expect(page.locator("#setup-msg")).not.toHaveText(/Checking/);
+    await sec.screenshot({ path: testInfo.outputPath("setup-check.png") });
+    // Open on the key line scrolls to the key setting.
+    await press(key.locator("button", { hasText: "Open" }), testInfo);
+    await expect(page.locator("#or-section")).toBeInViewport();
+  });
+
+  test("a new device runs it once: a notice for problems, tap → the list; Open on an agent → its editor", async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+      if (!sessionStorage.getItem("e2e.firstRun")) {
+        sessionStorage.setItem("e2e.firstRun", "1");
+        localStorage.removeItem("gotong.setupChecked");
+      }
+    });
+    const checks = [
+      { id: "openrouter-key", status: "problem", title: "OpenRouter key", detail: "OpenRouter refused the key.", where: "keys" },
+      { id: "agent:assistant", status: "warning", title: "@assistant's model", detail: "x/y can't use tools.", where: "agent:assistant" },
+      { id: "backups", status: "ok", title: "Backups", detail: "The last backup is from today." },
+    ];
+    let calls = 0;
+    await page.route("**/v1/rpc/SetupCheck", (route) => {
+      calls++;
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify({ result: checks }) });
+    });
+    await page.route("**/v1/rpc/Health", (route) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ result: [] }) }));
+    await page.goto("/");
+    const banner = page.locator("#banner");
+    await expect(banner).toContainText("Setup check: 1 thing to fix (OpenRouter key). Tap to see.", { timeout: 10_000 });
+    await page.screenshot({ path: testInfo.outputPath("setup-notice.png") });
+    await press(banner, testInfo);
+    await expect(page.locator("#settings-modal")).toBeVisible();
+    const rows = page.locator("#setup-list li");
+    await expect(rows).toHaveCount(3);
+    await expect(rows.nth(0).locator(".dot.off")).toBeVisible();
+    await expect(rows.nth(2).locator("button")).toHaveCount(0); // nothing to fix there
+    await expect(page.locator("#setup-msg")).toHaveText("1 to fix, 1 to look at.");
+    await page.locator("#setup-section").screenshot({ path: testInfo.outputPath("setup-list.png") });
+    await press(rows.nth(1).locator("button", { hasText: "Open" }), testInfo);
+    await expect(page.locator("#agent-modal")).toBeVisible();
+    await expect(page.locator("#af-handle")).toHaveValue("assistant");
+    // Seen once: after a reload, only the health notice (no setup check).
+    const before = calls;
+    await page.reload();
+    await expect(page.locator("#chat-title")).toContainText("main");
+    await page.waitForTimeout(3500);
+    expect(calls).toBe(before);
+    await expect(banner).not.toContainText("Setup check");
+  });
+});
