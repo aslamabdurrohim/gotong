@@ -64,7 +64,8 @@ Use this as the starting point. When you add something, add it here too.
   `builtin__diagnose` and `builtin__fix_issue` were added in #133; `builtin__install_skills`
   in #134; `builtin__update_about_me` (always asks); `builtin__start_preview` (asks first) and
   `builtin__stop_preview` (#164); `builtin__list_channels`, `builtin__read_channel`,
-  `builtin__search_messages`, `builtin__post_to_channel` (asks first) (#166). `use_skill` gained an optional `file` argument. Skills (`Skills` RPC, `chat:skills`)
+  `builtin__search_messages`, `builtin__post_to_channel` (asks first) (#166);
+  `builtin__recent_activity` (#167). `use_skill` gained an optional `file` argument. Skills (`Skills` RPC, `chat:skills`)
   gained `files` (path and size).
 - **Server RPC methods** (`api.ServerMethods`, answered by the API server itself,
   not the backend): `Devices`, `NewPairCode`, `RemoveDevice`. Same rule: only add.

@@ -92,6 +92,10 @@ func TestChannelTools(t *testing.T) {
 		t.Errorf("unknown channel = %v %s", bad, out)
 	}
 
+	if out, bad := call("recent_activity", map[string]any{"hours": 2}); bad || !strings.Contains(out, "(2 hours)") {
+		t.Errorf("recent_activity = %v %s", bad, out)
+	}
+
 	// Outside an agent run they do nothing.
 	if r, _ := h.Call(context.Background(), "list_channels", json.RawMessage(`{}`)); !r.IsError {
 		t.Error("worked without an agent")

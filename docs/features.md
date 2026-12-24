@@ -177,6 +177,11 @@ phone clears the number on the desktop too. After an upgrade every channel start
   `search_knowledge`, `use_skill`,
   `read_file` (open a file sent earlier in the channel; at most 5 per reply),
   `read_page`, and `web_search` (with a key).
+- **Morning digest:** Scheduled → **+ Morning digest (ready-made)** fills in a task for
+  @assistant (daily 07:30 in #main; change anything before saving). It uses the
+  `recent_activity` tool: the replies agents finished, failed or stopped (and why),
+  questions waiting for you, open coding tasks, and the cost of the last 24 hours (up to
+  7 days). Other agents' DMs show only that something happened there.
 - **Channel tools for agents:** `list_channels`, `read_channel` (newest messages of a
   channel or thread), `search_messages` (all channels) and `post_to_channel` (asks first;
   it posts as the agent and starts no agent, even with an @mention). Other agents' DMs stay

@@ -47,8 +47,11 @@ async function openRoutines(id) {
 function renderRoutineList() {
     $("routine-list").innerHTML = routines.map((r) =>
         `<li data-id="${esc(r.id)}" class="${r.id === editingRoutine ? "active" : ""}">${icon(r.enabled ? "routine" : "pause")}${esc(r.name)}${routineState(r)}</li>`).join("") +
-        `<li data-id="" class="new ${editingRoutine === "" ? "active" : ""}">+ New scheduled task</li>`;
-    for (const li of $("routine-list").querySelectorAll("li")) li.onclick = () => editRoutine(li.dataset.id);
+        `<li data-id="" class="new ${editingRoutine === "" ? "active" : ""}">+ New scheduled task</li>` +
+        `<li data-id="" data-template="digest" class="new">+ Morning digest (ready-made)</li>`;
+    for (const li of $("routine-list").querySelectorAll("li")) {
+        li.onclick = () => (li.dataset.template ? editRoutine("", DIGEST()) : editRoutine(li.dataset.id));
+    }
     const r = routines.find((x) => x.id === editingRoutine);
     $("rf-when").textContent = r ? routineWhen(r) : "";
 }
@@ -62,9 +65,21 @@ function routineWhen(r) {
     return `Next run: ${r.enabled ? fmt(r.nextRun) : routineDone(r) ? "none (it ran once)" : "off"} · Last run: ${fmt(r.lastRun)}`;
 }
 
-function editRoutine(id) {
+// DIGEST is a ready-made task: a short summary each morning of what the
+// agents did, what went wrong and what waits for you (recent_activity).
+const DIGEST = () => ({
+    name: "Morning digest",
+    agent: state.agents.some((a) => a.handle === "assistant") ? "assistant" : state.agents[0]?.handle,
+    channelId: "main", schedule: "daily 07:30", enabled: true,
+    prompt: "Write my morning digest. First call recent_activity for the last 24 hours. Then write a short summary " +
+        "(at most 15 lines) with these parts: Done (what the agents finished), Problems (failed or stopped replies, " +
+        "and what to do about each), Waiting for me (questions and open coding tasks), and Cost. Leave out a part " +
+        "that is empty. Don't ask me anything in it.",
+});
+
+function editRoutine(id, template) {
     editingRoutine = id;
-    const r = routines.find((x) => x.id === id) ||
+    const r = routines.find((x) => x.id === id) || template ||
         {name: "", agent: state.agents[0]?.handle, channelId: "main", schedule: "weekdays 08:00", prompt: "", enabled: true};
     $("rf-name").value = r.name;
     $("rf-agent").value = r.agent;
