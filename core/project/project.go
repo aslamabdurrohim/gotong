@@ -28,6 +28,13 @@ type Project struct {
 	Name string `json:"name"` // short, like gotong or idx-bot
 	Dir  string `json:"dir"`  // absolute path of the git folder
 	Base string `json:"base"` // branch tasks start from and merge into
+	// Preview starts the project's web page for testing in a coding task,
+	// like "npx vite --port {port}". {port} is a free port Gotong picks
+	// (also in $PORT). Run without a shell. Empty: no preview.
+	Preview string `json:"preview,omitempty"`
+	// PreviewSetup runs once in a task's folder before its first preview,
+	// like "npm ci" (a new worktree has no node_modules). Optional.
+	PreviewSetup string `json:"previewSetup,omitempty"`
 }
 
 var (
@@ -48,6 +55,17 @@ func Check(ctx context.Context, p Project) (Project, error) {
 	p.Name = strings.ToLower(strings.TrimSpace(p.Name))
 	p.Dir = strings.TrimSpace(p.Dir)
 	p.Base = strings.TrimSpace(p.Base)
+	p.Preview = strings.Join(strings.Fields(p.Preview), " ")
+	p.PreviewSetup = strings.Join(strings.Fields(p.PreviewSetup), " ")
+	if err := checkCommand("preview command", p.Preview); err != nil {
+		return p, err
+	}
+	if err := checkCommand("preview setup", p.PreviewSetup); err != nil {
+		return p, err
+	}
+	if p.PreviewSetup != "" && p.Preview == "" {
+		return p, errors.New("preview setup: give a preview command too")
+	}
 	if !nameRE.MatchString(p.Name) {
 		return p, errors.New("name: use 1-40 small letters, digits and -, like my-app")
 	}
@@ -394,4 +412,29 @@ func firstLines(s string, n int) string {
 		lines = lines[:n]
 	}
 	return strings.Join(lines, "\n")
+}
+
+// checkCommand checks a preview command: one program and its arguments,
+// run without a shell, so no pipes, &&, quotes or $VARIABLES.
+func checkCommand(field, cmd string) error {
+	if cmd == "" {
+		return nil
+	}
+	if len(cmd) > 300 {
+		return fmt.Errorf("%s: keep it under 300 characters", field)
+	}
+	if strings.ContainsAny(cmd, "|&;<>`$\"'\\") {
+		return fmt.Errorf("%s: one program and its arguments only; Gotong runs it without a shell, so no |, &&, ;, quotes or $VARIABLES (use {port} for the port)", field)
+	}
+	return nil
+}
+
+// PreviewArgs splits a preview command into its program and arguments,
+// with {port} filled in.
+func PreviewArgs(cmd string, port int) []string {
+	f := strings.Fields(cmd)
+	for i := range f {
+		f[i] = strings.ReplaceAll(f[i], "{port}", strconv.Itoa(port))
+	}
+	return f
 }

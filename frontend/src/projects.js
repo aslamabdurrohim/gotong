@@ -77,7 +77,8 @@ $("cc-save").onclick = async () => {
 function renderProjects() {
     $("proj-list").innerHTML = projectList.length ? projectList.map((p) =>
         `<li data-name="${esc(p.name)}"><div class="proj-main"><b>${esc(p.name)}</b>` +
-        `<code>${esc(p.dir)}</code><span class="hint">base: ${esc(p.base)}</span></div>` +
+        `<code>${esc(p.dir)}</code><span class="hint">base: ${esc(p.base)}</span>` +
+        (p.preview ? `<span class="hint">preview: <code>${esc(p.preview)}</code></span>` : "") + `</div>` +
         `<button type="button" class="small" data-act="edit">Edit</button>` +
         `<button type="button" class="small danger" data-act="delete">Remove</button></li>`).join("")
         : `<li class="hint">No projects yet.</li>`;
@@ -88,6 +89,8 @@ function openProjectForm(p) {
     $("pj-name").value = p?.name || "";
     $("pj-dir").value = p?.dir || "";
     $("pj-base").value = p?.base || "";
+    $("pj-preview").value = p?.preview || "";
+    $("pj-preview-setup").value = p?.previewSetup || "";
     $("proj-form").classList.remove("hidden");
     $("proj-add").classList.add("hidden");
     $("proj-msg").textContent = "";
@@ -110,6 +113,7 @@ $("pj-save").onclick = async () => {
     try {
         projectList = (await go.saveProject({
             name: $("pj-name").value.trim(), dir: $("pj-dir").value.trim(), base: $("pj-base").value.trim(),
+            preview: $("pj-preview").value.trim(), previewSetup: $("pj-preview-setup").value.trim(),
         }, projEditing || "")) || [];
         closeProjectForm();
         renderProjects();

@@ -578,6 +578,12 @@
                 <label>Name <input id="pj-name" placeholder="my-app" autocomplete="off" spellcheck="false"/></label>
                 <label>Folder on the server <input id="pj-dir" placeholder="/Users/you/code/my-app" autocomplete="off" spellcheck="false"/></label>
                 <label>Base branch <input id="pj-base" placeholder="empty: the folder's current branch" autocomplete="off" spellcheck="false"/></label>
+                <label>Preview command <small>(optional: starts the web page, so agents can test it in the web browser)</small>
+                    <input id="pj-preview" placeholder="npx vite --port {port}" autocomplete="off" spellcheck="false"/></label>
+                <label>Preview setup <small>(optional: runs once in a new task's folder first)</small>
+                    <input id="pj-preview-setup" placeholder="npm ci" autocomplete="off" spellcheck="false"/></label>
+                <p class="hint">{port} is a free port Gotong picks (also in $PORT). One program and its arguments: Gotong runs it
+                    without a shell. Agents start it with start_preview, after you allow it.</p>
                 <div class="row end"><button type="button" id="pj-cancel" class="small secondary-btn">Cancel</button>
                     <button type="button" id="pj-save" class="small">Save</button></div>
             </div>

@@ -175,6 +175,7 @@ const (
 //     Code. Both can run code on the server.
 //   - write_file, edit_file and delete_file change the task's files, which
 //     run_go and Claude Code then run.
+//   - start_preview runs the project's commands, like run_go.
 //   - remember saves a note that goes into every later run, so one bad web
 //     page could leave a lasting instruction (you see the note on the card).
 var askFirstBuiltins = map[string]bool{
@@ -184,6 +185,8 @@ var askFirstBuiltins = map[string]bool{
 	"builtin__edit_file":   true,
 	"builtin__delete_file": true,
 	"builtin__remember":    true,
+	// start_preview runs the project's own commands (npm ci, a dev server).
+	"builtin__start_preview": true,
 }
 
 // DefaultPolicy is used for tools an agent has no explicit policy for:

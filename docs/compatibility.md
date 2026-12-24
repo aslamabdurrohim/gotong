@@ -48,7 +48,7 @@ Use this as the starting point. When you add something, add it here too.
   `send_message`, `ask_agent`.
 - **`settings.json` fields:** `mode`,
   `remoteUrl`, `webReadModel`, `maxHops`, `chainCostCapUsd`, `monthlyCapUsd`,
-  `localModelsUrl`, `localServers`, `projects`, `claudeCode` (with `model`),
+  `localModelsUrl`, `localServers`, `projects` (each gained `preview` and `previewSetup` in #164), `claudeCode` (with `model`),
   `telegram`, `aboutMe` (added before v1.0).
 - **RPC methods:** every exported method of `core/backend.Backend` that is not in
   `api.Hidden`. The key methods the apps use are `Keys`, `SaveOpenRouterKey` and
@@ -62,7 +62,8 @@ Use this as the starting point. When you add something, add it here too.
   `run:approval` gained `detail` (#133).
 - **Built-in tool names** (agents' tool settings refer to them): the doctor tools
   `builtin__diagnose` and `builtin__fix_issue` were added in #133; `builtin__install_skills`
-  in #134; `builtin__update_about_me` (always asks). `use_skill` gained an optional `file` argument. Skills (`Skills` RPC, `chat:skills`)
+  in #134; `builtin__update_about_me` (always asks); `builtin__start_preview` (asks first) and
+  `builtin__stop_preview` (#164). `use_skill` gained an optional `file` argument. Skills (`Skills` RPC, `chat:skills`)
   gained `files` (path and size).
 - **Server RPC methods** (`api.ServerMethods`, answered by the API server itself,
   not the backend): `Devices`, `NewPairCode`, `RemoveDevice`. Same rule: only add.

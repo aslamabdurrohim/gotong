@@ -14,7 +14,7 @@ func (a *App) projects() []project.Project {
 	defer a.settingsMu.Unlock()
 	out := make([]project.Project, 0, len(a.settings.Projects))
 	for _, p := range a.settings.Projects {
-		out = append(out, project.Project{Name: p.Name, Dir: p.Dir, Base: p.Base})
+		out = append(out, project.Project{Name: p.Name, Dir: p.Dir, Base: p.Base, Preview: p.Preview, PreviewSetup: p.PreviewSetup})
 	}
 	return out
 }
@@ -89,7 +89,8 @@ func (a *App) saveProjects(list []project.Project) ([]project.Project, error) {
 	}
 	a.settings.Projects = make([]config.Project, 0, len(list))
 	for _, p := range list {
-		a.settings.Projects = append(a.settings.Projects, config.Project{Name: p.Name, Dir: p.Dir, Base: p.Base})
+		a.settings.Projects = append(a.settings.Projects, config.Project{Name: p.Name, Dir: p.Dir, Base: p.Base,
+			Preview: p.Preview, PreviewSetup: p.PreviewSetup})
 	}
 	err := config.SaveSettings(a.dir, a.settings)
 	a.settingsMu.Unlock()

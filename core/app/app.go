@@ -68,7 +68,8 @@ type App struct {
 	// its Tailscale address). A sign-in to an MCP server returns only to one
 	// of them. gotong-server sets it; nil allows no sign-in.
 	OAuthBases func() []string
-	signIns    signIns // sign-ins waiting for the browser
+	signIns    signIns    // sign-ins waiting for the browser
+	previews   previewSet // coding tasks' web pages (start_preview)
 }
 
 // ModelOption is one entry in the model picker.
@@ -218,6 +219,7 @@ func (a *App) addBuiltinTools(svc func() *service.Service) {
 	addKnowledgeTool(b, svc)
 	addReadFileTool(b, svc)
 	addProjectTools(b, svc)
+	a.addPreviewTools(b, svc)
 	addClaudeCodeTool(b, svc, a.claudeCode, a.dir)
 	addSkillTool(b, svc)
 	a.addBuilderTools(b, svc)
@@ -305,6 +307,7 @@ func (a *App) Close() {
 	if a.tg != nil {
 		a.tg.Close()
 	}
+	a.stopAllPreviews()
 	if a.pool != nil {
 		a.pool.Close()
 	}

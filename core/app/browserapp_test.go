@@ -189,6 +189,12 @@ func TestBrowserReal(t *testing.T) {
 	if out, _ := call("browser_snapshot", map[string]any{}); !strings.Contains(out, "Example Domain") {
 		t.Fatalf("snapshot: %.500s", out)
 	}
+	// A screenshot comes back as a picture (#163), not only as text.
+	b, _ := json.Marshal(map[string]any{})
+	shot, err := s.Call(ctx, "browser_take_screenshot", b)
+	if err != nil || shot.IsError || len(shot.Images) != 1 || shot.Images[0].MIME != "image/png" || len(shot.Images[0].Data) < 1000 {
+		t.Errorf("screenshot: %v %q images=%d", err, shot.Text, len(shot.Images))
+	}
 	for _, c := range []struct {
 		tool string
 		args map[string]any

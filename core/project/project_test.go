@@ -222,3 +222,20 @@ func TestSyncWithBaseConflict(t *testing.T) {
 		t.Errorf("after undo: %+v", c)
 	}
 }
+
+func TestPreviewCommand(t *testing.T) {
+	for _, ok := range []string{"", "npx vite --port {port}", "python3 -m http.server {port} --bind 127.0.0.1", "npm ci"} {
+		if err := checkCommand("preview command", ok); err != nil {
+			t.Errorf("%q: %v", ok, err)
+		}
+	}
+	for _, bad := range []string{"npm ci && npm run dev", "serve | tee log", "echo $HOME", "sh -c 'x'", "a;b", "a > out", "`id`", strings.Repeat("x", 301)} {
+		if checkCommand("preview command", bad) == nil {
+			t.Errorf("%q accepted", bad)
+		}
+	}
+	got := PreviewArgs("npx  vite --port {port} --strictPort", 41234)
+	if strings.Join(got, "|") != "npx|vite|--port|41234|--strictPort" {
+		t.Errorf("args = %q", got)
+	}
+}
