@@ -220,6 +220,7 @@ func (a *App) addBuiltinTools(svc func() *service.Service) {
 	addReadFileTool(b, svc)
 	addProjectTools(b, svc)
 	a.addPreviewTools(b, svc)
+	a.addChannelTools(b, svc)
 	addClaudeCodeTool(b, svc, a.claudeCode, a.dir)
 	addSkillTool(b, svc)
 	a.addBuilderTools(b, svc)

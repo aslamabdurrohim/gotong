@@ -2634,6 +2634,40 @@ test("try a reply again with another model: once, below, after a note", async ({
   await page.screenshot({ path: testInfo.outputPath("retry-done.png") });
 });
 
+test("an agent posts in another channel after you allow it; the post starts no agent", async ({ page }, testInfo) => {
+  const u = `${isPhone(testInfo) ? "i" : "d"}${Date.now() % 100000}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  // A second channel to post in.
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `post-${u}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+
+  // From #main, @assistant posts into the new channel.
+  await openMenu(page, testInfo);
+  await press(page.locator('.sidebar li[data-id="main"]'), testInfo);
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, `@assistant E2E post ${name} w${u}`);
+  const card = page.locator("#messages .approval").last();
+  await expect(card).toContainText("Note for the team: w" + u, { timeout: 15000 });
+  await card.screenshot({ path: testInfo.outputPath("post-approval.png") });
+  await press(card.getByRole("button", { name: "Allow once" }), testInfo);
+  await expect(page.locator(".msg.agent", { hasText: `Posted in #${name}` }).last()).toBeVisible({ timeout: 15000 });
+
+  // The post is in the other channel, by @assistant, and nobody answered it.
+  await openMenu(page, testInfo);
+  await press(page.locator("#channels li", { hasText: name }), testInfo);
+  const post = page.locator(".msg.agent", { hasText: "Note for the team: w" + u });
+  await expect(post).toHaveCount(1);
+  await expect(post).toContainText("@assistant");
+  await page.waitForTimeout(1500);
+  await expect(page.locator("#messages .msg")).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath("post-done.png") });
+});
+
 plain("connect an app: the sign-in return page refuses an unknown sign-in and shows nothing from the link", async ({ request }) => {
   const r = await request.get("/v1/oauth/callback?state=made-up&code=x&error=%3Cscript%3Ealert(1)%3C%2Fscript%3E");
   expect(r.status()).toBe(400);

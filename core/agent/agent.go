@@ -187,6 +187,8 @@ var askFirstBuiltins = map[string]bool{
 	"builtin__remember":    true,
 	// start_preview runs the project's own commands (npm ci, a dev server).
 	"builtin__start_preview": true,
+	// post_to_channel speaks in another channel for the agent.
+	"builtin__post_to_channel": true,
 }
 
 // DefaultPolicy is used for tools an agent has no explicit policy for:
