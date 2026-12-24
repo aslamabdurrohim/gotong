@@ -177,6 +177,10 @@ phone clears the number on the desktop too. After an upgrade every channel start
   `search_knowledge`, `use_skill`,
   `read_file` (open a file sent earlier in the channel; at most 5 per reply),
   `read_page`, and `web_search` (with a key).
+- **Channel tools for agents:** `list_channels`, `read_channel` (newest messages of a
+  channel or thread), `search_messages` (all channels) and `post_to_channel` (asks first;
+  it posts as the agent and starts no agent, even with an @mention). Other agents' DMs stay
+  private: an agent sees only its own DM with you.
 - **Try again with another model:** the ↻ button on an agent's reply opens a model
   picker; the agent answers once more with that model, below a short note. The new answer
   sees the conversation as it was before the old reply, and the agent keeps its own model.
