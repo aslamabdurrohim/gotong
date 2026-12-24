@@ -100,6 +100,11 @@ http.createServer((req, res) => {
       return send(res, r.model, { tool_calls: [{ index: 0, id: "rf1", type: "function",
         function: { name: "builtin__read_file", arguments: JSON.stringify({ id }) } }] }, "tool_calls");
     }
+    // "E2E activity": recent_activity (the morning digest's tool).
+    if (text.includes("E2E activity") && last.role !== "tool") {
+      return send(res, r.model, { tool_calls: [{ index: 0, id: "ra1", type: "function",
+        function: { name: "builtin__recent_activity", arguments: "{}" } }] }, "tool_calls");
+    }
     // "E2E post <channel> <word>": post_to_channel (asks first).
     const post = text.match(/E2E post (\S+) (\S+)/);
     if (post && last.role !== "tool") {

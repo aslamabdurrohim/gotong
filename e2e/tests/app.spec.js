@@ -1715,7 +1715,7 @@ test("scheduled: a one-time task runs at a date and time; a time that has passed
   await expect(page.locator("#routines-btn").locator("xpath=..")).toContainText("Scheduled");
   await press(page.locator("#routines-btn"), testInfo);
   await expect(page.locator("#routine-modal .modal-head")).toContainText("Scheduled");
-  await press(page.locator("#routine-list li.new"), testInfo);
+  await press(page.locator("#routine-list li.new:not([data-template])"), testInfo);
   const pad = (n) => String(n).padStart(2, "0");
   const day = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   const tomorrow = new Date(Date.now() + 86400000);
@@ -2666,6 +2666,32 @@ test("an agent posts in another channel after you allow it; the post starts no a
   await page.waitForTimeout(1500);
   await expect(page.locator("#messages .msg")).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath("post-done.png") });
+});
+
+test("scheduled: the ready-made morning digest fills the form; recent_activity reports what happened", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#routines-btn"), testInfo);
+  await press(page.locator('#routine-list li[data-template="digest"]'), testInfo);
+  await expect(page.locator("#rf-name")).toHaveValue("Morning digest");
+  await expect(page.locator("#rf-agent")).toHaveValue("assistant");
+  await expect(page.locator("#rf-schedule")).toHaveValue("daily 07:30");
+  await expect(page.locator("#rf-prompt")).toHaveValue(/recent_activity/);
+  await page.locator("#routine-form").screenshot({ path: testInfo.outputPath("digest-form.png") });
+  const name = `digest-${testInfo.project.name}-${Date.now()}`;
+  await page.locator("#rf-name").fill(name);
+  await press(page.locator("#routine-form button[type=submit]"), testInfo);
+  await expect(page.locator("#rf-when")).toContainText("Next run:");
+  await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(1);
+  await press(page.locator("#rf-delete"), testInfo); // asks: click again
+  await press(page.locator("#rf-delete"), testInfo);
+  await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(0);
+  await press(page.locator("#routine-close"), testInfo);
+
+  // The tool the digest uses (it runs without asking).
+  await send(page, "@assistant E2E activity");
+  await expect(page.locator(".msg.agent", { hasText: "Done: Activity from" }).last()).toBeVisible({ timeout: 15000 });
 });
 
 plain("connect an app: the sign-in return page refuses an unknown sign-in and shows nothing from the link", async ({ request }) => {

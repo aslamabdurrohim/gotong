@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/aslamabdurrohim/gotong/core/agent"
@@ -208,6 +209,28 @@ func (a *App) addChannelTools(h *tools.FuncHost, svc func() *service.Service) {
 				return "Nothing found.", nil
 			}
 			return strings.TrimSpace(b.String()), nil
+		},
+	})
+
+	h.Add(tools.FuncTool{
+		Tool: tools.Tool{
+			Name: "recent_activity",
+			Description: "What happened lately in Gotong: replies the agents finished, failed or stopped (and why), " +
+				"questions waiting for the user, open coding tasks, and the cost. Use it for a daily digest or a status report.",
+			InputSchema: json.RawMessage(`{"type":"object","properties":{"hours":{"type":"integer","description":"how far back (default 24, at most 168)"}}}`),
+		},
+		Fn: func(ctx context.Context, args json.RawMessage) (string, error) {
+			var in struct{ Hours int }
+			if len(args) > 0 {
+				if err := json.Unmarshal(args, &in); err != nil {
+					return "", err
+				}
+			}
+			s, handle, err := get(ctx)
+			if err != nil {
+				return "", err
+			}
+			return s.Digest(time.Now(), in.Hours, handle)
 		},
 	})
 
