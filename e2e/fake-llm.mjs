@@ -231,6 +231,8 @@ http.createServer((req, res) => {
         "```svg\n<svg viewBox=\"0 0 24 24\">\n  <circle cx=\"12\" cy=\"12\" r=\"10\"/>\n</svg>\n```";
       return send(res, r.model, { content: md }, "stop");
     }
+    // A watcher's smart filter (core/app/watchers.go): NO when the question has SMARTNO.
+    if (text.includes("Answer YES or NO.")) return send(res, r.model, { content: text.includes("SMARTNO") ? "NO" : "YES" }, "stop");
     const echo = text.match(/E2E echo (\S+)/);
     if (echo) return send(res, r.model, { content: `Echo: ${echo[1]}` }, "stop");
     if (text.includes("E2E ask")) return send(res, r.model, { content: "@you should I use **blue** or green?" }, "stop");

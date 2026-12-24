@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/llm"
 )
 
 // fakeTool answers a watcher's check with whatever the test sets.
@@ -213,5 +215,77 @@ func TestWatcher_NoCheckerYet(t *testing.T) {
 	svc, _, _ := newClockSvc(t, &now)
 	if _, err := svc.CheckWatch(Watch{Tool: "gh__list"}, ""); err == nil || !strings.Contains(err.Error(), "not ready") {
 		t.Errorf("no checker: %v", err)
+	}
+}
+
+func TestWatcher_SmartFilter(t *testing.T) {
+	now := time.Date(2026, 12, 25, 9, 0, 0, 0, time.Local)
+	svc, ev, _ := newClockSvc(t, &now)
+	ft := &fakeTool{ans: "issue 1: old"}
+	svc.SetWatchChecker(ft.check)
+	var asked []string
+	answer, fail := false, error(nil)
+	svc.SetWatchAsker(func(_ context.Context, q, items string) (bool, string, llm.Usage, error) {
+		asked = append(asked, q+" | "+items)
+		return answer, "cheap/model", llm.Usage{Cost: 0.0002}, fail
+	})
+	r, err := svc.SaveRoutine(Routine{Name: "Bugs", Agent: "writer", Prompt: "Look at it.", Schedule: "every 5m", Enabled: true,
+		Watch: &Watch{Tool: "gh__issues", Ask: "  Is any of these a real bug report?  "}})
+	if err != nil || r.Watch.Ask != "Is any of these a real bug report?" {
+		t.Fatalf("save: %+v %v", r.Watch, err)
+	}
+	if _, err := svc.SaveRoutine(Routine{Name: "x", Agent: "writer", Prompt: "p", Schedule: "every 5m",
+		Watch: &Watch{Tool: "gh__issues", Ask: strings.Repeat("q", WatchMaxAsk+1)}}); err == nil {
+		t.Error("a long question passed")
+	}
+	step := func() {
+		now = now.Add(5 * time.Minute)
+		svc.Tick(now)
+		ev.waitIdle(t)
+	}
+	step() // remembers; nothing new, so the model is not asked
+	if len(asked) != 0 {
+		t.Fatal("asked the model with nothing new")
+	}
+	// New item, the model says no: the agent sleeps, the answer shows.
+	ft.set("issue 1: old\nissue 2: thanks for the app!", nil)
+	step()
+	if len(asked) != 1 || !strings.Contains(asked[0], "real bug report? | - issue 2: thanks") {
+		t.Fatalf("asked = %v", asked)
+	}
+	if h, _ := svc.History(MainChannelID); len(h) != 0 {
+		t.Fatal("woke although the model said no")
+	}
+	rs, _ := svc.Routines()
+	if rs[0].Watch.LastAsk != "no" || rs[0].Watch.LastNew != 1 {
+		t.Errorf("after no: %+v", rs[0].Watch)
+	}
+	// The cost is recorded as a run.
+	if month, _ := svc.MonthSpent(); month < 0.0002 {
+		t.Errorf("month spent = %v", month)
+	}
+	// Yes: the agent wakes.
+	answer = true
+	ft.set("issue 1: old\nissue 2: thanks for the app!\nissue 3: crash on login", nil)
+	step()
+	if h, _ := svc.History(MainChannelID); len(h) != 2 || !strings.Contains(h[0].Text, "crash on login") {
+		t.Fatalf("after yes: %+v", h)
+	}
+	// The model fails: the agent wakes anyway (nothing is dropped).
+	answer, fail = false, errors.New("model is down")
+	ft.set("issue 1: old\nissue 2: thanks for the app!\nissue 3: crash on login\nissue 4: data lost", nil)
+	step()
+	if h, _ := svc.History(MainChannelID); len(h) != 4 {
+		t.Fatal("a failed filter dropped the new item")
+	}
+	rs, _ = svc.Routines()
+	if !strings.Contains(rs[0].Watch.LastAsk, "model is down") {
+		t.Errorf("lastAsk = %q", rs[0].Watch.LastAsk)
+	}
+	// Changing only the question keeps what was seen.
+	rs[0].Watch.Ask = "Anything urgent?"
+	saved, _ := svc.SaveRoutine(rs[0])
+	if !saved.Watch.Primed {
+		t.Error("a new question forgot what was seen")
 	}
 }
