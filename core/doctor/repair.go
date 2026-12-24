@@ -5,10 +5,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
+	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/config"
 )
@@ -164,8 +167,12 @@ func Apply(e Env, fixID string) (string, error) {
 			return "", err
 		}
 		return "The data folder is private now (700). Undo: gotong-server doctor -undo", nil
+	case "mcp-off":
+		return mcpOff(e, fixID, name)
+	case "db-restore":
+		return dbRestore(e, fixID, name)
 	case "restore", "aside":
-		if !isLastGoodFile(name) {
+		if !isLastGoodFile(name) && !(kind == "aside" && name == "devices.json") {
 			return "", fmt.Errorf("doctor doesn't repair %q", name)
 		}
 		path := filepath.Join(e.Dir, name)
@@ -367,4 +374,142 @@ func UndoFix(dir string) *Fix {
 			Change: fmt.Sprintf("Put back %s as they were before %q (%s). The files as they are now are backed up first.", what, c.Fix, c.Time)}
 	}
 	return nil
+}
+
+// MCPOffFix turns one MCP server off in mcp.json: for a server whose
+// program is missing or that fails to start.
+func MCPOffFix(name string) *Fix {
+	return &Fix{ID: "mcp-off:" + name, Label: "Turn MCP server " + name + " off",
+		Change: "mcp.json: " + name + " gets \"disabled\": true, so the server stops trying to start it; its tools are gone until you turn it on again in Tools. mcp.json is backed up first."}
+}
+
+func mcpOff(e Env, fixID, name string) (string, error) {
+	path := filepath.Join(e.Dir, "mcp.json")
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("read mcp.json: %w", err)
+	}
+	// A generic map keeps every field doctor doesn't know about.
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		return "", fmt.Errorf("mcp.json is broken; repair it first: %w", err)
+	}
+	servers, _ := m["mcpServers"].(map[string]any)
+	srv, ok := servers[name].(map[string]any)
+	if !ok {
+		return "", fmt.Errorf("mcp.json has no MCP server %q", name)
+	}
+	if off, _ := srv["disabled"].(bool); off {
+		return "MCP server " + name + " is already off.", nil
+	}
+	srv["disabled"] = true
+	out, err := json.MarshalIndent(m, "", "  ")
+	if err != nil {
+		return "", err
+	}
+	bdir, err := backup(e, fixID, []string{"mcp.json"}, 0)
+	if err != nil {
+		return "", fmt.Errorf("backup first: %w", err)
+	}
+	if err := writeAtomic(path, append(out, '\n')); err != nil {
+		return "", err
+	}
+	return "MCP server " + name + " is off (mcp.json before is saved in " + bdir + "). Turn it on again in Tools when its program works. Undo: gotong-server doctor -undo", nil
+}
+
+// dbFiles are the database and SQLite's side files.
+var dbFiles = []string{"gotong.db", "gotong.db-wal", "gotong.db-shm"}
+
+// newestGoodBackup is the newest backups/gotong-*.db that passes the quick
+// check ("" when none).
+func newestGoodBackup(e Env) (string, time.Time) {
+	if e.DBCheck == nil {
+		return "", time.Time{}
+	}
+	files, _ := filepath.Glob(filepath.Join(e.backupDir(), "gotong-*.db"))
+	type cand struct {
+		path string
+		at   time.Time
+	}
+	var cs []cand
+	for _, p := range files {
+		if st, err := os.Stat(p); err == nil && st.Mode().IsRegular() {
+			cs = append(cs, cand{p, st.ModTime()})
+		}
+	}
+	sort.Slice(cs, func(i, j int) bool { return cs[i].at.After(cs[j].at) })
+	for _, c := range cs {
+		if e.DBCheck(c.path) == nil {
+			return c.path, c.at
+		}
+	}
+	return "", time.Time{}
+}
+
+// dbRestoreFix is offered only from the command line with the server
+// stopped: a running server keeps the database open.
+func dbRestoreFix(e Env) *Fix {
+	if !serverStopped(e) {
+		return nil
+	}
+	p, at := newestGoodBackup(e)
+	if p == "" {
+		return nil
+	}
+	return &Fix{ID: "db-restore:" + filepath.Base(p), Label: "Put back the newest good backup of the database",
+		Change: fmt.Sprintf("gotong.db → %s (from %s). Messages and changes since then are lost. The broken database is backed up first (doctor-backups/).", filepath.Base(p), at.Format("2006-01-02 15:04"))}
+}
+
+func dbRestore(e Env, fixID, name string) (string, error) {
+	if !serverStopped(e) {
+		return "", errors.New("stop the server first: it keeps the database open (macOS: launchctl stop, Linux: systemctl --user stop gotong-server)")
+	}
+	if name != filepath.Base(name) || !strings.HasPrefix(name, "gotong-") || !strings.HasSuffix(name, ".db") {
+		return "", fmt.Errorf("%q is not a backup name", name)
+	}
+	src := filepath.Join(e.backupDir(), name)
+	if e.DBCheck == nil {
+		return "", errors.New("doctor can't check the backup here")
+	}
+	if err := e.DBCheck(src); err != nil {
+		return "", fmt.Errorf("the backup %s doesn't pass the quick check either: %v", name, err)
+	}
+	bdir, err := backup(e, fixID, dbFiles, 0)
+	if err != nil {
+		return "", fmt.Errorf("backup first: %w", err)
+	}
+	if err := copyFile(src, filepath.Join(e.Dir, "gotong.db")); err != nil {
+		return "", err
+	}
+	for _, side := range dbFiles[1:] {
+		if err := os.Remove(filepath.Join(e.Dir, side)); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return "", err
+		}
+	}
+	return "The database is " + name + " now (the broken one is saved in " + bdir + "). Start the server. Undo: gotong-server doctor -undo", nil
+}
+
+// copyFile copies through a temporary file, so a half copy never takes
+// the database's place.
+func copyFile(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmp := dst + ".doctor-tmp"
+	out, err := os.OpenFile(tmp, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		os.Remove(tmp)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	return os.Rename(tmp, dst)
 }

@@ -62,7 +62,8 @@ func (a *App) Diagnose() []doctor.Finding {
 		for _, n := range names {
 			out = append(out, doctor.Finding{ID: "mcp-server:" + n, Status: doctor.Problem,
 				Title:  "MCP server " + n,
-				Detail: errs[n].Error() + ". Its tools are missing until it starts. Settings → MCP servers shows it and has Restart."})
+				Detail: errs[n].Error() + ". Its tools are missing until it starts. Settings → MCP servers shows it and has Restart.",
+				Fix:    doctor.MCPOffFix(n)})
 		}
 	}
 	return out
@@ -171,6 +172,9 @@ func (a *App) addDoctorTools(h *tools.FuncHost, svc func() *service.Service) {
 				return "", err
 			}
 			a.reloadSettings()
+			if name, ok := strings.CutPrefix(fix.ID, "mcp-off:"); ok {
+				a.mcpTurnedOff(name)
+			}
 			return inAppMessage(msg, fix), nil
 		},
 	})
@@ -252,4 +256,16 @@ func inAppMessage(msg string, fix doctor.Fix) string {
 		msg = strings.Replace(msg, s, "", 1)
 	}
 	return strings.TrimSpace(msg) + " " + note
+}
+
+// mcpTurnedOff stops an MCP server that a repair turned off in mcp.json,
+// so its error and tools go away now, not at the next start.
+func (a *App) mcpTurnedOff(name string) {
+	if a.pool == nil {
+		return
+	}
+	a.mcpMu.Lock()
+	a.pool.Remove(name, a.host)
+	a.mcpMu.Unlock()
+	a.refreshTools()
 }

@@ -328,7 +328,11 @@ plain words. It works even when the server won't start. On Linux run it as
 - `gotong-server doctor -fix` offers each repair it knows and asks y/N first:
   put back the last `settings.json`, `mcp.json` or `agents.json` that worked (a copy is saved
   after every good start in `<data>/last-good/`), move a broken file aside, make
-  the data folder private.
+  the data folder private, turn off an MCP server whose program is missing
+  (`"disabled": true` in `mcp.json`), move a broken `devices.json` aside (devices pair
+  again), and put back the newest database backup that passes the quick check. The
+  database repair is offered only when the server is stopped (it keeps the database
+  open); the broken database is kept in `doctor-backups/`.
 - **Every repair backs up first:** the files it changes are copied to
   `<data>/doctor-backups/<time>/` with a note of what was done.
   `gotong-server doctor -undo` puts back the last repair; run it again to undo the undo.

@@ -326,11 +326,13 @@ agent's own bot chat. When Telegram turns the group into a supergroup, the link 
 - **Doctor:** `gotong-server doctor` checks the data folder, config files, key,
   database, disk, backups and the running server, even when it won't start.
   `-fix` offers known repairs (put back the last config that worked, move a broken
-  file aside) and asks first; every repair backs up the files it changes, `-undo`
+  file aside, turn off an MCP server whose program is missing, move a broken
+  `devices.json` aside, and, with the server stopped, put back the newest database
+  backup that passes the quick check) and asks first; every repair backs up the files it changes, `-undo`
   puts them back, and a repair that stops the server from starting is put back
   by itself.
 - **Diagnose in the app:** agents with **Can build agents** (normally @assistant) have
-  `diagnose` (the same checks, plus MCP servers that failed; never a key) and
+  `diagnose` (the same checks, plus MCP servers that failed, which it can turn off; never a key) and
   `fix_issue` (one of doctor's named repairs, or `undo`). A repair always shows a
   card that says what it changes (**Repair** / **Deny**, never "Always"), and backs
   up first. A failed reply has a **Diagnose** button that opens @assistant's DM with

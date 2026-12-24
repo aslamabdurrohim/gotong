@@ -116,7 +116,7 @@ PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservi
 | `core/webhook` | `/v1/message` (text, channel lookup, body size, the agent that answers) and trigger links |
 | `core/telegram` | Linking a chat, threads, approval buttons and long approval cards, Needs you, scheduled tasks, `/stop`, files, Diagnose after a failure, saved bots start again, the token removed from errors |
 | `core/skillsource` | Reading the repo address, the download, finding skills and their files (nested skills, files that aren't text left out, broken skills, warnings, picking some) |
-| `core/doctor` | The checks, only named repairs, backups before a repair, undo (and undo of an undo), a repair put back when the server won't start, the last good copy |
+| `core/doctor` | The checks, only named repairs (also MCP server off, devices.json aside, database from the newest good backup only with the server stopped), backups before a repair, undo (and undo of an undo), a repair put back when the server won't start, the last good copy |
 | `core/project` | Projects check; worktree per task; changes and diff (new files too); keep, undo, merge, push; conflicts and sync with base |
 | `core/codeagent` | Claude Code jobs (fake `claude` program): arguments, job on stdin, API keys removed, time limit, failed and error answers, `--version` |
 | `core/agentfiles` | Agent files: listing (newest first, hidden files and links left out, limits), reading only inside a listed folder, no links, file types, the 10 MB limit |

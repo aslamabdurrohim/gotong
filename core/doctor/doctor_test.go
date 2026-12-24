@@ -2,6 +2,7 @@ package doctor
 
 import (
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strings"
@@ -281,4 +282,153 @@ func TestUndoFix(t *testing.T) {
 	if f == nil || f.ID != UndoFixID || !strings.Contains(f.Change, "mcp.json") || !strings.Contains(f.Change, "aside:mcp.json") {
 		t.Fatalf("undo fix %+v", f)
 	}
+}
+
+// An MCP server whose program is missing: turn it off in mcp.json, keep
+// every other field, undo puts the file back.
+func TestMCPOff(t *testing.T) {
+	e := env(t)
+	e.LookPath = func(n string) (string, error) {
+		if n == "gone-tool" {
+			return "", errors.New("not found")
+		}
+		return "/bin/" + n, nil
+	}
+	before := `{"mcpServers":{"gone":{"command":"gone-tool","args":["-x"],"headers":{"X":"secret:ref"}},"fine":{"command":"ok-tool"}}}`
+	write(t, e, "mcp.json", before)
+	f := find(t, Run(e), "mcp-program:gone")
+	if f.Status != Warn || f.Fix == nil || f.Fix.ID != "mcp-off:gone" {
+		t.Fatalf("finding = %+v", f)
+	}
+	if find(t, Run(e), "mcp-program:fine").Fix != nil {
+		t.Error("a working server got a repair")
+	}
+	if _, err := Apply(e, "mcp-off:gone"); err != nil {
+		t.Fatal(err)
+	}
+	after := read(t, e, "mcp.json")
+	for _, want := range []string{`"disabled": true`, `"-x"`, `"secret:ref"`, `"ok-tool"`} {
+		if !strings.Contains(after, want) {
+			t.Errorf("mcp.json lost %s: %s", want, after)
+		}
+	}
+	if strings.Count(after, "disabled") != 1 {
+		t.Errorf("more than one server turned off: %s", after)
+	}
+	// Off servers are not checked any more.
+	for _, f := range Run(e) {
+		if f.ID == "mcp-program:gone" {
+			t.Error("an off server is still checked")
+		}
+	}
+	if msg, err := Apply(e, "mcp-off:gone"); err != nil || !strings.Contains(msg, "already off") {
+		t.Errorf("again: %q %v", msg, err)
+	}
+	if _, err := Apply(e, "mcp-off:nobody"); err == nil {
+		t.Error("a server that isn't there was turned off")
+	}
+	if _, err := Undo(e); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, e, "mcp.json") != before {
+		t.Errorf("undo: %s", read(t, e, "mcp.json"))
+	}
+}
+
+func TestDevicesAside(t *testing.T) {
+	e := env(t)
+	write(t, e, "devices.json", "{broken")
+	f := find(t, Run(e), "devices-json")
+	if f.Status != Problem || f.Fix == nil || f.Fix.ID != "aside:devices.json" || !strings.Contains(f.Fix.Change, "pair again") {
+		t.Fatalf("finding = %+v", f)
+	}
+	if _, err := Apply(e, "aside:devices.json"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(e.Dir, "devices.json")); !errors.Is(err, os.ErrNotExist) {
+		t.Error("devices.json is still there")
+	}
+	if Worst(Run(e)) != OK {
+		t.Errorf("after: %+v", Run(e))
+	}
+	if _, err := Apply(e, "restore:devices.json"); err == nil {
+		t.Error("devices.json has no good copy to restore")
+	}
+}
+
+// A broken database: with the server stopped, put back the newest backup
+// that passes the quick check; the broken one is kept, undo puts it back.
+func TestDBRestore(t *testing.T) {
+	e := env(t)
+	stopped := httptestDown(t)
+	e.HealthURL = stopped
+	write(t, e, "gotong.db", "BROKEN")
+	write(t, e, "gotong.db-wal", "WAL")
+	e.DBCheck = func(path string) error {
+		b, _ := os.ReadFile(path)
+		if strings.HasPrefix(string(b), "GOOD") {
+			return nil
+		}
+		return errors.New("database disk image is malformed")
+	}
+	bk := filepath.Join(e.Dir, "backups")
+	os.MkdirAll(bk, 0o700)
+	put := func(name, body string, age time.Duration) {
+		p := filepath.Join(bk, name)
+		os.WriteFile(p, []byte(body), 0o600)
+		at := time.Now().Add(-age)
+		os.Chtimes(p, at, at)
+	}
+	put("gotong-old.db", "GOOD old", 48*time.Hour)
+	put("gotong-mid.db", "GOOD mid", 24*time.Hour)
+	put("gotong-new.db", "BAD newest", time.Hour) // the newest is broken too
+
+	f := find(t, Run(e), "database")
+	if f.Status != Problem || f.Fix == nil || f.Fix.ID != "db-restore:gotong-mid.db" {
+		t.Fatalf("finding = %+v", f.Fix)
+	}
+	// A running server: not offered, and refused.
+	run := e
+	run.HealthURL = ""
+	if find(t, Run(run), "database").Fix != nil {
+		t.Error("offered while the server runs")
+	}
+	if _, err := Apply(run, "db-restore:gotong-mid.db"); err == nil || !strings.Contains(err.Error(), "stop the server") {
+		t.Errorf("running: %v", err)
+	}
+	for _, bad := range []string{"db-restore:../gotong.db", "db-restore:gotong-new.db", "db-restore:other.db"} {
+		if _, err := Apply(e, bad); err == nil {
+			t.Errorf("%s was applied", bad)
+		}
+	}
+	if _, err := Apply(e, "db-restore:gotong-mid.db"); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, e, "gotong.db") != "GOOD mid" {
+		t.Errorf("db = %q", read(t, e, "gotong.db"))
+	}
+	if _, err := os.Stat(filepath.Join(e.Dir, "gotong.db-wal")); !errors.Is(err, os.ErrNotExist) {
+		t.Error("the old WAL file stayed (it belongs to the broken database)")
+	}
+	if find(t, Run(e), "database").Status != OK {
+		t.Error("still broken after the restore")
+	}
+	if _, err := Undo(e); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, e, "gotong.db") != "BROKEN" || read(t, e, "gotong.db-wal") != "WAL" {
+		t.Error("undo didn't put the broken database back")
+	}
+}
+
+// httptestDown is an address where no server answers.
+func httptestDown(t *testing.T) string {
+	t.Helper()
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	l.Close()
+	return "http://" + addr + "/healthz"
 }

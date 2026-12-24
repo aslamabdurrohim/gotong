@@ -108,3 +108,41 @@ func TestInAppMessage(t *testing.T) {
 		t.Errorf("undo: %q", m)
 	}
 }
+
+// A failed MCP server: diagnose offers to turn it off; the repair writes
+// mcp.json and stops trying it now (its error goes away at once).
+func TestFixTurnsFailedMCPServerOff(t *testing.T) {
+	old := Keychain
+	Keychain = &secrets.Mem{}
+	t.Cleanup(func() { Keychain = old })
+	a, _ := testApp(t)
+	os.Chmod(a.dir, 0o700)
+	os.WriteFile(filepath.Join(a.dir, "mcp.json"), []byte(`{"mcpServers":{"broken":{"command":"/no/such/program"}}}`), 0o600)
+	a.pool.Fail("broken", os.ErrNotExist)
+	var fix *doctor.Fix
+	for _, f := range a.Diagnose() {
+		if f.ID == "mcp-server:broken" {
+			fix = f.Fix
+		}
+	}
+	if fix == nil || fix.ID != "mcp-off:broken" {
+		t.Fatalf("fix = %+v", fix)
+	}
+	if _, err := a.checkFix(json.RawMessage(`{"fix":"mcp-off:broken"}`)); err != nil {
+		t.Fatal(err)
+	}
+	msg, err := doctor.Apply(a.doctorEnv(), "mcp-off:broken")
+	if err != nil {
+		t.Fatal(err)
+	}
+	a.mcpTurnedOff("broken")
+	if b, _ := os.ReadFile(filepath.Join(a.dir, "mcp.json")); !strings.Contains(string(b), `"disabled": true`) {
+		t.Errorf("mcp.json = %s", b)
+	}
+	if _, failing := a.pool.ErrorsCopy()["broken"]; failing {
+		t.Error("the server's error stayed")
+	}
+	if got := inAppMessage(msg, *fix); !strings.Contains(got, "no restart needed") {
+		t.Errorf("message = %q", got)
+	}
+}
