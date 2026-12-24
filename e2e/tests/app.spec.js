@@ -2624,7 +2624,7 @@ test("try a reply again with another model: once, below, after a note", async ({
   await press(page.locator("#retry-go"), testInfo);
   await expect(page.locator("#retry-error")).toHaveText("Pick a model first.");
   await page.locator("#retry-model").fill("local/fake");
-  await page.locator("#retry-modal .modal-head b").click(); // close the model list
+  await page.locator("#retry-model").press("Escape"); // close the model list
   await page.locator("#retry-modal .modal-box").screenshot({ path: testInfo.outputPath("retry-modal.png") });
   await press(page.locator("#retry-go"), testInfo);
   await expect(page.locator("#retry-modal")).toBeHidden();

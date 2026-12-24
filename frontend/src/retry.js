@@ -15,8 +15,8 @@ export function openRetry(m) {
     $("retry-model").value = "";
     $("retry-error").textContent = "";
     $("retry-go").disabled = false;
+    // No focus on the model field: its list would open over the buttons.
     $("retry-modal").classList.remove("hidden");
-    $("retry-model").focus();
 }
 
 const close = () => {
