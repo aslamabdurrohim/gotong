@@ -374,6 +374,16 @@ func (c *Backend) GetFile(id string) (FileContent, error) {
 	return FileContent{FileRef: f.FileRef, Data: base64.StdEncoding.EncodeToString(f.Data)}, nil
 }
 
+// Retry asks the agent that wrote a reply to answer again, once, with
+// another model.
+func (c *Backend) Retry(messageID, model string) error {
+	s, err := c.svc()
+	if err != nil {
+		return err
+	}
+	return s.Retry(messageID, model)
+}
+
 // EditMessage changes the text of a message you sent.
 func (c *Backend) EditMessage(id, text string) (service.Message, error) {
 	s, err := c.svc()

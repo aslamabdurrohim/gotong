@@ -9,6 +9,7 @@ import {isArchived, openChannel, openThread} from "./channels.js";
 import {esc, mdBlocks} from "./markdown.js";
 import {filesHTML, wireFiles} from "./composer.js";
 import {isSendKey} from "./keys.js";
+import {openRetry} from "./retry.js";
 
 // ---------- dates ----------
 
@@ -96,8 +97,10 @@ export function addMsgActions(el, m) {
     meta.insertAdjacentHTML("beforeend", `<span class="msg-actions">` +
         btn("pin", "pin", m.pinnedAt ? "Unpin" : "Pin to this channel") +
         (m.authorType === "user" ? btn("edit", "edit", "Edit message") + btn("delete", "trash", "Delete message") : "") +
+        (m.authorType === "agent" ? btn("retry", "refresh", "Try again with another model") : "") +
         `</span>`);
     meta.querySelector('[data-act="pin"]').onclick = () => setPin(m, !m.pinnedAt);
+    if (m.authorType === "agent") meta.querySelector('[data-act="retry"]').onclick = () => openRetry(m);
     if (m.authorType === "user") {
         meta.querySelector('[data-act="edit"]').onclick = () => startEdit(el, m);
         meta.querySelector('[data-act="delete"]').onclick = () => confirmDelete(el, m);

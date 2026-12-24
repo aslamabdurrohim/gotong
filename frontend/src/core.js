@@ -51,6 +51,7 @@ export const go = {
     sendFiles: (channelId, threadRootId, text, fileIds) => call("SendFiles", channelId, threadRootId, text, fileIds),
     uploadFile: (name, dataBase64) => call("UploadFile", name, dataBase64),
     getFile: (id) => call("GetFile", id),
+    retry: (messageId, model) => call("Retry", messageId, model),
     editMessage: (id, text) => call("EditMessage", id, text),
     updateInfo: () => call("UpdateInfo"),
     deleteMessage: (id) => call("DeleteMessage", id),

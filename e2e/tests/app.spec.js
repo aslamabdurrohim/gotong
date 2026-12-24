@@ -2606,6 +2606,34 @@ test("a picture from a tool shows under its card; a model that can't see picture
   await rpc("DeleteMCPServer", name);
 });
 
+test("try a reply again with another model: once, below, after a note", async ({ page }, testInfo) => {
+  const word = `retry${isPhone(testInfo) ? "i" : "d"}${Date.now() % 100000}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, `@assistant E2E echo ${word}`);
+  const replies = page.locator(".msg.agent", { hasText: `Echo: ${word}` });
+  await expect(replies).toHaveCount(1, { timeout: 15000 });
+  const first = replies.first();
+  // Only agents' replies have it.
+  await expect(page.locator(".msg.user", { hasText: word }).locator('[data-act="retry"]')).toHaveCount(0);
+  await first.hover();
+  await press(first.locator('[data-act="retry"]'), testInfo);
+  await expect(page.locator("#retry-modal")).toBeVisible();
+  await expect(page.locator("#retry-what")).toContainText("@assistant answers again");
+  // No model: says so.
+  await press(page.locator("#retry-go"), testInfo);
+  await expect(page.locator("#retry-error")).toHaveText("Pick a model first.");
+  await page.locator("#retry-model").fill("local/fake");
+  await page.locator("#retry-modal .modal-head b").click(); // close the model list
+  await page.locator("#retry-modal .modal-box").screenshot({ path: testInfo.outputPath("retry-modal.png") });
+  await press(page.locator("#retry-go"), testInfo);
+  await expect(page.locator("#retry-modal")).toBeHidden();
+
+  await expect(page.locator(".msg.system", { hasText: "Trying again: @assistant answers with local/fake" }).last()).toBeVisible({ timeout: 15000 });
+  await expect(replies).toHaveCount(2, { timeout: 15000 });
+  await page.screenshot({ path: testInfo.outputPath("retry-done.png") });
+});
+
 plain("connect an app: the sign-in return page refuses an unknown sign-in and shows nothing from the link", async ({ request }) => {
   const r = await request.get("/v1/oauth/callback?state=made-up&code=x&error=%3Cscript%3Ealert(1)%3C%2Fscript%3E");
   expect(r.status()).toBe(400);
