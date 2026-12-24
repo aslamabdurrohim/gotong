@@ -145,8 +145,9 @@ func (a *App) startPreview(ctx context.Context, w service.Workspace) (string, er
 		<-p.done
 		a.forgetPreview(key, p)
 	}()
+	every := previewFolderCheck // read here: tests change it
 	go func() {
-		t := time.NewTicker(previewFolderCheck)
+		t := time.NewTicker(every)
 		defer t.Stop()
 		for {
 			select {
