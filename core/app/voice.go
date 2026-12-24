@@ -101,6 +101,14 @@ func (a *App) Transcribe(ctx context.Context, dataBase64, format string) (llm.Tr
 	if err != nil {
 		return llm.Transcript{}, errors.New("the recording is not valid base64")
 	}
+	return a.TranscribeAudio(ctx, audio, format)
+}
+
+// TranscribeAudio is Transcribe for audio bytes (Telegram voice notes).
+func (a *App) TranscribeAudio(ctx context.Context, audio []byte, format string) (llm.Transcript, error) {
+	if a.LLM == nil {
+		return llm.Transcript{}, errors.New("not ready")
+	}
 	v := a.Voice()
 	tr, err := a.LLM.Transcribe(ctx, v.Model, audio, strings.ToLower(strings.TrimSpace(format)), v.Language)
 	if err != nil {

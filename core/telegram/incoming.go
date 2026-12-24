@@ -102,12 +102,20 @@ func (b *Bridge) handleUpdate(ctx context.Context, bt *bot, u Update) {
 	dm := service.DMChannelID(bt.handle)
 	var res service.SendResult
 	var err error
-	if m.Photo != nil || m.Document != nil {
+	if m.Voice != nil {
+		words, verr := b.hear(ctx, bt, m)
+		if verr != nil {
+			b.reply(ctx, bt, m.Chat.ID, "Voice note not sent: "+verr.Error())
+			return
+		}
+		b.reply(ctx, bt, m.Chat.ID, "🎤 Heard: "+words)
+		res, err = svc.Send(dm, root, words)
+	} else if m.Photo != nil || m.Document != nil {
 		res, err = b.sendFile(ctx, bt, svc, dm, root, m)
 	} else if text != "" {
 		res, err = svc.Send(dm, root, m.Text)
 	} else {
-		b.reply(ctx, bt, m.Chat.ID, "Gotong takes text, photos and files.")
+		b.reply(ctx, bt, m.Chat.ID, "Gotong takes text, voice notes, photos and files.")
 		return
 	}
 	if err != nil {
@@ -148,6 +156,44 @@ func (b *Bridge) sendFile(ctx context.Context, bt *bot, svc *service.Service, dm
 	return svc.SendFiles(dm, root, m.Caption, []string{f.ID})
 }
 
+// hear turns a voice note into text with Gotong's speech-to-text model.
+func (b *Bridge) hear(ctx context.Context, bt *bot, m *Message) (string, error) {
+	if b.Transcribe == nil {
+		return "", errors.New("this Gotong can't turn voice into text")
+	}
+	if m.Voice.FileSize > MaxDownload {
+		return "", errors.New("the voice note is bigger than 20 MB, the most a Telegram bot can download")
+	}
+	_ = bt.client.Typing(ctx, m.Chat.ID)
+	data, err := bt.client.Download(ctx, m.Voice.FileID)
+	if err != nil {
+		return "", err
+	}
+	words, err := b.Transcribe(ctx, data, voiceFormat(m.Voice.MimeType))
+	if err != nil {
+		return "", err
+	}
+	words = strings.TrimSpace(words)
+	if words == "" {
+		return "", errors.New("no words were heard in the recording")
+	}
+	return words, nil
+}
+
+// voiceFormat is the speech-to-text format name for a voice note's type.
+func voiceFormat(mime string) string {
+	switch strings.ToLower(strings.TrimSpace(strings.Split(mime, ";")[0])) {
+	case "audio/mpeg", "audio/mp3":
+		return "mp3"
+	case "audio/mp4", "audio/m4a", "audio/x-m4a":
+		return "m4a"
+	case "audio/wav", "audio/x-wav":
+		return "wav"
+	default:
+		return "ogg" // what Telegram records
+	}
+}
+
 // tryLink links the account that sends the bot's current code.
 func (b *Bridge) tryLink(ctx context.Context, bt *bot, m *Message) {
 	code := strings.ToUpper(strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(m.Text), "/start")))
@@ -185,7 +231,7 @@ func (b *Bridge) refuse(ctx context.Context, bt *bot, chatID int64) {
 }
 
 func helpText(handle string) string {
-	return "Write here to talk to @" + handle + ". Reply to a message to continue its thread. Photos and files (up to 20 MB) are sent too.\n/stop stops @" + handle + " when it is working."
+	return "Write here to talk to @" + handle + ". Reply to a message to continue its thread. Voice notes are turned into text; photos and files (up to 20 MB) are sent too.\n/stop stops @" + handle + " when it is working."
 }
 
 func (b *Bridge) stopRuns(ctx context.Context, bt *bot, chatID int64) {
