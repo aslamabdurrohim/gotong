@@ -91,3 +91,24 @@ func TestFlattenPictures(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckPublicURL_Preview(t *testing.T) {
+	ctx := context.Background()
+	if CheckPublicURL(ctx, "http://127.0.0.1:41234/about") == nil {
+		t.Fatal("a local address before the preview runs")
+	}
+	AllowPreview("http://127.0.0.1:41234")
+	defer ForgetPreview("http://127.0.0.1:41234")
+	if err := CheckPublicURL(ctx, "http://127.0.0.1:41234/about?x=1"); err != nil {
+		t.Errorf("the preview: %v", err)
+	}
+	for _, bad := range []string{"http://127.0.0.1:41235/", "http://127.0.0.1/", "https://127.0.0.1:41234/", "http://localhost:41234/"} { // localhost: allowed separately
+		if CheckPublicURL(ctx, bad) == nil {
+			t.Errorf("%s accepted (only the preview's own address)", bad)
+		}
+	}
+	ForgetPreview("http://127.0.0.1:41234")
+	if CheckPublicURL(ctx, "http://127.0.0.1:41234/") == nil {
+		t.Error("a stopped preview still opens")
+	}
+}

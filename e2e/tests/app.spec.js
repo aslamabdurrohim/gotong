@@ -1847,10 +1847,22 @@ test("coding task: a project channel, the agent writes a file in its own branch;
   await press(page.locator("#pj-save"), testInfo);
   await expect(page.locator("#proj-msg")).toContainText("not a folder");
   await page.locator("#pj-dir").fill(repo);
+  // A preview command runs without a shell.
+  await page.locator("#pj-preview").fill("npm ci && npm run dev");
+  await press(page.locator("#pj-save"), testInfo);
+  await expect(page.locator("#proj-msg")).toContainText("without a shell");
+  await page.locator("#pj-preview").fill("npx vite --port {port}");
+  await page.locator("#pj-preview-setup").fill("npm ci");
+  await page.locator("#proj-form").screenshot({ path: testInfo.outputPath("project-preview-form.png") });
   await press(page.locator("#pj-save"), testInfo);
   const pname = `p-${u}`.slice(0, 40).toLowerCase();
   const row = page.locator("#proj-list li", { hasText: pname });
   await expect(row).toContainText("base: main");
+  await expect(row).toContainText("preview: npx vite --port {port}");
+  // Edit keeps both fields.
+  await press(row.getByRole("button", { name: "Edit" }), testInfo);
+  await expect(page.locator("#pj-preview-setup")).toHaveValue("npm ci");
+  await press(page.locator("#pj-cancel"), testInfo);
   await row.scrollIntoViewIfNeeded();
   await page.locator("#proj-section").screenshot({ path: testInfo.outputPath("projects.png") });
   await press(page.locator("#settings-close"), testInfo);

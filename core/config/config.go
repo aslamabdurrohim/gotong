@@ -216,9 +216,11 @@ type Settings struct {
 
 // Project is a git folder agents can work on (checked in core/project).
 type Project struct {
-	Name string `json:"name"`
-	Dir  string `json:"dir"`
-	Base string `json:"base"`
+	Name         string `json:"name"`
+	Dir          string `json:"dir"`
+	Base         string `json:"base"`
+	Preview      string `json:"preview,omitempty"`
+	PreviewSetup string `json:"previewSetup,omitempty"`
 }
 
 // LocalServer is one local model server (Name is "" for the first one).

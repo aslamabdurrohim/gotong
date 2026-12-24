@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -62,8 +63,37 @@ func checkBrowserCall(ctx context.Context, tool string, args json.RawMessage) st
 	return ""
 }
 
+// Previews are the pages of coding tasks (start_preview) on this computer,
+// like "http://127.0.0.1:41234". The browser may open these local
+// addresses, and only while they run.
+var previews = struct {
+	sync.Mutex
+	origins map[string]bool
+}{origins: map[string]bool{}}
+
+// AllowPreview lets the browser open origin ("http://127.0.0.1:41234").
+func AllowPreview(origin string) {
+	previews.Lock()
+	previews.origins[origin] = true
+	previews.Unlock()
+}
+
+// ForgetPreview stops allowing origin.
+func ForgetPreview(origin string) {
+	previews.Lock()
+	delete(previews.origins, origin)
+	previews.Unlock()
+}
+
+func isPreview(u *url.URL) bool {
+	previews.Lock()
+	defer previews.Unlock()
+	return u.Scheme == "http" && previews.origins["http://"+strings.ToLower(u.Host)]
+}
+
 // CheckPublicURL accepts only http(s) addresses on the public internet (and
-// about:blank). A host name must resolve to public addresses only.
+// about:blank), and the pages of running previews (AllowPreview). A host
+// name must resolve to public addresses only.
 func CheckPublicURL(ctx context.Context, raw string) error {
 	if raw == "about:blank" {
 		return nil
@@ -71,6 +101,9 @@ func CheckPublicURL(ctx context.Context, raw string) error {
 	u, err := url.Parse(raw)
 	if err != nil {
 		return fmt.Errorf("not a web address: %q", raw)
+	}
+	if isPreview(u) {
+		return nil
 	}
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return fmt.Errorf("the browser only opens http and https addresses, not %q", u.Scheme+":")
