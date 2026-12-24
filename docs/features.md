@@ -320,6 +320,15 @@ come later). Bot chats are not end-to-end encrypted.
   `sync_with_base`), and the task card shows the diff with **Keep**, **Undo**, **Ask for
   changes**, then **Merge into main** or **Push branch**. See
   [server-setup.md](server-setup.md#projects-and-tasks-recommended).
+- **Test your own page (preview):** a project can have a **Preview command** (like
+  `npx vite --port {port}`) and a **Preview setup** (like `npm ci`, run once in a new task's
+  folder). In a task, an agent calls `start_preview` (asks first: it runs the project's
+  code); Gotong picks a free port, starts the command in the task's folder without a shell
+  and without the server's keys, and waits until the page answers. The web browser may then
+  open that local address (only while it runs): the agent clicks through the page and takes
+  screenshots. A preview stops after 30 minutes or with `stop_preview`; at most 3 run at
+  once. The agent needs the browser's tools ticked in its editor (new servers are on only
+  for @assistant).
 - **Claude Code in tasks:** with Settings → Projects → Claude Code turned on, an agent in
   a task can hand a coding job to Claude Code (`claude_code`), which runs `claude -p` in
   the task's folder on the server's Claude subscription; its changes join the task's
