@@ -39,6 +39,12 @@ function setState(btn, mode, seconds = 0) {
     form.classList.toggle("recording", mode === "recording");
     btn.classList.toggle("busy", mode === "working");
     btn.disabled = mode === "working";
+    // While recording, only the clock changes: the button keeps its parts.
+    const time = btn.querySelector(".rec-time");
+    if (mode === "recording" && time) {
+        time.textContent = clock(seconds);
+        return;
+    }
     btn.innerHTML = icon(mode === "recording" ? "stop" : "mic") +
         (mode === "recording" ? `<span class="rec-time">${clock(seconds)}</span>` : "");
     const label = mode === "recording" ? "Stop and turn into text" : mode === "working" ? "Turning your voice into text…" : "Record a voice note";

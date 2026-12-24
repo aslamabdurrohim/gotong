@@ -2700,8 +2700,9 @@ test.describe("voice notes", () => {
   test("record with the mic button; the text goes into the message box to check and send; Settings picks the model", async ({ page }, testInfo) => {
     // A fake microphone: the test machine has none.
     await page.addInitScript(() => {
-      if (!navigator.mediaDevices) Object.defineProperty(navigator, "mediaDevices", { value: {}, configurable: true });
-      navigator.mediaDevices.getUserMedia = async () => ({ getTracks: () => [{ stop() {} }] });
+      // WebKit ignores a plain assignment to getUserMedia, so replace the whole object.
+      Object.defineProperty(navigator, "mediaDevices", { configurable: true,
+        value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } });
       window.MediaRecorder = class {
         static isTypeSupported(t) { return t === "audio/webm"; }
         constructor() { this.state = "inactive"; this.mimeType = "audio/webm"; }
