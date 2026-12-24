@@ -28,6 +28,16 @@ type Tool struct {
 type Result struct {
 	Text    string
 	IsError bool // the tool ran but reported a failure
+	// Images the tool returned (a browser screenshot). The model gets them
+	// in a message after the tool results, when it can see pictures; the
+	// app shows them on the tool's card.
+	Images []Image
+}
+
+// Image is a picture a tool returned.
+type Image struct {
+	MIME string // image/png, image/jpeg, image/webp or image/gif
+	Data []byte
 }
 
 // Host lists and calls tools. Think of it as a USB hub: the agent does not

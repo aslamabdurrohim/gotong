@@ -2,6 +2,7 @@ package agent
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -30,7 +31,14 @@ type Hooks struct {
 	// (and forgets them). They are given to the model before its next
 	// step, so it can change course. Nil means none.
 	Steer func() []string
+	// SeesImages: the agent's model can see pictures, so pictures from
+	// tools (a browser screenshot) go to it after the tool results.
+	SeesImages bool
 }
+
+// ToolPicturesPrefix starts the message that gives the model the pictures
+// a tool returned. compactOld leaves out such pictures once they are old.
+const ToolPicturesPrefix = "[@gotong]: the pictures from the tool "
 
 // SteerPrefix starts a message the user sent while the agent was working.
 const SteerPrefix = "[New message from the user while you were working. Read it before you go on, and change your plan if it asks you to.]\n"
@@ -274,12 +282,32 @@ func (t *turnRun) runToolCalls(ctx context.Context, calls []llm.ToolCall) (strin
 			if stop {
 				limit = LimitRepeat
 			}
+			result.Text += t.givePictures(call, result.Images)
 		}
 		toolMsg := llm.Message{Role: llm.RoleTool, ToolCallID: call.ID, Content: result.Text}
 		t.msgs = append(t.msgs, toolMsg)
 		t.out.Messages = append(t.out.Messages, toolMsg)
 	}
 	return limit, nil
+}
+
+// givePictures attaches a tool's pictures for the model's next step (after
+// all tool results, where pictures are allowed). It returns a note for the
+// tool result.
+func (t *turnRun) givePictures(call llm.ToolCall, images []tools.Image) string {
+	if len(images) == 0 {
+		return ""
+	}
+	if !t.h.SeesImages || t.turn == nil {
+		return "\n(Your model can't see pictures, so you only get this text. The user sees the picture on the tool's card.)"
+	}
+	parts := make([]llm.ContentPart, 0, len(images))
+	for _, im := range images {
+		parts = append(parts, llm.ContentPart{Type: "image_url",
+			ImageURL: &llm.ImageURL{URL: "data:" + im.MIME + ";base64," + base64.StdEncoding.EncodeToString(im.Data)}})
+	}
+	t.turn.Attach(llm.Message{Role: llm.RoleUser, Content: ToolPicturesPrefix + call.Function.Name + ":", Parts: parts})
+	return "\n(The picture is in the next message.)"
 }
 
 // addAttachedAndSteering adds what came in while the tools ran: files a
@@ -371,6 +399,10 @@ func compactOld(msgs []llm.Message, start, keep, limit int) []llm.Message {
 		case m.Role == llm.RoleTool && len(m.Content) > limit:
 			m.Content = cutText(m.Content, limit) + fmt.Sprintf(
 				"\n…(%d more characters left out to save space; call the tool again if you need them)", len(m.Content)-limit)
+		case m.Role == llm.RoleUser && len(m.Parts) > 0 && strings.HasPrefix(m.Content, ToolPicturesPrefix):
+			// Pictures cost a lot to send again at every step.
+			m.Content += " (left out to save space; take a new one if you need it)"
+			m.Parts = nil
 		case m.Role == llm.RoleAssistant && len(m.ToolCalls) > 0:
 			calls := make([]llm.ToolCall, len(m.ToolCalls))
 			copy(calls, m.ToolCalls)

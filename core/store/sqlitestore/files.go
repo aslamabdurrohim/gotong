@@ -57,9 +57,11 @@ func (s *DB) MessagesWithFiles(ctx context.Context, q store.FileQuery) ([]store.
 }
 
 func (s *DB) DeleteUnsentFiles(ctx context.Context, before time.Time) (int, error) {
-	// A message lists its files as JSON: {"id":"file_…",…}.
+	// A message lists its files as JSON: {"id":"file_…",…}; a reply's tool
+	// steps list the pictures its tools returned the same way.
 	res, err := s.db.ExecContext(ctx, `DELETE FROM files WHERE created_at < ? AND NOT EXISTS (
-		SELECT 1 FROM messages m WHERE m.files != '' AND instr(m.files, '"id":"' || files.id || '"') > 0)`, ms(before))
+		SELECT 1 FROM messages m WHERE (m.files != '' AND instr(m.files, '"id":"' || files.id || '"') > 0)
+			OR (m.tools != '' AND instr(m.tools, '"id":"' || files.id || '"') > 0))`, ms(before))
 	if err != nil {
 		return 0, err
 	}

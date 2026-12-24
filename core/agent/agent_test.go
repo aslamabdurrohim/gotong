@@ -471,3 +471,40 @@ func TestRun_ThinkingGoesBackWithToolCalls(t *testing.T) {
 		t.Error("thinking off sent a reasoning parameter")
 	}
 }
+
+func TestCompactOld_LeavesOutOldToolPictures(t *testing.T) {
+	pic := func(n string) llm.Message {
+		return llm.Message{Role: llm.RoleUser, Content: ToolPicturesPrefix + "shot:",
+			Parts: []llm.ContentPart{{Type: "image_url", ImageURL: &llm.ImageURL{URL: "data:image/png;base64," + n}}}}
+	}
+	upload := llm.Message{Role: llm.RoleUser, Content: "[@gotong]: the file you opened with read_file:",
+		Parts: []llm.ContentPart{{Type: "image_url", ImageURL: &llm.ImageURL{URL: "data:image/png;base64,up"}}}}
+	var msgs []llm.Message
+	for i := 0; i < 8; i++ {
+		msgs = append(msgs,
+			llm.Message{Role: llm.RoleAssistant, ToolCalls: []llm.ToolCall{call(fmt.Sprint(i), "shot", `{}`)}},
+			llm.Message{Role: llm.RoleTool, ToolCallID: fmt.Sprint(i), Content: "ok"},
+			pic(fmt.Sprint(i)))
+	}
+	msgs = append(msgs[:3], append([]llm.Message{upload}, msgs[3:]...)...)
+	out := compactOld(msgs, 0, 6, 2000)
+	kept := 0
+	for _, m := range out {
+		if strings.HasPrefix(m.Content, ToolPicturesPrefix) {
+			if len(m.Parts) > 0 {
+				kept++
+			} else if !strings.Contains(m.Content, "left out") {
+				t.Errorf("dropped without a note: %q", m.Content)
+			}
+		}
+	}
+	if kept != 6 {
+		t.Errorf("pictures kept = %d, want the newest 6", kept)
+	}
+	if len(out[3].Parts) != 1 {
+		t.Error("a file opened with read_file was left out")
+	}
+	if len(msgs[0].Parts) != 0 || len(msgs[2].Parts) != 1 {
+		t.Error("msgs itself was changed")
+	}
+}

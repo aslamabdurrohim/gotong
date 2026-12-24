@@ -177,6 +177,10 @@ phone clears the number on the desktop too. After an upgrade every channel start
   `search_knowledge`, `use_skill`,
   `read_file` (open a file sent earlier in the channel; at most 5 per reply),
   `read_page`, and `web_search` (with a key).
+- **Pictures from tools:** when an MCP tool returns a picture (a browser screenshot), it
+  shows under the tool's card (tap to open it). If the agent's model can see pictures, the
+  model gets it too, after the tool results; older pictures are left out of later steps to
+  save money. PNG, JPEG, WebP and GIF, at most 3 per call and 4 MB each.
 - **MCP servers:** add, edit, turn off, restart and remove them in the **Tools** screen
   (saved to `mcp.json`, applied without a restart). Tool names shown to the model are
   `<server>__<tool>`; the app shows them as readable names grouped by server.
