@@ -228,6 +228,8 @@ phone clears the number on the desktop too. After an upgrade every channel start
 - **Quick prompts:** Settings → Quick prompts keeps your own prompts, each with a short name.
   Type `/` at the start of the message box to list them (keep typing to narrow), pick one,
   and its text goes into the box to change or send.
+- **Ask about Gotong:** agents have a `gotong_help` tool that searches these docs (built into
+  the server). Ask `@assistant` "how do I …?" about Gotong and it answers from them.
 - **What did I miss?** When agents' replies wait unread, the side menu shows **What did I
   miss?** with the number. It opens a short summary of the unread replies in all channels
   and DMs (written by the reading model from Web search; things that need you come first),

@@ -3582,3 +3582,13 @@ test("quick prompts: save prompts in Settings; / in the message box lists them a
   await press(page.locator("#prompts-save"), testInfo);
   await expect(page.locator("#prompts-msg")).toHaveText("Saved.");
 });
+
+test("ask about Gotong: an agent looks up Gotong's own docs with gotong_help", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, `@assistant E2E help record a voice note ${testInfo.project.name}${Date.now()}`);
+  const reply = page.locator(".msg.agent", { hasText: "From Gotong's docs" }).last();
+  await expect(reply).toBeVisible({ timeout: 15000 });
+  await expect(reply.locator("details.tool summary")).toContainText("Gotong help");
+  await reply.screenshot({ path: testInfo.outputPath("help-reply.png") });
+});
