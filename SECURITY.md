@@ -145,6 +145,13 @@ An agent can only use the tools you give it.
   `••••••••`; typing a new value replaces it). Tokens that were in `mcp.json`
   before #135 are moved at the next start; export files made before that still
   have them.
+- **Allow / Deny from a push notification.** The service worker can't read the
+  device token, so each approval push carries a one-time random key (256 bits)
+  for that card only. `POST /v1/push/decide` needs no device token: the key
+  works once, ends after an hour or when the card is answered anywhere, and can
+  only answer its own card (never "Always allow"). Push payloads are encrypted
+  for the device (RFC 8291). Cards whose input is too long to show get no Allow
+  button.
 - **Connected apps (OAuth sign-in to MCP servers).** You sign in on the app's
   own page; Gotong never sees your password. The MCP SDK does the OAuth steps
   with PKCE, a one-time `state` and an issuer check. Gotong registers itself
