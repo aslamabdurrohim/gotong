@@ -3236,3 +3236,36 @@ test.describe("spoken replies", () => {
     await msg.screenshot({ path: testInfo.outputPath("speech-listen.png") });
   });
 });
+
+test.describe("pictures", () => {
+  test.use({ serviceWorkers: "block" }); // page.route must see every call
+
+  test("Settings → Pictures picks the image model agents make pictures with, and turns it off", async ({ page }, testInfo) => {
+    await page.route("**/v1/rpc/PictureModels", (route) => route.fulfill({ contentType: "application/json",
+      body: JSON.stringify({ result: [{ id: "acme/pic-1", name: "Acme Pic" }, { id: "zed/pic-2", name: "Zed <b>Pic</b>" }] }) }));
+    await page.goto("/");
+    await expect(page.locator("#chat-title")).toContainText("main");
+    await openMenu(page, testInfo);
+    await press(page.locator("#settings-btn"), testInfo);
+    const sec = page.locator("#picture-section");
+    await sec.scrollIntoViewIfNeeded();
+    await expect(sec).toBeVisible();
+    const sel = page.locator("#picture-model");
+    await expect(sel).toHaveValue("");
+    await expect(sel.locator("option")).toHaveCount(3); // Off + 2
+    await expect(sel.locator("option").nth(2)).toHaveText("Zed <b>Pic</b> (zed/pic-2)"); // text, not markup
+    await sel.selectOption("acme/pic-1");
+    await press(page.locator("#picture-save"), testInfo);
+    await expect(page.locator("#picture-msg")).toHaveText("Saved. Agents can make pictures now.");
+    await sec.screenshot({ path: testInfo.outputPath("picture-settings.png") });
+    // The server kept it: open Settings again.
+    await press(page.locator("#settings-close"), testInfo);
+    await openMenu(page, testInfo);
+    await press(page.locator("#settings-btn"), testInfo);
+    await expect(sel).toHaveValue("acme/pic-1");
+    // Off again, so the other size's test starts from off.
+    await sel.selectOption("");
+    await press(page.locator("#picture-save"), testInfo);
+    await expect(page.locator("#picture-msg")).toHaveText("Saved. Pictures are off.");
+  });
+});

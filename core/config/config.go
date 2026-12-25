@@ -176,6 +176,9 @@ type Settings struct {
 	// OCR (paid per page), "model" = PDFReadModel turns the PDF into text.
 	PDFReader    string `json:"pdfReader,omitempty"`
 	PDFReadModel string `json:"pdfReadModel,omitempty"`
+	// PictureModel is the OpenRouter image model for make_picture ("" =
+	// agents can't make pictures).
+	PictureModel string `json:"pictureModel,omitempty"`
 
 	// VoiceModel turns voice notes into text (an OpenRouter speech-to-text
 	// model; default llm.DefaultVoiceModel). VoiceLanguage is the language

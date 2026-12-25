@@ -229,6 +229,7 @@ func (a *App) addBuiltinTools(svc func() *service.Service) {
 	a.addSkillRoutineTools(b, svc)
 	a.addInstallSkillsTool(b, svc)
 	a.addAboutMeTool(b, svc)
+	a.addPictureTool(b, svc)
 	a.addWebTools()
 }
 

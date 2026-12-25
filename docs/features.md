@@ -189,6 +189,11 @@ phone clears the number on the desktop too. After an upgrade every channel start
   picks the model (OpenRouter's list; default `openai/whisper-large-v3`) and the language
   (Any, English, Bahasa Indonesia). Needs an OpenRouter key on the server, and a secure page
   (the app over https, or on the server's own computer). The recording itself is not kept.
+- **Pictures:** Settings → Pictures picks an OpenRouter image model (off by default). Then
+  agents have a **make_picture** tool: they describe the picture (and its shape, like 16:9),
+  and the picture is sent with their reply, like a file you attach. To change a picture or
+  keep its style, the agent gives the id of a picture sent in the channel. At most 4 per
+  reply; each one's cost is in Usage with the agent's reply.
 - **Spoken replies:** Settings → Spoken replies picks an OpenRouter speech model (text to
   speech; off by default) and one of its voices. Agents' replies then have a **Listen**
   button: the server reads the reply aloud (without code blocks and Markdown marks, at most
