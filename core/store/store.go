@@ -82,6 +82,8 @@ type Message struct {
 	Reactions []string `json:"reactions,omitempty"`
 	// PinnedAt is set while the message is pinned in its channel.
 	PinnedAt *time.Time `json:"pinnedAt,omitempty"`
+	// SavedAt is set while you keep the message in your Saved list.
+	SavedAt *time.Time `json:"savedAt,omitempty"`
 }
 
 // StatusDeleted marks a message you deleted: its text and files are gone;
@@ -456,6 +458,10 @@ type Store interface {
 	SetPinned(ctx context.Context, id string, at *time.Time) error
 	// ListPinned returns a channel's pinned messages, oldest pin first.
 	ListPinned(ctx context.Context, channelID string) ([]Message, error)
+	// SetSaved adds a message to your Saved list (at) or takes it off (nil).
+	SetSaved(ctx context.Context, id string, at *time.Time) error
+	// ListSaved returns saved messages, newest saved first, at most limit.
+	ListSaved(ctx context.Context, limit int) ([]Message, error)
 	// MessagesWithFiles returns messages that have files, newest first
 	// (deleted ones left out), for the file library.
 	MessagesWithFiles(ctx context.Context, q FileQuery) ([]Message, error)

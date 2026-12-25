@@ -12,6 +12,7 @@ import {openSettings} from "./settings.js";
 import {parsePairLink, takePairLink} from "./pairlink.js";
 import {loadSkills} from "./skills.js";
 import {openToolsAt} from "./mcp.js";
+import {loadSaved} from "./saved.js";
 import {repaintMentions} from "./mentionfield.js";
 import {openTeamLinkFromAddress} from "./team.js";
 
@@ -166,6 +167,7 @@ function refreshAfterReconnect(st) {
     loadAsks();
     loadRoutineCount();
     loadUnread();
+    loadSaved();
     const thread = state.thread;
     if (state.current) return openChannel(state.current).then(() => thread && openThread(thread));
 }
@@ -261,6 +263,7 @@ function showReady(st) {
     loadRoutineCount();
     openChannel(state.channels.find((c) => c.kind === "channel")?.id || state.channels[0]?.id);
     loadUnread();
+    loadSaved();
 }
 
 $("ce-retry").onclick = () => location.reload();

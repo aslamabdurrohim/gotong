@@ -213,6 +213,10 @@ phone clears the number on the desktop too. After an upgrade every channel start
   again is free. **Also send each reply in Telegram as a voice message** adds a voice
   message under each reply in an agent's Telegram chat. The speech cost is paid to
   OpenRouter and is not in Gotong's Usage.
+- **Saved items:** the bookmark button on a message (**Save for later**) puts it in **Saved**
+  in the side menu, newest first, with who wrote it and where. Tap one to go to the message
+  (or its thread). Press the button again to take it off. Only you see the list; agents
+  don't. Deleting a message takes it off too.
 - **What did I miss?** When agents' replies wait unread, the side menu shows **What did I
   miss?** with the number. It opens a short summary of the unread replies in all channels
   and DMs (written by the reading model from Web search; things that need you come first),

@@ -25,6 +25,7 @@ import "./webapp.js";
 import "./mcp.js";
 import "./skills.js";
 import "./catchup.js";
+import "./saved.js";
 
 fillIcons();
 init().catch((err) => showBanner(errText(err)));
