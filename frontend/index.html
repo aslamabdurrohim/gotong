@@ -728,6 +728,17 @@
                 <button type="button" id="voice-save" class="small">Save</button></div>
             <hr/>
             </div>
+            <div id="review-section" class="hidden">
+            <b>Weekly review</b>
+            <p class="hint">Every Monday at 09:00, a cheap model looks at each agent's week (failed replies, limits hit,
+                tools that failed, cost) and posts a few suggestions in #main. It only suggests: nothing is changed.
+                It uses the reading model from Web search (<span id="review-model"></span>); its cost is in Usage.</p>
+            <label class="check"><input type="checkbox" id="review-on"/> Post a review every Monday</label>
+            <p id="review-last" class="hint"></p>
+            <div class="row"><span id="review-msg" class="key-error"></span>
+                <button type="button" id="review-now" class="small secondary-btn">Review the last 7 days now</button></div>
+            <hr/>
+            </div>
             <b>Webhook</b>
             <p id="wh-remote" class="hint"></p>
         </div>

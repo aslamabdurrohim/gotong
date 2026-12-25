@@ -3118,3 +3118,37 @@ test.describe("setup check", () => {
     await expect(banner).not.toContainText("Setup check");
   });
 });
+
+test("weekly review: Settings turns the Monday review on, and Review now posts suggestions for each agent in #main", async ({ page }, testInfo) => {
+  // Make sure an agent worked this week (an earlier test may not have run).
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const word = `rev${isPhone(testInfo) ? "i" : "d"}${Date.now() % 100000}`;
+  await send(page, `@assistant E2E echo ${word}`);
+  await expect(page.locator(".msg.agent", { hasText: `Echo: ${word}` })).toBeVisible({ timeout: 15_000 });
+
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  const sec = page.locator("#review-section");
+  await sec.scrollIntoViewIfNeeded();
+  await expect(sec).toBeVisible();
+  await expect(page.locator("#review-model")).toHaveText("local/fake");
+  const on = page.locator("#review-on");
+  await expect(on).not.toBeChecked();
+  await on.check();
+  await expect(page.locator("#review-msg")).toHaveText("On. The first review comes next Monday.");
+  await expect(page.locator("#review-last")).toContainText("Last review:");
+  await press(page.locator("#review-now"), testInfo);
+  await expect(page.locator("#review-msg")).toHaveText("Posted in #main.", { timeout: 30_000 });
+  await sec.screenshot({ path: testInfo.outputPath("review-settings.png") });
+  await on.uncheck();
+  await expect(page.locator("#review-msg")).toHaveText("Off.");
+  await press(page.locator("#settings-close"), testInfo);
+
+  const msg = page.locator(".msg", { hasText: "The agents' week" }).last();
+  await expect(msg).toBeVisible();
+  await expect(msg).toContainText("Weekly review");
+  await expect(msg.locator("h3", { hasText: "@assistant" })).toBeVisible();
+  await expect(msg).toContainText("say which file you changed");
+  await msg.screenshot({ path: testInfo.outputPath("review-message.png") });
+});

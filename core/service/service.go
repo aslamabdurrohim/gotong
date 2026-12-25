@@ -146,6 +146,7 @@ type Service struct {
 	linkRuns   map[string]time.Time // routine ID -> last run from its link
 	busy       map[string]bool      // routine ID -> its last run has not finished
 	watchAsk   WatchAsker           // the smart filter's model (set by the app)
+	review     reviewState          // the weekly review (guarded by mu)
 	watchCheck WatchChecker         // calls a watcher's tool (set by the app)
 	built      map[string][]string  // builder handle -> agents it created/changed in its current run
 	stopping   bool                 // the server is stopping: no new agent work (stopping.go)

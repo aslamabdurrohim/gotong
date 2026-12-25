@@ -176,6 +176,10 @@ type Settings struct {
 	// OCR (paid per page), "model" = PDFReadModel turns the PDF into text.
 	PDFReader    string `json:"pdfReader,omitempty"`
 	PDFReadModel string `json:"pdfReadModel,omitempty"`
+	// WeeklyReview posts a review of each agent's week on Mondays;
+	// LastReview (RFC 3339) is when it was last posted.
+	WeeklyReview bool   `json:"weeklyReview,omitempty"`
+	LastReview   string `json:"lastReview,omitempty"`
 
 	// VoiceModel turns voice notes into text (an OpenRouter speech-to-text
 	// model; default llm.DefaultVoiceModel). VoiceLanguage is the language
