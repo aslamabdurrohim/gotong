@@ -3403,3 +3403,38 @@ test("what did I miss: the button shows the unread count, sums up the new replie
   await expect(btn).toBeHidden();
   await expect(page.locator(".nav .unread-count")).toHaveCount(0);
 });
+
+test("message box: @mentions of agents are highlighted while you type, and the highlight lines up with the text", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const box = page.locator("#composer textarea");
+  const mirror = page.locator("#composer .input-mirror");
+  await box.click();
+  await box.pressSequentially("@assistant update for today, cc @nobody and @you");
+  const marks = mirror.locator(".field-mention");
+  await expect(marks).toHaveCount(2); // @nobody is not an agent
+  await expect(marks.nth(0)).toHaveText("@assistant");
+  await expect(marks.nth(1)).toHaveText("@you");
+  await expect(mirror).toHaveText("@assistant update for today, cc @nobody and @you ");
+  // The highlight sits exactly behind the textarea, in another colour.
+  const a = await box.boundingBox(), b = await mirror.boundingBox();
+  for (const k of ["x", "y", "width", "height"]) expect(Math.abs(a[k] - b[k])).toBeLessThan(1);
+  const colors = await page.evaluate(() => {
+    const m = document.querySelector("#composer .input-mirror .field-mention");
+    return [getComputedStyle(m).color, getComputedStyle(m.parentElement).color, getComputedStyle(document.querySelector("#composer textarea")).color];
+  });
+  expect(colors[0]).not.toBe(colors[1]);
+  expect(colors[2]).toBe("rgba(0, 0, 0, 0)"); // only the mirror's letters show
+  await page.locator("#composer").screenshot({ path: testInfo.outputPath("mention-field.png") });
+  // A long text wraps the same in both.
+  await box.fill("@assistant " + "word ".repeat(60) + "@writer end");
+  await expect(mirror.locator(".field-mention")).toHaveCount(2);
+  const tb = await box.boundingBox();
+  expect(tb.height).toBeGreaterThan(60);
+  await page.locator("#composer").screenshot({ path: testInfo.outputPath("mention-field-long.png") });
+  // Sending clears both.
+  await box.fill(`@assistant E2E echo mf${testInfo.project.name}${Date.now()}`);
+  await page.locator("#composer button[type=submit]").click();
+  await expect(box).toHaveValue("");
+  await expect(mirror.locator(".field-mention")).toHaveCount(0);
+});
