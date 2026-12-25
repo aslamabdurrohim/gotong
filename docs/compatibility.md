@@ -12,7 +12,7 @@ a way around this list.
 
 | Format | Where | Rule |
 |---|---|---|
-| Database | `core/store/sqlitestore/migrations.go`, the `migrations` list | Migrations **1–20** never change. New ones are only appended. A server refuses a database that is newer than it, and makes a copy of the database before each upgrade (`backups/before-upgrade-*.db`). |
+| Database | `core/store/sqlitestore/migrations.go`, the `migrations` list | Migrations **1–21** never change. New ones are only appended. A server refuses a database that is newer than it, and makes a copy of the database before each upgrade (`backups/before-upgrade-*.db`). |
 | RPC methods | `core/backend` (every exported method, minus `api.Hidden`) | Only add methods and fields. Don't rename or remove one, and don't change what a field means. A new field must have a safe empty value, because older apps don't send it. |
 | Events | `chat:*`, `run:*`, `task:update`, `server:stopping` | Only add event names and fields. |
 | `settings.json` | `core/config` (`Settings`) | Only add fields, each with `omitempty` and a safe empty value. `localModelsUrl` stays the first local server (older versions read only it); `localServers` holds all of them. `pdfReader` keeps its values: empty (free reader), `"ocr"`, `"model"` (with `pdfReadModel`). |
@@ -36,8 +36,9 @@ Use this as the starting point. When you add something, add it here too.
   `webhookEnabled` and `webhookPort` and the hidden `Webhook`, `SetWebhook` and
   `RegenerateWebhookToken` methods (the older local webhook). Older files that still
   have the fields load as before; the fields are ignored.
-- **Migrations:** 1–20. Number 19 added `channels.read_at` for unread counts; 20 added
-  `skill_files` (files that came with an installed skill).
+- **Migrations:** 1–21. Number 19 added `channels.read_at` for unread counts; 20 added
+  `skill_files` (files that came with an installed skill); 21 added `messages.saved_at`
+  (the Saved list, #188).
 - **Events:** `chat:agents`, `chat:asks`, `chat:channel`, `chat:message`,
   `chat:notes`, `chat:notice`, `chat:read`, `chat:routines`, `chat:skills`,
   `chat:tools`, `run:approval`, `run:delta`, `run:end`, `run:start`, `run:steer`,
@@ -58,7 +59,7 @@ Use this as the starting point. When you add something, add it here too.
   server) next to `servers`. Added before v1.0: `ExportChannel`, `MarkRead`,
   `UnreadCounts`, `ListFiles`, `TeamTemplates`, `TelegramStatus`,
   `SetTelegramBot`, `RemoveTelegramBot`, `UnlinkTelegram`, `ListAgentFiles`,
-  `GetAgentFile`, `Health` (doctor findings; #133), `AboutMe`, `SetAboutMe`, `AddCatalogApp` (#162; `MCPCatalog` items gained `kind`), `Retry` (#165), `Voice`, `SetVoice`, `VoiceModels`, `Speech`, `SetSpeech`, `SpeechModels`, `SpeakMessage` (#181; `settings.json` gained `speechModel`, `speechVoice`, `speechTelegram`), `Pictures`, `SetPictures`, `PictureModels` (#182; `settings.json` gained `pictureModel`; agent replies can now carry `files`, the pictures `make_picture` made), `WeeklyReview`, `SetWeeklyReview`, `ReviewNow` (#183; `settings.json` gained `weeklyReview`, `lastReview`), team links `#team=1.<base64url deflate-raw team file>` (#184; the app only, no new RPC), `CatchUp` (#186), `Transcribe` (#169; `settings.json` gained `voiceModel` and `voiceLanguage`), `TelegramGroup`, `LinkTelegramGroup`, `UnlinkTelegramGroup` (#171; `settings.json` gained `telegramGroups`: channel ID → `bot`, `chatId`, `title`), `SetupCheck` (#172), `CheckWatch` (#174; routines gained `watch`: `tool`, `args`, `when`, `include`, `exclude`, and the server's `primed`, `fails`, `lastError`, `lastCheck`, `lastNew`; #175 added `ask` and `lastAsk`; #177 added `then` (`tell`) and the event `watch:tell`; #178 added `source` (`command`, `feed`), `command`, `commandArgs`, `url`; #179 added `source` `email` and `mail` (`host`, `port`, `user`, `folder`; the password is in the secrets store as `watch-mail-<user>@<host>`), RPCs `SetWatchMailPassword`, `HasWatchMailPassword`; `create_routine` / `update_routine` gained `watch`). `ListBackups` gained `db_size` and `backups_size`.
+  `GetAgentFile`, `Health` (doctor findings; #133), `AboutMe`, `SetAboutMe`, `AddCatalogApp` (#162; `MCPCatalog` items gained `kind`), `Retry` (#165), `Voice`, `SetVoice`, `VoiceModels`, `Speech`, `SetSpeech`, `SpeechModels`, `SpeakMessage` (#181; `settings.json` gained `speechModel`, `speechVoice`, `speechTelegram`), `Pictures`, `SetPictures`, `PictureModels` (#182; `settings.json` gained `pictureModel`; agent replies can now carry `files`, the pictures `make_picture` made), `WeeklyReview`, `SetWeeklyReview`, `ReviewNow` (#183; `settings.json` gained `weeklyReview`, `lastReview`), team links `#team=1.<base64url deflate-raw team file>` (#184; the app only, no new RPC), `CatchUp` (#186), `Save`, `Saved` (#188; messages gained `savedAt`; migration 21), `Transcribe` (#169; `settings.json` gained `voiceModel` and `voiceLanguage`), `TelegramGroup`, `LinkTelegramGroup`, `UnlinkTelegramGroup` (#171; `settings.json` gained `telegramGroups`: channel ID → `bot`, `chatId`, `title`), `SetupCheck` (#172), `CheckWatch` (#174; routines gained `watch`: `tool`, `args`, `when`, `include`, `exclude`, and the server's `primed`, `fails`, `lastError`, `lastCheck`, `lastNew`; #175 added `ask` and `lastAsk`; #177 added `then` (`tell`) and the event `watch:tell`; #178 added `source` (`command`, `feed`), `command`, `commandArgs`, `url`; #179 added `source` `email` and `mail` (`host`, `port`, `user`, `folder`; the password is in the secrets store as `watch-mail-<user>@<host>`), RPCs `SetWatchMailPassword`, `HasWatchMailPassword`; `create_routine` / `update_routine` gained `watch`). `ListBackups` gained `db_size` and `backups_size`.
   `run:approval` gained `detail` (#133).
 - **Built-in tool names** (agents' tool settings refer to them): the doctor tools
   `builtin__diagnose` and `builtin__fix_issue` were added in #133; `builtin__install_skills`

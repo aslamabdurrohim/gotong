@@ -1037,3 +1037,21 @@ func (c *Backend) HasWatchMailPassword(host, user string) (bool, error) {
 	}
 	return a.HasWatchMailPassword(host, user), nil
 }
+
+// Save puts a message in your Saved list or takes it off.
+func (c *Backend) Save(id string, save bool) (service.Message, error) {
+	s, err := c.svc()
+	if err != nil {
+		return service.Message{}, err
+	}
+	return s.Save(id, save)
+}
+
+// Saved returns your saved messages, newest saved first.
+func (c *Backend) Saved() ([]service.Message, error) {
+	s, err := c.svc()
+	if err != nil {
+		return nil, err
+	}
+	return s.Saved()
+}

@@ -3403,3 +3403,42 @@ test("what did I miss: the button shows the unread count, sums up the new replie
   await expect(btn).toBeHidden();
   await expect(page.locator(".nav .unread-count")).toHaveCount(0);
 });
+
+test("saved items: Save for later on a message lists it under Saved in the side menu; it opens the message; remove it again", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const word = `sv${testInfo.project.name}${Date.now()}`;
+  await send(page, `@assistant E2E echo ${word}`);
+  const msg = page.locator(".msg.agent", { hasText: `Echo: ${word}` });
+  await expect(msg).toBeVisible({ timeout: 15000 });
+  await msg.hover().catch(() => {});
+  const saveBtn = msg.locator('[data-act="save"]');
+  await expect(saveBtn).toHaveAttribute("title", "Save for later");
+  await press(saveBtn, testInfo);
+  await expect(msg.locator('[data-act="save"]')).toHaveAttribute("title", "Remove from Saved");
+  await expect(msg.locator('[data-act="save"]')).toHaveClass(/on/);
+
+  await openMenu(page, testInfo);
+  const item = page.locator("#saved-list li", { hasText: word });
+  await expect(page.locator("#saved-section")).toBeVisible();
+  await expect(item).toContainText("@assistant");
+  await expect(item).toContainText("# main");
+  await page.locator("#saved-section").screenshot({ path: testInfo.outputPath("saved-list.png") });
+
+  // From another channel, the item brings you back to the message.
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `saved-${testInfo.project.name}-${Date.now()}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await openMenu(page, testInfo);
+  await press(item, testInfo);
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await expect(msg).toBeInViewport();
+
+  // Remove it: the list forgets it.
+  await msg.hover().catch(() => {});
+  await press(msg.locator('[data-act="save"]'), testInfo);
+  await expect(msg.locator('[data-act="save"]')).toHaveAttribute("title", "Save for later");
+  await expect(page.locator("#saved-list li", { hasText: word })).toHaveCount(0);
+});

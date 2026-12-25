@@ -90,7 +90,7 @@ func (s *DB) EditMessage(ctx context.Context, id, text string, at time.Time) err
 }
 
 func (s *DB) DeleteMessage(ctx context.Context, id string) error {
-	res, err := s.db.ExecContext(ctx, `UPDATE messages SET text = '', files = '', reactions = '', pinned_at = 0, status = ? WHERE id = ?`, store.StatusDeleted, id)
+	res, err := s.db.ExecContext(ctx, `UPDATE messages SET text = '', files = '', reactions = '', pinned_at = 0, saved_at = 0, status = ? WHERE id = ?`, store.StatusDeleted, id)
 	return mustAffect(res, err)
 }
 

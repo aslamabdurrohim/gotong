@@ -787,7 +787,7 @@ func (s *Mem) DeleteMessage(_ context.Context, id string) error {
 	for i := range s.messages {
 		if s.messages[i].ID == id {
 			s.messages[i].Text, s.messages[i].Files, s.messages[i].Status = "", nil, StatusDeleted
-			s.messages[i].Reactions, s.messages[i].PinnedAt = nil, nil
+			s.messages[i].Reactions, s.messages[i].PinnedAt, s.messages[i].SavedAt = nil, nil, nil
 			return nil
 		}
 	}
