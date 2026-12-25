@@ -145,6 +145,11 @@ An agent can only use the tools you give it.
   `••••••••`; typing a new value replaces it). Tokens that were in `mcp.json`
   before #135 are moved at the next start; export files made before that still
   have them.
+- **Watchers that run a command** run one program with fixed arguments and no
+  shell, in the data folder, with the server's environment minus Gotong's keys;
+  output is capped (2 MB). Only the user sets one up: `create_routine` /
+  `update_routine` refuse a command watcher. Feed watchers fetch only public
+  addresses (redirects are checked too), at most 2 MB.
 - **Allow / Deny from a push notification.** The service worker can't read the
   device token, so each approval push carries a one-time random key (256 bits)
   for that card only. `POST /v1/push/decide` needs no device token: the key

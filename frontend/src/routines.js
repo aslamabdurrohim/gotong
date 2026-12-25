@@ -77,10 +77,15 @@ const words = (s) => s.split(",").map((w) => w.trim()).filter(Boolean);
 
 function showKind() {
     $("rf-watch").classList.toggle("hidden", kind() !== "watch");
+    const src = $("rf-source").value;
+    $("rf-src-tool").classList.toggle("hidden", src !== "");
+    $("rf-src-feed").classList.toggle("hidden", src !== "feed");
+    $("rf-src-command").classList.toggle("hidden", src !== "command");
     // "Just tell me" needs no prompt: nothing is asked of an agent.
     $("rf-prompt").required = !(kind() === "watch" && $("rf-then").value === "tell");
 }
 $("rf-then").onchange = showKind;
+$("rf-source").onchange = showKind;
 for (const el of document.querySelectorAll('input[name="rf-kind"]')) el.onchange = showKind;
 
 // The tools a watcher can call: those of connected apps (MCP servers),
@@ -98,6 +103,10 @@ function fillWatch(r) {
     const w = r.watch;
     document.querySelector(`input[name="rf-kind"][value="${w ? "watch" : "schedule"}"]`).checked = true;
     fillTools(w?.tool || "");
+    $("rf-source").value = w?.source || "";
+    $("rf-url").value = w?.url || "";
+    $("rf-command").value = w?.command || "";
+    $("rf-cmd-args").value = (w?.commandArgs || []).join("\n");
     $("rf-args").value = w?.args ? JSON.stringify(w.args, null, 2) : "";
     $("rf-cond").value = w?.when || "new";
     $("rf-include").value = (w?.include || []).join(", ");
@@ -128,10 +137,15 @@ function watchFromForm() {
     if (kind() !== "watch") return null;
     const text = $("rf-args").value.trim();
     let args = null;
-    if (text) {
+    if (text && !$("rf-source").value) {
         try { args = JSON.parse(text); } catch { throw new Error('arguments: write a JSON object, like {"state": "open"}'); }
     }
-    return {tool: $("rf-tool").value, args, when: $("rf-cond").value,
+    const source = $("rf-source").value;
+    const lines = $("rf-cmd-args").value.split("\n").map((l) => l.trim()).filter(Boolean);
+    return {source, tool: source ? "" : $("rf-tool").value, args: source ? null : args,
+        url: source === "feed" ? $("rf-url").value.trim() : "",
+        command: source === "command" ? $("rf-command").value.trim() : "",
+        commandArgs: source === "command" ? lines : [], when: $("rf-cond").value,
         include: words($("rf-include").value), exclude: words($("rf-exclude").value), ask: $("rf-ask").value.trim(), then: $("rf-then").value};
 }
 
