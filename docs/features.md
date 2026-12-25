@@ -135,6 +135,10 @@ phone clears the number on the desktop too. After an upgrade every channel start
   or update first; imported scheduled tasks are paused, MCP tools ask before running, and skills
   with warnings go to no agent.
 
+- **Share a team by link:** Agents → Export team → **Copy link** packs the team file into a
+  link (the team is in the part after `#`, which browsers never send to a server). Whoever
+  opens it in their Gotong, or pastes it into Import team, sees what will be added before
+  pressing Import. Teams too big for a link (about 60 KB) are sent as a file instead.
 - **Everyday ready-made teams** (Agents → Import team → "Ready-made team…"; the description
   shows under the list). Each brings one agent on a cheap model (`openai/gpt-4o-mini`, with a
   fallback) and its own channel; scheduled tasks come paused:
