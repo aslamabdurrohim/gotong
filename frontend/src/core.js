@@ -50,6 +50,7 @@ export const go = {
     timers: () => call("Timers"),
     cancelTimer: (id) => call("CancelTimer", id),
     quickPrompts: () => call("QuickPrompts"),
+    translateMessage: (id, lang) => call("TranslateMessage", id, lang),
     setQuickPrompts: (list) => call("SetQuickPrompts", list),
     backupNow: () => call("BackupNow"),
     listBackups: () => call("ListBackups"),

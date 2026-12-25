@@ -1054,3 +1054,9 @@ p.hint { margin: 0; }
 .prompts-list .prompt-text { grid-column: 1 / span 2; min-height: 60px; resize: vertical; }
 .prompts-list .prompt-remove { grid-column: 2; grid-row: 1; }
 .mention-menu .prompt-empty { cursor: default; }
+
+/* Translate */
+.translation { margin-top: 6px; padding: 8px 10px; border-left: 3px solid var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); border-radius: 0 8px 8px 0; }
+.translation-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
+.translation-head .icon { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
+.translation .body { margin-top: 4px; }
