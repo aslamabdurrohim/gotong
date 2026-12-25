@@ -81,6 +81,7 @@ function showKind() {
     $("rf-src-tool").classList.toggle("hidden", src !== "");
     $("rf-src-feed").classList.toggle("hidden", src !== "feed");
     $("rf-src-command").classList.toggle("hidden", src !== "command");
+    $("rf-src-email").classList.toggle("hidden", src !== "email");
     // "Just tell me" needs no prompt: nothing is asked of an agent.
     $("rf-prompt").required = !(kind() === "watch" && $("rf-then").value === "tell");
 }
@@ -107,6 +108,12 @@ function fillWatch(r) {
     $("rf-url").value = w?.url || "";
     $("rf-command").value = w?.command || "";
     $("rf-cmd-args").value = (w?.commandArgs || []).join("\n");
+    $("rf-mail-host").value = w?.mail?.host || "";
+    $("rf-mail-port").value = w?.mail?.port || "";
+    $("rf-mail-user").value = w?.mail?.user || "";
+    $("rf-mail-folder").value = w?.mail?.folder || "";
+    $("rf-mail-pass").value = "";
+    showMailSaved();
     $("rf-args").value = w?.args ? JSON.stringify(w.args, null, 2) : "";
     $("rf-cond").value = w?.when || "new";
     $("rf-include").value = (w?.include || []).join(", ");
@@ -131,6 +138,12 @@ function watchState(w) {
     return `Last check ${when}: ${w.lastNew} new, sent to the agent${note}.`;
 }
 
+async function watchWithPassword() {
+    const w = watchFromForm();
+    await saveMailPassword(w);
+    return w;
+}
+
 // watchFromForm is the watch to save, or null for a plain scheduled task.
 // Bad JSON throws, so Save shows the error.
 function watchFromForm() {
@@ -145,9 +158,31 @@ function watchFromForm() {
     return {source, tool: source ? "" : $("rf-tool").value, args: source ? null : args,
         url: source === "feed" ? $("rf-url").value.trim() : "",
         command: source === "command" ? $("rf-command").value.trim() : "",
-        commandArgs: source === "command" ? lines : [], when: $("rf-cond").value,
+        commandArgs: source === "command" ? lines : [],
+        mail: source === "email" ? {host: $("rf-mail-host").value.trim(), port: Number($("rf-mail-port").value) || 0,
+            user: $("rf-mail-user").value.trim(), folder: $("rf-mail-folder").value.trim()} : null,
+        when: $("rf-cond").value,
         include: words($("rf-include").value), exclude: words($("rf-exclude").value), ask: $("rf-ask").value.trim(), then: $("rf-then").value};
 }
+
+// An email watcher's password goes to the server's secrets store when you
+// type one (Save or Check now); it is never shown again.
+async function saveMailPassword(w) {
+    const pw = $("rf-mail-pass").value;
+    if (w?.source !== "email" || !pw) return;
+    await go.setWatchMailPassword(w.mail.host, w.mail.user, pw);
+    $("rf-mail-pass").value = "";
+    showMailSaved();
+}
+
+async function showMailSaved() {
+    const host = $("rf-mail-host").value.trim(), user = $("rf-mail-user").value.trim();
+    let saved = false;
+    if (host && user) try { saved = await go.hasWatchMailPassword(host, user); } catch { /* older server */ }
+    $("rf-mail-saved").textContent = saved ? "(saved; type a new one to change it)" : "";
+}
+$("rf-mail-user").onchange = showMailSaved;
+$("rf-mail-host").onchange = showMailSaved;
 
 $("rf-check").onclick = async () => {
     const msg = $("rf-check-msg"), list = $("rf-check-items");
@@ -156,6 +191,7 @@ $("rf-check").onclick = async () => {
     try { w = watchFromForm(); } catch (err) { msg.textContent = errText(err); return; }
     msg.textContent = "Checking…";
     try {
+        await saveMailPassword(w);
         const p = await go.checkWatch(w, editingRoutine);
         const more = p.total > p.items.length ? ` (showing ${p.items.length})` : "";
         msg.textContent = `Found ${p.total} item(s)${more}. ` + (p.new < 0
@@ -205,7 +241,7 @@ $("routine-form").onsubmit = async (e) => {
             ...old, id: editingRoutine || "",
             name: $("rf-name").value, agent: $("rf-agent").value, channelId: $("rf-channel").value,
             schedule: $("rf-schedule").value, prompt: $("rf-prompt").value, enabled: $("rf-enabled").checked,
-            watch: watchFromForm(),
+            watch: await watchWithPassword(),
         });
         routines = (await go.routines()) || [];
         editRoutine(saved.id);

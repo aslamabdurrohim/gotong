@@ -56,6 +56,13 @@ func validateAgent(a agent.Agent) (agent.Agent, error) {
 	case !llm.ValidThinking(a.Thinking):
 		return a, fmt.Errorf("thinking: use off, %s", strings.Join(llm.ThinkingLevels, ", "))
 	}
+	a.HandOff = normalizeHandle(a.HandOff)
+	switch {
+	case a.HandOff == a.Handle && a.HandOff != "":
+		return a, errors.New("hand off: an agent can't hand off to itself")
+	case a.HandOff == "you" || a.HandOff == "gotong":
+		return a, fmt.Errorf("hand off: @%s is not an agent", a.HandOff)
+	}
 	if a.Name == "" {
 		a.Name = a.Handle
 	}

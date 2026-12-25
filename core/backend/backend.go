@@ -1018,3 +1018,22 @@ func (c *Backend) CheckWatch(w service.Watch, routineID string) (service.WatchPr
 	}
 	return s.CheckWatch(w, routineID)
 }
+
+// SetWatchMailPassword keeps an email watcher's password in the server's
+// secrets store ("" removes it). It is never sent back.
+func (c *Backend) SetWatchMailPassword(host, user, password string) error {
+	a, err := c.appCore()
+	if err != nil {
+		return err
+	}
+	return a.SetWatchMailPassword(host, user, password)
+}
+
+// HasWatchMailPassword says whether an email watcher's password is saved.
+func (c *Backend) HasWatchMailPassword(host, user string) (bool, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return false, err
+	}
+	return a.HasWatchMailPassword(host, user), nil
+}
