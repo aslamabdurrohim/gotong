@@ -14,6 +14,12 @@ Everything Gotong does, in more detail than the [README](../README.md).
   a model that can think (the model list says "thinks": Claude, Gemini 2.5, GPT-5 …) to think
   before each answer. Better plans and code, but slower, and the thinking is paid as output
   tokens.
+- **Hand-offs (pipelines):** the agent editor's **When done, hand off to** picks the agent
+  that continues. In a channel, when the agent finishes a reply that mentions no agent and
+  doesn't ask you, the next agent goes on in the same thread, after a note ("@writer hands
+  off to @reviewer."). Chains like writer → reviewer → assistant run by themselves; the
+  hop and cost limits (Settings → Agent teams) still apply, so a loop stops. Not in direct
+  messages. Team files (version 4) keep it.
 - **Formatted replies:** agents' Markdown shows as links, headings, numbered and bullet
   lists, tables, quotes, bold, italics and code. Long bare links are shortened; on the
   desktop app links open in your browser. Every message shows its time (`14:05`,

@@ -150,6 +150,8 @@
                         <option value="high">High</option>
                     </select>
                     <small class="field-note">Models that can think (the model list says "thinks": Claude, Gemini 2.5, GPT-5, DeepSeek R1 …) think before each answer: better plans and code, but slower, and the thinking is paid as output tokens. Low costs least. You see the thinking live while the agent works; it is not kept.</small></label>
+                <label>When done, hand off to <select id="af-handoff"></select>
+                    <small class="field-note">In a channel, when this agent finishes a reply that mentions no agent and doesn't ask you, the chosen agent continues in the same thread (like writer → reviewer). The hop and cost limits in Settings → Agent teams still apply.</small></label>
                 <fieldset class="limits" id="af-limits">
                     <legend>Limits for one reply</legend>
                     <div class="limit-grid">

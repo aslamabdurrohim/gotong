@@ -111,6 +111,42 @@ test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => 
   await expect(page.locator(`.sidebar li[data-id="dm-${handle}"]`)).toHaveCount(1);
 });
 
+test("hand-off: an agent set to hand off passes its finished reply to the next agent", async ({ page }, testInfo) => {
+  const tag = `${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  const first = `ho1${tag}`, second = `ho2${tag}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const make = async (handle, handOff) => {
+    await openMenu(page, testInfo);
+    await press(page.locator("#agents-btn"), testInfo);
+    await page.locator('#agent-list li[data-h=""]').click();
+    await page.locator("#af-handle").fill(handle);
+    await page.locator("#af-model").fill("local/fake");
+    await page.locator("#af-prompt").fill("You are a test agent.");
+    if (handOff) {
+      await page.locator("#af-handoff").selectOption(handOff);
+      await page.locator("#af-handoff").scrollIntoViewIfNeeded();
+      await page.locator("#agent-form").screenshot({ path: testInfo.outputPath("handoff-editor.png") });
+    }
+    await page.locator("#agent-modal button[type=submit]").click();
+    await expect(page.locator(`.sidebar li[data-id="dm-${handle}"]`)).toHaveCount(1);
+    await press(page.locator("#agent-close"), testInfo);
+  };
+  await make(second, "");
+  await make(first, second);
+  // In a new channel: first answers, then hands off to second.
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  await page.locator("#new-channel-name").fill(`ho-${tag}`);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(`ho-${tag}`);
+  await send(page, `@${first} E2E echo baton${tag}`);
+  await expect(page.locator(".msg.agent", { hasText: `Echo: baton${tag}` })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".msg", { hasText: `@${first} hands off to @${second}.` })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(`.msg.agent[data-author="${second}"]`).first()).toBeVisible({ timeout: 15_000 });
+  await page.screenshot({ path: testInfo.outputPath("handoff-chat.png") });
+});
+
 test("a working agent shows text and tools in order, one step after the other", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
