@@ -565,6 +565,7 @@ on("run:end", (ev) => {
     if (!run) return;
     state.runs.delete(e.runId);
     run.el.querySelector(".stop")?.remove();
+    run.el.querySelector(".research-tag")?.remove(); // a saved reply has no label either
     run.el.classList.remove("running");
     run.body.innerHTML = render(e.message ? e.message.text : run.text);
     if (e.message && YOU_RE.test(e.message.text || "")) run.el.classList.add("asks-you");
