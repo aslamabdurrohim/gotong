@@ -3351,3 +3351,55 @@ test("weekly review: Settings turns the Monday review on, and Review now posts s
   await expect(msg).toContainText("say which file you changed");
   await msg.screenshot({ path: testInfo.outputPath("review-message.png") });
 });
+
+test("what did I miss: the button shows the unread count, sums up the new replies, opens a channel, marks all read", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  const name = `miss-${testInfo.project.name}-${Date.now()}`;
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-agent").selectOption("assistant");
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await send(page, "E2E slow");
+  await expect(page.locator(".msg.agent.running")).toContainText("Working on the slow job");
+  // Go to #main while the agent works: its reply is unread.
+  await openMenu(page, testInfo);
+  await press(page.locator("#channels li", { hasText: /^# main$/ }), testInfo);
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await expect(page.locator("#channels li", { hasText: name }).locator(".unread-count")).toHaveText("1", { timeout: 15000 });
+
+  await openMenu(page, testInfo);
+  const btn = page.locator("#catchup-btn");
+  await expect(btn).toBeVisible();
+  await expect(page.locator("#catchup-count")).not.toHaveText("0");
+  await page.locator(".sidebar").screenshot({ path: testInfo.outputPath("catchup-button.png") });
+  await press(btn, testInfo);
+  const modal = page.locator("#catchup-modal");
+  await expect(page.locator("#catchup-summary")).toContainText("The slow job is finished.");
+  await expect(page.locator("#catchup-summary b")).toHaveText("Needs you:");
+  const chip = page.locator("#catchup-channels button", { hasText: name });
+  await expect(chip).toBeVisible();
+  await expect(page.locator("#catchup-msg")).toContainText("Summary by");
+  await modal.locator(".modal-box").screenshot({ path: testInfo.outputPath("catchup-summary.png") });
+
+  // A channel button opens that channel.
+  await press(chip, testInfo);
+  await expect(modal).toBeHidden();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await expect(page.locator(".msg.agent", { hasText: "slow job finished." })).toHaveCount(1);
+
+  // Mark all as read clears every count, and the button goes away.
+  await openMenu(page, testInfo);
+  if (await btn.isVisible()) {
+    await press(btn, testInfo);
+    await expect(page.locator("#catchup-read")).toBeEnabled({ timeout: 15000 });
+    await press(page.locator("#catchup-read"), testInfo);
+    await expect(page.locator("#catchup-msg")).toHaveText("Marked as read.");
+    await press(page.locator("#catchup-close"), testInfo);
+    await openMenu(page, testInfo);
+  }
+  await expect(btn).toBeHidden();
+  await expect(page.locator(".nav .unread-count")).toHaveCount(0);
+});

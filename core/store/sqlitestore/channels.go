@@ -95,6 +95,29 @@ func (s *DB) UnreadCounts(ctx context.Context) (map[string]int, error) {
 	return out, rows.Err()
 }
 
+// ListUnread returns the newest perChannel unread agent messages of each
+// channel (as UnreadCounts counts them), by channel, oldest first.
+func (s *DB) ListUnread(ctx context.Context, perChannel int) ([]store.Message, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+messageCols+` FROM (
+		SELECT m.*, ROW_NUMBER() OVER (PARTITION BY m.channel_id ORDER BY m.created_at DESC, m.id DESC) AS rn
+		FROM messages m JOIN channels c ON c.id = m.channel_id
+		WHERE m.created_at > c.read_at AND m.author_type = 'agent' AND m.status != ?)
+		WHERE rn <= ? ORDER BY channel_id, created_at, id`, store.StatusDeleted, perChannel)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Message
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
+}
+
 // DeleteChannel removes a channel and everything in it, in one transaction.
 func (s *DB) SetChannelProject(ctx context.Context, id, project string) error {
 	return mustAffect(s.db.ExecContext(ctx, `UPDATE channels SET project = ? WHERE id = ?`, project, id))

@@ -166,6 +166,40 @@ func (s *Mem) UnreadCounts(context.Context) (map[string]int, error) {
 	return out, nil
 }
 
+func (s *Mem) ListUnread(_ context.Context, perChannel int) ([]Message, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var all []Message
+	for _, m := range s.messages {
+		if m.AuthorType != "agent" || m.Status == StatusDeleted {
+			continue
+		}
+		if _, ok := s.channels[m.ChannelID]; !ok || !m.CreatedAt.After(s.readAt[m.ChannelID]) {
+			continue
+		}
+		all = append(all, m)
+	}
+	sort.SliceStable(all, func(i, j int) bool {
+		if all[i].ChannelID != all[j].ChannelID {
+			return all[i].ChannelID < all[j].ChannelID
+		}
+		return all[i].CreatedAt.Before(all[j].CreatedAt)
+	})
+	var out []Message
+	for i, m := range all {
+		later := 0 // newer messages of the same channel
+		for _, n := range all[i+1:] {
+			if n.ChannelID == m.ChannelID {
+				later++
+			}
+		}
+		if later < perChannel {
+			out = append(out, m)
+		}
+	}
+	return out, nil
+}
+
 func (s *Mem) SetChannelProject(_ context.Context, id, project string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
