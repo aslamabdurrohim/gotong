@@ -11,6 +11,7 @@ import {b64ToBytes} from "./webapp.js";
 import {enterChoice, isSendKey} from "./keys.js";
 import {pickTime} from "./timepick.js";
 import {setupVoice} from "./voice.js";
+import {mirrorMentions} from "./mentionfield.js";
 
 // ---------- composers + @mention autocomplete ----------
 
@@ -240,6 +241,7 @@ document.addEventListener("keydown", (e) => {
 
 function setupComposer(form, send) {
     const input = form.querySelector("textarea");
+    mirrorMentions(input);
     const menu = form.querySelector(".mention-menu");
     const hideMenu = () => menu.classList.add("hidden");
     const autoGrow = () => {
