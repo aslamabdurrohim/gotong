@@ -189,6 +189,12 @@ phone clears the number on the desktop too. After an upgrade every channel start
   picks the model (OpenRouter's list; default `openai/whisper-large-v3`) and the language
   (Any, English, Bahasa Indonesia). Needs an OpenRouter key on the server, and a secure page
   (the app over https, or on the server's own computer). The recording itself is not kept.
+- **Weekly review:** Settings → Weekly review. Every Monday at 09:00 (or when Gotong next
+  runs that week), the reading model from Web search looks at each agent that worked in the
+  last 7 days: failed replies, limits hit, tools that failed, cost, the start of its replies
+  (not what was said in DMs). It posts up to 3 suggestions per agent in #main, from "Weekly
+  review". It only suggests; edit the agent or ask @assistant to make a change. **Review the
+  last 7 days now** runs it any time. Off by default; its cost is in Usage.
 - **Pictures:** Settings → Pictures picks an OpenRouter image model (off by default). Then
   agents have a **make_picture** tool: they describe the picture (and its shape, like 16:9),
   and the picture is sent with their reply, like a file you attach. To change a picture or

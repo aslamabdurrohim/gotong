@@ -294,6 +294,8 @@ func (a *App) connectService(svc *service.Service, settings config.Settings) {
 	svc.SetAboutMe(a.AboutMe)
 	svc.SetWatchChecker(a.watchCheck)
 	svc.SetWatchAsker(a.watchAsk)
+	svc.SetReviewer(a.reviewAgent)
+	a.syncReview()
 	schedCtx, stop := context.WithCancel(context.Background())
 	a.stop = stop
 	svc.StartScheduler(schedCtx, 30*time.Second)
