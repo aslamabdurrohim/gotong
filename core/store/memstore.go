@@ -823,6 +823,34 @@ func (s *Mem) SetPinned(_ context.Context, id string, at *time.Time) error {
 	return ErrNotFound
 }
 
+func (s *Mem) SetSaved(_ context.Context, id string, at *time.Time) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.messages {
+		if s.messages[i].ID == id {
+			s.messages[i].SavedAt = at
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
+func (s *Mem) ListSaved(_ context.Context, limit int) ([]Message, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	var out []Message
+	for _, m := range s.messages {
+		if m.SavedAt != nil {
+			out = append(out, m)
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].SavedAt.After(*out[j].SavedAt) })
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
 func (s *Mem) ListPinned(_ context.Context, channelID string) ([]Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()

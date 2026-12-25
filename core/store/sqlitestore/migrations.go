@@ -195,6 +195,10 @@ var migrations = []string{
 		content  TEXT NOT NULL,
 		PRIMARY KEY (skill_id, path)
 	);`,
+
+	// 21: messages you saved (bookmarks) for the Saved list
+	`ALTER TABLE messages ADD COLUMN saved_at INTEGER NOT NULL DEFAULT 0;
+	 CREATE INDEX messages_saved ON messages(saved_at) WHERE saved_at > 0;`,
 }
 
 func (s *DB) migrate(ctx context.Context) error {

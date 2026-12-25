@@ -11,14 +11,14 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/store"
 )
 
-const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit, files, edited_at, reactions, pinned_at`
+const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit, files, edited_at, reactions, pinned_at, saved_at`
 
 func scanMessage(row interface{ Scan(...any) error }, extra ...any) (store.Message, error) {
 	var m store.Message
 	var created int64
 	var tools, files, reactions string
-	var edited, pinned int64
-	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools, &m.Limit, &files, &edited, &reactions, &pinned}, extra...)
+	var edited, pinned, saved int64
+	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools, &m.Limit, &files, &edited, &reactions, &pinned, &saved}, extra...)
 	err := row.Scan(dest...)
 	m.CreatedAt = fromMS(created)
 	if edited > 0 {
@@ -28,6 +28,10 @@ func scanMessage(row interface{ Scan(...any) error }, extra ...any) (store.Messa
 	if pinned > 0 {
 		t := fromMS(pinned)
 		m.PinnedAt = &t
+	}
+	if saved > 0 {
+		t := fromMS(saved)
+		m.SavedAt = &t
 	}
 	if err == nil && reactions != "" {
 		_ = json.Unmarshal([]byte(reactions), &m.Reactions)
@@ -67,9 +71,9 @@ func (s *DB) AddMessage(ctx context.Context, m store.Message) error {
 		reactions = string(b)
 	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt), tools, m.Limit, files, editedMS(m.EditedAt),
-		reactions, editedMS(m.PinnedAt))
+		reactions, editedMS(m.PinnedAt), editedMS(m.SavedAt))
 	return err
 }
 
@@ -104,6 +108,28 @@ func (s *DB) SetReactions(ctx context.Context, id string, reactions []string) er
 
 func (s *DB) SetPinned(ctx context.Context, id string, at *time.Time) error {
 	return mustAffect(s.db.ExecContext(ctx, `UPDATE messages SET pinned_at = ? WHERE id = ?`, editedMS(at), id))
+}
+
+func (s *DB) SetSaved(ctx context.Context, id string, at *time.Time) error {
+	return mustAffect(s.db.ExecContext(ctx, `UPDATE messages SET saved_at = ? WHERE id = ?`, editedMS(at), id))
+}
+
+func (s *DB) ListSaved(ctx context.Context, limit int) ([]store.Message, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT `+messageCols+` FROM messages
+		WHERE saved_at > 0 ORDER BY saved_at DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []store.Message
+	for rows.Next() {
+		m, err := scanMessage(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, m)
+	}
+	return out, rows.Err()
 }
 
 func (s *DB) ListPinned(ctx context.Context, channelID string) ([]store.Message, error) {

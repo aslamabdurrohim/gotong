@@ -751,8 +751,11 @@ func TestReactionsAndPins(t *testing.T) {
 	}
 }
 
-// undoLast undoes the last migration (20), so a test can run it again.
-var undoLast = []string{"DROP TABLE skill_files"}
+// undoLast undoes the last migration (21), so a test can run it again.
+var undoLast = []string{"DROP INDEX messages_saved", "ALTER TABLE messages DROP COLUMN saved_at"}
+
+// undo20 undoes migration 20.
+var undo20 = []string{"DROP TABLE skill_files"}
 
 // undo19 undoes migration 19.
 var undo19 = []string{"ALTER TABLE channels DROP COLUMN read_at"}
@@ -767,8 +770,8 @@ var undo17 = []string{
 	"ALTER TABLE runs DROP COLUMN message_id", "ALTER TABLE runs DROP COLUMN thread_root_id",
 }
 
-// undoAfter14 undoes migrations 15 to 20.
-var undoAfter14 = append(append(append(append(append([]string(nil), undoLast...), undo19...), undo18...), undo17...),
+// undoAfter14 undoes migrations 15 to 21.
+var undoAfter14 = append(append(append(append(append(append([]string(nil), undoLast...), undo20...), undo19...), undo18...), undo17...),
 	"DROP INDEX messages_pinned", "ALTER TABLE messages DROP COLUMN pinned_at", "ALTER TABLE messages DROP COLUMN reactions")
 
 func TestFileInChannel(t *testing.T) {
