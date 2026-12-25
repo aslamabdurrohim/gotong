@@ -1073,7 +1073,17 @@ p.hint { margin: 0; }
 .translation .body { margin-top: 4px; }
 
 /* Deep research */
-.composer .research-btn[aria-pressed=true] { color: var(--accent); background: var(--hover); }
+/* Send later and Deep research are plain icons, like attach and mic (not Send's blue). */
+.composer .later-btn, .composer .research-btn { align-self: center; padding: 6px; background: none; color: var(--muted); font-weight: normal; display: inline-grid; place-items: center; }
+.composer .later-btn:hover, .composer .research-btn:hover { color: var(--text); background: var(--hover); }
+.composer .later-btn .icon, .composer .research-btn .icon { width: 20px; height: 20px; }
+.composer .research-btn[aria-pressed=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+@media (max-width: 760px) {
+    /* five buttons next to the box: keep the box wide enough to write in */
+    .composer { gap: 4px; }
+    .composer .attach-btn, .composer .later-btn, .composer .research-btn, .composer .mic-btn { padding: 4px; }
+    .composer button[type=submit] { padding: 0 12px; }
+}
 .composer .research-note { flex-basis: 100%; display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); padding: 6px 8px; border: 1px solid var(--accent); border-radius: 8px; }
 .composer .research-note b { color: var(--accent); white-space: nowrap; }
 .composer .research-note span { flex: 1; min-width: 0; }
