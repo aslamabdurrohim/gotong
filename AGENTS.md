@@ -101,7 +101,9 @@ Say which checks you could not run.
 - Releases, tags and rewriting `main`'s history need the owner's OK.
 - **Never write a plain `@name` in GitHub text** (PR bodies, commits, issues): agent
   handles like `assistant` are real GitHub accounts and get notified. Put them in
-  backticks. Check with `grep -nP '(?<![`\w])@[A-Za-z]' body.md`.
+  backticks. `scripts/check-mentions.sh body.md` checks a file; open and edit PRs with
+  `scripts/pr.sh`, which runs that check first; the commit-msg hook
+  (`bash scripts/install-hooks.sh`) checks every commit message.
 
 **Writing**
 
