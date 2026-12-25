@@ -64,9 +64,13 @@ func TestMakePictureTool(t *testing.T) {
 	}
 
 	// A picture sent in the channel can be the start.
-	ch := service.Channel{ID: "main"}
+	// (Not #main: there the default agent would answer, and this test has no model.)
+	ch, err := svc.CreateChannel("art", "")
+	if err != nil {
+		t.Fatal(err)
+	}
 	img, _ := svc.UploadFile("cat.png", base64.StdEncoding.EncodeToString(onePixel))
-	if _, err := svc.SendFiles("main", "", "my cat", []string{img.ID}); err != nil {
+	if _, err := svc.SendFiles(ch.ID, "", "my cat", []string{img.ID}); err != nil {
 		t.Fatal(err)
 	}
 	ctx, turn := agent.WithTurn(service.WithConversation(agent.WithAgent(context.Background(), "writer"), ch, "", "m"))
