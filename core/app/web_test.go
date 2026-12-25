@@ -14,6 +14,7 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/config"
 	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/secrets"
+	"github.com/aslamabdurrohim/gotong/core/service"
 	"github.com/aslamabdurrohim/gotong/core/tools"
 )
 
@@ -191,5 +192,34 @@ func TestReadPage(t *testing.T) {
 	out, isErr = call(t, a, context.Background(), ReadPageTool, `{"url":"`+site.URL+`/short"}`)
 	if !isErr || !strings.Contains(out, "private or local") {
 		t.Errorf("local address: %v %s", isErr, out)
+	}
+}
+
+// Deep research may search and read more, and needs a key.
+func TestWebResearchLimits(t *testing.T) {
+	a, searches, _ := webTestApp(t)
+	if err := webReady(); err == nil || !strings.Contains(err.Error(), "Settings → Web search") {
+		t.Fatalf("no key: webReady = %v", err)
+	}
+	if _, err := a.SetTavilyKey("tvly-good"); err != nil {
+		t.Fatal(err)
+	}
+	if err := webReady(); err != nil {
+		t.Fatalf("with a key: webReady = %v", err)
+	}
+	ctx, _ := agent.WithTurn(agent.WithResearch(context.Background()))
+	if searchLimit(ctx) != service.ResearchSearches || pageLimit(ctx) != service.ResearchPages {
+		t.Fatalf("limits = %d, %d", searchLimit(ctx), pageLimit(ctx))
+	}
+	for i := 1; i <= service.ResearchSearches; i++ {
+		if out, isErr := call(t, a, ctx, WebSearchTool, `{"query":"grok"}`); isErr {
+			t.Fatalf("search %d refused: %s", i, out)
+		}
+	}
+	if out, isErr := call(t, a, ctx, WebSearchTool, `{"query":"one too many"}`); !isErr || !strings.Contains(out, "searched 15 times") {
+		t.Fatalf("limit: %v %s", isErr, out)
+	}
+	if *searches != service.ResearchSearches {
+		t.Errorf("Tavily called %d times, want %d", *searches, service.ResearchSearches)
 	}
 }

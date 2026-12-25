@@ -1071,3 +1071,12 @@ p.hint { margin: 0; }
 .translation-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: var(--muted); }
 .translation-head .icon { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }
 .translation .body { margin-top: 4px; }
+
+/* Deep research */
+.composer .research-btn[aria-pressed=true] { color: var(--accent); background: var(--hover); }
+.composer .research-note { flex-basis: 100%; display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); padding: 6px 8px; border: 1px solid var(--accent); border-radius: 8px; }
+.composer .research-note b { color: var(--accent); white-space: nowrap; }
+.composer .research-note span { flex: 1; min-width: 0; }
+.composer .research-note .research-off { padding: 0; }
+.composer .research-note .research-off .icon { width: 14px; height: 14px; }
+.msg .research-tag { font-size: 11px; color: var(--accent); border: 1px solid var(--accent); border-radius: 9px; padding: 0 6px; }

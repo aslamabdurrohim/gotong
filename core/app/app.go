@@ -297,6 +297,7 @@ func (a *App) connectService(svc *service.Service, settings config.Settings) {
 	svc.SetWatchChecker(a.watchCheck)
 	svc.SetWatchAsker(a.watchAsk)
 	svc.SetHelper(a.helperAsk)
+	svc.SetWebReady(webReady)
 	svc.SetReviewer(a.reviewAgent)
 	a.syncReview()
 	schedCtx, stop := context.WithCancel(context.Background())

@@ -3641,3 +3641,59 @@ test("translate: a message shown in English or Bahasa Indonesia under it, only f
   await expect(msg.locator(".translation")).toHaveCount(0);
   await expect(msg.locator(".body").first()).toHaveText(`Echo: ${word}`); // the message itself is unchanged
 });
+
+test("deep research: the agent searches the web and writes a report with sources", async ({ page }, testInfo) => {
+  const word = `topic-${testInfo.project.name}-${Date.now()}`;
+  const tavilyKey = (key) => page.evaluate(async (k) => {
+    const r = await fetch("/v1/rpc/SaveTavilyKey", { method: "POST", headers: {
+      Authorization: "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" }, body: JSON.stringify([k]) });
+    if (!r.ok) throw new Error(await r.text());
+  }, key);
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await tavilyKey(""); // web search off first
+  const box = page.locator("#composer textarea");
+  const btn = page.locator("#composer .research-btn");
+  await press(btn, testInfo);
+  await expect(btn).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator("#composer .research-note")).toBeVisible();
+  await expect(box).toHaveAttribute("placeholder", "What should the agent research?");
+  await box.fill(`@assistant E2E research ${word}`);
+  await page.screenshot({ path: testInfo.outputPath("research-on.png") });
+
+  // Without web search it says what to do and keeps the question.
+  await press(page.locator("#composer button[type=submit]"), testInfo);
+  await expect(page.locator("#banner")).toContainText("Settings → Web search");
+  await expect(box).toHaveValue(`@assistant E2E research ${word}`);
+  await expect(btn).toHaveAttribute("aria-pressed", "true");
+  await page.locator("#banner .banner-close").click();
+
+  await tavilyKey("tvly-e2e-not-a-real-key");
+  try {
+    await press(page.locator("#composer button[type=submit]"), testInfo);
+    // While it works: the Deep research label and the search card.
+    const running = page.locator(".msg .research-tag");
+    await expect(running).toBeVisible();
+    await expect(page.locator("#messages .tool").last()).toContainText(/web search/i);
+    await page.screenshot({ path: testInfo.outputPath("research-running.png") });
+    // The report, with its sources.
+    const reply = page.locator("#messages .msg.agent").last();
+    await expect(reply).toContainText(`${word} is explained in two sources`, { timeout: 15_000 });
+    await expect(reply).toContainText("Sources");
+    await expect(reply.locator('a[href="https://example.com/about"]')).toBeVisible();
+    await expect(running).toHaveCount(0);
+    // The button turns off after one question.
+    await expect(btn).toHaveAttribute("aria-pressed", "false");
+    await expect(page.locator("#composer .research-note")).toBeHidden();
+    await expect(box).toHaveAttribute("placeholder", "Message");
+    await reply.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: testInfo.outputPath("research-report.png") });
+
+    // The × turns it off too.
+    await press(btn, testInfo);
+    await press(page.locator("#composer .research-off"), testInfo);
+    await expect(btn).toHaveAttribute("aria-pressed", "false");
+  } finally {
+    await tavilyKey("");
+  }
+});

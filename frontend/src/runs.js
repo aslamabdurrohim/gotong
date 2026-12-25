@@ -444,6 +444,12 @@ function startRun(r) {
     stop.className = "stop";
     stop.textContent = "Stop";
     stop.onclick = () => go.cancel(r.runId);
+    if (r.research) {
+        const tag = document.createElement("span");
+        tag.className = "research-tag";
+        tag.textContent = "Deep research";
+        el.querySelector(".meta").appendChild(tag);
+    }
     el.querySelector(".meta").appendChild(stop);
     const run = {channelId: r.channelId, threadRootId: r.threadRootId || "", agent: r.agent, el, body: el.querySelector(".body"), text: "", reasoning: "", tools: new Map()};
     run.body.innerHTML = THINKING;

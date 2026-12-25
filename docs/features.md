@@ -187,6 +187,15 @@ phone clears the number on the desktop too. After an upgrade every channel start
   `search_knowledge`, `use_skill`,
   `read_file` (open a file sent earlier in the channel; at most 5 per reply),
   `read_page`, and `web_search` (with a key).
+- **Deep research:** the research button in the message box (main box and thread) makes
+  your next message a research question. The agent that answers (the one you `@mention`
+  first, the DM's agent, or the channel's default agent) plans sub-questions, searches the
+  web up to 15 times, reads up to 12 pages (instead of 5 and 5), and writes a long report:
+  a short answer, sections, what is uncertain, and a numbered Sources list it cites as [1],
+  [2]. It may take at least 30 steps; its own cost and time limits still apply. You see each
+  search and page while it works, with **Deep research** next to the agent's name, and can
+  stop it. Needs a web search key (Settings → Web search) and an agent that can use tools
+  and `web_search`. Text only (no files). The button turns off after each question.
 - **Mentions in the message box:** while you type, an `@agent` (and `@you`) is shown in the
   mention colour, like in sent messages. Other `@words` stay plain.
 - **Voice notes:** the mic button next to Send (main box and thread) records you, up to
