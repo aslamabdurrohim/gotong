@@ -347,6 +347,7 @@
                     <label>Check <select id="rf-source">
                         <option value="">a tool of a connected app</option>
                         <option value="feed">an RSS or Atom feed</option>
+                        <option value="email">new mail in a mailbox (IMAP)</option>
                         <option value="command">a command on the server</option></select></label>
                     <div id="rf-src-tool">
                         <label>Tool <select id="rf-tool"></select></label>
@@ -355,6 +356,18 @@
                     </div>
                     <div id="rf-src-feed" class="hidden">
                         <label>Feed address <input id="rf-url" type="url" autocomplete="off" placeholder="https://github.com/owner/repo/releases.atom"/></label>
+                    </div>
+                    <div id="rf-src-email" class="hidden">
+                        <p class="hint">Reads only the sender, subject and date of the newest mail (last 14 days), over TLS, without marking anything as read.
+                            For Gmail, use imap.gmail.com and an app password (Google account → Security → App passwords).</p>
+                        <div class="row">
+                            <label>Mail server <input id="rf-mail-host" autocomplete="off" spellcheck="false" placeholder="imap.gmail.com"/></label>
+                            <label>Port <input id="rf-mail-port" type="number" min="1" max="65535" placeholder="993"/></label>
+                        </div>
+                        <label>User name <input id="rf-mail-user" autocomplete="off" spellcheck="false" placeholder="sam@example.com"/></label>
+                        <label>Password <small id="rf-mail-saved"></small>
+                            <input id="rf-mail-pass" type="password" autocomplete="new-password" placeholder="kept on the server, never shown again"/></label>
+                        <label>Folder <input id="rf-mail-folder" autocomplete="off" placeholder="INBOX"/></label>
                     </div>
                     <div id="rf-src-command" class="hidden">
                         <p class="hint">Runs on the server at each check, with no shell and without Gotong's keys. Its output, line by line (or a JSON list), is what is watched. Only you can set this up; agents can't.</p>

@@ -25,6 +25,9 @@ import (
 // Watch is the store type, re-exported for callers.
 type Watch = store.Watch
 
+// Mailbox is an email watcher's IMAP account (store type).
+type Mailbox = store.Mailbox
+
 const (
 	WatchMaxItems     = 20   // items in one wake-up
 	WatchMaxChars     = 8000 // about this many characters of items
@@ -68,20 +71,28 @@ const (
 	WatchSourceTool    = ""        // an MCP tool
 	WatchSourceCommand = "command" // a program on the server
 	WatchSourceFeed    = "feed"    // an RSS or Atom feed
+	WatchSourceEmail   = "email"   // a mailbox (IMAP)
 )
+
+var mailHostRE = regexp.MustCompile(`^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
+
+// WatchMailSecret is the secrets-store name of an email watcher's password.
+func WatchMailSecret(user, host string) string {
+	return "watch-mail-" + strings.ToLower(strings.TrimSpace(user)+"@"+strings.TrimSpace(host))
+}
 
 // cleanWatch trims a watch and checks the user's part.
 func cleanWatch(w *Watch) error {
 	w.Tool, w.Command, w.URL = strings.TrimSpace(w.Tool), strings.TrimSpace(w.Command), strings.TrimSpace(w.URL)
 	switch w.Source {
 	case WatchSourceTool:
-		w.Command, w.CommandArgs, w.URL = "", nil, ""
+		w.Command, w.CommandArgs, w.URL, w.Mail = "", nil, "", nil
 		m := watchToolRE.FindStringSubmatch(w.Tool)
 		if m == nil || m[1] == "builtin" {
 			return errors.New("watch: pick a tool of a connected app (an MCP server), like github__list_issues")
 		}
 	case WatchSourceCommand:
-		w.Tool, w.Args, w.URL = "", nil, ""
+		w.Tool, w.Args, w.URL, w.Mail = "", nil, "", nil
 		if w.Command == "" || len(w.Command) > 300 || strings.ContainsAny(w.Command, "\n\r\x00") {
 			return errors.New("watch: give the program to run, like /usr/local/bin/prices or python3 (no shell: put each argument in its own field)")
 		}
@@ -94,14 +105,39 @@ func cleanWatch(w *Watch) error {
 			}
 		}
 		return cleanWatchRest(w)
+	case WatchSourceEmail:
+		w.Tool, w.Args, w.Command, w.CommandArgs, w.URL = "", nil, "", nil, ""
+		if w.Mail == nil {
+			return errors.New("watch: give the mail server, user name and folder")
+		}
+		m := *w.Mail
+		m.Host, m.User, m.Folder = strings.TrimSpace(m.Host), strings.TrimSpace(m.User), strings.TrimSpace(m.Folder)
+		switch {
+		case !mailHostRE.MatchString(m.Host):
+			return errors.New("watch: the mail server, like imap.gmail.com")
+		case m.Port < 0 || m.Port > 65535:
+			return errors.New("watch: the port is a number up to 65535 (IMAP over TLS is 993)")
+		case m.User == "" || len(m.User) > 200 || strings.ContainsAny(m.User, "\r\n\x00\""):
+			return errors.New("watch: the user name, usually your email address")
+		case len(m.Folder) > 200 || strings.ContainsAny(m.Folder, "\r\n\x00\""):
+			return errors.New("watch: the folder name, like INBOX")
+		}
+		if m.Port == 0 {
+			m.Port = 993
+		}
+		if m.Folder == "" {
+			m.Folder = "INBOX"
+		}
+		w.Mail = &m
+		return cleanWatchRest(w)
 	case WatchSourceFeed:
-		w.Tool, w.Args, w.Command, w.CommandArgs = "", nil, "", nil
+		w.Tool, w.Args, w.Command, w.CommandArgs, w.Mail = "", nil, "", nil, nil
 		if u, err := url.Parse(w.URL); err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || len(w.URL) > 2000 {
 			return errors.New("watch: give the feed's address, like https://github.com/owner/repo/releases.atom")
 		}
 		return cleanWatchRest(w)
 	default:
-		return errors.New(`watch: "source" is "" (an MCP tool), "command" or "feed"`)
+		return errors.New(`watch: "source" is "" (an MCP tool), "command", "feed" or "email"`)
 	}
 	if a := strings.TrimSpace(string(w.Args)); a == "" || a == "null" {
 		w.Args = nil
@@ -175,7 +211,7 @@ func publicWatch(w *Watch) *Watch {
 func keepWatchState(r *Routine, old Routine) {
 	if r.Watch == nil || old.Watch == nil || !r.Watch.SameCheck(old.Watch) {
 		if r.Watch != nil {
-			*r.Watch = Watch{Source: r.Watch.Source, Command: r.Watch.Command, CommandArgs: r.Watch.CommandArgs, URL: r.Watch.URL, Tool: r.Watch.Tool, Args: r.Watch.Args, When: r.Watch.When, Include: r.Watch.Include, Exclude: r.Watch.Exclude, Ask: r.Watch.Ask, Then: r.Watch.Then}
+			*r.Watch = Watch{Source: r.Watch.Source, Command: r.Watch.Command, CommandArgs: r.Watch.CommandArgs, URL: r.Watch.URL, Mail: r.Watch.Mail, Tool: r.Watch.Tool, Args: r.Watch.Args, When: r.Watch.When, Include: r.Watch.Include, Exclude: r.Watch.Exclude, Ask: r.Watch.Ask, Then: r.Watch.Then}
 		}
 		return
 	}
@@ -366,6 +402,10 @@ func WatchName(w *Watch) string {
 		return strings.TrimSpace("command " + w.Command + " " + strings.Join(w.CommandArgs, " "))
 	case WatchSourceFeed:
 		return "feed " + w.URL
+	case WatchSourceEmail:
+		if w.Mail != nil {
+			return "email " + w.Mail.User + " (" + w.Mail.Folder + ")"
+		}
 	}
 	return w.Tool
 }

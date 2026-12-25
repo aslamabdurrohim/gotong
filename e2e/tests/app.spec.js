@@ -1973,6 +1973,30 @@ test("watcher, a command on the server: its output lines are watched; a new line
   await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(0);
 });
 
+test("watcher, new mail: the mailbox form keeps the password on the server and Check now says why it can't connect", async ({ page }, testInfo) => {
+  const user = `sam-${testInfo.project.name}-${Date.now()}@example.com`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#routines-btn"), testInfo);
+  await press(page.locator("#routine-list li.new:not([data-template])"), testInfo);
+  await press(page.locator('#routine-form label:has(input[value="watch"])'), testInfo);
+  await page.locator("#rf-source").selectOption("email");
+  await expect(page.locator("#rf-src-email")).toBeVisible();
+  await expect(page.locator("#rf-src-tool")).toBeHidden();
+  await page.locator("#rf-mail-host").fill("127.0.0.1");
+  await page.locator("#rf-mail-port").fill("9"); // nothing listens there
+  await page.locator("#rf-mail-user").fill(user);
+  await page.locator("#rf-mail-pass").fill("app-password");
+  await press(page.locator("#rf-check"), testInfo);
+  await expect(page.locator("#rf-check-msg")).toContainText("connect to 127.0.0.1", { timeout: 20_000 });
+  await expect(page.locator("#rf-mail-pass")).toHaveValue(""); // sent to the server, not kept in the page
+  await expect(page.locator("#rf-mail-saved")).toContainText("saved");
+  await page.locator("#rf-watch").scrollIntoViewIfNeeded();
+  await page.locator("#routine-form").screenshot({ path: testInfo.outputPath("watcher-email.png") });
+  await press(page.locator("#routine-close"), testInfo);
+});
+
 test("reactions and pins: react to an agent's reply, pin it, see it under Pinned, unpin", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
