@@ -3345,7 +3345,7 @@ test("weekly review: Settings turns the Monday review on, and Review now posts s
   const msg = page.locator(".msg", { hasText: "The agents' week" }).last();
   await expect(msg).toBeVisible();
   await expect(msg).toContainText("Weekly review");
-  await expect(msg.locator("h3", { hasText: "@assistant" })).toBeVisible();
+  await expect(msg.locator(".md-h", { hasText: "@assistant" })).toBeVisible(); // a "### @assistant" heading
   await expect(msg).toContainText("say which file you changed");
   await msg.screenshot({ path: testInfo.outputPath("review-message.png") });
 });
