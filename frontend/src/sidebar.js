@@ -138,6 +138,11 @@ export function renderSidebar() {
     for (const li of document.querySelectorAll(".nav li[data-id]")) {
         li.onclick = () => openChannel(li.dataset.id);
     }
+    // "What did I miss?" shows while agents' replies wait unread.
+    let unread = 0;
+    for (const n of state.unread.values()) unread += n;
+    $("catchup-btn").classList.toggle("hidden", unread === 0);
+    $("catchup-count").textContent = unread > 99 ? "99+" : String(unread);
 }
 
 // The sidebar shows one line per tool source ("Built-in · 13"); tap it to

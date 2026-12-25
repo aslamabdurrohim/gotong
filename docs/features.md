@@ -213,6 +213,11 @@ phone clears the number on the desktop too. After an upgrade every channel start
   again is free. **Also send each reply in Telegram as a voice message** adds a voice
   message under each reply in an agent's Telegram chat. The speech cost is paid to
   OpenRouter and is not in Gotong's Usage.
+- **What did I miss?** When agents' replies wait unread, the side menu shows **What did I
+  miss?** with the number. It opens a short summary of the unread replies in all channels
+  and DMs (written by the reading model from Web search; things that need you come first),
+  with a button per channel to open it, and **Mark all as read**. Nothing is marked read
+  until you open a channel or press that button. Its cost is in Usage.
 - **Watchers:** Scheduled → a task → **When something new appears**: pick a tool of a
   connected app (an MCP server, like `github__list_issues`), its arguments (JSON), and
   whether new items or any change wakes the agent; words to include or leave out are

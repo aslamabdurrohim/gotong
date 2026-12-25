@@ -42,6 +42,7 @@ export const go = {
     getAgentFile: (folder, path) => call("GetAgentFile", folder, path),
     markRead: (id) => call("MarkRead", id),
     unreadCounts: () => call("UnreadCounts"),
+    catchUp: () => call("CatchUp"),
     backupNow: () => call("BackupNow"),
     listBackups: () => call("ListBackups"),
     readBackup: (name, offset) => call("ReadBackup", name, offset),
