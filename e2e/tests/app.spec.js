@@ -3493,3 +3493,56 @@ test("remind me and send later: both show under Reminders and later, with the ti
   await expect(page.locator("#banner")).toContainText("Write the message first");
   await page.locator("#composer").screenshot({ path: testInfo.outputPath("later-composer.png") });
 });
+
+test("quick prompts: save prompts in Settings; / in the message box lists them and puts the text in the box", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const box = page.locator("#composer textarea");
+  // None yet: "/" says where to add them.
+  await box.fill("/");
+  await expect(page.locator("#composer .mention-menu")).toContainText("No quick prompts yet");
+  await box.fill("");
+
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  const sec = page.locator("#prompts-section");
+  await sec.scrollIntoViewIfNeeded();
+  await expect(sec).toBeVisible();
+  await press(page.locator("#prompts-add"), testInfo);
+  let li = page.locator("#prompts-list li").last();
+  await li.locator(".prompt-name").fill("two words");
+  await li.locator(".prompt-text").fill("x");
+  await press(page.locator("#prompts-save"), testInfo);
+  await expect(page.locator("#prompts-msg")).toContainText("one short word");
+  await li.locator(".prompt-name").fill("standup");
+  await li.locator(".prompt-text").fill("Write my standup for today: what agents finished, what is next.");
+  await press(page.locator("#prompts-add"), testInfo);
+  li = page.locator("#prompts-list li").last();
+  await li.locator(".prompt-name").fill("/Summary");
+  await li.locator(".prompt-text").fill("Sum up this channel in 5 short points.");
+  await press(page.locator("#prompts-save"), testInfo);
+  await expect(page.locator("#prompts-msg")).toHaveText("Saved. Type / in the message box to use them.");
+  await expect(page.locator("#prompts-list .prompt-name").nth(1)).toHaveValue("summary");
+  await sec.screenshot({ path: testInfo.outputPath("prompts-settings.png") });
+  await press(page.locator("#settings-close"), testInfo);
+
+  await box.fill("/");
+  const menu = page.locator("#composer .mention-menu");
+  await expect(menu.locator("[data-prompt]")).toHaveCount(2);
+  await box.fill("/su");
+  await expect(menu.locator("[data-prompt]")).toHaveCount(1);
+  await page.locator("#composer").screenshot({ path: testInfo.outputPath("prompts-menu.png") });
+  await menu.locator('[data-prompt="summary"]').click();
+  await expect(box).toHaveValue("Sum up this channel in 5 short points.");
+  await expect(menu).toBeHidden();
+  await box.fill("");
+
+  // Clear them again for the other size.
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  for (let n = await page.locator("#prompts-list .prompt-remove").count(); n > 0; n--) {
+    await page.locator("#prompts-list .prompt-remove").first().click();
+  }
+  await press(page.locator("#prompts-save"), testInfo);
+  await expect(page.locator("#prompts-msg")).toHaveText("Saved.");
+});

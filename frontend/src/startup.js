@@ -14,6 +14,7 @@ import {loadSkills} from "./skills.js";
 import {openToolsAt} from "./mcp.js";
 import {loadSaved} from "./saved.js";
 import {loadTimers} from "./timers.js";
+import {loadQuickPrompts} from "./prompts.js";
 import {openTeamLinkFromAddress} from "./team.js";
 
 // A pairing link's code (<address>/#pair=…), taken out of the address bar
@@ -168,6 +169,7 @@ function refreshAfterReconnect(st) {
     loadUnread();
     loadSaved();
     loadTimers();
+    loadQuickPrompts();
     const thread = state.thread;
     if (state.current) return openChannel(state.current).then(() => thread && openThread(thread));
 }
@@ -264,6 +266,7 @@ function showReady(st) {
     loadUnread();
     loadSaved();
     loadTimers();
+    loadQuickPrompts();
 }
 
 $("ce-retry").onclick = () => location.reload();
