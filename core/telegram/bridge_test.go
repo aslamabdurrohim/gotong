@@ -4,8 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -37,6 +39,13 @@ type fakeTG struct {
 	nextID  int
 	upID    int64
 	files   map[string][]byte
+	voices  []sentVoice
+}
+
+type sentVoice struct {
+	ChatID  int64
+	Audio   string
+	ReplyTo string
 }
 
 type sentMsg struct {
@@ -73,6 +82,24 @@ func (f *fakeTG) serve(w http.ResponseWriter, r *http.Request) {
 	if token != tok1 && token != tok2 {
 		w.WriteHeader(401)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error_code": 401, "description": "Unauthorized"})
+		return
+	}
+	if method == "sendVoice" {
+		if err := r.ParseMultipartForm(1 << 20); err != nil {
+			f.t.Errorf("sendVoice: %v", err)
+		}
+		file, _, err := r.FormFile("voice")
+		if err != nil {
+			f.t.Errorf("sendVoice file: %v", err)
+			ok(true)
+			return
+		}
+		data, _ := io.ReadAll(file)
+		chat, _ := strconv.ParseInt(r.FormValue("chat_id"), 10, 64)
+		f.mu.Lock()
+		f.voices = append(f.voices, sentVoice{ChatID: chat, Audio: string(data), ReplyTo: r.FormValue("reply_parameters")})
+		f.mu.Unlock()
+		ok(Message{MessageID: 999})
 		return
 	}
 	var p map[string]any
@@ -855,5 +882,58 @@ func TestCommand(t *testing.T) {
 		if cmd, arg := command(c.in, "coder_bot"); cmd != c.cmd || arg != c.arg {
 			t.Errorf("command(%q) = %q, %q", c.in, cmd, arg)
 		}
+	}
+}
+
+func TestBridge_SpokenReplies(t *testing.T) {
+	var asked []string
+	var mu sync.Mutex
+	on := true
+	b, f, svc, _ := setup(t, func(b *Bridge) {
+		b.Speak = func(_ context.Context, md string) ([]byte, error) {
+			mu.Lock()
+			defer mu.Unlock()
+			asked = append(asked, md)
+			if !on {
+				return nil, nil
+			}
+			return []byte("OggS-fake"), nil
+		}
+	})
+	link(t, b, f, "coder", tok1, 5)
+	f.push(tok1, from(5, "hello there"))
+	f.waitSent(t, func(m sentMsg) bool {
+		return m.Token == tok1 && strings.Contains(m.Text, "hello there") && strings.HasPrefix(m.Text, "<b>heard</b>")
+	})
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		f.mu.Lock()
+		n := len(f.voices)
+		f.mu.Unlock()
+		if n > 0 || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	f.mu.Lock()
+	voices := append([]sentVoice(nil), f.voices...)
+	f.mu.Unlock()
+	if len(voices) != 1 || voices[0].ChatID != 5 || voices[0].Audio != "OggS-fake" || !strings.Contains(voices[0].ReplyTo, "message_id") {
+		t.Fatalf("voices = %+v", voices)
+	}
+	// Off for Telegram (Speak gives no audio): no voice message.
+	mu.Lock()
+	on = false
+	mu.Unlock()
+	if _, err := svc.Send(service.DMChannelID("coder"), "", "second"); err != nil {
+		t.Fatal(err)
+	}
+	f.waitSent(t, func(m sentMsg) bool { return strings.Contains(m.Text, "second") })
+	time.Sleep(200 * time.Millisecond)
+	f.mu.Lock()
+	n := len(f.voices)
+	f.mu.Unlock()
+	if n != 1 {
+		t.Errorf("voices = %d, want 1", n)
 	}
 }

@@ -249,6 +249,7 @@ func (s *Service) Tick(now time.Time) int {
 			ran++
 		}
 	}
+	s.maybeReview(now)
 	return ran
 }
 

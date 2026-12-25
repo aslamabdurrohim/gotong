@@ -57,6 +57,9 @@ type Bridge struct {
 	// Transcribe turns a voice note into text (Settings → Voice notes).
 	// Nil: voice notes are refused with a message.
 	Transcribe func(ctx context.Context, audio []byte, format string) (string, error)
+	// Speak reads a reply aloud as Ogg/Opus for a voice message after it
+	// (Settings → Spoken replies → Telegram). nil, or (nil, nil): no voice.
+	Speak func(ctx context.Context, markdown string) ([]byte, error)
 
 	svcMu sync.Mutex
 	svc   *service.Service

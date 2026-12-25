@@ -42,7 +42,7 @@ func TestTeam_ExportImportRoundTrip(t *testing.T) {
 	if err := json.Unmarshal([]byte(md), &f); err != nil {
 		t.Fatalf("export is not JSON: %v\n%s", err, md)
 	}
-	if f["format"] != "gotong-team" || f["version"] != float64(3) || f["name"] != "Software house" || f["exported"] != "2026-12-07" {
+	if f["format"] != "gotong-team" || f["version"] != float64(4) || f["name"] != "Software house" || f["exported"] != "2026-12-07" {
 		t.Errorf("header = %v %v %v %v", f["format"], f["version"], f["name"], f["exported"])
 	}
 	for _, want := range []string{`"handle": "dev"`, `"name": "go-review"`, `"name": "tasks-mcp"`, `"schedule": "weekdays 09:00"`,
@@ -187,7 +187,7 @@ func TestTeam_JSONChecks(t *testing.T) {
 		"wrong type":    {strings.Replace(good, `"useTools":true`, `"useTools":"yes"`, 1), "true or false"},
 		"wrong format":  {strings.Replace(good, `"gotong-team"`, `"other"`, 1), "format:"},
 		"old version":   {strings.Replace(good, `"version":2`, `"version":1`, 1), "version:"},
-		"newer version": {strings.Replace(good, `"version":2`, `"version":4`, 1), "newer Gotong"},
+		"newer version": {strings.Replace(good, `"version":2`, `"version":5`, 1), "newer Gotong"},
 		"no name":       {strings.Replace(good, `"name":"T"`, `"name":" "`, 1), "name: give the team a name"},
 		"bad handle":    {strings.Replace(good, `"handle":"sam"`, `"handle":"Sam Smith"`, 1), "agents[0] (@Sam Smith): handle"},
 		"no model":      {strings.Replace(good, `"model":"m/x",`, ``, 1), "agents[0] (@sam): model is required"},
@@ -231,10 +231,10 @@ func TestTeam_WriteChecksItself(t *testing.T) {
 func TestTeam_AgentFieldsNeedNewVersion(t *testing.T) {
 	raw, _ := json.Marshal(teamAgent{Agent: agent.Agent{Temperature: new(float64), Fallbacks: []string{"x"},
 		ToolPolicy: map[string]string{"a": "ask"}, Skills: []string{"s"}, Color: "blue", MaxSteps: 1, MaxCostUSD: 1,
-		MaxMinutes: 1, RepeatLimit: 2, SkipAboutMe: true, AllTools: true, CanBuildAgents: true, Thinking: "low"}})
+		MaxMinutes: 1, RepeatLimit: 2, SkipAboutMe: true, AllTools: true, CanBuildAgents: true, Thinking: "low", HandOff: "x"}})
 	got := strings.Join(jsonKeys(raw), ",")
-	want := "handle,name,model,temperature,maxSteps,maxCostUsd,maxMinutes,repeatLimit,useTools,fallbacks,toolPolicy,skills,color,skipAboutMe,allTools,thinking,instructions"
-	if TeamJSONVersion != 3 || got != want {
+	want := "handle,name,model,temperature,maxSteps,maxCostUsd,maxMinutes,repeatLimit,useTools,fallbacks,toolPolicy,skills,color,skipAboutMe,allTools,thinking,handOff,instructions"
+	if TeamJSONVersion != 4 || got != want {
 		t.Errorf("version %d, agent fields:\n got %s\nwant %s", TeamJSONVersion, got, want)
 	}
 }
