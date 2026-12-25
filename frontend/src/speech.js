@@ -6,6 +6,7 @@ import {$, go, state} from "./core.js";
 import {esc} from "./markdown.js";
 import {errText, showBanner} from "./notices.js";
 import {icon} from "./icons.js";
+import {b64ToBytes} from "./webapp.js";
 
 let models = [];
 let player = null, playing = ""; // one reply plays at a time
@@ -65,6 +66,8 @@ $("speech-save").onclick = async () => {
 };
 
 // listen plays an agent's reply (or stops it when it is playing).
+let playURL = ""; // the audio being played (revoked when the next starts)
+
 export async function listen(m, btn) {
     if (player && playing === m.id) {
         player.pause();
@@ -79,7 +82,10 @@ export async function listen(m, btn) {
     btn.disabled = true;
     try {
         const r = await go.speakMessage(m.id);
-        player = new Audio(`data:audio/${r.format === "mp3" ? "mpeg" : r.format};base64,${r.audio}`);
+        // A blob: address (the page's CSP allows media from blob:, not data:).
+        if (playURL) URL.revokeObjectURL(playURL);
+        playURL = URL.createObjectURL(new Blob([b64ToBytes(r.audio)], {type: `audio/${r.format === "mp3" ? "mpeg" : r.format}`}));
+        player = new Audio(playURL);
         playing = m.id;
         btn.classList.add("playing");
         player.onended = () => {
