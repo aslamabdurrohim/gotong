@@ -187,6 +187,8 @@ phone clears the number on the desktop too. After an upgrade every channel start
   `search_knowledge`, `use_skill`,
   `read_file` (open a file sent earlier in the channel; at most 5 per reply),
   `read_page`, and `web_search` (with a key).
+- **Mentions in the message box:** while you type, an `@agent` (and `@you`) is shown in the
+  mention colour, like in sent messages. Other `@words` stay plain.
 - **Voice notes:** the mic button next to Send (main box and thread) records you, up to
   5 minutes. The server turns it into text with an OpenRouter speech-to-text model, and the
   text goes into the message box so you can fix it before you send. Settings → Voice notes

@@ -15,6 +15,7 @@ import {esc} from "./markdown.js";
 import {saveDownload, savedText, textToB64} from "./composer.js";
 import {renderAgentList} from "./agenteditor.js";
 import {renderArchived} from "./settings.js";
+import {repaintMentions} from "./mentionfield.js";
 import {fillProjectSelect, hideTask, loadTask} from "./projects.js";
 
 // ---------- channel view ----------
@@ -400,6 +401,7 @@ $("archived-unarchive").onclick = async () => {
 
 on("chat:agents", async (ev) => {
     state.agents = ev.data || [];
+    repaintMentions();
     renderAgentSelect();
     renderSidebar();
     recolorMessages();
