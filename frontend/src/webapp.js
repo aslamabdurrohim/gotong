@@ -143,5 +143,7 @@ $("nav-scrim").onclick = closeNav;
 document.querySelector(".sidebar").addEventListener("click", (e) => {
     // The tool lists and the archived fold open and close in place: keep the menu open.
     if (e.target.closest("#tools, #mcp-errors, .archived-toggle")) return;
+    // Cancelling a reminder keeps the menu open (you may cancel a few).
+    if (e.target.closest(".timer-cancel")) return;
     if (e.target.closest("li, .nav a, .brand button, h2 button")) closeNav();
 });
