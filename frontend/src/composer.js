@@ -312,8 +312,19 @@ function setupComposer(form, send) {
                 return;
             }
             if (e.key === "Enter" || e.key === "Tab") {
-                e.preventDefault();
-                complete(items[Math.max(i, 0)].dataset.handle);
+                const item = items[Math.max(i, 0)];
+                if (item?.dataset.prompt) {
+                    e.preventDefault();
+                    usePrompt(item.dataset.prompt);
+                    return;
+                }
+                if (item?.dataset.handle) {
+                    e.preventDefault();
+                    complete(item.dataset.handle);
+                    return;
+                }
+                e.preventDefault(); // the "no quick prompts yet" note
+                hideMenu();
                 return;
             }
             if (e.key === "Escape") return hideMenu();
@@ -324,8 +335,38 @@ function setupComposer(form, send) {
         }
     });
 
+    // Quick prompts: "/" at the start of an empty box lists your saved prompts.
+    const usePrompt = (name) => {
+        const p = (state.quickPrompts || []).find((x) => x.name === name);
+        hideMenu();
+        if (!p) return;
+        input.value = p.text;
+        autoGrow();
+        input.focus();
+        input.selectionStart = input.selectionEnd = input.value.length;
+    };
+    const promptMenu = () => {
+        const m = input.value.match(/^\/([a-z0-9_-]*)$/i);
+        if (!m) return false;
+        const all = state.quickPrompts || [];
+        const matches = all.filter((p) => p.name.startsWith(m[1].toLowerCase()));
+        if (!all.length) {
+            menu.innerHTML = `<div class="prompt-empty">No quick prompts yet. Add them in Settings → Quick prompts.</div>`;
+        } else if (!matches.length) {
+            return false;
+        } else {
+            menu.innerHTML = matches.map((p, i) =>
+                `<div data-prompt="${esc(p.name)}" class="${i === 0 ? "sel" : ""}"><b>/${esc(p.name)}</b> ${esc(p.text.slice(0, 80))}</div>`).join("");
+            menu.querySelectorAll("div[data-prompt]").forEach((d) =>
+                d.addEventListener("mousedown", (ev) => { ev.preventDefault(); usePrompt(d.dataset.prompt); }));
+        }
+        menu.classList.remove("hidden");
+        return true;
+    };
+
     input.addEventListener("input", () => {
         autoGrow();
+        if (promptMenu()) return;
         const m = input.value.slice(0, input.selectionStart).match(/(?:^|\s)@([a-zA-Z0-9_-]*)$/);
         if (!m) return hideMenu();
         const matches = state.agents.filter((a) => a.handle.startsWith(m[1].toLowerCase()));

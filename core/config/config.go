@@ -189,6 +189,8 @@ type Settings struct {
 	// you speak ("en", "id"…; "" = the model guesses).
 	VoiceModel    string `json:"voiceModel,omitempty"`
 	VoiceLanguage string `json:"voiceLanguage,omitempty"`
+	// QuickPrompts are your saved prompts: type /name in the message box.
+	QuickPrompts []QuickPrompt `json:"quickPrompts,omitempty"`
 	// Spoken replies (text to speech, an OpenRouter speech model; "" = off):
 	// a Listen button on agent replies in the app, and, with
 	// SpeechTelegram, a voice message after each reply in Telegram.
@@ -348,3 +350,9 @@ type TelegramLink struct {
 
 // TelegramTokenSecret is the secret name of an agent's bot token.
 func TelegramTokenSecret(handle string) string { return "telegram-bot-" + handle }
+
+// QuickPrompt is one saved prompt: /Name in the message box puts Text there.
+type QuickPrompt struct {
+	Name string `json:"name"`
+	Text string `json:"text"`
+}

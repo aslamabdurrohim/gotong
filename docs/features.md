@@ -225,6 +225,9 @@ phone clears the number on the desktop too. After an upgrade every channel start
   only for now (no files).
 - Both wait under **Reminders and later** in the side menu, soonest first; × cancels one. A
   time that passes while Gotong is closed fires once when it is back.
+- **Quick prompts:** Settings → Quick prompts keeps your own prompts, each with a short name.
+  Type `/` at the start of the message box to list them (keep typing to narrow), pick one,
+  and its text goes into the box to change or send.
 - **What did I miss?** When agents' replies wait unread, the side menu shows **What did I
   miss?** with the number. It opens a short summary of the unread replies in all channels
   and DMs (written by the reading model from Web search; things that need you come first),

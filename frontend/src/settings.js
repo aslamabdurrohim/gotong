@@ -16,6 +16,7 @@ import {loadClaudeCode, loadProjects} from "./projects.js";
 import {b64ToBytes, loadPush, logOut} from "./webapp.js";
 import {loadAboutMe} from "./aboutme.js";
 import {loadVoiceSettings} from "./voice.js";
+import {loadPromptSettings} from "./prompts.js";
 import {loadReviewSettings} from "./review.js";
 import {loadPictureSettings} from "./pictures.js";
 import {loadSpeechSettings} from "./speech.js";
@@ -278,6 +279,7 @@ export async function openSettings() {
         loadWebSearch();
         loadPDFReader();
         loadVoiceSettings();
+        loadPromptSettings();
         loadReviewSettings();
         loadPictureSettings();
         loadSpeechSettings();
