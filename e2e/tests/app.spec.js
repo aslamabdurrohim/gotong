@@ -111,6 +111,42 @@ test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => 
   await expect(page.locator(`.sidebar li[data-id="dm-${handle}"]`)).toHaveCount(1);
 });
 
+test("hand-off: an agent set to hand off passes its finished reply to the next agent", async ({ page }, testInfo) => {
+  const tag = `${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  const first = `ho1${tag}`, second = `ho2${tag}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const make = async (handle, handOff) => {
+    await openMenu(page, testInfo);
+    await press(page.locator("#agents-btn"), testInfo);
+    await page.locator('#agent-list li[data-h=""]').click();
+    await page.locator("#af-handle").fill(handle);
+    await page.locator("#af-model").fill("local/fake");
+    await page.locator("#af-prompt").fill("You are a test agent.");
+    if (handOff) {
+      await page.locator("#af-handoff").selectOption(handOff);
+      await page.locator("#af-handoff").scrollIntoViewIfNeeded();
+      await page.locator("#agent-form").screenshot({ path: testInfo.outputPath("handoff-editor.png") });
+    }
+    await page.locator("#agent-modal button[type=submit]").click();
+    await expect(page.locator(`.sidebar li[data-id="dm-${handle}"]`)).toHaveCount(1);
+    await press(page.locator("#agent-close"), testInfo);
+  };
+  await make(second, "");
+  await make(first, second);
+  // In a new channel: first answers, then hands off to second.
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  await page.locator("#new-channel-name").fill(`ho-${tag}`);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(`ho-${tag}`);
+  await send(page, `@${first} E2E echo baton${tag}`);
+  await expect(page.locator(".msg.agent", { hasText: `Echo: baton${tag}` })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(".msg", { hasText: `@${first} hands off to @${second}.` })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator(`.msg.agent[data-author="${second}"]`).first()).toBeVisible({ timeout: 15_000 });
+  await page.screenshot({ path: testInfo.outputPath("handoff-chat.png") });
+});
+
 test("a working agent shows text and tools in order, one step after the other", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
@@ -501,7 +537,7 @@ test("team file: export is checked JSON, and import says where a mistake is", as
   const box = page.locator("#json-text");
   await expect(box).toHaveValue(/"format": "gotong-team"/);
   const team = JSON.parse(await box.inputValue());
-  expect(team.version).toBe(3);
+  expect(team.version).toBe(4);
   expect(team.agents.some((a) => a.handle === "assistant" && typeof a.instructions === "string")).toBe(true);
   expect(Array.isArray(team.channels) && Array.isArray(team.routines) && Array.isArray(team.skills)).toBe(true);
   await page.locator("#json-modal .modal-box").screenshot({ path: testInfo.outputPath("team-export-json.png") });
@@ -1973,6 +2009,30 @@ test("watcher, a command on the server: its output lines are watched; a new line
   await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(0);
 });
 
+test("watcher, new mail: the mailbox form keeps the password on the server and Check now says why it can't connect", async ({ page }, testInfo) => {
+  const user = `sam-${testInfo.project.name}-${Date.now()}@example.com`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#routines-btn"), testInfo);
+  await press(page.locator("#routine-list li.new:not([data-template])"), testInfo);
+  await press(page.locator('#routine-form label:has(input[value="watch"])'), testInfo);
+  await page.locator("#rf-source").selectOption("email");
+  await expect(page.locator("#rf-src-email")).toBeVisible();
+  await expect(page.locator("#rf-src-tool")).toBeHidden();
+  await page.locator("#rf-mail-host").fill("127.0.0.1");
+  await page.locator("#rf-mail-port").fill("9"); // nothing listens there
+  await page.locator("#rf-mail-user").fill(user);
+  await page.locator("#rf-mail-pass").fill("app-password");
+  await press(page.locator("#rf-check"), testInfo);
+  await expect(page.locator("#rf-check-msg")).toContainText("connect to 127.0.0.1", { timeout: 20_000 });
+  await expect(page.locator("#rf-mail-pass")).toHaveValue(""); // sent to the server, not kept in the page
+  await expect(page.locator("#rf-mail-saved")).toContainText("saved");
+  await page.locator("#rf-watch").scrollIntoViewIfNeeded();
+  await page.locator("#routine-form").screenshot({ path: testInfo.outputPath("watcher-email.png") });
+  await press(page.locator("#routine-close"), testInfo);
+});
+
 test("reactions and pins: react to an agent's reply, pin it, see it under Pinned, unpin", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
@@ -3116,6 +3176,64 @@ test.describe("setup check", () => {
     await page.waitForTimeout(3500);
     expect(calls).toBe(before);
     await expect(banner).not.toContainText("Setup check");
+  });
+});
+
+test.describe("spoken replies", () => {
+  test.use({ serviceWorkers: "block" }); // page.route must see every call
+
+  test("Settings picks a speech model and voice; Listen on an agent's reply plays it", async ({ page }, testInfo) => {
+    // A tiny real WAV (silence), so the browser can play it.
+    const wav = (() => {
+      const n = 800, b = Buffer.alloc(44 + n);
+      b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16);
+      b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28);
+      b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40); b.fill(128, 44);
+      return b.toString("base64");
+    })();
+    let speech = { model: "", voice: "", telegram: false, ready: true };
+    const spoken = [];
+    const reply = (route, result) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ result }) });
+    await page.route("**/v1/rpc/Speech", (route) => reply(route, speech));
+    await page.route("**/v1/rpc/SpeechModels", (route) => reply(route, [{ id: "acme/tts-1", name: "Acme TTS", voices: ["amy", "bob"] }]));
+    await page.route("**/v1/rpc/SetSpeech", (route) => {
+      const [model, voice, telegram] = route.request().postDataJSON();
+      speech = { model, voice, telegram, ready: true };
+      return reply(route, speech);
+    });
+    await page.route("**/v1/rpc/SpeakMessage", (route) => {
+      spoken.push(route.request().postDataJSON()[0]);
+      return reply(route, { audio: wav, format: "wav" });
+    });
+
+    await page.goto("/");
+    await expect(page.locator("#chat-title")).toContainText("main");
+    await openMenu(page, testInfo);
+    await press(page.locator("#settings-btn"), testInfo);
+    const sec = page.locator("#speech-section");
+    await sec.scrollIntoViewIfNeeded();
+    await expect(sec).toBeVisible();
+    await page.locator("#speech-model").selectOption("acme/tts-1");
+    await expect(page.locator("#speech-voice option")).toHaveCount(3);
+    await page.locator("#speech-voice").selectOption("bob");
+    await page.locator("#speech-telegram").check();
+    await press(page.locator("#speech-save"), testInfo);
+    await expect(page.locator("#speech-msg")).toContainText("Listen button");
+    expect(speech).toEqual({ model: "acme/tts-1", voice: "bob", telegram: true, ready: true });
+    await sec.screenshot({ path: testInfo.outputPath("speech-settings.png") });
+    await press(page.locator("#settings-close"), testInfo);
+
+    const word = `spk${testInfo.project.name}${Date.now()}`;
+    await send(page, `@assistant E2E echo ${word}`);
+    const msg = page.locator(".msg.agent", { hasText: `Echo: ${word}` });
+    await expect(msg).toBeVisible({ timeout: 15_000 });
+    const listenBtn = msg.locator('[data-act="listen"]');
+    await msg.hover().catch(() => {});
+    await press(listenBtn, testInfo);
+    await expect.poll(() => spoken.length).toBe(1);
+    expect(spoken[0]).toBe(await msg.getAttribute("data-id"));
+    await expect(page.locator("#banner")).not.toContainText("Can't read this reply aloud");
+    await msg.screenshot({ path: testInfo.outputPath("speech-listen.png") });
   });
 });
 

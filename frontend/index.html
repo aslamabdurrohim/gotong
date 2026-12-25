@@ -150,6 +150,8 @@
                         <option value="high">High</option>
                     </select>
                     <small class="field-note">Models that can think (the model list says "thinks": Claude, Gemini 2.5, GPT-5, DeepSeek R1 …) think before each answer: better plans and code, but slower, and the thinking is paid as output tokens. Low costs least. You see the thinking live while the agent works; it is not kept.</small></label>
+                <label>When done, hand off to <select id="af-handoff"></select>
+                    <small class="field-note">In a channel, when this agent finishes a reply that mentions no agent and doesn't ask you, the chosen agent continues in the same thread (like writer → reviewer). The hop and cost limits in Settings → Agent teams still apply.</small></label>
                 <fieldset class="limits" id="af-limits">
                     <legend>Limits for one reply</legend>
                     <div class="limit-grid">
@@ -347,6 +349,7 @@
                     <label>Check <select id="rf-source">
                         <option value="">a tool of a connected app</option>
                         <option value="feed">an RSS or Atom feed</option>
+                        <option value="email">new mail in a mailbox (IMAP)</option>
                         <option value="command">a command on the server</option></select></label>
                     <div id="rf-src-tool">
                         <label>Tool <select id="rf-tool"></select></label>
@@ -355,6 +358,18 @@
                     </div>
                     <div id="rf-src-feed" class="hidden">
                         <label>Feed address <input id="rf-url" type="url" autocomplete="off" placeholder="https://github.com/owner/repo/releases.atom"/></label>
+                    </div>
+                    <div id="rf-src-email" class="hidden">
+                        <p class="hint">Reads only the sender, subject and date of the newest mail (last 14 days), over TLS, without marking anything as read.
+                            For Gmail, use imap.gmail.com and an app password (Google account → Security → App passwords).</p>
+                        <div class="row">
+                            <label>Mail server <input id="rf-mail-host" autocomplete="off" spellcheck="false" placeholder="imap.gmail.com"/></label>
+                            <label>Port <input id="rf-mail-port" type="number" min="1" max="65535" placeholder="993"/></label>
+                        </div>
+                        <label>User name <input id="rf-mail-user" autocomplete="off" spellcheck="false" placeholder="sam@example.com"/></label>
+                        <label>Password <small id="rf-mail-saved"></small>
+                            <input id="rf-mail-pass" type="password" autocomplete="new-password" placeholder="kept on the server, never shown again"/></label>
+                        <label>Folder <input id="rf-mail-folder" autocomplete="off" placeholder="INBOX"/></label>
                     </div>
                     <div id="rf-src-command" class="hidden">
                         <p class="hint">Runs on the server at each check, with no shell and without Gotong's keys. Its output, line by line (or a JSON list), is what is watched. Only you can set this up; agents can't.</p>
@@ -737,6 +752,17 @@
             <label>Image model <select id="picture-model"></select></label>
             <div class="row"><span id="picture-msg" class="key-error"></span>
                 <button type="button" id="picture-save" class="small">Save</button></div>
+            <div id="speech-section" class="hidden">
+            <b>Spoken replies</b>
+            <p class="hint">Agents' replies read aloud by an OpenRouter speech model: a Listen button on each reply,
+                and, if you want, a voice message after each reply in Telegram. Speech models are paid per
+                character read (OpenRouter); this cost is not in Gotong's Usage.</p>
+            <p id="speech-ready" class="key-error hidden">Spoken replies need an OpenRouter key on the server.</p>
+            <label>Speech model <select id="speech-model"><option value="">Off</option></select></label>
+            <label>Voice <select id="speech-voice"><option value="">The model's default</option></select></label>
+            <label class="check"><input id="speech-telegram" type="checkbox"/> Also send each reply in Telegram as a voice message</label>
+            <div class="row"><span id="speech-msg" class="key-error"></span>
+                <button type="button" id="speech-save" class="small">Save</button></div>
             <hr/>
             </div>
             <b>Webhook</b>

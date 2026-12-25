@@ -185,6 +185,12 @@ type Settings struct {
 	// you speak ("en", "id"…; "" = the model guesses).
 	VoiceModel    string `json:"voiceModel,omitempty"`
 	VoiceLanguage string `json:"voiceLanguage,omitempty"`
+	// Spoken replies (text to speech, an OpenRouter speech model; "" = off):
+	// a Listen button on agent replies in the app, and, with
+	// SpeechTelegram, a voice message after each reply in Telegram.
+	SpeechModel    string `json:"speechModel,omitempty"`
+	SpeechVoice    string `json:"speechVoice,omitempty"`
+	SpeechTelegram bool   `json:"speechTelegram,omitempty"`
 
 	// MaxHops and ChainCostCapUSD limit agents passing work to each other
 	// after one message (0 = the defaults: 3 hand-offs, $0.25).

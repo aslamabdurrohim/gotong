@@ -149,7 +149,11 @@ An agent can only use the tools you give it.
   shell, in the data folder, with the server's environment minus Gotong's keys;
   output is capped (2 MB). Only the user sets one up: `create_routine` /
   `update_routine` refuse a command watcher. Feed watchers fetch only public
-  addresses (redirects are checked too), at most 2 MB.
+  addresses (redirects are checked too), at most 2 MB. Email watchers use IMAP
+  over TLS only, open the folder read-only (EXAMINE, BODY.PEEK) and fetch only
+  From, Subject, Date and Message-ID; the password is in the server's secrets
+  store (`watch-mail-<user>@<host>`), never in the routine, settings, backups
+  or the apps (`HasWatchMailPassword` says only whether one is saved).
 - **Allow / Deny from a push notification.** The service worker can't read the
   device token, so each approval push carries a one-time random key (256 bits)
   for that card only. `POST /v1/push/decide` needs no device token: the key

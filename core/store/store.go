@@ -244,6 +244,7 @@ type Watch struct {
 	Command     string          `json:"command,omitempty"`
 	CommandArgs []string        `json:"commandArgs,omitempty"`
 	URL         string          `json:"url,omitempty"`
+	Mail        *Mailbox        `json:"mail,omitempty"`    // for "email"; the password is in the secrets store
 	Tool        string          `json:"tool,omitempty"`    // an MCP tool, "<server>__<tool>"
 	Args        json.RawMessage `json:"args,omitempty"`    // a JSON object, sent every time
 	When        string          `json:"when,omitempty"`    // "new" (default): new items; "changed": the answer changed
@@ -269,6 +270,15 @@ type Watch struct {
 	LastAsk string `json:"lastAsk,omitempty"`
 }
 
+// Mailbox is an email watcher's IMAP account (TLS). Its password is never
+// here: it is in the server's secrets store (watch-mail-<user>@<host>).
+type Mailbox struct {
+	Host   string `json:"host"`
+	Port   int    `json:"port,omitempty"` // 993 when 0
+	User   string `json:"user"`
+	Folder string `json:"folder,omitempty"` // INBOX when ""
+}
+
 // SameCheck: the user's part of two watches is the same, so what the
 // server remembers still fits. The smart filter's question is not part of
 // it: changing the question keeps what was seen.
@@ -277,7 +287,7 @@ func (w *Watch) SameCheck(o *Watch) bool {
 		return w == o
 	}
 	return w.Source == o.Source && w.Command == o.Command && strings.Join(w.CommandArgs, "\x00") == strings.Join(o.CommandArgs, "\x00") &&
-		w.URL == o.URL && w.Tool == o.Tool && string(w.Args) == string(o.Args) && w.When == o.When &&
+		w.URL == o.URL && sameMailbox(w.Mail, o.Mail) && w.Tool == o.Tool && string(w.Args) == string(o.Args) && w.When == o.When &&
 		strings.Join(w.Include, "\x00") == strings.Join(o.Include, "\x00") &&
 		strings.Join(w.Exclude, "\x00") == strings.Join(o.Exclude, "\x00")
 }
@@ -450,4 +460,11 @@ type Store interface {
 	FileInChannel(ctx context.Context, channelID, fileID string) (bool, error)
 
 	Close() error
+}
+
+func sameMailbox(a, b *Mailbox) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
 }

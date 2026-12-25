@@ -34,6 +34,7 @@ var Hidden = map[string]bool{
 	"Start": true, "Close": true, "Svc": true, "App": true,
 	"SetAPIKey": true, "SetOpenRouterKey": true, "SetTavilyKey": true, "KeyStatus": true, "SetLocalModelsURL": true,
 	"OAuthCallback": true,                                     // an HTTP page (OAuthCallback field), not an RPC
+	"PushDecide":    true,                                     // an HTTP endpoint (PushDecide field), not an RPC
 	"StopStarting":  true, "Working": true, "CancelAll": true, // the server's graceful stop
 }
 
@@ -42,7 +43,7 @@ var Hidden = map[string]bool{
 var Logged = map[string]bool{"SaveOpenRouterKey": true, "SaveTavilyKey": true, "SaveLocalModelsURL": true,
 	"SetTelegramBot": true, "RemoveTelegramBot": true, "UnlinkTelegram": true,
 	"LinkTelegramGroup": true, "UnlinkTelegramGroup": true,
-	"StartMCPSignIn": true, "SignOutMCP": true}
+	"StartMCPSignIn": true, "SignOutMCP": true, "SetWatchMailPassword": true}
 
 // MaxRPCBody limits an RPC request. Knowledge files are sent through RPC:
 // the largest allowed (service.MaxDocumentChars, 2 million characters) can

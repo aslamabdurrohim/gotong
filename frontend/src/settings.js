@@ -17,6 +17,7 @@ import {b64ToBytes, loadPush, logOut} from "./webapp.js";
 import {loadAboutMe} from "./aboutme.js";
 import {loadVoiceSettings} from "./voice.js";
 import {loadPictureSettings} from "./pictures.js";
+import {loadSpeechSettings} from "./speech.js";
 import {showSetupSection} from "./setupcheck.js";
 
 // ---------- settings ----------
@@ -277,6 +278,7 @@ export async function openSettings() {
         loadPDFReader();
         loadVoiceSettings();
         loadPictureSettings();
+        loadSpeechSettings();
     });
     loadAboutMe();
     showSetupSection();
