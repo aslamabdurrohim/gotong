@@ -183,6 +183,13 @@ phone clears the number on the desktop too. After an upgrade every channel start
   picks the model (OpenRouter's list; default `openai/whisper-large-v3`) and the language
   (Any, English, Bahasa Indonesia). Needs an OpenRouter key on the server, and a secure page
   (the app over https, or on the server's own computer). The recording itself is not kept.
+- **Spoken replies:** Settings → Spoken replies picks an OpenRouter speech model (text to
+  speech; off by default) and one of its voices. Agents' replies then have a **Listen**
+  button: the server reads the reply aloud (without code blocks and Markdown marks, at most
+  4,000 characters) and the app plays it; the last 10 are kept in memory, so listening
+  again is free. **Also send each reply in Telegram as a voice message** adds a voice
+  message under each reply in an agent's Telegram chat. The speech cost is paid to
+  OpenRouter and is not in Gotong's Usage.
 - **Watchers:** Scheduled → a task → **When something new appears**: pick a tool of a
   connected app (an MCP server, like `github__list_issues`), its arguments (JSON), and
   whether new items or any change wakes the agent; words to include or leave out are

@@ -594,7 +594,9 @@ type Model struct {
 	Name                string   `json:"name"`
 	ContextLength       int      `json:"context_length"`
 	SupportedParameters []string `json:"supported_parameters"`
-	Architecture        struct {
+	// Voices: a text-to-speech model's voice IDs (they differ per model).
+	Voices       []string `json:"supported_voices,omitempty"`
+	Architecture struct {
 		InputModalities []string `json:"input_modalities"`
 	} `json:"architecture"`
 	Pricing struct {
