@@ -26,6 +26,7 @@ export async function openAgentDraft(ag, isNew, by) {
     setLimitFields(ag);
     $("af-temp").value = ag.temperature ?? "";
     $("af-thinking").value = ag.thinking || "";
+    fillHandOff(ag.handle || "", ag.handOff || "");
     $("af-tools").checked = !!ag.useTools;
     $("af-fallbacks").value = (ag.fallbacks || []).join(", ");
     renderPolicies(ag.toolPolicy || {});
@@ -115,6 +116,15 @@ export function openAgentEditorAt(handle) {
     editAgent(handle);
 }
 
+// fillHandOff lists the agents this one can hand off to (not itself).
+function fillHandOff(self, current) {
+    const others = state.agents.map((a) => a.handle).filter((h) => h !== self);
+    if (current && !others.includes(current)) others.push(current);
+    $("af-handoff").innerHTML = `<option value="">No one (the reply ends here)</option>` +
+        others.map((h) => `<option value="${esc(h)}">@${esc(h)}</option>`).join("");
+    $("af-handoff").value = current;
+}
+
 export function renderAgentList() {
     $("agent-list").innerHTML = state.agents.map((a) =>
         `<li data-h="${esc(a.handle)}" class="${a.handle === editing ? "active" : ""}">${botIcon(a.handle)}@${esc(a.handle)}</li>`).join("") +
@@ -140,6 +150,7 @@ async function editAgent(handle) {
     setLimitFields(a);
     $("af-temp").value = a.temperature ?? "";
     $("af-thinking").value = a.thinking || "";
+    fillHandOff(a.handle || "", a.handOff || "");
     $("af-tools").checked = !!a.useTools;
     $("af-build").checked = !!a.canBuildAgents;
     $("af-aboutme").checked = !a.skipAboutMe;
@@ -371,6 +382,7 @@ $("agent-form").onsubmit = async (e) => {
         repeatLimit: Number($("af-repeat").value || 0),
         temperature: temp === "" ? null : Number(temp),
         thinking: $("af-thinking").value,
+        handOff: $("af-handoff").value,
         useTools: $("af-tools").checked,
         canBuildAgents: $("af-build").checked,
         skipAboutMe: !$("af-aboutme").checked,

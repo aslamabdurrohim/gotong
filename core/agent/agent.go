@@ -65,6 +65,12 @@ type Agent struct {
 	// "high" (llm.ThinkingLevels); "" = off (the model's default). Thinking
 	// is paid as output tokens. Models that can't think ignore it.
 	Thinking string `json:"thinking,omitempty"`
+
+	// HandOff is the agent that continues when this one is done: in a
+	// channel, a finished reply that mentions no agent and doesn't ask
+	// @you goes on to this agent in the same thread (a pipeline like
+	// writer → reviewer). The team's hop and cost limits still apply.
+	HandOff string `json:"handOff,omitempty"`
 }
 
 // CheckError is returned by Hooks.Approve when a tool call was checked and
