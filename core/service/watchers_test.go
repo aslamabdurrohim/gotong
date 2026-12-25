@@ -372,3 +372,36 @@ func TestWatcher_Sources(t *testing.T) {
 		t.Errorf("feed: %+v %v", f.Watch, err)
 	}
 }
+
+func TestWatcher_EmailSource(t *testing.T) {
+	now := time.Date(2026, 12, 25, 9, 0, 0, 0, time.Local)
+	svc, _, _ := newClockSvc(t, &now)
+	for _, bad := range []*Mailbox{nil, {Host: "bad host", User: "x"}, {Host: "imap.test"}, {Host: "imap.test", User: "x", Port: 70000}, {Host: "imap.test", User: "x", Folder: "a\nb"}} {
+		if _, err := svc.SaveRoutine(Routine{Name: "Mail", Agent: "writer", Prompt: "p", Schedule: "every 15m", Watch: &Watch{Source: "email", Mail: bad}}); err == nil {
+			t.Errorf("%+v passed", bad)
+		}
+	}
+	r, err := svc.SaveRoutine(Routine{Name: "Mail", Agent: "writer", Prompt: "p", Schedule: "every 15m",
+		Watch: &Watch{Source: "email", Mail: &Mailbox{Host: " imap.gmail.com ", User: " sam@example.com "}, Tool: "x__y"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := r.Watch.Mail; m.Port != 993 || m.Folder != "INBOX" || m.Host != "imap.gmail.com" || r.Watch.Tool != "" {
+		t.Errorf("mail = %+v %+v", m, r.Watch)
+	}
+	if WatchName(r.Watch) != "email sam@example.com (INBOX)" || WatchMailSecret("Sam@Example.com ", " imap.gmail.com") != "watch-mail-sam@example.com@imap.gmail.com" {
+		t.Errorf("name %q", WatchName(r.Watch))
+	}
+	// Another folder is another check.
+	rs, _ := svc.Routines()
+	if !rs[0].Watch.SameCheck(r.Watch) {
+		t.Error("same mailbox is not the same check")
+	}
+	other := *r.Watch
+	m := *other.Mail
+	m.Folder = "Work"
+	other.Mail = &m
+	if r.Watch.SameCheck(&other) {
+		t.Error("another folder counted as the same check")
+	}
+}

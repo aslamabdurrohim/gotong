@@ -184,7 +184,8 @@ func (a *App) addSkillRoutineTools(h *tools.FuncHost, svc func() *service.Servic
 		"enabled":  {"type":"boolean","description":"Whether it runs on its schedule (default true)"},
 		"watch":    {"type":["object","null"],"description":"Makes it a watcher: at each run the server first calls one tool of a connected app (no model, free) and wakes the agent only with new items (the first check only remembers what is there). null: a plain scheduled task again.",
 			"properties":{
-				"source":  {"type":"string","enum":["","feed"],"description":"\"\" (default): an MCP tool; feed: an RSS or Atom feed (url). A command on the server can only be set up by the user, in Scheduled."},
+				"source":  {"type":"string","enum":["","feed","email"],"description":"\"\" (default): an MCP tool; feed: an RSS or Atom feed (url); email: a mailbox (mail; the user must have saved its password). A command on the server can only be set up by the user, in Scheduled."},
+				"mail":    {"type":"object","description":"For source email: the IMAP account (TLS)","properties":{"host":{"type":"string"},"port":{"type":"integer"},"user":{"type":"string"},"folder":{"type":"string"}}},
 				"url":     {"type":"string","description":"For source feed: the feed's address, e.g. https://github.com/owner/repo/releases.atom"},
 				"tool":    {"type":"string","description":"An MCP tool, <server>__<tool>, e.g. github__list_issues (not builtin__ tools)"},
 				"args":    {"type":"object","description":"The tool's arguments, sent every time"},
@@ -421,6 +422,7 @@ func (a *App) saveRoutineSpec(ctx context.Context, svc func() *service.Service, 
 			var w struct {
 				Source  string          `json:"source"`
 				URL     string          `json:"url"`
+				Mail    *store.Mailbox  `json:"mail"`
 				Command string          `json:"command"`
 				Tool    string          `json:"tool"`
 				Args    json.RawMessage `json:"args"`
@@ -438,7 +440,7 @@ func (a *App) saveRoutineSpec(ctx context.Context, svc func() *service.Service, 
 				// only the user may set one up.
 				return "", errors.New("watch: only the user can set up a command watcher (Scheduled in the app); use an MCP tool or a feed")
 			}
-			r.Watch = &store.Watch{Source: w.Source, URL: w.URL, Tool: w.Tool, Args: w.Args, When: w.When, Include: w.Include, Exclude: w.Exclude, Ask: w.Ask, Then: w.Then}
+			r.Watch = &store.Watch{Source: w.Source, URL: w.URL, Mail: w.Mail, Tool: w.Tool, Args: w.Args, When: w.When, Include: w.Include, Exclude: w.Exclude, Ask: w.Ask, Then: w.Then}
 		}
 	}
 	if err := s.CheckRoutine(r); err != nil {

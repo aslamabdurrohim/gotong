@@ -198,7 +198,10 @@ phone clears the number on the desktop too. After an upgrade every channel start
   **Check** can also be **an RSS or Atom feed** (new posts, GitHub releases: a public
   address only) or **a command on the server** (a program with fixed arguments, no shell,
   run in the data folder without Gotong's keys; its output lines or JSON list are watched;
-  only you can set one up, agents can't).
+  only you can set one up, agents can't), or **new mail in a mailbox** (IMAP over TLS:
+  only the sender, subject and date of the last 14 days' mail, read-only, nothing marked as
+  read; the password is kept in the server's secrets store and never shown again; for
+  Gmail use an app password).
   **Then → just tell me**: no agent and no cost (a prompt is optional); the new items are
   posted in the channel by the watcher and sent as a notification.
   Three failed checks in a row pause the watcher with a notice. Agents can make one with

@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/aslamabdurrohim/gotong/core/llm"
+	"github.com/aslamabdurrohim/gotong/core/secrets"
+	"github.com/aslamabdurrohim/gotong/core/store"
 )
 
 func TestYesNo(t *testing.T) {
@@ -85,3 +87,32 @@ func TestFetchFeedRefusesLocalAddresses(t *testing.T) {
 }
 
 func filepathBase(p string) string { return p[strings.LastIndex(p, "/")+1:] }
+
+func TestWatchMailPassword(t *testing.T) {
+	old := Keychain
+	Keychain = &secrets.Mem{}
+	t.Cleanup(func() { Keychain = old })
+	a := &App{dir: t.TempDir()}
+	if a.HasWatchMailPassword("imap.test", "sam@example.com") {
+		t.Fatal("a password before saving one")
+	}
+	if err := a.SetWatchMailPassword("", "sam", "pw"); err == nil {
+		t.Error("no host passed")
+	}
+	if err := a.SetWatchMailPassword("imap.test", "sam@example.com", "line\nbreak"); err == nil {
+		t.Error("a line break passed")
+	}
+	if err := a.SetWatchMailPassword(" imap.test ", "Sam@Example.com", "app-pass"); err != nil {
+		t.Fatal(err)
+	}
+	if !a.HasWatchMailPassword("imap.test", "sam@example.com") {
+		t.Error("saved password not found (case or spaces)")
+	}
+	// The check: no password → a clear error; the account is read with it.
+	if _, err := a.checkMailbox(context.Background(), &store.Mailbox{Host: "other.test", User: "x", Port: 993}); err == nil || !strings.Contains(err.Error(), "no password saved") {
+		t.Errorf("no password: %v", err)
+	}
+	if err := a.SetWatchMailPassword("imap.test", "sam@example.com", ""); err != nil || a.HasWatchMailPassword("imap.test", "sam@example.com") {
+		t.Errorf("remove: %v", err)
+	}
+}
