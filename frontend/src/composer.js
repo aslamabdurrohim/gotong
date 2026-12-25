@@ -277,9 +277,49 @@ function setupComposer(form, send) {
         }
     };
 
+    // Deep research: the next message is researched in depth (web
+    // searches, then a report with sources).
+    const researchBtn = form.querySelector(".research-btn");
+    const researchNote = form.querySelector(".research-note");
+    const placeholder = input.placeholder;
+    const setResearch = (on) => {
+        researchBtn.setAttribute("aria-pressed", String(on));
+        researchNote.classList.toggle("hidden", !on);
+        form.classList.toggle("research-on", on);
+        input.placeholder = on ? "What should the agent research?" : placeholder;
+    };
+    researchBtn.onclick = () => {
+        setResearch(researchBtn.getAttribute("aria-pressed") !== "true");
+        input.focus();
+    };
+    form.querySelector(".research-off").onclick = () => { setResearch(false); input.focus(); };
+    const research = async (text) => {
+        if (files.ready().length || files.uploading()) {
+            showBanner("Deep research takes a written question only: remove the files, or turn off deep research.");
+            return;
+        }
+        const thread = form.id === "thread-composer" ? state.thread : "";
+        input.value = "";
+        autoGrow();
+        hideMenu();
+        try {
+            const res = await go.research(state.current, thread, text);
+            setResearch(false);
+            if (!thread && res?.thread) openThread(res.thread);
+        } catch (err) {
+            input.value = text; // keep the question to fix and try again
+            autoGrow();
+            showBanner(errText(err));
+        }
+    };
+
     form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const text = input.value.trim();
+        if (researchBtn.getAttribute("aria-pressed") === "true") {
+            if (text && state.current) await research(text);
+            return;
+        }
         if (files.uploading()) {
             showBanner("Wait until the files are uploaded.");
             return;

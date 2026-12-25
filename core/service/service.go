@@ -59,6 +59,7 @@ type RunStart struct {
 	ThreadRootID string `json:"threadRootId,omitempty"`
 	Agent        string `json:"agent"`
 	AgentName    string `json:"agentName"`
+	Research     bool   `json:"research,omitempty"` // a deep-research reply
 }
 
 // RunDelta is the payload of EvRunDelta.
@@ -147,6 +148,7 @@ type Service struct {
 	busy       map[string]bool      // routine ID -> its last run has not finished
 	watchAsk   WatchAsker           // the smart filter's model (set by the app)
 	helper     Helper               // the helper model for small jobs (set by the app)
+	webReady   func() error         // nil when agents can search the web (set by the app)
 	spend      spendState           // spending alerts (guarded by mu)
 	translated translations         // translations already made (Translate)
 	review     reviewState          // the weekly review (guarded by mu)
@@ -433,6 +435,15 @@ func (s *Service) sendAs(channelID, threadRootID, text, authorType, author, agen
 
 // sendMsg is sendAs with files (already stored; see SendFiles).
 func (s *Service) sendMsg(channelID, threadRootID, text string, files []store.FileRef, authorType, author, agent string, done func()) (res SendResult, err error) {
+	return s.sendMsgOpts(channelID, threadRootID, text, files, authorType, author, agent, done, sendOpts{})
+}
+
+// sendOpts change how a message is answered.
+type sendOpts struct {
+	research bool // the first agent answers with deep research
+}
+
+func (s *Service) sendMsgOpts(channelID, threadRootID, text string, files []store.FileRef, authorType, author, agent string, done func(), opts sendOpts) (res SendResult, err error) {
 	started := false
 	defer func() {
 		if done != nil && !started {
@@ -502,7 +513,7 @@ func (s *Service) sendMsg(channelID, threadRootID, text string, files []store.Fi
 	// working here now, which reads it before its next step.
 	// (A message with files waits for its turn instead: a working agent
 	// only reads the text of messages sent to it mid-run.)
-	if box := s.steer[key]; box != nil && authorType == "user" && agent == "" && len(files) == 0 {
+	if box := s.steer[key]; box != nil && authorType == "user" && agent == "" && len(files) == 0 && !opts.research {
 		named := s.mentionedLocked(text)
 		if len(named) == 0 || (len(named) == 1 && named[0] == box.handle) || ch.Kind == store.KindDM {
 			box.msgs = append(box.msgs, steerMsg{id: msg.ID, text: text})
@@ -543,7 +554,7 @@ func (s *Service) sendMsg(channelID, threadRootID, text string, files []store.Fi
 			}
 			lock.Lock() // wait for an earlier turn in this channel/thread
 			defer lock.Unlock()
-			s.runChain(ch, threadRootID, handles)
+			s.runChainWith(ch, threadRootID, handles, opts.research)
 		}()
 	}
 	return SendResult{Message: msg, Agents: handles, Thread: autoThread}, nil
@@ -611,8 +622,9 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 // runOpts change one run (Retry): another model, and the conversation as
 // it was before an earlier reply.
 type runOpts struct {
-	model  string    // "" = the agent's own model
-	before time.Time // zero = all messages
+	model    string    // "" = the agent's own model
+	before   time.Time // zero = all messages
+	research bool      // deep research (see research.go)
 }
 
 func (s *Service) runAgentWith(ch Channel, threadRootID, handle string, hop int, opts runOpts) RunEnd {
@@ -666,7 +678,7 @@ func (s *Service) runAgentWith(ch Channel, threadRootID, handle string, hop int,
 		s.mu.Unlock()
 	}
 
-	s.emit.Emit(EvRunStart, RunStart{RunID: runID, ChannelID: ch.ID, ThreadRootID: threadRootID, Agent: a.Handle, AgentName: a.Name, Hop: hop})
+	s.emit.Emit(EvRunStart, RunStart{RunID: runID, ChannelID: ch.ID, ThreadRootID: threadRootID, Agent: a.Handle, AgentName: a.Name, Hop: hop, Research: opts.research})
 	if err != nil {
 		closeBox()
 		end := RunEnd{RunID: runID, Status: "failed", Error: "load history: " + err.Error(), unread: unread}
@@ -678,6 +690,10 @@ func (s *Service) runAgentWith(ch Channel, threadRootID, handle string, hop int,
 		s.emit.Emit(EvRunDelta, RunDelta{RunID: runID, Text: text, Reasoning: reasoning, Writing: tool, WritingBytes: toolBytes})
 	})
 	a, notes, pins := s.withHints(a, ch, threadRootID)
+	if opts.research {
+		a = researchAgent(a)
+		ctx = agent.WithResearch(ctx)
+	}
 	started := time.Now()
 	var steps []store.ToolStep // kept with the reply (hooks run on this goroutine's run, one call at a time)
 	hooks := s.runHooks(a, runID, ch, threadRootID, batch, box, &steps)

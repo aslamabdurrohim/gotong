@@ -15,6 +15,7 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/config"
 	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/secrets"
+	"github.com/aslamabdurrohim/gotong/core/service"
 	"github.com/aslamabdurrohim/gotong/core/tools"
 	"github.com/aslamabdurrohim/gotong/core/web"
 )
@@ -115,6 +116,35 @@ func tavilyKey() (key string, fromEnv bool, err error) {
 	return strings.TrimSpace(k), false, err
 }
 
+// searchLimit and pageLimit are the web tools' limits for one reply; a
+// deep-research reply may search and read more.
+func searchLimit(ctx context.Context) int {
+	if agent.IsResearch(ctx) {
+		return service.ResearchSearches
+	}
+	return MaxSearchesPerTurn
+}
+
+func pageLimit(ctx context.Context) int {
+	if agent.IsResearch(ctx) {
+		return service.ResearchPages
+	}
+	return MaxPagesPerTurn
+}
+
+// webReady says why agents can't search the web now (nil when they can):
+// deep research needs it.
+func webReady() error {
+	key, _, err := tavilyKey()
+	if err != nil {
+		return fmt.Errorf("could not read the web search key: %w", err)
+	}
+	if key == "" {
+		return errors.New("deep research needs web search: add a Tavily key in Settings → Web search (the free plan is enough)")
+	}
+	return nil
+}
+
 // addWebTools registers read_page, and web_search when a Tavily key is set.
 func (a *App) addWebTools() {
 	a.builtin.Add(tools.FuncTool{
@@ -163,8 +193,8 @@ func (a *App) webSearch(ctx context.Context, args json.RawMessage) (string, erro
 	if err := json.Unmarshal(args, &in); err != nil {
 		return "", err
 	}
-	if t := agent.TurnFrom(ctx); t != nil && t.Use(WebSearchTool) > MaxSearchesPerTurn {
-		return "", fmt.Errorf("you already searched %d times in this reply; answer with what you found", MaxSearchesPerTurn)
+	if t, limit := agent.TurnFrom(ctx), searchLimit(ctx); t != nil && t.Use(WebSearchTool) > limit {
+		return "", fmt.Errorf("you already searched %d times in this reply; answer with what you found", limit)
 	}
 	key, _, err := tavilyKey()
 	if err != nil || key == "" {
@@ -188,8 +218,8 @@ func (a *App) readPage(ctx context.Context, args json.RawMessage) (string, error
 	if err := json.Unmarshal(args, &in); err != nil {
 		return "", err
 	}
-	if t := agent.TurnFrom(ctx); t != nil && t.Use(ReadPageTool) > MaxPagesPerTurn {
-		return "", fmt.Errorf("you already read %d pages in this reply; answer with what you found", MaxPagesPerTurn)
+	if t, limit := agent.TurnFrom(ctx), pageLimit(ctx); t != nil && t.Use(ReadPageTool) > limit {
+		return "", fmt.Errorf("you already read %d pages in this reply; answer with what you found", limit)
 	}
 	p, err := a.web.fetch.Fetch(ctx, in.URL)
 	if err != nil {

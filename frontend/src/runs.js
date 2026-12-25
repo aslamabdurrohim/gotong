@@ -444,6 +444,12 @@ function startRun(r) {
     stop.className = "stop";
     stop.textContent = "Stop";
     stop.onclick = () => go.cancel(r.runId);
+    if (r.research) {
+        const tag = document.createElement("span");
+        tag.className = "research-tag";
+        tag.textContent = "Deep research";
+        el.querySelector(".meta").appendChild(tag);
+    }
     el.querySelector(".meta").appendChild(stop);
     const run = {channelId: r.channelId, threadRootId: r.threadRootId || "", agent: r.agent, el, body: el.querySelector(".body"), text: "", reasoning: "", tools: new Map()};
     run.body.innerHTML = THINKING;
@@ -559,6 +565,7 @@ on("run:end", (ev) => {
     if (!run) return;
     state.runs.delete(e.runId);
     run.el.querySelector(".stop")?.remove();
+    run.el.querySelector(".research-tag")?.remove(); // a saved reply has no label either
     run.el.classList.remove("running");
     run.body.innerHTML = render(e.message ? e.message.text : run.text);
     if (e.message && YOU_RE.test(e.message.text || "")) run.el.classList.add("asks-you");

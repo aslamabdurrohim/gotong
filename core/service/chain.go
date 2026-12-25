@@ -15,8 +15,9 @@ import (
 const EvNotice = "chat:notice"
 
 type chainJob struct {
-	handle string
-	hop    int
+	handle   string
+	hop      int
+	research bool
 }
 
 // runChain runs the agents you mentioned, then any agents *they* mention
@@ -24,14 +25,20 @@ type chainJob struct {
 // Like a relay race with a referee: the baton may be passed at most
 // MaxHops times, and the race stops once it has cost CostCapUSD.
 func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
+	s.runChainWith(ch, threadRootID, first, false)
+}
+
+// runChainWith is runChain; with research the first agent answers with
+// deep research (the others as usual).
+func (s *Service) runChainWith(ch Channel, threadRootID string, first []string, research bool) {
 	s.mu.Lock()
 	lim := s.limits
 	s.mu.Unlock()
 
 	queue := make([]chainJob, 0, len(first))
 	queued := map[string]bool{}
-	for _, h := range first {
-		queue = append(queue, chainJob{handle: h})
+	for i, h := range first {
+		queue = append(queue, chainJob{handle: h, research: research && i == 0})
 		queued[h] = true
 	}
 	var spent float64
@@ -61,7 +68,7 @@ func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
 				j.handle, spent, lim.CostCapUSD))
 			return
 		}
-		end := s.runAgent(ch, threadRootID, j.handle, j.hop)
+		end := s.runAgentWith(ch, threadRootID, j.handle, j.hop, runOpts{research: j.research})
 		spent += end.Usage.Cost
 		if end.unread {
 			// You wrote to this agent while it worked, but it finished

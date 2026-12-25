@@ -63,6 +63,18 @@ http.createServer((req, res) => {
   let body = "";
   req.on("data", (d) => (body += d));
   req.on("end", () => {
+    if (req.url === "/tavily") {
+      // Fake Tavily search (GOTONG_TAVILY_URL): two results about the query.
+      // It waits 2 s, so a test can see the run working.
+      const q = JSON.parse(body || "{}").query || "";
+      return setTimeout(() => {
+        res.writeHead(200, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ results: [
+          { title: `All about ${q}`, url: "https://example.com/about", content: `${q} is explained here.`, score: 0.9 },
+          { title: `${q} news`, url: "https://example.org/news", content: `What is new with ${q}.`, score: 0.8 },
+        ] }));
+      }, 2000);
+    }
     const r = JSON.parse(body || "{}");
     const last = r.messages?.at(-1) || {};
     // Content is a string, or a list of parts when the message has files.
@@ -75,6 +87,17 @@ http.createServer((req, res) => {
     if (sys0.startsWith("You translate chat messages")) {
       const lang = sys0.includes("into English") ? "EN" : "ID";
       return send(res, r.model, { content: `[${lang}] ${text}` }, "stop");
+    }
+    // "E2E research <word>" sent as deep research (core/service/research.go):
+    // one web search, then a report with sources.
+    if (sys0.includes("## Deep research")) {
+      const all = r.messages.map((m) => String(typeof m.content === "string" ? m.content : "")).join("\n");
+      const word = [...all.matchAll(/E2E research (\S+)/g)].at(-1)?.[1] || "nothing"; // the newest question
+      if (last.role !== "tool") {
+        return send(res, r.model, { tool_calls: [{ index: 0, id: "ws1", type: "function",
+          function: { name: "builtin__web_search", arguments: JSON.stringify({ query: word }) } }] }, "tool_calls");
+      }
+      return send(res, r.model, { content: `${word} is explained in two sources [1][2].\n\n## Findings\n\nThe pages agree.\n\n## Sources\n1. [All about ${word}](https://example.com/about)\n2. [${word} news](https://example.org/news)` }, "stop");
     }
     // "What did I miss?" (core/service/catchup.go).
     if (text.startsWith("<unread>")) return send(res, r.model, { content: "**Needs you:** nothing.\n\n- The slow job is finished." }, "stop");
