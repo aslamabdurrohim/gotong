@@ -180,12 +180,21 @@ type Settings struct {
 	// LastReview (RFC 3339) is when it was last posted.
 	WeeklyReview bool   `json:"weeklyReview,omitempty"`
 	LastReview   string `json:"lastReview,omitempty"`
+	// PictureModel is the OpenRouter image model for make_picture ("" =
+	// agents can't make pictures).
+	PictureModel string `json:"pictureModel,omitempty"`
 
 	// VoiceModel turns voice notes into text (an OpenRouter speech-to-text
 	// model; default llm.DefaultVoiceModel). VoiceLanguage is the language
 	// you speak ("en", "id"…; "" = the model guesses).
 	VoiceModel    string `json:"voiceModel,omitempty"`
 	VoiceLanguage string `json:"voiceLanguage,omitempty"`
+	// Spoken replies (text to speech, an OpenRouter speech model; "" = off):
+	// a Listen button on agent replies in the app, and, with
+	// SpeechTelegram, a voice message after each reply in Telegram.
+	SpeechModel    string `json:"speechModel,omitempty"`
+	SpeechVoice    string `json:"speechVoice,omitempty"`
+	SpeechTelegram bool   `json:"speechTelegram,omitempty"`
 
 	// MaxHops and ChainCostCapUSD limit agents passing work to each other
 	// after one message (0 = the defaults: 3 hand-offs, $0.25).

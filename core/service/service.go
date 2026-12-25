@@ -803,7 +803,7 @@ func (s *Service) saveReply(end *RunEnd, run *store.Run, ch Channel, threadRootI
 	reply := Message{
 		ID: s.newID("msg"), ChannelID: ch.ID, ThreadRootID: threadRootID,
 		AuthorType: "agent", Author: handle, Text: text, Status: end.Status, CreatedAt: time.Now(),
-		Tools: steps, Limit: limit,
+		Tools: steps, Limit: limit, Files: pictureFiles(steps),
 	}
 	if err := s.st.AddMessage(context.Background(), reply); err != nil {
 		end.Error = strings.TrimSpace(end.Error + " (reply not saved: " + err.Error() + ")")

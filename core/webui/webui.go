@@ -23,7 +23,7 @@ func Built() bool {
 // The device token is kept in the browser, so this is a second line of
 // defence should any text ever slip through the UI's escaping.
 const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-	"connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; " +
+	"media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; " +
 	"form-action 'self'; frame-ancestors 'none'"
 
 const notBuilt = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Gotong</title>

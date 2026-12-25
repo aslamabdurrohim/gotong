@@ -159,10 +159,14 @@ func (b *Bridge) runEnded(ctx context.Context, end service.RunEnd) {
 	if dm && m.ThreadRootID != "" {
 		replyTo = b.threads.tg(handle, m.ThreadRootID)
 	}
-	for _, id := range b.sendMarkdown(ctx, bt, l.ChatID, prefix, text, replyTo) {
+	ids := b.sendMarkdown(ctx, bt, l.ChatID, prefix, text, replyTo)
+	for _, id := range ids {
 		if dm {
 			b.threads.add(handle, id, root)
 		}
+	}
+	if dm && !failed && b.Speak != nil && len(ids) > 0 {
+		b.sendSpoken(ctx, bt, l.ChatID, m.Text, ids[0])
 	}
 	if failed {
 		b.reportFailure(ctx, bt, l.ChatID, handle, end)
@@ -246,4 +250,22 @@ func channelTag(name string) string {
 		}
 	}
 	return "#" + name
+}
+
+// sendSpoken sends a reply read aloud as a voice message under it. A
+// failure is only logged: the text is already there.
+func (b *Bridge) sendSpoken(ctx context.Context, bt *bot, chatID int64, markdown string, replyTo int) {
+	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
+	defer cancel()
+	audio, err := b.Speak(ctx, markdown)
+	if err != nil {
+		log.Printf("telegram: @%s: spoken reply: %v", bt.handle, err)
+		return
+	}
+	if len(audio) == 0 {
+		return // spoken replies are off for Telegram
+	}
+	if err := bt.client.SendVoice(ctx, chatID, audio, replyTo); err != nil {
+		log.Printf("telegram: @%s: voice message: %v", bt.handle, err)
+	}
 }

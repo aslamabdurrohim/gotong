@@ -13,9 +13,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aslamabdurrohim/gotong/core/imapwatch"
 	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/mcphost"
 	"github.com/aslamabdurrohim/gotong/core/service"
+	"github.com/aslamabdurrohim/gotong/core/store"
 	"github.com/aslamabdurrohim/gotong/core/watch"
 )
 
@@ -28,6 +30,8 @@ func (a *App) watchCheck(ctx context.Context, w service.Watch) (string, error) {
 		return runWatchCommand(ctx, w.Command, w.CommandArgs, a.dir)
 	case service.WatchSourceFeed:
 		return fetchFeed(ctx, w.URL)
+	case service.WatchSourceEmail:
+		return a.checkMailbox(ctx, w.Mail)
 	}
 	if strings.HasPrefix(w.Tool, "builtin__") {
 		return "", errors.New("watchers can't use Gotong's built-in tools")
@@ -200,4 +204,39 @@ func yesNo(text string) (yes, ok bool) {
 		return false, true
 	}
 	return false, false
+}
+
+// checkMailbox reads the newest mail headers (From, Subject, Date) of an
+// email watcher's folder, read-only, over TLS.
+func (a *App) checkMailbox(ctx context.Context, m *store.Mailbox) (string, error) {
+	if m == nil {
+		return "", errors.New("no mailbox set")
+	}
+	pw, err := Keychain.Get(service.WatchMailSecret(m.User, m.Host))
+	if err != nil || pw == "" {
+		return "", fmt.Errorf("no password saved for %s at %s: add it in the watcher (Scheduled)", m.User, m.Host)
+	}
+	return imapwatch.Recent(ctx, imapwatch.Account{Host: m.Host, Port: m.Port, User: m.User, Password: pw, Folder: m.Folder}, time.Now())
+}
+
+// SetWatchMailPassword keeps an email watcher's password in the server's
+// secrets store (never in the routine, settings or backups). "" removes it.
+func (a *App) SetWatchMailPassword(host, user, password string) error {
+	host, user = strings.TrimSpace(host), strings.TrimSpace(user)
+	if host == "" || user == "" {
+		return errors.New("give the mail server and the user name first")
+	}
+	if password == "" {
+		return Keychain.Delete(service.WatchMailSecret(user, host))
+	}
+	if len(password) > 500 || strings.ContainsAny(password, "\r\n\x00") {
+		return errors.New("that password can't be used (too long, or it has a line break)")
+	}
+	return Keychain.Set(service.WatchMailSecret(user, host), password)
+}
+
+// HasWatchMailPassword says whether a password is saved (never the value).
+func (a *App) HasWatchMailPassword(host, user string) bool {
+	pw, err := Keychain.Get(service.WatchMailSecret(user, host))
+	return err == nil && pw != ""
 }

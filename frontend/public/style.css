@@ -1012,3 +1012,7 @@ p.hint { margin: 0; }
 .watch-items li.new { border-color: var(--accent); }
 #rf-watch .row { gap: 8px; flex-wrap: wrap; align-items: flex-end; }
 #rf-watch .row label { flex: 1; min-width: 140px; }
+
+/* Listen (spoken replies): busy while the server reads it, accent while playing */
+.msg-actions [data-act="listen"].busy { opacity: .5; }
+.msg-actions [data-act="listen"].playing { color: var(--accent); }

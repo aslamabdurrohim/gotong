@@ -37,22 +37,23 @@ type Info struct {
 
 // App is a running core.
 type App struct {
-	Service *service.Service
-	LLM     *llm.Client
-	Info    Info // as started; CurrentInfo has the latest (MCP servers can change)
-	pool    *mcphost.Pool
-	dir     string
-	host    *tools.Multi
-	emit    service.Emitter
-	infoMu  sync.Mutex
-	mcpMu   sync.Mutex
-	db      *sqlitestore.DB
-	builtin *tools.FuncHost
-	web     *webState
-	pdfs    pdfCache // text that the PDF reader model wrote, per file
-	push    *pushState
-	tg      *telegram.Bridge
-	view    *viewers // which channel each open window shows (no push for those)
+	Service     *service.Service
+	LLM         *llm.Client
+	Info        Info // as started; CurrentInfo has the latest (MCP servers can change)
+	pool        *mcphost.Pool
+	dir         string
+	host        *tools.Multi
+	emit        service.Emitter
+	infoMu      sync.Mutex
+	mcpMu       sync.Mutex
+	db          *sqlitestore.DB
+	builtin     *tools.FuncHost
+	speechCache speechCache // the last spoken replies (Listen again costs nothing)
+	web         *webState
+	pdfs        pdfCache // text that the PDF reader model wrote, per file
+	push        *pushState
+	tg          *telegram.Bridge
+	view        *viewers // which channel each open window shows (no push for those)
 
 	vision visionCache // which local models can see images
 
@@ -228,6 +229,7 @@ func (a *App) addBuiltinTools(svc func() *service.Service) {
 	a.addSkillRoutineTools(b, svc)
 	a.addInstallSkillsTool(b, svc)
 	a.addAboutMeTool(b, svc)
+	a.addPictureTool(b, svc)
 	a.addWebTools()
 }
 

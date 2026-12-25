@@ -4,6 +4,7 @@ import {platform, pair as webPair, rpc as webRpc, token as webToken} from "goton
 import {$, conn, go, local, on, setConn, state} from "./core.js";
 import {errText, hideBanner, noteHealth, noteUpdate, showBanner} from "./notices.js";
 import {noteSetup, setupCheckedHere} from "./setupcheck.js";
+import {noteSpeech} from "./speech.js";
 import {loadAsks, loadReadOnly, renderAgentSelect, renderSidebar, renderTools} from "./sidebar.js";
 import {loadUnread, openChannel, openThread, reportViewing} from "./channels.js";
 import {loadRoutineCount} from "./routines.js";
@@ -150,6 +151,7 @@ function deviceName() {
 }
 
 function refreshAfterReconnect(st) {
+    noteSpeech();
     state.agents = st.agents || [];
     state.tools = st.info.tools || [];
     state.channels = st.channels || [];

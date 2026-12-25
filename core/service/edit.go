@@ -76,3 +76,8 @@ func (s *Service) DeleteMessage(id string) error {
 	s.emit.Emit(EvMessageUpdate, m)
 	return nil
 }
+
+// Message returns one message (a deleted one has no text).
+func (s *Service) Message(id string) (Message, error) {
+	return s.st.GetMessage(context.Background(), id)
+}

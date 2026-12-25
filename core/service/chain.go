@@ -94,7 +94,11 @@ func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
 			continue // in a DM, mentions are links, not hand-offs
 		}
 
-		for _, h := range s.mentionedAgents(end.Message.Text) {
+		mentioned := s.mentionedAgents(end.Message.Text)
+		if len(mentioned) == 0 {
+			queue = s.handOff(ch, threadRootID, j, end, lim, queue, queued)
+		}
+		for _, h := range mentioned {
 			if h == j.handle || queued[h] {
 				continue
 			}
@@ -119,6 +123,36 @@ func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
 }
 
 // mentionedAgents returns known agent handles mentioned in text, in order.
+// handOff queues the agent's hand-off agent (agent.HandOff) after a
+// finished reply that mentions no agent and doesn't ask @you.
+func (s *Service) handOff(ch Channel, threadRootID string, j chainJob, end RunEnd, lim Limits, queue []chainJob, queued map[string]bool) []chainJob {
+	s.mu.Lock()
+	from, ok := s.agents[j.handle]
+	next := ""
+	if ok {
+		next = from.HandOff
+	}
+	_, nextOK := s.agents[next]
+	s.mu.Unlock()
+	switch {
+	case next == "" || next == j.handle || queued[next]:
+		return queue
+	case strings.Contains(end.Message.Text, "@you"):
+		return queue // it asked you: wait for your answer
+	case !nextOK:
+		s.notice(ch, threadRootID, fmt.Sprintf("@%s hands off to @%s, but there is no such agent any more. Change it in @%s's settings.", j.handle, next, j.handle))
+		return queue
+	case j.hop+1 > lim.MaxHops:
+		s.notice(ch, threadRootID, fmt.Sprintf(
+			"@%s hands off to @%s, but agents can only pass work to each other %d time(s) per message. Mention @%s yourself to continue (or raise the limit in Settings → Agent teams).",
+			j.handle, next, lim.MaxHops, next))
+		return queue
+	}
+	s.notice(ch, threadRootID, fmt.Sprintf("@%s hands off to @%s.", j.handle, next))
+	queued[next] = true
+	return append(queue, chainJob{handle: next, hop: j.hop + 1})
+}
+
 func (s *Service) mentionedAgents(text string) []string {
 	s.mu.Lock()
 	defer s.mu.Unlock()

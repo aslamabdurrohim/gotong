@@ -14,6 +14,12 @@ Everything Gotong does, in more detail than the [README](../README.md).
   a model that can think (the model list says "thinks": Claude, Gemini 2.5, GPT-5 …) to think
   before each answer. Better plans and code, but slower, and the thinking is paid as output
   tokens.
+- **Hand-offs (pipelines):** the agent editor's **When done, hand off to** picks the agent
+  that continues. In a channel, when the agent finishes a reply that mentions no agent and
+  doesn't ask you, the next agent goes on in the same thread, after a note ("@writer hands
+  off to @reviewer."). Chains like writer → reviewer → assistant run by themselves; the
+  hop and cost limits (Settings → Agent teams) still apply, so a loop stops. Not in direct
+  messages. Team files (version 4) keep it.
 - **Formatted replies:** agents' Markdown shows as links, headings, numbered and bullet
   lists, tables, quotes, bold, italics and code. Long bare links are shortened; on the
   desktop app links open in your browser. Every message shows its time (`14:05`,
@@ -189,6 +195,18 @@ phone clears the number on the desktop too. After an upgrade every channel start
   (not what was said in DMs). It posts up to 3 suggestions per agent in #main, from "Weekly
   review". It only suggests; edit the agent or ask @assistant to make a change. **Review the
   last 7 days now** runs it any time. Off by default; its cost is in Usage.
+- **Pictures:** Settings → Pictures picks an OpenRouter image model (off by default). Then
+  agents have a **make_picture** tool: they describe the picture (and its shape, like 16:9),
+  and the picture is sent with their reply, like a file you attach. To change a picture or
+  keep its style, the agent gives the id of a picture sent in the channel. At most 4 per
+  reply; each one's cost is in Usage with the agent's reply.
+- **Spoken replies:** Settings → Spoken replies picks an OpenRouter speech model (text to
+  speech; off by default) and one of its voices. Agents' replies then have a **Listen**
+  button: the server reads the reply aloud (without code blocks and Markdown marks, at most
+  4,000 characters) and the app plays it; the last 10 are kept in memory, so listening
+  again is free. **Also send each reply in Telegram as a voice message** adds a voice
+  message under each reply in an agent's Telegram chat. The speech cost is paid to
+  OpenRouter and is not in Gotong's Usage.
 - **Watchers:** Scheduled → a task → **When something new appears**: pick a tool of a
   connected app (an MCP server, like `github__list_issues`), its arguments (JSON), and
   whether new items or any change wakes the agent; words to include or leave out are
@@ -204,7 +222,10 @@ phone clears the number on the desktop too. After an upgrade every channel start
   **Check** can also be **an RSS or Atom feed** (new posts, GitHub releases: a public
   address only) or **a command on the server** (a program with fixed arguments, no shell,
   run in the data folder without Gotong's keys; its output lines or JSON list are watched;
-  only you can set one up, agents can't).
+  only you can set one up, agents can't), or **new mail in a mailbox** (IMAP over TLS:
+  only the sender, subject and date of the last 14 days' mail, read-only, nothing marked as
+  read; the password is kept in the server's secrets store and never shown again; for
+  Gmail use an app password).
   **Then → just tell me**: no agent and no cost (a prompt is optional); the new items are
   posted in the channel by the watcher and sent as a notification.
   Three failed checks in a row pause the watcher with a notice. Agents can make one with

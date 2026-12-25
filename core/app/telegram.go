@@ -95,6 +95,12 @@ func newTelegram(a *App) *telegram.Bridge {
 				log.Printf("telegram: voice note, %.1f s of audio, $%.5f", tr.Seconds, tr.CostUSD)
 			}
 			return tr.Text, err
+		},
+		Speak: func(ctx context.Context, markdown string) ([]byte, error) {
+			if s := a.Speech(); s.Model == "" || !s.Telegram {
+				return nil, nil
+			}
+			return a.speak(ctx, markdown, "opus") // Ogg/Opus: Telegram's voice message format
 		}}
 }
 

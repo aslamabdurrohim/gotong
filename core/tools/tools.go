@@ -56,6 +56,9 @@ var EmptySchema = json.RawMessage(`{"type":"object","properties":{}}`)
 type FuncTool struct {
 	Tool
 	Fn func(ctx context.Context, args json.RawMessage) (string, error)
+	// WithImages, if set, is used in place of Fn: for tools that return
+	// pictures too (make_picture).
+	WithImages func(ctx context.Context, args json.RawMessage) (Result, error)
 	// Available, if set, hides the tool from List when it returns false
 	// (for example tools that only make sense in some conversations).
 	Available func(ctx context.Context) bool
@@ -125,6 +128,13 @@ func (h *FuncHost) Call(ctx context.Context, name string, args json.RawMessage) 
 	h.mu.RUnlock()
 	if !ok {
 		return Result{}, fmt.Errorf("unknown tool %q", name)
+	}
+	if t.WithImages != nil {
+		r, err := t.WithImages(ctx, args)
+		if err != nil {
+			return Result{Text: err.Error(), IsError: true}, nil
+		}
+		return r, nil
 	}
 	text, err := t.Fn(ctx, args)
 	if err != nil {
