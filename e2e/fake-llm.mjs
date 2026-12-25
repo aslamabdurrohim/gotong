@@ -68,6 +68,8 @@ http.createServer((req, res) => {
     // Content is a string, or a list of parts when the message has files.
     const parts = Array.isArray(last.content) ? last.content : [];
     const text = parts.length ? parts.filter((p) => p.type === "text").map((p) => p.text).join("\n") : String(last.content || "");
+    // "What did I miss?" (core/service/catchup.go).
+    if (text.startsWith("<unread>")) return send(res, r.model, { content: "**Needs you:** nothing.\n\n- The slow job is finished." }, "stop");
     // The weekly review (core/app/review.go).
     if (text.includes("Your suggestions for @")) return send(res, r.model, { content: "- Add one line to its instructions: say which file you changed." }, "stop");
     if (text.includes("E2E files")) {

@@ -348,6 +348,9 @@ type Store interface {
 	// UnreadCounts counts agent messages (thread replies too) newer than
 	// each channel's read time; channels with none are left out.
 	UnreadCounts(ctx context.Context) (map[string]int, error)
+	// ListUnread returns the agent messages UnreadCounts counts: the newest
+	// perChannel of each channel, by channel, oldest first in each.
+	ListUnread(ctx context.Context, perChannel int) ([]Message, error)
 	// SetChannelProject links a channel to a project ("" unlinks).
 	SetChannelProject(ctx context.Context, channelID, project string) error
 	// GetTask returns a thread's task (ErrNotFound if it has none);

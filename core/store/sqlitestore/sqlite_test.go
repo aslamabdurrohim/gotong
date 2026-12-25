@@ -898,6 +898,12 @@ func TestUnreadCounts(t *testing.T) {
 	if err != nil || got["c"] != 2 || got["d"] != 1 || len(got) != 2 {
 		t.Fatalf("unread = %v, %v", got, err)
 	}
+	if l, err := db.ListUnread(ctx, 1); err != nil || len(l) != 2 || l[0].ID != "a2" || l[1].ID != "a4" {
+		t.Errorf("unread, 1 per channel = %+v %v", l, err)
+	}
+	if l, _ := db.ListUnread(ctx, 10); len(l) != 3 || l[0].ID != "a1" || l[1].ID != "a2" {
+		t.Errorf("unread = %+v", l)
+	}
 	if err := db.MarkRead(ctx, "c", now.Add(2*time.Second)); err != nil {
 		t.Fatal(err)
 	}
