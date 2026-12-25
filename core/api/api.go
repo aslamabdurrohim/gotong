@@ -69,9 +69,12 @@ type Server struct {
 	// browser back to (app.OAuthCallbackPath). It has no device token: the
 	// one-time state of a sign-in an app started is the proof.
 	OAuthCallback http.HandlerFunc
-	Version       string
-	Ping          time.Duration // keep-alive for /v1/events; default 25s
-	Log           func(format string, args ...any)
+	// PushDecide is optional: Allow / Deny from a push notification. It has
+	// no device token: the card's one-time key in the push is the proof.
+	PushDecide http.HandlerFunc
+	Version    string
+	Ping       time.Duration // keep-alive for /v1/events; default 25s
+	Log        func(format string, args ...any)
 }
 
 var errorType = reflect.TypeOf((*error)(nil)).Elem()
@@ -105,6 +108,9 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("/v1/rpc/", s.auth(s.rpc))
 	if s.OAuthCallback != nil {
 		mux.HandleFunc("/v1/oauth/callback", s.OAuthCallback)
+	}
+	if s.PushDecide != nil {
+		mux.HandleFunc("/v1/push/decide", s.PushDecide)
 	}
 	mux.HandleFunc("/v1/events", s.auth(s.events))
 	// A routine's trigger link: its token is the key, so no device token.
