@@ -3178,3 +3178,61 @@ test.describe("setup check", () => {
     await expect(banner).not.toContainText("Setup check");
   });
 });
+
+test.describe("spoken replies", () => {
+  test.use({ serviceWorkers: "block" }); // page.route must see every call
+
+  test("Settings picks a speech model and voice; Listen on an agent's reply plays it", async ({ page }, testInfo) => {
+    // A tiny real WAV (silence), so the browser can play it.
+    const wav = (() => {
+      const n = 800, b = Buffer.alloc(44 + n);
+      b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16);
+      b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28);
+      b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40); b.fill(128, 44);
+      return b.toString("base64");
+    })();
+    let speech = { model: "", voice: "", telegram: false, ready: true };
+    const spoken = [];
+    const reply = (route, result) => route.fulfill({ contentType: "application/json", body: JSON.stringify({ result }) });
+    await page.route("**/v1/rpc/Speech", (route) => reply(route, speech));
+    await page.route("**/v1/rpc/SpeechModels", (route) => reply(route, [{ id: "acme/tts-1", name: "Acme TTS", voices: ["amy", "bob"] }]));
+    await page.route("**/v1/rpc/SetSpeech", (route) => {
+      const [model, voice, telegram] = route.request().postDataJSON();
+      speech = { model, voice, telegram, ready: true };
+      return reply(route, speech);
+    });
+    await page.route("**/v1/rpc/SpeakMessage", (route) => {
+      spoken.push(route.request().postDataJSON()[0]);
+      return reply(route, { audio: wav, format: "wav" });
+    });
+
+    await page.goto("/");
+    await expect(page.locator("#chat-title")).toContainText("main");
+    await openMenu(page, testInfo);
+    await press(page.locator("#settings-btn"), testInfo);
+    const sec = page.locator("#speech-section");
+    await sec.scrollIntoViewIfNeeded();
+    await expect(sec).toBeVisible();
+    await page.locator("#speech-model").selectOption("acme/tts-1");
+    await expect(page.locator("#speech-voice option")).toHaveCount(3);
+    await page.locator("#speech-voice").selectOption("bob");
+    await page.locator("#speech-telegram").check();
+    await press(page.locator("#speech-save"), testInfo);
+    await expect(page.locator("#speech-msg")).toContainText("Listen button");
+    expect(speech).toEqual({ model: "acme/tts-1", voice: "bob", telegram: true, ready: true });
+    await sec.screenshot({ path: testInfo.outputPath("speech-settings.png") });
+    await press(page.locator("#settings-close"), testInfo);
+
+    const word = `spk${testInfo.project.name}${Date.now()}`;
+    await send(page, `@assistant E2E echo ${word}`);
+    const msg = page.locator(".msg.agent", { hasText: `Echo: ${word}` });
+    await expect(msg).toBeVisible({ timeout: 15_000 });
+    const listenBtn = msg.locator('[data-act="listen"]');
+    await msg.hover().catch(() => {});
+    await press(listenBtn, testInfo);
+    await expect.poll(() => spoken.length).toBe(1);
+    expect(spoken[0]).toBe(await msg.getAttribute("data-id"));
+    await expect(page.locator("#banner")).not.toContainText("Can't read this reply aloud");
+    await msg.screenshot({ path: testInfo.outputPath("speech-listen.png") });
+  });
+});

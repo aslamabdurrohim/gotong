@@ -13,7 +13,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime/multipart"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -169,11 +171,37 @@ func (c *Client) Call(ctx context.Context, method string, params, out any) error
 	if err != nil {
 		return err
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base()+"/bot"+c.Token+"/"+method, bytes.NewReader(body))
+	return c.post(ctx, method, "application/json", bytes.NewReader(body), out)
+}
+
+// SendVoice sends Ogg/Opus audio as a voice message.
+func (c *Client) SendVoice(ctx context.Context, chatID int64, ogg []byte, replyTo int) error {
+	var buf bytes.Buffer
+	mw := multipart.NewWriter(&buf)
+	_ = mw.WriteField("chat_id", strconv.FormatInt(chatID, 10))
+	if replyTo != 0 {
+		rp, _ := json.Marshal(map[string]any{"message_id": replyTo, "allow_sending_without_reply": true})
+		_ = mw.WriteField("reply_parameters", string(rp))
+	}
+	fw, err := mw.CreateFormFile("voice", "reply.ogg")
+	if err != nil {
+		return err
+	}
+	if _, err := fw.Write(ogg); err != nil {
+		return err
+	}
+	if err := mw.Close(); err != nil {
+		return err
+	}
+	return c.post(ctx, "sendVoice", mw.FormDataContentType(), &buf, nil)
+}
+
+func (c *Client) post(ctx context.Context, method, contentType string, body io.Reader, out any) error {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base()+"/bot"+c.Token+"/"+method, body)
 	if err != nil {
 		return c.redact(err)
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", contentType)
 	resp, err := c.http().Do(req)
 	if err != nil {
 		return c.redact(err)
