@@ -615,7 +615,9 @@ test("share a team by link: Export copies a link; opening it shows the team in I
   expect(link.startsWith(origin + "/#team=1.")).toBeTruthy();
   expect(link).toMatch(/^[^#]+#team=1\.[A-Za-z0-9_-]+$/);
 
-  // Opening the link: Import team with the team checked; nothing imported yet.
+  // Opening the link (a fresh page, as from a chat app): Import team with the
+  // team checked; nothing imported yet.
+  await page.goto("about:blank");
   await page.goto(link);
   await expect(page.locator("#json-title")).toHaveText("Import team from a link");
   const preview = page.locator("#team-preview");
