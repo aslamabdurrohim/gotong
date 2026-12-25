@@ -400,6 +400,9 @@ agent's own bot chat. When Telegram turns the group into a supergroup, the link 
 - **Phone notifications:** in the web app, Settings → Notifications turns on push
   notifications when an agent needs you (@you), and optionally when a reply is ready
   (iPhone: from the app added to the Home Screen). No notification comes for the
-  conversation you have open on screen on any device.
+  conversation you have open on screen on any device. A tool approval card comes as a
+  notification too, with **Allow** and **Deny** buttons (when its input is short enough to
+  show; otherwise only Deny); after an answer anywhere it is quietly replaced with the
+  result. Browsers that show no notification buttons (iPhone) open Gotong on a tap.
 - **Moving a server:** `gotong-server export` makes one backup file with your chats and
   the agents' work folders; `install.sh --restore <file>` loads it on a new machine.

@@ -103,3 +103,16 @@ a.back{display:inline-block;margin:1em 0;padding:.7em 1.4em;border-radius:10px;b
 <p><a class="back" href="` + html.EscapeString(back) + `">Back to Gotong</a></p>
 <p class="hint">On a computer, you can also close this tab.</p></body></html>`))
 }
+
+// PushDecide answers an approval card from a push notification's button
+// (POST /v1/push/decide; the card's one-time key is the proof).
+func (c *Backend) PushDecide(w http.ResponseWriter, r *http.Request) {
+	core, err := c.appCore()
+	if err != nil {
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusServiceUnavailable)
+		_, _ = w.Write([]byte(`{"error":"Gotong isn't ready"}`))
+		return
+	}
+	core.PushDecide(w, r)
+}

@@ -48,6 +48,7 @@ type pushState struct {
 	devices []PushDevice
 	loaded  bool
 	asks    map[string]bool                                               // asks already notified
+	keys    map[string]pushKey                                            // approval buttons' one-time keys
 	send    func(ctx context.Context, d PushDevice, payload []byte) error // tests replace it
 }
 
@@ -203,6 +204,10 @@ type notification struct {
 	Body  string `json:"body"`
 	Tag   string `json:"tag,omitempty"` // a newer one with the same tag replaces it
 	URL   string `json:"url,omitempty"` // opened on tap
+	// An approval card: its buttons and the one-time key they send back.
+	Actions []pushAction `json:"actions,omitempty"`
+	Decide  *pushDecide  `json:"decide,omitempty"`
+	Silent  bool         `json:"silent,omitempty"` // replaces an older one without a sound
 }
 
 func (p *pushState) deliver(ctx context.Context, d PushDevice, n notification) error {
@@ -293,6 +298,14 @@ func (a *App) pushEmitter(next service.Emitter) service.Emitter {
 					Title: fmt.Sprintf("%s: %d new%s", w.Routine, w.Count, a.channelSuffix(w.ChannelID)),
 					Body:  shorten(w.First, 180), Tag: "watch-" + w.Routine, URL: "/",
 				})
+			}
+		case service.EvApproval:
+			if r, ok := data.(service.ApprovalRequest); ok {
+				a.approvalAsked(r)
+			}
+		case service.EvApprovalDone:
+			if d, ok := data.(service.ApprovalDone); ok {
+				a.approvalDone(d)
 			}
 		case service.EvRunEnd:
 			end, _ := data.(service.RunEnd)

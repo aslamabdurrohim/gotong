@@ -62,6 +62,7 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 		fatal(err)
 	}
 	srv.OAuthCallback = b.OAuthCallback
+	srv.PushDecide = b.PushDecide
 	b.OAuthBases = func() []string { // where an MCP sign-in may send the browser back
 		_, port, _ := net.SplitHostPort(ln.Addr().String())
 		out := []string{"http://127.0.0.1:" + port, "http://localhost:" + port}
