@@ -9,6 +9,8 @@ import {channelLabel, plainText} from "./sidebar.js";
 import {closeNav} from "./webapp.js";
 
 let saved = [];
+// (Items use data-msg, not data-id: renderSidebar opens a channel for every
+// ".nav li[data-id]".)
 
 export async function loadSaved() {
     try {
@@ -25,7 +27,7 @@ function render() {
     $("saved-list").innerHTML = saved.map((m) => {
         const c = state.channels.find((x) => x.id === m.channelId);
         const who = m.authorType === "agent" ? `@${m.author}` : m.authorType === "user" ? "you" : m.author;
-        return `<li data-id="${esc(m.id)}" title="${esc(plainText(m.text).slice(0, 300))}"><span class="saved-text">` +
+        return `<li data-msg="${esc(m.id)}" title="${esc(plainText(m.text).slice(0, 300))}"><span class="saved-text">` +
             `<b>${esc(who)}</b> <span class="saved-where">${esc(c ? channelLabel(c) : "")}</span><br>${esc(plainText(m.text) || "(a file)")}</span></li>`;
     }).join("");
 }
@@ -33,7 +35,7 @@ function render() {
 // Open the message where it is: in its thread, or flashed in the channel.
 $("saved-list").onclick = async (e) => {
     const li = e.target.closest("li");
-    const m = li && saved.find((x) => x.id === li.dataset.id);
+    const m = li && saved.find((x) => x.id === li.dataset.msg);
     if (!m) return;
     closeNav();
     try {
