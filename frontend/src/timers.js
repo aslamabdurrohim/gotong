@@ -9,6 +9,8 @@ import {errText, showBanner} from "./notices.js";
 import {channelLabel, plainText} from "./sidebar.js";
 
 let timers = [];
+// (Items use data-timer, not data-id: renderSidebar opens a channel for
+// every ".nav li[data-id]".)
 
 export async function loadTimers() {
     try {
@@ -29,7 +31,7 @@ function render() {
     $("timers-list").innerHTML = timers.map((t) => {
         const c = state.channels.find((x) => x.id === t.channelId);
         const what = t.kind === "send" ? "Send" : "Remind";
-        return `<li data-id="${esc(t.id)}" title="${esc(t.text)}"><span class="timer-text"><b>${what}</b> ` +
+        return `<li data-timer="${esc(t.id)}" title="${esc(t.text)}"><span class="timer-text"><b>${what}</b> ` +
             `<span class="timer-when">${esc(when(t.dueAt))} · ${esc(c ? channelLabel(c) : "")}</span><br>${esc(plainText(t.text))}</span>` +
             `<button type="button" class="icon-btn timer-cancel" title="Cancel" aria-label="Cancel">${icon("close")}</button></li>`;
     }).join("");
@@ -39,7 +41,7 @@ $("timers-list").onclick = async (e) => {
     const b = e.target.closest(".timer-cancel");
     if (!b) return;
     try {
-        await go.cancelTimer(b.closest("li").dataset.id);
+        await go.cancelTimer(b.closest("li").dataset.timer);
     } catch (err) {
         showBanner(errText(err));
     }
