@@ -243,6 +243,17 @@ pre code { background: none; padding: 0; }
     user-select: text; -webkit-user-select: text; }
 .composer textarea { flex: 1; resize: none; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font: inherit; outline: none; }
 .composer textarea:focus { border-color: var(--accent); }
+/* Mentions in the message box: the mirror behind the textarea paints them. */
+.composer .input-wrap { flex: 1; position: relative; display: flex; min-width: 0; }
+.composer .input-wrap textarea { width: 100%; }
+.composer textarea.mirrored { position: relative; background: transparent; color: transparent; caret-color: var(--text); z-index: 1; }
+.composer textarea.mirrored { scrollbar-width: none; } /* a scrollbar would make its lines wrap earlier than the mirror's */
+.composer textarea.mirrored::-webkit-scrollbar { display: none; }
+.composer textarea.mirrored::placeholder { color: var(--muted); }
+.composer textarea.mirrored::selection { color: transparent; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+.input-mirror { position: absolute; inset: 0; overflow: hidden; background: var(--panel); color: var(--text); border: 1px solid transparent; border-radius: 8px; padding: 10px; font: inherit; white-space: pre-wrap; overflow-wrap: break-word; word-break: normal; pointer-events: none; }
+.input-mirror .field-mention { color: var(--accent); background: var(--mention-bg); border-radius: 3px; box-shadow: 0 0 0 2px var(--mention-bg); }
+.input-mirror .field-mention.you { color: var(--you-text); background: color-mix(in srgb, var(--you) 22%, transparent); box-shadow: 0 0 0 2px color-mix(in srgb, var(--you) 22%, transparent); }
 .composer button { background: var(--accent); color: var(--on-accent); border: 0; border-radius: 8px; padding: 0 16px; font-weight: 600; cursor: pointer; }
 .mention-menu { position: absolute; bottom: 100%; left: 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px; min-width: 220px; }
 .mention-menu div { padding: 6px 8px; border-radius: 6px; cursor: pointer; color: var(--muted); }
@@ -428,7 +439,7 @@ body.web .chat-header { --wails-draggable: no-drag; }
     .messages { padding: 10px 12px; }
     .composer { padding: 8px 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
     .approval-dock { margin: 0 10px 6px; }
-    .composer textarea { font-size: 16px; } /* 16px stops iOS from zooming in */
+    .composer textarea, .composer .input-mirror { font-size: 16px; } /* 16px stops iOS from zooming in */
     input, select, textarea { font-size: 16px !important; }
     .thread {
         position: fixed; inset: 0; z-index: 20; border-left: 0;
