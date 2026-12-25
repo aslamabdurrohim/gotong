@@ -43,10 +43,11 @@ func (s *Service) cleanRoutine(r *Routine) (schedule.Schedule, error) {
 	r.Prompt = strings.TrimSpace(r.Prompt)
 	r.Agent = normalizeHandle(r.Agent)
 	sch, err := schedule.Parse(r.Schedule)
+	tellOnly := r.Watch != nil && r.Watch.Then == WatchTell
 	switch {
 	case r.Name == "":
 		return sch, errors.New("give the task a name")
-	case r.Prompt == "":
+	case r.Prompt == "" && !tellOnly:
 		return sch, errors.New("the prompt is empty")
 	case err != nil:
 		return sch, fmt.Errorf("schedule: %w", err)
@@ -64,7 +65,7 @@ func (s *Service) cleanRoutine(r *Routine) (schedule.Schedule, error) {
 	s.mu.Lock()
 	_, ok := s.agents[r.Agent]
 	s.mu.Unlock()
-	if !ok {
+	if !ok && !(tellOnly && r.Agent == "") {
 		return sch, fmt.Errorf("unknown agent @%s", r.Agent)
 	}
 	if r.ChannelID == "" {
@@ -159,7 +160,7 @@ func (s *Service) fire(stale Routine, now time.Time) error {
 	s.mu.Lock()
 	_, ok := s.agents[r.Agent]
 	s.mu.Unlock()
-	if !ok {
+	if !ok && !(r.Watch != nil && r.Watch.Then == WatchTell) {
 		return fmt.Errorf("its agent @%s no longer exists; edit the task to pick another", r.Agent)
 	}
 	if r.Watch != nil {

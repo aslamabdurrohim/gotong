@@ -354,6 +354,9 @@
                         <label>Only items with <input id="rf-include" autocomplete="off" placeholder="bug, crash"/></label>
                         <label>Not with <input id="rf-exclude" autocomplete="off" placeholder="wip"/></label>
                     </div>
+                    <label>Then <select id="rf-then">
+                        <option value="">wake the agent with the new items</option>
+                        <option value="tell">just tell me (post them and notify; no agent, no cost)</option></select></label>
                     <label>Ask a cheap model first <small>(optional; costs a little when there are new items)</small>
                         <input id="rf-ask" autocomplete="off" placeholder="Is any of these a real bug report?"/></label>
                     <div class="row"><button type="button" id="rf-check" class="small">Check now</button>

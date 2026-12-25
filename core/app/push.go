@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -289,6 +290,13 @@ func (a *App) pushEmitter(next service.Emitter) service.Emitter {
 					Title: "@" + k.Agent + " needs you" + a.channelSuffix(k.ChannelID),
 					Body:  shorten(strings.ReplaceAll(k.Text, "@you", ""), 180),
 					Tag:   "ask-" + k.ID, URL: "/",
+				})
+			}
+		case service.EvWatchTell:
+			if w, ok := data.(service.WatchTold); ok && !a.view.watching(w.ChannelID) {
+				a.push.notify("asks", notification{
+					Title: fmt.Sprintf("%s: %d new%s", w.Routine, w.Count, a.channelSuffix(w.ChannelID)),
+					Body:  shorten(w.First, 180), Tag: "watch-" + w.Routine, URL: "/",
 				})
 			}
 		case service.EvApproval:

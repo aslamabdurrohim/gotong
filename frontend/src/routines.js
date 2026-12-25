@@ -77,7 +77,10 @@ const words = (s) => s.split(",").map((w) => w.trim()).filter(Boolean);
 
 function showKind() {
     $("rf-watch").classList.toggle("hidden", kind() !== "watch");
+    // "Just tell me" needs no prompt: nothing is asked of an agent.
+    $("rf-prompt").required = !(kind() === "watch" && $("rf-then").value === "tell");
 }
+$("rf-then").onchange = showKind;
 for (const el of document.querySelectorAll('input[name="rf-kind"]')) el.onchange = showKind;
 
 // The tools a watcher can call: those of connected apps (MCP servers),
@@ -100,6 +103,7 @@ function fillWatch(r) {
     $("rf-include").value = (w?.include || []).join(", ");
     $("rf-exclude").value = (w?.exclude || []).join(", ");
     $("rf-ask").value = w?.ask || "";
+    $("rf-then").value = w?.then || "";
     $("rf-check-msg").textContent = "";
     $("rf-check-items").innerHTML = "";
     $("rf-watch-state").textContent = w ? watchState(w) : "";
@@ -112,6 +116,7 @@ function watchState(w) {
     if (w.lastError) return `Last check ${when} failed (${w.fails} in a row; it pauses after 3): ${w.lastError}`;
     if (!w.primed) return `Last check ${when}.`;
     if (!w.lastNew) return `Last check ${when}: nothing new.`;
+    if (w.then === "tell" && w.lastAsk !== "no") return `Last check ${when}: ${w.lastNew} new, posted in the channel.`;
     if (w.lastAsk === "no") return `Last check ${when}: ${w.lastNew} new, but the model said no, so the agent wasn't woken.`;
     const note = w.lastAsk && w.lastAsk !== "yes" ? ` (${w.lastAsk})` : "";
     return `Last check ${when}: ${w.lastNew} new, sent to the agent${note}.`;
@@ -127,7 +132,7 @@ function watchFromForm() {
         try { args = JSON.parse(text); } catch { throw new Error('arguments: write a JSON object, like {"state": "open"}'); }
     }
     return {tool: $("rf-tool").value, args, when: $("rf-cond").value,
-        include: words($("rf-include").value), exclude: words($("rf-exclude").value), ask: $("rf-ask").value.trim()};
+        include: words($("rf-include").value), exclude: words($("rf-exclude").value), ask: $("rf-ask").value.trim(), then: $("rf-then").value};
 }
 
 $("rf-check").onclick = async () => {

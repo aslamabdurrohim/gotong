@@ -103,3 +103,27 @@ func TestPushNotifiesNewAsksAndReplies(t *testing.T) {
 		t.Errorf("gone device kept: %+v", st)
 	}
 }
+
+func TestPushJustTellMeWatcher(t *testing.T) {
+	a := &App{push: newPushState(t.TempDir())}
+	sent := make(chan notification, 10)
+	a.push.send = func(_ context.Context, d PushDevice, payload []byte) error {
+		var n notification
+		json.Unmarshal(payload, &n)
+		sent <- n
+		return nil
+	}
+	if _, err := a.PushSubscribe(testSub(t, "https://web.push.apple.com/abc"), "iPhone", true, false); err != nil {
+		t.Fatal(err)
+	}
+	emit := a.pushEmitter(service.EmitterFunc(func(string, any) {}))
+	emit.Emit(service.EvWatchTell, service.WatchTold{Routine: "Releases", ChannelID: "main", Count: 2, First: "release v1.1"})
+	select {
+	case n := <-sent:
+		if n.Title != "Releases: 2 new" || n.Body != "release v1.1" || n.Tag != "watch-Releases" {
+			t.Errorf("notification = %+v", n)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("no notification")
+	}
+}
