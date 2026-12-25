@@ -12,6 +12,7 @@ import {openSettings} from "./settings.js";
 import {parsePairLink, takePairLink} from "./pairlink.js";
 import {loadSkills} from "./skills.js";
 import {openToolsAt} from "./mcp.js";
+import {repaintMentions} from "./mentionfield.js";
 import {openTeamLinkFromAddress} from "./team.js";
 
 // A pairing link's code (<address>/#pair=…), taken out of the address bar
@@ -155,6 +156,7 @@ function deviceName() {
 function refreshAfterReconnect(st) {
     noteSpeech();
     state.agents = st.agents || [];
+    repaintMentions();
     state.tools = st.info.tools || [];
     state.channels = st.channels || [];
     renderTools(st);
@@ -249,6 +251,7 @@ function showReady(st) {
         setTimeout(() => (setupCheckedHere() ? noteHealth() : noteSetup()), 2500);
     }
     state.agents = st.agents || [];
+    repaintMentions();
     state.tools = st.info.tools || [];
     state.channels = st.channels || [];
     renderTools(st);
