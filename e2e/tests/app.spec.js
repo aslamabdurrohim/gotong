@@ -3592,3 +3592,29 @@ test("ask about Gotong: an agent looks up Gotong's own docs with gotong_help", a
   await expect(reply.locator("details.tool summary")).toContainText("Gotong help");
   await reply.screenshot({ path: testInfo.outputPath("help-reply.png") });
 });
+
+test("spending alerts: past half of the monthly limit, Gotong says how much of it is used", async ({ page }, testInfo) => {
+  test.setTimeout(120_000); // the server checks every 30 seconds
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  // A $0.30 reply: more than half of a $0.50 limit.
+  await send(page, `@assistant E2E costly ${testInfo.project.name}${Date.now()}`);
+  await expect(page.locator(".msg.agent", { hasText: "That was a costly answer." }).last()).toBeVisible({ timeout: 15000 });
+  const setCap = async (v) => {
+    await openMenu(page, testInfo);
+    await press(page.locator("#settings-btn"), testInfo);
+    await page.locator("#tl-month").scrollIntoViewIfNeeded();
+    await page.locator("#tl-month").fill(v);
+    await press(page.locator("#tl-save"), testInfo);
+    await expect(page.locator("#tl-msg")).toHaveClass(/ok/);
+    await press(page.locator("#settings-close"), testInfo);
+  };
+  try {
+    await setCap("0.5");
+    await expect(page.locator("#banner")).toContainText("Spending: $", { timeout: 70_000 });
+    await expect(page.locator("#banner")).toContainText("monthly limit");
+    await page.locator("#banner").screenshot({ path: testInfo.outputPath("spend-alert.png") });
+  } finally {
+    await setCap("0"); // agents must keep answering in the other tests
+  }
+});

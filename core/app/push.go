@@ -303,6 +303,14 @@ func (a *App) pushEmitter(next service.Emitter) service.Emitter {
 					Body:  shorten(w.First, 180), Tag: "watch-" + w.Routine, URL: "/",
 				})
 			}
+		case service.EvSpendAlert:
+			if sa, ok := data.(service.SpendAlert); ok {
+				a.push.notify("asks", notification{
+					Title: fmt.Sprintf("Spending: %d%% of your monthly limit", sa.Percent),
+					Body:  fmt.Sprintf("$%.2f of $%.2f this month.", sa.SpentUSD, sa.CapUSD),
+					Tag:   "spend", URL: "/",
+				})
+			}
 		case service.EvApproval:
 			if r, ok := data.(service.ApprovalRequest); ok {
 				a.approvalAsked(r)

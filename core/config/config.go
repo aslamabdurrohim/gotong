@@ -206,6 +206,10 @@ type Settings struct {
 	// MonthlyCapUSD stops new agent replies once this calendar month's
 	// runs cost this much (0 = no limit).
 	MonthlyCapUSD float64 `json:"monthlyCapUsd,omitempty"`
+	// SpendAlertMonth and SpendAlertLevel remember the last spending alert
+	// (50, 80 or 100 percent of MonthlyCapUSD) told that month.
+	SpendAlertMonth string `json:"spendAlertMonth,omitempty"`
+	SpendAlertLevel int    `json:"spendAlertLevel,omitempty"`
 
 	// LocalModelsURL is the base URL of a local OpenAI-compatible server
 	// (Ollama, LM Studio, llama.cpp), e.g. http://127.0.0.1:11434/v1.
