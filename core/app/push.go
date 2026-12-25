@@ -286,8 +286,12 @@ func (a *App) pushEmitter(next service.Emitter) service.Emitter {
 				if a.view.watching(k.ChannelID) {
 					continue // you're looking at it
 				}
+				title := "@" + k.Agent + " needs you"
+				if k.Agent == service.ReminderAgent {
+					title = "Reminder"
+				}
 				a.push.notify("asks", notification{
-					Title: "@" + k.Agent + " needs you" + a.channelSuffix(k.ChannelID),
+					Title: title + a.channelSuffix(k.ChannelID),
 					Body:  shorten(strings.ReplaceAll(k.Text, "@you", ""), 180),
 					Tag:   "ask-" + k.ID, URL: "/",
 				})

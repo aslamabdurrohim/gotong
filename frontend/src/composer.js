@@ -9,6 +9,7 @@ import {openThread} from "./channels.js";
 import {esc} from "./markdown.js";
 import {b64ToBytes} from "./webapp.js";
 import {enterChoice, isSendKey} from "./keys.js";
+import {pickTime} from "./timepick.js";
 import {setupVoice} from "./voice.js";
 import {mirrorMentions} from "./mentionfield.js";
 
@@ -257,6 +258,24 @@ function setupComposer(form, send) {
     };
 
     const files = setupAttachments(form);
+
+    // Send later: keep the text and send it at the chosen time.
+    const later = form.querySelector(".later-btn");
+    later.onclick = async () => {
+        const text = input.value.trim();
+        if (!text) return showBanner("Write the message first, then pick when to send it.");
+        if (files.ready().length || files.uploading()) return showBanner("Messages with files can't be sent later yet: send the files now.");
+        const at = await pickTime(later, "Send later");
+        if (!at) return;
+        try {
+            await go.sendLater(state.current, form.id === "thread-composer" ? state.thread : "", text, at.toISOString());
+            input.value = "";
+            autoGrow();
+            showBanner(`Will send ${at.toLocaleString([], {weekday: "short", hour: "2-digit", minute: "2-digit"})}.`, {info: true});
+        } catch (err) {
+            showBanner(errText(err));
+        }
+    };
 
     form.addEventListener("submit", async (e) => {
         e.preventDefault();

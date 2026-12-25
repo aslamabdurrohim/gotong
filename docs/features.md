@@ -217,6 +217,14 @@ phone clears the number on the desktop too. After an upgrade every channel start
   in the side menu, newest first, with who wrote it and where. Tap one to go to the message
   (or its thread). Press the button again to take it off. Only you see the list; agents
   don't. Deleting a message takes it off too.
+- **Remind me about this:** the clock button on a message: in 1 hour, in 3 hours, tomorrow at
+  9:00, or a time you pick. At that time a **Reminder** appears in Needs you (and as a push
+  notification); tapping it opens the message.
+- **Send later:** write a message, press the clock button next to Send and pick when. Gotong
+  sends it then, as if you sent it at that time (an agent it mentions answers then). Text
+  only for now (no files).
+- Both wait under **Reminders and later** in the side menu, soonest first; × cancels one. A
+  time that passes while Gotong is closed fires once when it is back.
 - **What did I miss?** When agents' replies wait unread, the side menu shows **What did I
   miss?** with the number. It opens a short summary of the unread replies in all channels
   and DMs (written by the reading model from Web search; things that need you come first),

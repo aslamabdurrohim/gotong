@@ -26,6 +26,7 @@ type Mem struct {
 	skills   []Skill
 	skillFs  map[string][]SkillFile
 	asks     []Ask
+	timers   []Timer
 	changes  []NoteChange // oldest first
 	docs     []Document
 	chunks   map[string][]string // document ID -> chunks
@@ -262,6 +263,13 @@ func (s *Mem) DeleteChannel(_ context.Context, id string) error {
 		}
 	}
 	delete(s.sums, id)
+	timers := s.timers[:0]
+	for _, t := range s.timers {
+		if t.ChannelID != id {
+			timers = append(timers, t)
+		}
+	}
+	s.timers = timers
 	kept := s.messages[:0]
 	for _, m := range s.messages {
 		if m.ChannelID != id {
@@ -902,4 +910,31 @@ func (s *Mem) DeleteUnsentFiles(_ context.Context, before time.Time) (int, error
 		}
 	}
 	return n, nil
+}
+
+func (s *Mem) AddTimer(_ context.Context, t Timer) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.timers = append(s.timers, t)
+	return nil
+}
+
+func (s *Mem) ListTimers(context.Context) ([]Timer, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := append([]Timer{}, s.timers...)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].DueAt.Before(out[j].DueAt) })
+	return out, nil
+}
+
+func (s *Mem) DeleteTimer(_ context.Context, id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i, t := range s.timers {
+		if t.ID == id {
+			s.timers = append(s.timers[:i:i], s.timers[i+1:]...)
+			return nil
+		}
+	}
+	return ErrNotFound
 }

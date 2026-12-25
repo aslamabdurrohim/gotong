@@ -26,8 +26,14 @@ export const isPhone = (testInfo) => testInfo.project.name === "iphone";
 // On the phone the sidebar is a slide-out menu: open it first.
 export async function openMenu(page, testInfo) {
   if (isPhone(testInfo)) {
+    const body = page.locator("body");
+    if (/nav-open/.test((await body.getAttribute("class")) || "")) return; // already open
     await page.locator("#nav-btn").tap();
-    await expect(page.locator("body")).toHaveClass(/nav-open/);
+    // A tap right after a dialog closes is sometimes lost: try once more.
+    if (!(await body.evaluate((b) => new Promise((ok) => setTimeout(() => ok(b.classList.contains("nav-open")), 1500))))) {
+      await page.locator("#nav-btn").tap();
+    }
+    await expect(body).toHaveClass(/nav-open/);
   }
 }
 

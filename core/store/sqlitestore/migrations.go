@@ -199,6 +199,15 @@ var migrations = []string{
 	// 21: messages you saved (bookmarks) for the Saved list
 	`ALTER TABLE messages ADD COLUMN saved_at INTEGER NOT NULL DEFAULT 0;
 	 CREATE INDEX messages_saved ON messages(saved_at) WHERE saved_at > 0;`,
+
+	// 22: timers: reminders about a message, and messages to send later
+	`CREATE TABLE timers (
+		id         TEXT PRIMARY KEY,
+		channel_id TEXT NOT NULL,
+		due_at     INTEGER NOT NULL,
+		data       TEXT NOT NULL
+	 );
+	 CREATE INDEX timers_due ON timers(due_at);`,
 }
 
 func (s *DB) migrate(ctx context.Context) error {
