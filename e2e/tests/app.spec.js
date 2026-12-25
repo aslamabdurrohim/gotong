@@ -3444,6 +3444,7 @@ test("saved items: Save for later on a message lists it under Saved in the side 
 });
 
 test("remind me and send later: both show under Reminders and later, with the time, and can be cancelled", async ({ page }, testInfo) => {
+  test.setTimeout(60_000); // many steps on the phone
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   const word = `rm${testInfo.project.name}${Date.now()}`;
@@ -3480,8 +3481,8 @@ test("remind me and send later: both show under Reminders and later, with the ti
   await expect(snd).toContainText("# main");
   await page.locator("#timers-section").screenshot({ path: testInfo.outputPath("later-list.png") });
   await press(rem.locator(".timer-cancel"), testInfo);
+  await expect(rem).toHaveCount(0); // the list is drawn again: wait before the next tap
   await press(snd.locator(".timer-cancel"), testInfo);
-  await expect(rem).toHaveCount(0);
   await expect(snd).toHaveCount(0);
 
   // An empty box can't be sent later.
