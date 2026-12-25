@@ -237,11 +237,18 @@ type Routine struct {
 // Watch is a watcher's check. The first group is set by the user (or an
 // agent, after an approval card); the second is kept by the server.
 type Watch struct {
-	Tool    string          `json:"tool"`              // an MCP tool, "<server>__<tool>"
-	Args    json.RawMessage `json:"args,omitempty"`    // a JSON object, sent every time
-	When    string          `json:"when,omitempty"`    // "new" (default): new items; "changed": the answer changed
-	Include []string        `json:"include,omitempty"` // only items with one of these words
-	Exclude []string        `json:"exclude,omitempty"` // and none of these
+	// Source: what is checked. "" = an MCP tool (Tool, Args); "command" = a
+	// program on the server (Command, CommandArgs; no shell); "feed" = an
+	// RSS or Atom feed (URL); "email" = a mailbox (Mail).
+	Source      string          `json:"source,omitempty"`
+	Command     string          `json:"command,omitempty"`
+	CommandArgs []string        `json:"commandArgs,omitempty"`
+	URL         string          `json:"url,omitempty"`
+	Tool        string          `json:"tool,omitempty"`    // an MCP tool, "<server>__<tool>"
+	Args        json.RawMessage `json:"args,omitempty"`    // a JSON object, sent every time
+	When        string          `json:"when,omitempty"`    // "new" (default): new items; "changed": the answer changed
+	Include     []string        `json:"include,omitempty"` // only items with one of these words
+	Exclude     []string        `json:"exclude,omitempty"` // and none of these
 	// Then: "" (wake the agent, the default) or "tell": no agent, no cost;
 	// the new items are posted in the channel and sent as a notification.
 	Then string `json:"then,omitempty"`
@@ -269,7 +276,8 @@ func (w *Watch) SameCheck(o *Watch) bool {
 	if w == nil || o == nil {
 		return w == o
 	}
-	return w.Tool == o.Tool && string(w.Args) == string(o.Args) && w.When == o.When &&
+	return w.Source == o.Source && w.Command == o.Command && strings.Join(w.CommandArgs, "\x00") == strings.Join(o.CommandArgs, "\x00") &&
+		w.URL == o.URL && w.Tool == o.Tool && string(w.Args) == string(o.Args) && w.When == o.When &&
 		strings.Join(w.Include, "\x00") == strings.Join(o.Include, "\x00") &&
 		strings.Join(w.Exclude, "\x00") == strings.Join(o.Exclude, "\x00")
 }

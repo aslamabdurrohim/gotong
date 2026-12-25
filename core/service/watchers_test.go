@@ -20,10 +20,10 @@ type fakeTool struct {
 	calls []string
 }
 
-func (f *fakeTool) check(_ context.Context, tool string, args json.RawMessage) (string, error) {
+func (f *fakeTool) check(_ context.Context, w Watch) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.calls = append(f.calls, tool+" "+string(args))
+	f.calls = append(f.calls, w.Tool+" "+string(w.Args))
 	return f.ans, f.err
 }
 
@@ -323,5 +323,52 @@ func TestWatcher_JustTellMe(t *testing.T) {
 	}
 	if n := ev.count(EvWatchTell); n != 1 {
 		t.Errorf("watch:tell events = %d", n)
+	}
+}
+
+func TestWatcher_Sources(t *testing.T) {
+	now := time.Date(2026, 12, 25, 9, 0, 0, 0, time.Local)
+	svc, ev, _ := newClockSvc(t, &now)
+	var got []Watch
+	svc.SetWatchChecker(func(_ context.Context, w Watch) (string, error) {
+		got = append(got, w)
+		return "a\nb", nil
+	})
+	for _, bad := range []Watch{
+		{Source: "command"}, {Source: "command", Command: "x", CommandArgs: make([]string, 21)},
+		{Source: "feed", URL: "ftp://x"}, {Source: "feed"}, {Source: "email"},
+	} {
+		bad := bad
+		if _, err := svc.SaveRoutine(Routine{Name: "w", Agent: "writer", Prompt: "p", Schedule: "every 5m", Watch: &bad}); err == nil {
+			t.Errorf("%+v passed", bad)
+		}
+	}
+	r, err := svc.SaveRoutine(Routine{Name: "Prices", Agent: "writer", Prompt: "p", Schedule: "every 5m", Enabled: true,
+		Watch: &Watch{Source: "command", Command: " /usr/local/bin/prices ", CommandArgs: []string{"BBCA"}, Tool: "left__over", URL: "https://x"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if w := r.Watch; w.Command != "/usr/local/bin/prices" || w.Tool != "" || w.URL != "" {
+		t.Errorf("command watch = %+v", w)
+	}
+	now = now.Add(5 * time.Minute)
+	svc.Tick(now)
+	ev.waitIdle(t)
+	if len(got) != 1 || got[0].Source != "command" || got[0].CommandArgs[0] != "BBCA" {
+		t.Errorf("checked = %+v", got)
+	}
+	if n := WatchName(r.Watch); n != "command /usr/local/bin/prices BBCA" {
+		t.Errorf("name = %q", n)
+	}
+	// Another argument is another check: start again.
+	rs, _ := svc.Routines()
+	rs[0].Watch.CommandArgs = []string{"TLKM"}
+	if s, _ := svc.SaveRoutine(rs[0]); s.Watch.Primed {
+		t.Error("a changed command kept the memory")
+	}
+	f, err := svc.SaveRoutine(Routine{Name: "Releases", Agent: "writer", Prompt: "p", Schedule: "every 1h",
+		Watch: &Watch{Source: "feed", URL: "https://github.com/o/r/releases.atom"}})
+	if err != nil || WatchName(f.Watch) != "feed https://github.com/o/r/releases.atom" {
+		t.Errorf("feed: %+v %v", f.Watch, err)
 	}
 }

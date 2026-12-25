@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -138,7 +139,7 @@ func (a *App) addSkillRoutineTools(h *tools.FuncHost, svc func() *service.Servic
 				}
 				kind := ""
 				if w := r.Watch; w != nil {
-					kind = fmt.Sprintf(", watcher of %s %s (when %s", w.Tool, string(w.Args), w.When)
+					kind = fmt.Sprintf(", watcher of %s %s (when %s", service.WatchName(w), string(w.Args), w.When)
 					if len(w.Include) > 0 {
 						kind += ", include " + strings.Join(w.Include, "/")
 					}
@@ -183,6 +184,8 @@ func (a *App) addSkillRoutineTools(h *tools.FuncHost, svc func() *service.Servic
 		"enabled":  {"type":"boolean","description":"Whether it runs on its schedule (default true)"},
 		"watch":    {"type":["object","null"],"description":"Makes it a watcher: at each run the server first calls one tool of a connected app (no model, free) and wakes the agent only with new items (the first check only remembers what is there). null: a plain scheduled task again.",
 			"properties":{
+				"source":  {"type":"string","enum":["","feed"],"description":"\"\" (default): an MCP tool; feed: an RSS or Atom feed (url). A command on the server can only be set up by the user, in Scheduled."},
+				"url":     {"type":"string","description":"For source feed: the feed's address, e.g. https://github.com/owner/repo/releases.atom"},
 				"tool":    {"type":"string","description":"An MCP tool, <server>__<tool>, e.g. github__list_issues (not builtin__ tools)"},
 				"args":    {"type":"object","description":"The tool's arguments, sent every time"},
 				"when":    {"type":"string","enum":["new","changed"],"description":"new (default): new items in the answer; changed: the answer changed"},
@@ -190,7 +193,7 @@ func (a *App) addSkillRoutineTools(h *tools.FuncHost, svc func() *service.Servic
 				"exclude": {"type":"array","items":{"type":"string"},"description":"Leave out items with one of these words"},
 				"then":    {"type":"string","enum":["","tell"],"description":"\"\" (default): wake the agent with the new items. tell: just tell the user (post the new items in the channel and notify; no agent, no cost; prompt optional)"},
 				"ask":     {"type":"string","description":"Optional smart filter: a yes/no question a cheap model answers about the new items before the agent wakes, e.g. Is any of these a real bug report? (costs a little per check with new items)"}},
-			"required":["tool"]}`
+			"required":[]}`
 	h.Add(tools.FuncTool{
 		Tool: tools.Tool{
 			Name:        "create_routine",
@@ -416,6 +419,9 @@ func (a *App) saveRoutineSpec(ctx context.Context, svc func() *service.Service, 
 			r.Watch = nil
 		} else {
 			var w struct {
+				Source  string          `json:"source"`
+				URL     string          `json:"url"`
+				Command string          `json:"command"`
 				Tool    string          `json:"tool"`
 				Args    json.RawMessage `json:"args"`
 				When    string          `json:"when"`
@@ -427,7 +433,12 @@ func (a *App) saveRoutineSpec(ctx context.Context, svc func() *service.Service, 
 			if err := json.Unmarshal(in.Watch, &w); err != nil {
 				return "", fmt.Errorf("watch: %v", err)
 			}
-			r.Watch = &store.Watch{Tool: w.Tool, Args: w.Args, When: w.When, Include: w.Include, Exclude: w.Exclude, Ask: w.Ask, Then: w.Then}
+			if w.Source == service.WatchSourceCommand || w.Command != "" {
+				// A program on the server runs with no approval at each check:
+				// only the user may set one up.
+				return "", errors.New("watch: only the user can set up a command watcher (Scheduled in the app); use an MCP tool or a feed")
+			}
+			r.Watch = &store.Watch{Source: w.Source, URL: w.URL, Tool: w.Tool, Args: w.Args, When: w.When, Include: w.Include, Exclude: w.Exclude, Ask: w.Ask, Then: w.Then}
 		}
 	}
 	if err := s.CheckRoutine(r); err != nil {
@@ -442,7 +453,7 @@ func (a *App) saveRoutineSpec(ctx context.Context, svc func() *service.Service, 
 	}
 	state := "it runs " + saved.Schedule
 	if saved.Watch != nil {
-		state = fmt.Sprintf("it checks %s %s and wakes @%s only with new items (the first check only remembers what is there)", saved.Watch.Tool, saved.Schedule, saved.Agent)
+		state = fmt.Sprintf("it checks %s %s and wakes @%s only with new items (the first check only remembers what is there)", service.WatchName(saved.Watch), saved.Schedule, saved.Agent)
 	}
 	if !saved.Enabled {
 		state = "it is paused"

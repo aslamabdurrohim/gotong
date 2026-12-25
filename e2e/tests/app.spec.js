@@ -1931,6 +1931,48 @@ test("watcher, just tell me: no prompt needed; new items are posted by the watch
   await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(0);
 });
 
+test("watcher, a command on the server: its output lines are watched; a new line is told", async ({ page }, testInfo) => {
+  const id = `${testInfo.project.name}${Date.now()}`;
+  const dir = path.join(state().data, `cmdwatch-${id}`);
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, "first.txt"), "x");
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#routines-btn"), testInfo);
+  await press(page.locator("#routine-list li.new:not([data-template])"), testInfo);
+  const name = `cmd-${id}`;
+  await page.locator("#rf-name").fill(name);
+  await page.locator("#rf-schedule").fill("every 1h");
+  await press(page.locator('#routine-form label:has(input[value="watch"])'), testInfo);
+  await page.locator("#rf-source").selectOption("command");
+  await expect(page.locator("#rf-src-tool")).toBeHidden();
+  await page.locator("#rf-command").fill("ls");
+  await page.locator("#rf-cmd-args").fill(dir);
+  await page.locator("#rf-then").selectOption("tell");
+  await press(page.locator("#rf-check"), testInfo);
+  await expect(page.locator("#rf-check-msg")).toContainText("Found 1 item(s)", { timeout: 15_000 });
+  await expect(page.locator("#rf-check-items li")).toHaveText("first.txt");
+  await page.locator("#rf-watch").scrollIntoViewIfNeeded();
+  await page.locator("#routine-form").screenshot({ path: testInfo.outputPath("watcher-command.png") });
+  await press(page.locator("#routine-form button[type=submit]"), testInfo);
+  await expect(page.locator("#rf-error")).toHaveText("Saved.");
+  await press(page.locator("#rf-run"), testInfo);
+  await expect(page.locator("#rf-watch-state")).toContainText("nothing new", { timeout: 15_000 });
+  fs.writeFileSync(path.join(dir, `second-${id}.txt`), "y");
+  await press(page.locator("#rf-run"), testInfo);
+  await expect(page.locator("#rf-watch-state")).toContainText("1 new, posted in the channel", { timeout: 15_000 });
+  await press(page.locator("#routine-close"), testInfo);
+  await expect(page.locator(".msg", { hasText: `second-${id}.txt` })).toContainText(`New from command ls ${dir}`, { timeout: 15_000 });
+
+  await openMenu(page, testInfo);
+  await press(page.locator("#routines-btn"), testInfo);
+  await press(page.locator("#routine-list li", { hasText: name }), testInfo);
+  await press(page.locator("#rf-delete"), testInfo);
+  await press(page.locator("#rf-delete"), testInfo);
+  await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(0);
+});
+
 test("reactions and pins: react to an agent's reply, pin it, see it under Pinned, unpin", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");

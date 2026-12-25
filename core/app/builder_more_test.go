@@ -147,6 +147,12 @@ func TestRoutineToolsWatch(t *testing.T) {
 	if _, err := a.saveRoutineSpec(ctx, fn, args(map[string]any{"routine": "Issues", "watch": map[string]any{"tool": "builtin__web_search"}}), false, true); err == nil {
 		t.Error("a built-in tool passed the check")
 	}
+	if _, err := a.saveRoutineSpec(ctx, fn, args(map[string]any{"routine": "Issues", "watch": map[string]any{"source": "command", "command": "/bin/sh"}}), false, true); err == nil || !strings.Contains(err.Error(), "only the user") {
+		t.Errorf("an agent set up a command watcher: %v", err)
+	}
+	if _, err := a.saveRoutineSpec(ctx, fn, args(map[string]any{"routine": "Issues", "watch": map[string]any{"source": "feed", "url": "https://github.com/o/r/releases.atom"}}), false, false); err != nil {
+		t.Errorf("feed: %v", err)
+	}
 	if _, err := a.saveRoutineSpec(ctx, fn, json.RawMessage(`{"routine":"Issues","watch":null}`), false, false); err != nil {
 		t.Fatal(err)
 	}

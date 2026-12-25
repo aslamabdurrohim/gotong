@@ -51,3 +51,37 @@ func TestWatchAsk(t *testing.T) {
 		t.Error("an answer that is not yes/no passed")
 	}
 }
+
+func TestWatchCommandAndEnv(t *testing.T) {
+	t.Setenv("OPENROUTER_API_KEY", "sk-secret")
+	t.Setenv("GOTONG_TOKEN", "x")
+	t.Setenv("WATCH_OK", "visible")
+	dir := t.TempDir()
+	out, err := runWatchCommand(context.Background(), "sh", []string{"-c", `echo "line one"; echo "key=$OPENROUTER_API_KEY g=$GOTONG_TOKEN ok=$WATCH_OK"; pwd`}, dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out, "line one") || !strings.Contains(out, "key= g= ok=visible") || !strings.Contains(out, filepathBase(dir)) {
+		t.Errorf("out = %q", out)
+	}
+	// No shell: an argument is passed as it is, never run.
+	out, _ = runWatchCommand(context.Background(), "echo", []string{"$(touch hacked); `id`"}, dir)
+	if strings.TrimSpace(out) != "$(touch hacked); `id`" {
+		t.Errorf("echo = %q", out)
+	}
+	// A failure is an error with the end of stderr.
+	if _, err := runWatchCommand(context.Background(), "sh", []string{"-c", "echo bad things >&2; exit 3"}, dir); err == nil || !strings.Contains(err.Error(), "bad things") {
+		t.Errorf("failure: %v", err)
+	}
+	if _, err := runWatchCommand(context.Background(), "/no/such/program", nil, dir); err == nil {
+		t.Error("a missing program passed")
+	}
+}
+
+func TestFetchFeedRefusesLocalAddresses(t *testing.T) {
+	if _, err := fetchFeed(context.Background(), "http://127.0.0.1:1/feed.xml"); err == nil || !strings.Contains(err.Error(), "feed address") {
+		t.Errorf("local: %v", err)
+	}
+}
+
+func filepathBase(p string) string { return p[strings.LastIndex(p, "/")+1:] }

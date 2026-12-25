@@ -344,9 +344,24 @@
                     <p class="hint">At each run (When says how often, like every 15m) the server calls this tool of a connected app,
                         without a model, so a check costs nothing. The agent wakes only when the answer has something new,
                         and gets just the new items. The first check only remembers what is there.</p>
-                    <label>Tool <select id="rf-tool"></select></label>
-                    <label>Arguments <small>(JSON, sent every time)</small>
-                        <textarea id="rf-args" rows="3" spellcheck="false" placeholder='{"state": "open"}'></textarea></label>
+                    <label>Check <select id="rf-source">
+                        <option value="">a tool of a connected app</option>
+                        <option value="feed">an RSS or Atom feed</option>
+                        <option value="command">a command on the server</option></select></label>
+                    <div id="rf-src-tool">
+                        <label>Tool <select id="rf-tool"></select></label>
+                        <label>Arguments <small>(JSON, sent every time)</small>
+                            <textarea id="rf-args" rows="3" spellcheck="false" placeholder='{"state": "open"}'></textarea></label>
+                    </div>
+                    <div id="rf-src-feed" class="hidden">
+                        <label>Feed address <input id="rf-url" type="url" autocomplete="off" placeholder="https://github.com/owner/repo/releases.atom"/></label>
+                    </div>
+                    <div id="rf-src-command" class="hidden">
+                        <p class="hint">Runs on the server at each check, with no shell and without Gotong's keys. Its output, line by line (or a JSON list), is what is watched. Only you can set this up; agents can't.</p>
+                        <label>Program <input id="rf-command" autocomplete="off" spellcheck="false" placeholder="/usr/local/bin/prices"/></label>
+                        <label>Arguments <small>(one per line)</small>
+                            <textarea id="rf-cmd-args" rows="3" spellcheck="false" placeholder="BBCA"></textarea></label>
+                    </div>
                     <label>Wake the agent <select id="rf-cond">
                         <option value="new">for new items</option>
                         <option value="changed">when the answer changes</option></select></label>

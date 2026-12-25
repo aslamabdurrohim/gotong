@@ -195,6 +195,10 @@ phone clears the number on the desktop too. After an upgrade every channel start
   these a real bug report?", that the helper model (Settings → Web search's reading model)
   answers about the new items; no keeps the agent asleep. It runs only when there are new
   items, its cost shows in Usage, and when it can't answer the agent is woken anyway.
+  **Check** can also be **an RSS or Atom feed** (new posts, GitHub releases: a public
+  address only) or **a command on the server** (a program with fixed arguments, no shell,
+  run in the data folder without Gotong's keys; its output lines or JSON list are watched;
+  only you can set one up, agents can't).
   **Then → just tell me**: no agent and no cost (a prompt is optional); the new items are
   posted in the channel by the watcher and sent as a notification.
   Three failed checks in a row pause the watcher with a notice. Agents can make one with
