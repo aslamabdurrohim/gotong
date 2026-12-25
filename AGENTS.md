@@ -10,7 +10,8 @@ web app/PWA (same `frontend/`) are clients that pair with it.
 Read next, when you need them:
 
 - [docs/architecture.md](docs/architecture.md): how the parts fit, the message flow, storage.
-- [docs/features.md](docs/features.md): what the app does today.
+- [docs/features.md](docs/features.md): what the app does today. It, `server-setup.md` and `webhook.md` are
+  built into the server (`docs/docs.go`) for the `gotong_help` tool: keep them right and plain.
 - [docs/TESTING.md](docs/TESTING.md): every check, the UI tests, manual checklists.
 - [docs/compatibility.md](docs/compatibility.md): the formats that may only grow after v1.0.
 - [SECURITY.md](SECURITY.md): the security rules the code keeps.

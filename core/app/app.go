@@ -219,6 +219,7 @@ func (a *App) addBuiltinTools(svc func() *service.Service) {
 	addMemoryTools(b, svc)
 	addKnowledgeTool(b, svc)
 	addReadFileTool(b, svc)
+	addHelpTool(b)
 	addProjectTools(b, svc)
 	a.addPreviewTools(b, svc)
 	a.addChannelTools(b, svc)

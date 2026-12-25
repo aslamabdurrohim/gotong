@@ -104,6 +104,12 @@ http.createServer((req, res) => {
       return send(res, r.model, { tool_calls: [{ index: 0, id: "rf1", type: "function",
         function: { name: "builtin__read_file", arguments: JSON.stringify({ id }) } }] }, "tool_calls");
     }
+    // "E2E help <words>": gotong_help (Gotong's own docs).
+    const hp = text.match(/E2E help (.+)/);
+    if (hp && last.role !== "tool") {
+      return send(res, r.model, { tool_calls: [{ index: 0, id: "gh1", type: "function",
+        function: { name: "builtin__gotong_help", arguments: JSON.stringify({ question: hp[1] }) } }] }, "tool_calls");
+    }
     // "E2E activity": recent_activity (the morning digest's tool).
     if (text.includes("E2E activity") && last.role !== "tool") {
       return send(res, r.model, { tool_calls: [{ index: 0, id: "ra1", type: "function",
