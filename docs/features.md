@@ -228,6 +228,9 @@ phone clears the number on the desktop too. After an upgrade every channel start
   and its text goes into the box to change or send.
 - **Ask about Gotong:** agents have a `gotong_help` tool that searches these docs (built into
   the server). Ask `@assistant` "how do I …?" about Gotong and it answers from them.
+- **Spending alerts:** with a monthly limit set (Settings → Agent teams), Gotong tells you
+  once each when the month's cost reaches 50%, 80% and 100% of it: a notice in the app and
+  a push notification (with "When an agent needs me" on). It starts again each month.
 - **What did I miss?** When agents' replies wait unread, the side menu shows **What did I
   miss?** with the number. It opens a short summary of the unread replies in all channels
   and DMs (written by the reading model from Web search; things that need you come first),

@@ -28,10 +28,10 @@ function tarGz(files) {
 }
 
 const port = Number(process.argv[2] || 8799);
-const send = (res, model, delta, finish) => {
+const send = (res, model, delta, finish, cost = 0.0001) => {
   res.writeHead(200, { "Content-Type": "text/event-stream" });
   const chunk = { id: "x", model, choices: [{ delta, finish_reason: finish }],
-    usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, cost: 0.0001 } };
+    usage: { prompt_tokens: 10, completion_tokens: 5, total_tokens: 15, cost } };
   res.end(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`);
 };
 
@@ -68,6 +68,8 @@ http.createServer((req, res) => {
     // Content is a string, or a list of parts when the message has files.
     const parts = Array.isArray(last.content) ? last.content : [];
     const text = parts.length ? parts.filter((p) => p.type === "text").map((p) => p.text).join("\n") : String(last.content || "");
+    // "E2E costly": a reply that costs $0.30 (spending alerts).
+    if (text.includes("E2E costly")) return send(res, r.model, { content: "That was a costly answer." }, "stop", 0.3);
     // "What did I miss?" (core/service/catchup.go).
     if (text.startsWith("<unread>")) return send(res, r.model, { content: "**Needs you:** nothing.\n\n- The slow job is finished." }, "stop");
     // The weekly review (core/app/review.go).

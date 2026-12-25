@@ -76,3 +76,15 @@ func (a *App) SetTeamLimits(t TeamLimits) (TeamLimits, error) {
 	a.Service.SetLimits(l)
 	return a.TeamLimits(), err
 }
+
+// spendAlerted saves the last spending alert told, so a restart doesn't
+// repeat it.
+func (a *App) spendAlerted(month string, level int) {
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
+	if fresh, err := config.LoadSettings(a.dir); err == nil {
+		a.settings = fresh
+	}
+	a.settings.SpendAlertMonth, a.settings.SpendAlertLevel = month, level
+	_ = config.SaveSettings(a.dir, a.settings)
+}

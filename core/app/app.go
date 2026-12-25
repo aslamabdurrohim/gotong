@@ -282,6 +282,7 @@ func (a *App) connectService(svc *service.Service, settings config.Settings) {
 	}
 	a.LLM.SetLocalServers(toLLMServers(settings.Locals()))
 	svc.SetLimits(limitsFrom(settings))
+	svc.SetSpendAlerts(settings.SpendAlertMonth, settings.SpendAlertLevel, a.spendAlerted)
 	svc.SetImageCheck(a.seesImages)
 	a.LLM.ReadsPDFs = a.readsPDFs
 	a.LLM.PDFEngine = a.pdfEngine
