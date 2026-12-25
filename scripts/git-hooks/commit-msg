@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# No plain @name in commit messages (GitHub would notify that account).
+exec "$(git rev-parse --show-toplevel)/scripts/check-mentions.sh" "$1"
