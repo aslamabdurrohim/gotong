@@ -535,7 +535,7 @@ test("team file: export is checked JSON, and import says where a mistake is", as
   await press(page.locator("#agents-btn"), testInfo);
   await press(page.locator("#agents-export"), testInfo);
   const box = page.locator("#json-text");
-  await expect(box).toHaveValue(/"format": "gotong-team"/);
+  await expect(box).toHaveValue(/"format":\s*"gotong-team"/);
   const team = JSON.parse(await box.inputValue());
   expect(team.version).toBe(4);
   expect(team.agents.some((a) => a.handle === "assistant" && typeof a.instructions === "string")).toBe(true);
@@ -592,6 +592,54 @@ test("import team: the everyday teams are listed, with what each one does", asyn
   // Nothing changes until Import.
   await press(page.locator("#json-close"), testInfo);
   await expect(page.locator('#agent-list li[data-h="money"]')).toHaveCount(0);
+});
+
+test("share a team by link: Export copies a link; opening it shows the team in Import, and so does pasting it", async ({ page }, testInfo) => {
+  // Catch what Copy link copies (the clipboard needs a permission in tests).
+  await page.addInitScript(() => {
+    window.__copied = [];
+    Object.defineProperty(navigator, "clipboard", { configurable: true,
+      value: { writeText: async (t) => { window.__copied.push(t); } } });
+  });
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await press(page.locator("#agents-export"), testInfo);
+  await expect(page.locator("#json-text")).toHaveValue(/gotong-team/);
+  await press(page.locator("#team-link"), testInfo);
+  await expect(page.locator("#json-msg")).toContainText("Link copied.");
+  await page.locator("#json-modal .modal-box").screenshot({ path: testInfo.outputPath("teamlink-copied.png") });
+  const link = (await page.evaluate(() => window.__copied)).at(-1);
+  const origin = new URL(page.url()).origin;
+  expect(link.startsWith(origin + "/#team=1.")).toBeTruthy();
+  expect(link).toMatch(/^[^#]+#team=1\.[A-Za-z0-9_-]+$/);
+
+  // Opening the link (a fresh page, as from a chat app): Import team with the
+  // team checked; nothing imported yet.
+  await page.goto("about:blank");
+  await page.goto(link);
+  await expect(page.locator("#json-title")).toHaveText("Import team from a link");
+  const preview = page.locator("#team-preview");
+  await expect(preview).toContainText("@assistant");
+  await expect(page.locator("#json-text")).toHaveValue(/"format":\s*"gotong-team"/);
+  await expect(page.locator("#json-apply")).toBeVisible();
+  expect(new URL(page.url()).hash).toBe(""); // a reload won't open it again
+  await page.locator("#json-modal .modal-box").screenshot({ path: testInfo.outputPath("teamlink-open.png") });
+  await press(page.locator("#json-close"), testInfo);
+
+  // Pasting the link into Import team works too; a cut-off link says so.
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await press(page.locator("#agents-import"), testInfo);
+  await page.locator("#json-text").fill(link);
+  await press(page.locator("#team-check"), testInfo);
+  await expect(preview).toContainText("@assistant");
+  await expect(page.locator("#json-text")).toHaveValue(/"format":\s*"gotong-team"/);
+  await page.locator("#json-text").fill(link.slice(0, link.indexOf("#team=") + 12));
+  await press(page.locator("#team-check"), testInfo);
+  await expect(page.locator("#json-msg")).toContainText("broken or cut off");
+  await press(page.locator("#json-close"), testInfo);
 });
 
 test("@you asks: Needs you shows plain text, and the DM link opens the agent's DM", async ({ page }, testInfo) => {

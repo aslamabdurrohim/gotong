@@ -4,6 +4,7 @@ import {$, go} from "./core.js";
 import {errText, showBanner} from "./notices.js";
 import {esc} from "./markdown.js";
 import {saveDownload, textToB64} from "./composer.js";
+import {MaxLinkLength, isTeamLink, readTeamLink, takeTeamLink, teamLink} from "./teamlink.js";
 
 // The window serves the team file (export: copy or download; import: open
 // or paste, Check shows what will happen, Import applies it).
@@ -12,9 +13,27 @@ $("agents-export").onclick = async () => {
     await refreshTeamExport();
 };
 $("agents-import").onclick = () => {
-    openJSON("Import team: open a team file, paste it, or pick a ready-made team", "", true);
+    openJSON("Import team: open a team file, paste it or a team link, or pick a ready-made team", "", true);
     loadTemplates();
 };
+
+// openTeamLinkFromAddress: the app was opened with a team link (#team=…):
+// show Import team with it, checked. Nothing is imported until Import.
+export async function openTeamLinkFromAddress() {
+    const link = takeTeamLink();
+    if (!link) return;
+    openJSON("Import team from a link", "", true);
+    loadTemplates();
+    try {
+        $("json-text").value = await readTeamLink(link);
+        $("team-check").click();
+    } catch (err) {
+        $("json-msg").textContent = errText(err);
+    }
+}
+window.addEventListener("hashchange", () => {
+    if (/^#team=/.test(location.hash)) openTeamLinkFromAddress();
+});
 
 // Ready-made teams ship with the server; picking one fills the box and
 // checks it, like opening a team file. An older server has none.
@@ -60,6 +79,7 @@ function openJSON(title, text, importing) {
     $("json-apply").disabled = true; // Check first
     $("json-copy").classList.toggle("hidden", importing);
     $("team-download").classList.toggle("hidden", importing);
+    $("team-link").classList.toggle("hidden", importing);
     $("json-modal").classList.remove("hidden");
     if (importing) $("json-text").focus();
 }
@@ -107,6 +127,10 @@ function showTeamReport(r) {
 $("team-check").onclick = async () => {
     $("json-msg").classList.remove("ok");
     try {
+        if (isTeamLink($("json-text").value)) {
+            // A pasted link: show the team file it holds.
+            $("json-text").value = await readTeamLink($("json-text").value);
+        }
         const r = await go.importTeam($("json-text").value, false);
         showTeamReport(r);
         const n = (r.items || []).filter((it) => it.action !== "skip").length;
@@ -126,6 +150,30 @@ $("json-copy").onclick = async () => {
         $("json-msg").textContent = "Copied.";
     } catch {
         $("json-msg").textContent = "Selected: press ⌘C to copy.";
+    }
+};
+
+$("team-link").onclick = async () => {
+    const msg = $("json-msg");
+    msg.classList.remove("ok");
+    try {
+        const link = await teamLink($("json-text").value);
+        if (link.length > MaxLinkLength) {
+            msg.textContent = `This team is too big for a link (${Math.round(link.length / 1000)} KB). Send the file instead (Download).`;
+            return;
+        }
+        try {
+            await navigator.clipboard.writeText(link);
+            msg.textContent = "Link copied. Whoever opens it in their Gotong, or pastes it into Import team, sees the team before importing. " +
+                "It holds what the file holds: no chats, notes or keys.";
+            msg.classList.add("ok");
+        } catch {
+            $("json-text").value = link;
+            $("json-text").select();
+            msg.textContent = "The link is in the box: copy it (⌘C).";
+        }
+    } catch (err) {
+        msg.textContent = errText(err);
     }
 };
 
