@@ -7,7 +7,6 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"testing"
 
 	"github.com/aslamabdurrohim/gotong/core/llm"
@@ -69,10 +68,9 @@ func TestSpokenReplies(t *testing.T) {
 	if _, err := a.SpeakMessage(context.Background(), msg.ID); err != nil || len(calls) != 1 {
 		t.Errorf("again: %v, calls %d", err, len(calls))
 	}
-	// Only agents' replies.
-	mine, _ := svc.Send("main", "", "a note of mine")
-	if _, err := a.SpeakMessage(context.Background(), mine.Message.ID); err == nil || !strings.Contains(err.Error(), "only agents") {
-		t.Errorf("user message: %v", err)
+	// A message that isn't there.
+	if _, err := a.SpeakMessage(context.Background(), "msg_nope"); err == nil {
+		t.Error("a missing message was read aloud")
 	}
 	// Telegram gets Ogg/Opus.
 	if b, err := a.speak(context.Background(), "hi", "opus"); err != nil || string(b) != "ID3-opus" {
