@@ -1033,3 +1033,16 @@ p.hint { margin: 0; }
 .saved-list li { display: flex; align-items: flex-start; white-space: normal; }
 .saved-list .saved-text { flex: 1; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .saved-list .saved-where { color: var(--muted); }
+
+/* Remind me / Send later */
+.time-picker { position: fixed; z-index: 60; display: flex; flex-direction: column; gap: 4px; padding: 8px; min-width: 220px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 6px 20px rgba(0,0,0,.35); }
+.time-picker b { font-size: 12px; color: var(--muted); padding: 2px 4px; }
+.time-picker > button[role=menuitem] { text-align: left; background: transparent; color: var(--text); border: 0; border-radius: 6px; padding: 8px; font: inherit; cursor: pointer; }
+.time-picker > button[role=menuitem]:hover { background: var(--hover); }
+.time-picker label { font-size: 12px; color: var(--muted); display: flex; flex-direction: column; gap: 4px; padding: 4px; }
+.time-picker .time-pick-ok { align-self: flex-end; }
+.timers .count { background: var(--line); color: var(--text); border-radius: 9px; padding: 0 6px; font-size: 11px; margin-left: 6px; }
+.timers-list li { display: flex; align-items: flex-start; white-space: normal; cursor: default; }
+.timers-list .timer-text { flex: 1; min-width: 0; font-size: 12px; line-height: 1.35; color: var(--text); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.timers-list .timer-when { color: var(--muted); }
+.asks .ask-text .icon-routine { width: 14px; height: 14px; vertical-align: -2px; margin-right: 4px; }

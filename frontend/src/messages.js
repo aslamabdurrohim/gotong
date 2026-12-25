@@ -11,6 +11,7 @@ import {filesHTML, wireFiles} from "./composer.js";
 import {isSendKey} from "./keys.js";
 import {openRetry} from "./retry.js";
 import {loadSaved} from "./saved.js";
+import {pickTime} from "./timepick.js";
 import {listen} from "./speech.js";
 
 // ---------- dates ----------
@@ -99,6 +100,7 @@ export function addMsgActions(el, m) {
     meta.insertAdjacentHTML("beforeend", `<span class="msg-actions">` +
         btn("pin", "pin", m.pinnedAt ? "Unpin" : "Pin to this channel") +
         btn("save", "bookmark", m.savedAt ? "Remove from Saved" : "Save for later") +
+        btn("remind", "routine", "Remind me about this") +
         (m.authorType === "user" ? btn("edit", "edit", "Edit message") + btn("delete", "trash", "Delete message") : "") +
         (m.authorType === "agent" && state.speechOn ? btn("listen", "speaker", "Listen") : "") +
         (m.authorType === "agent" ? btn("retry", "refresh", "Try again with another model") : "") +
@@ -107,6 +109,9 @@ export function addMsgActions(el, m) {
     const sb = meta.querySelector('[data-act="save"]');
     sb.classList.toggle("on", !!m.savedAt);
     sb.onclick = () => setSaved(m, !m.savedAt);
+    const rb = meta.querySelector('[data-act="remind"]');
+    rb.dataset.timeAnchor = "1";
+    rb.onclick = () => remindMe(m, rb);
     if (m.authorType === "agent") meta.querySelector('[data-act="retry"]').onclick = () => openRetry(m);
     const lb = meta.querySelector('[data-act="listen"]');
     if (lb) lb.onclick = () => listen(m, lb);
@@ -193,6 +198,17 @@ document.addEventListener("mousedown", (e) => {
     if (reactPicker && !e.composedPath().includes(reactPicker) && !e.target.closest?.('[data-act="react"]')) closeReactPicker();
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeReactPicker(); });
+
+async function remindMe(m, anchor) {
+    const at = await pickTime(anchor, "Remind me");
+    if (!at) return;
+    try {
+        await go.remindMe(m.id, at.toISOString());
+        showBanner(`Reminder set for ${at.toLocaleString([], {weekday: "short", hour: "2-digit", minute: "2-digit"})}.`, {info: true});
+    } catch (err) {
+        showBanner(errText(err));
+    }
+}
 
 async function setSaved(m, save) {
     try {

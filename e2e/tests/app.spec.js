@@ -3442,3 +3442,54 @@ test("saved items: Save for later on a message lists it under Saved in the side 
   await expect(msg.locator('[data-act="save"]')).toHaveAttribute("title", "Save for later");
   await expect(page.locator("#saved-list li", { hasText: word })).toHaveCount(0);
 });
+
+test("remind me and send later: both show under Reminders and later, with the time, and can be cancelled", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const word = `rm${testInfo.project.name}${Date.now()}`;
+  await send(page, `@assistant E2E echo ${word}`);
+  const msg = page.locator(".msg.agent", { hasText: `Echo: ${word}` });
+  await expect(msg).toBeVisible({ timeout: 15000 });
+
+  // Remind me about this → In 3 hours.
+  await msg.hover().catch(() => {});
+  await press(msg.locator('[data-act="remind"]'), testInfo);
+  const picker = page.locator(".time-picker");
+  await expect(picker).toBeVisible();
+  await picker.screenshot({ path: testInfo.outputPath("remind-picker.png") });
+  await press(picker.locator("button", { hasText: "In 3 hours" }), testInfo);
+  await expect(picker).toHaveCount(0);
+  await expect(page.locator("#banner")).toContainText("Reminder set for");
+
+  // Send later → Tomorrow at 9:00; the box empties, nothing is sent now.
+  const box = page.locator("#composer textarea");
+  const later = `@assistant later ${word}`;
+  await box.fill(later);
+  await press(page.locator("#composer .later-btn"), testInfo);
+  await press(page.locator(".time-picker button", { hasText: "Tomorrow at 9:00" }), testInfo);
+  await expect(box).toHaveValue("");
+  await expect(page.locator("#banner")).toContainText("Will send");
+  await expect(page.locator(".msg.user", { hasText: `later ${word}` })).toHaveCount(0);
+
+  await openMenu(page, testInfo);
+  const list = page.locator("#timers-list");
+  const rem = list.locator("li", { hasText: `Echo: ${word}` });
+  const snd = list.locator("li", { hasText: `later ${word}` });
+  await expect(rem).toContainText("Remind");
+  await expect(snd).toContainText("Send");
+  await expect(snd).toContainText("# main");
+  await page.locator("#timers-section").screenshot({ path: testInfo.outputPath("later-list.png") });
+  await press(rem.locator(".timer-cancel"), testInfo);
+  await press(snd.locator(".timer-cancel"), testInfo);
+  await expect(rem).toHaveCount(0);
+  await expect(snd).toHaveCount(0);
+
+  // An empty box can't be sent later.
+  if (isPhone(testInfo)) {
+    const vp = page.viewportSize();
+    await page.touchscreen.tap(vp.width - 8, vp.height / 2);
+  }
+  await press(page.locator("#composer .later-btn"), testInfo);
+  await expect(page.locator("#banner")).toContainText("Write the message first");
+  await page.locator("#composer").screenshot({ path: testInfo.outputPath("later-composer.png") });
+});

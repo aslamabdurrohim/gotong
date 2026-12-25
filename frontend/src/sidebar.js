@@ -85,8 +85,11 @@ function renderAsks() {
     $("asks").innerHTML = asks.map((a) => {
         const c = state.channels.find((x) => x.id === a.channelId);
         const where = c ? channelLabel(c) : "";
-        return `<li data-id="${esc(a.id)}" title="${esc(a.text)}">${botIcon(a.agent)}<span class="ask-text">` +
-            `<b>@${esc(a.agent)}</b> <span class="ask-where">${esc(where)}</span><br>${esc(plainText(a.text))}</span>` +
+        // A reminder you set ("Remind me about this") is not an agent.
+        const who = a.agent === "reminder" ? `${icon("routine")}<b>Reminder</b>` : `${botIcon(a.agent)}<b>@${esc(a.agent)}</b>`;
+        const text = a.agent === "reminder" ? a.text.replace(/^Reminder: /, "") : a.text;
+        return `<li data-id="${esc(a.id)}" title="${esc(text)}"><span class="ask-text">` +
+            `${who} <span class="ask-where">${esc(where)}</span><br>${esc(plainText(text))}</span>` +
             `<button class="icon-btn ask-done" title="Done (close without answering)">${icon("close")}</button></li>`;
     }).join("");
     renderSidebar();

@@ -137,6 +137,7 @@ func (s *DB) DeleteChannel(ctx context.Context, id string) error {
 		`DELETE FROM asks WHERE json_extract(data, '$.channelId') = ?1`,
 		`DELETE FROM messages WHERE channel_id = ?1`,
 		`DELETE FROM tasks WHERE channel_id = ?1`,
+		`DELETE FROM timers WHERE channel_id = ?1`,
 	}
 	for _, q := range steps {
 		if _, err := tx.ExecContext(ctx, q, id); err != nil {

@@ -231,6 +231,7 @@ func (s *Service) Tick(now time.Time) int {
 	if stopping {
 		return 0 // they catch up when the server is back
 	}
+	s.fireTimers(now)
 	rs, err := s.Routines()
 	if err != nil {
 		return 0

@@ -132,6 +132,25 @@ type Ask struct {
 	CreatedAt    time.Time `json:"createdAt"`
 }
 
+// Timer kinds.
+const (
+	TimerRemind = "remind" // remind you about a message
+	TimerSend   = "send"   // send your message later
+)
+
+// Timer is something Gotong does for you at a set time: a reminder about a
+// message, or a message you wrote to be sent later.
+type Timer struct {
+	ID           string    `json:"id"`
+	Kind         string    `json:"kind"` // TimerRemind or TimerSend
+	ChannelID    string    `json:"channelId"`
+	ThreadRootID string    `json:"threadRootId,omitempty"`
+	MessageID    string    `json:"messageId,omitempty"` // remind: the message
+	Text         string    `json:"text"`                // send: your message; remind: the start of the message
+	DueAt        time.Time `json:"dueAt"`
+	CreatedAt    time.Time `json:"createdAt"`
+}
+
 // ToolStep is one tool call of an agent run.
 type ToolStep struct {
 	Tool   string `json:"tool"`
@@ -458,6 +477,11 @@ type Store interface {
 	SetPinned(ctx context.Context, id string, at *time.Time) error
 	// ListPinned returns a channel's pinned messages, oldest pin first.
 	ListPinned(ctx context.Context, channelID string) ([]Message, error)
+	// AddTimer saves a timer; ListTimers returns all, soonest first;
+	// DeleteTimer removes one (ErrNotFound if there is none).
+	AddTimer(ctx context.Context, t Timer) error
+	ListTimers(ctx context.Context) ([]Timer, error)
+	DeleteTimer(ctx context.Context, id string) error
 	// SetSaved adds a message to your Saved list (at) or takes it off (nil).
 	SetSaved(ctx context.Context, id string, at *time.Time) error
 	// ListSaved returns saved messages, newest saved first, at most limit.

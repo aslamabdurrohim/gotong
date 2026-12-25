@@ -751,8 +751,11 @@ func TestReactionsAndPins(t *testing.T) {
 	}
 }
 
-// undoLast undoes the last migration (21), so a test can run it again.
-var undoLast = []string{"DROP INDEX messages_saved", "ALTER TABLE messages DROP COLUMN saved_at"}
+// undoLast undoes the last migration (22), so a test can run it again.
+var undoLast = []string{"DROP TABLE timers"}
+
+// undo21 undoes migration 21.
+var undo21 = []string{"DROP INDEX messages_saved", "ALTER TABLE messages DROP COLUMN saved_at"}
 
 // undo20 undoes migration 20.
 var undo20 = []string{"DROP TABLE skill_files"}
@@ -770,8 +773,8 @@ var undo17 = []string{
 	"ALTER TABLE runs DROP COLUMN message_id", "ALTER TABLE runs DROP COLUMN thread_root_id",
 }
 
-// undoAfter14 undoes migrations 15 to 21.
-var undoAfter14 = append(append(append(append(append(append([]string(nil), undoLast...), undo20...), undo19...), undo18...), undo17...),
+// undoAfter14 undoes migrations 15 to 22.
+var undoAfter14 = append(append(append(append(append(append(append([]string(nil), undoLast...), undo21...), undo20...), undo19...), undo18...), undo17...),
 	"DROP INDEX messages_pinned", "ALTER TABLE messages DROP COLUMN pinned_at", "ALTER TABLE messages DROP COLUMN reactions")
 
 func TestFileInChannel(t *testing.T) {
@@ -1019,5 +1022,41 @@ func TestSkillFiles(t *testing.T) {
 	db.DeleteSkill(ctx, "s1")
 	if list, _ := db.ListSkillFiles(ctx, "s1"); len(list) != 0 {
 		t.Errorf("files kept after the skill was deleted: %+v", list)
+	}
+}
+
+func TestTimers(t *testing.T) {
+	ctx := context.Background()
+	db, err := Open(filepath.Join(t.TempDir(), "gotong.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	now := time.Now().Truncate(time.Millisecond)
+	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: now})
+	for _, tm := range []store.Timer{
+		{ID: "t2", Kind: store.TimerSend, ChannelID: "c", Text: "later", DueAt: now.Add(2 * time.Hour), CreatedAt: now},
+		{ID: "t1", Kind: store.TimerRemind, ChannelID: "c", MessageID: "m", Text: "look", DueAt: now.Add(time.Hour), CreatedAt: now},
+	} {
+		if err := db.AddTimer(ctx, tm); err != nil {
+			t.Fatal(err)
+		}
+	}
+	l, err := db.ListTimers(ctx)
+	if err != nil || len(l) != 2 || l[0].ID != "t1" || !l[0].DueAt.Equal(now.Add(time.Hour)) || l[1].Text != "later" {
+		t.Fatalf("timers = %+v %v", l, err)
+	}
+	if err := db.DeleteTimer(ctx, "t1"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.DeleteTimer(ctx, "t1"); err == nil {
+		t.Error("deleted twice")
+	}
+	// Deleting the channel removes its timers.
+	if err := db.DeleteChannel(ctx, "c"); err != nil {
+		t.Fatal(err)
+	}
+	if l, _ := db.ListTimers(ctx); len(l) != 0 {
+		t.Errorf("timers after the channel = %+v", l)
 	}
 }

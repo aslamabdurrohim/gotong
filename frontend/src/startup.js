@@ -13,6 +13,7 @@ import {parsePairLink, takePairLink} from "./pairlink.js";
 import {loadSkills} from "./skills.js";
 import {openToolsAt} from "./mcp.js";
 import {loadSaved} from "./saved.js";
+import {loadTimers} from "./timers.js";
 import {openTeamLinkFromAddress} from "./team.js";
 
 // A pairing link's code (<address>/#pair=…), taken out of the address bar
@@ -166,6 +167,7 @@ function refreshAfterReconnect(st) {
     loadRoutineCount();
     loadUnread();
     loadSaved();
+    loadTimers();
     const thread = state.thread;
     if (state.current) return openChannel(state.current).then(() => thread && openThread(thread));
 }
@@ -261,6 +263,7 @@ function showReady(st) {
     openChannel(state.channels.find((c) => c.kind === "channel")?.id || state.channels[0]?.id);
     loadUnread();
     loadSaved();
+    loadTimers();
 }
 
 $("ce-retry").onclick = () => location.reload();

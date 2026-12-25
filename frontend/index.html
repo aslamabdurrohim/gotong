@@ -44,6 +44,11 @@
             <ul id="saved-list" class="nav saved-list"></ul>
         </section>
 
+        <section id="timers-section" class="timers hidden">
+            <h2>Reminders and later <span id="timers-count" class="count"></span></h2>
+            <ul id="timers-list" class="nav timers-list"></ul>
+        </section>
+
         <section id="asks-section" class="asks hidden">
             <h2>Needs you <span id="asks-count" class="count"></span></h2>
             <ul id="asks" class="nav"></ul>
@@ -91,6 +96,7 @@
             <button type="button" class="icon-btn attach-btn" title="Attach images, PDFs or text files" data-icon="attach"></button>
             <input type="file" class="file-input hidden" multiple/>
             <textarea rows="1" placeholder="Message" autocomplete="off"></textarea>
+            <button type="button" class="icon-btn later-btn" title="Send later" aria-label="Send later" data-icon="routine" data-time-anchor="1"></button>
             <button type="button" class="icon-btn mic-btn hidden" title="Record a voice note" aria-label="Record a voice note" data-icon="mic"></button>
             <button type="submit">Send</button>
         </form>
@@ -113,6 +119,7 @@
             <button type="button" class="icon-btn attach-btn" title="Attach images, PDFs or text files" data-icon="attach"></button>
             <input type="file" class="file-input hidden" multiple/>
             <textarea rows="1" placeholder="Reply in thread" autocomplete="off"></textarea>
+            <button type="button" class="icon-btn later-btn" title="Send later" aria-label="Send later" data-icon="routine" data-time-anchor="1"></button>
             <button type="button" class="icon-btn mic-btn hidden" title="Record a voice note" aria-label="Record a voice note" data-icon="mic"></button>
             <button type="submit">Reply</button>
         </form>
