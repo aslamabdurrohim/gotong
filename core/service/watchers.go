@@ -31,6 +31,8 @@ const (
 	WatchFailsToPause = 3    // failed checks in a row before it pauses
 	WatchMaxWords     = 10   // include / exclude words each
 	WatchMaxAsk       = 300  // characters of the smart filter's question
+	// WatchTell is Watch.Then for "just tell me": no agent wakes.
+	WatchTell         = "tell"
 	watchCheckTimeout = 60 * time.Second
 )
 
@@ -91,6 +93,11 @@ func cleanWatch(w *Watch) error {
 	if w.Exclude, err = cleanWords("exclude", w.Exclude); err != nil {
 		return err
 	}
+	switch w.Then {
+	case "", WatchTell:
+	default:
+		return errors.New(`watch: "then" is "" (wake the agent) or "tell" (just tell me: post the new items, no agent)`)
+	}
 	w.Ask = strings.TrimSpace(w.Ask)
 	if len([]rune(w.Ask)) > WatchMaxAsk {
 		return fmt.Errorf("watch: the question for the smart filter is at most %d characters", WatchMaxAsk)
@@ -129,7 +136,7 @@ func publicWatch(w *Watch) *Watch {
 func keepWatchState(r *Routine, old Routine) {
 	if r.Watch == nil || old.Watch == nil || !r.Watch.SameCheck(old.Watch) {
 		if r.Watch != nil {
-			*r.Watch = Watch{Tool: r.Watch.Tool, Args: r.Watch.Args, When: r.Watch.When, Include: r.Watch.Include, Exclude: r.Watch.Exclude, Ask: r.Watch.Ask}
+			*r.Watch = Watch{Tool: r.Watch.Tool, Args: r.Watch.Args, When: r.Watch.When, Include: r.Watch.Include, Exclude: r.Watch.Exclude, Ask: r.Watch.Ask, Then: r.Watch.Then}
 		}
 		return
 	}
@@ -223,8 +230,44 @@ func (s *Service) fireWatch(r Routine, now time.Time) error {
 	if w.Ask != "" && !s.smartFilterSaysYes(cur, fresh) {
 		return nil
 	}
+	if w.Then == WatchTell {
+		return s.tellWatch(cur, fresh)
+	}
 	_, err = s.startRoutine(cur, watchPrompt(cur, fresh))
 	return err
+}
+
+// EvWatchTell: a "just tell me" watcher posted new items (the app turns it
+// into a push notification).
+const EvWatchTell = "watch:tell"
+
+// WatchTold is EvWatchTell's data.
+type WatchTold struct {
+	Routine   string `json:"routine"` // its name
+	ChannelID string `json:"channelId"`
+	Count     int    `json:"count"`
+	First     string `json:"first"` // the first new item's text
+}
+
+// tellWatch posts the new items in the watcher's channel, as the watcher,
+// without waking any agent (also when an item @mentions one).
+func (s *Service) tellWatch(r Routine, fresh []watch.Item) error {
+	head := fmt.Sprintf("New from %s (%d item(s)):", r.Watch.Tool, len(fresh))
+	if r.Watch.When == "changed" {
+		head = fmt.Sprintf("%s gave a different answer:", r.Watch.Tool)
+	}
+	if r.Prompt != "" {
+		head = r.Prompt + "\n\n" + head
+	}
+	text := head + "\n```\n" + strings.ReplaceAll(watch.Text(fresh, WatchMaxItems, WatchMaxChars), "```", "'''") + "\n```"
+	msg := Message{ID: s.newID("msg"), ChannelID: r.ChannelID, AuthorType: "routine", Author: r.Name,
+		Text: text, Status: "done", CreatedAt: time.Now()}
+	if err := s.st.AddMessage(context.Background(), msg); err != nil {
+		return err
+	}
+	s.emit.Emit(EvMessage, msg)
+	s.emit.Emit(EvWatchTell, WatchTold{Routine: r.Name, ChannelID: r.ChannelID, Count: len(fresh), First: fresh[0].Text})
+	return nil
 }
 
 // smartFilterSaysYes asks the watcher's question about the new items. When

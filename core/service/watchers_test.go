@@ -289,3 +289,39 @@ func TestWatcher_SmartFilter(t *testing.T) {
 		t.Error("a new question forgot what was seen")
 	}
 }
+
+func TestWatcher_JustTellMe(t *testing.T) {
+	now := time.Date(2026, 12, 25, 9, 0, 0, 0, time.Local)
+	svc, ev, l := newClockSvc(t, &now)
+	ft := &fakeTool{ans: "release v1.0"}
+	svc.SetWatchChecker(ft.check)
+	// No agent and no prompt are needed when it only tells.
+	if _, err := svc.SaveRoutine(Routine{Name: "Releases", Agent: "writer", Prompt: "p", Schedule: "every 5m", Enabled: true,
+		Watch: &Watch{Tool: "gh__releases", Then: "shout"}}); err == nil || !strings.Contains(err.Error(), `"then"`) {
+		t.Errorf("bad then: %v", err)
+	}
+	if _, err := svc.SaveRoutine(Routine{Name: "Releases", Schedule: "every 5m", Enabled: true,
+		Watch: &Watch{Tool: "gh__releases", Then: WatchTell}}); err != nil {
+		t.Fatal(err)
+	}
+	step := func() {
+		now = now.Add(5 * time.Minute)
+		svc.Tick(now)
+		ev.waitIdle(t)
+	}
+	step()
+	ft.set("release v1.0\nrelease v1.1 @writer look", nil)
+	calls := len(l.reqs)
+	step()
+	h, _ := svc.History(MainChannelID)
+	if len(h) != 1 || h[0].AuthorType != "routine" || h[0].Author != "Releases" ||
+		!strings.Contains(h[0].Text, "New from gh__releases (1 item(s)):") || !strings.Contains(h[0].Text, "release v1.1") {
+		t.Fatalf("history = %+v", h)
+	}
+	if len(l.reqs) != calls {
+		t.Error("an agent was woken (or a model called)")
+	}
+	if n := ev.count(EvWatchTell); n != 1 {
+		t.Errorf("watch:tell events = %d", n)
+	}
+}

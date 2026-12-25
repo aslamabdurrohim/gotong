@@ -242,6 +242,9 @@ type Watch struct {
 	When    string          `json:"when,omitempty"`    // "new" (default): new items; "changed": the answer changed
 	Include []string        `json:"include,omitempty"` // only items with one of these words
 	Exclude []string        `json:"exclude,omitempty"` // and none of these
+	// Then: "" (wake the agent, the default) or "tell": no agent, no cost;
+	// the new items are posted in the channel and sent as a notification.
+	Then string `json:"then,omitempty"`
 	// Ask: a yes/no question a cheap model answers about the new items
 	// before the agent wakes (the smart filter; costs a little). "" = off.
 	Ask string `json:"ask,omitempty"`

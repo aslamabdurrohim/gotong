@@ -1888,6 +1888,49 @@ test("watcher: Check now shows what a tool finds; the first check remembers; a n
   await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(0);
 });
 
+test("watcher, just tell me: no prompt needed; new items are posted by the watcher and no agent answers", async ({ page }, testInfo) => {
+  const id = `${testInfo.project.name}${Date.now()}`;
+  const word = `TELL${id}`;
+  const proj = path.join(state().data, "project");
+  fs.writeFileSync(path.join(proj, `t-${id}-a.txt`), `${word} old note\n`);
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#routines-btn"), testInfo);
+  await press(page.locator("#routine-list li.new:not([data-template])"), testInfo);
+  const name = `tell-${id}`;
+  await page.locator("#rf-name").fill(name);
+  await page.locator("#rf-schedule").fill("every 1h");
+  await press(page.locator('#routine-form label:has(input[value="watch"])'), testInfo);
+  await page.locator("#rf-tool").selectOption("gotools__search_code");
+  await page.locator("#rf-args").fill(`{"pattern": "${word}"}`);
+  await page.locator("#rf-then").selectOption("tell");
+  await expect(page.locator("#rf-prompt")).not.toHaveAttribute("required", "");
+  await press(page.locator("#routine-form button[type=submit]"), testInfo);
+  await expect(page.locator("#rf-error")).toHaveText("Saved.");
+  await press(page.locator("#rf-run"), testInfo); // the first check only remembers
+  await expect(page.locator("#rf-watch-state")).toContainText("nothing new", { timeout: 15_000 });
+  fs.writeFileSync(path.join(proj, `t-${id}-b.txt`), `${word} new note\n`);
+  await press(page.locator("#rf-run"), testInfo);
+  await expect(page.locator("#rf-watch-state")).toContainText("1 new, posted in the channel", { timeout: 15_000 });
+  await page.locator("#rf-watch").scrollIntoViewIfNeeded();
+  await page.locator("#routine-form").screenshot({ path: testInfo.outputPath("watcher-tell-form.png") });
+  await press(page.locator("#routine-close"), testInfo);
+  const posted = page.locator(".msg", { hasText: `${word} new note` });
+  await expect(posted).toContainText("New from gotools__search_code (1 item(s))", { timeout: 15_000 });
+  await expect(posted).not.toContainText("old note");
+  await posted.screenshot({ path: testInfo.outputPath("watcher-tell-post.png") });
+  await page.waitForTimeout(1500);
+  await expect(page.locator(".msg.agent", { hasText: word })).toHaveCount(0); // no agent woke
+
+  await openMenu(page, testInfo);
+  await press(page.locator("#routines-btn"), testInfo);
+  await press(page.locator("#routine-list li", { hasText: name }), testInfo);
+  await press(page.locator("#rf-delete"), testInfo);
+  await press(page.locator("#rf-delete"), testInfo);
+  await expect(page.locator("#routine-list li", { hasText: name })).toHaveCount(0);
+});
+
 test("reactions and pins: react to an agent's reply, pin it, see it under Pinned, unpin", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
