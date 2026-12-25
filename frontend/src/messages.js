@@ -101,6 +101,7 @@ export function addMsgActions(el, m) {
         btn("pin", "pin", m.pinnedAt ? "Unpin" : "Pin to this channel") +
         btn("save", "bookmark", m.savedAt ? "Remove from Saved" : "Save for later") +
         btn("remind", "routine", "Remind me about this") +
+        (m.text ? btn("translate", "translate", "Translate") : "") +
         (m.authorType === "user" ? btn("edit", "edit", "Edit message") + btn("delete", "trash", "Delete message") : "") +
         (m.authorType === "agent" && state.speechOn ? btn("listen", "speaker", "Listen") : "") +
         (m.authorType === "agent" ? btn("retry", "refresh", "Try again with another model") : "") +
@@ -112,6 +113,11 @@ export function addMsgActions(el, m) {
     const rb = meta.querySelector('[data-act="remind"]');
     rb.dataset.timeAnchor = "1";
     rb.onclick = () => remindMe(m, rb);
+    const tb = meta.querySelector('[data-act="translate"]');
+    if (tb) {
+        tb.dataset.langAnchor = "1";
+        tb.onclick = () => openTranslate(el, m, tb);
+    }
     if (m.authorType === "agent") meta.querySelector('[data-act="retry"]').onclick = () => openRetry(m);
     const lb = meta.querySelector('[data-act="listen"]');
     if (lb) lb.onclick = () => listen(m, lb);
@@ -198,6 +204,53 @@ document.addEventListener("mousedown", (e) => {
     if (reactPicker && !e.composedPath().includes(reactPicker) && !e.target.closest?.('[data-act="react"]')) closeReactPicker();
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeReactPicker(); });
+
+// Translate: pick English or Bahasa Indonesia; the translation shows under
+// the message (only for you) until you hide it.
+let langMenu = null;
+function closeLangMenu() {
+    langMenu?.remove();
+    langMenu = null;
+}
+function openTranslate(el, m, anchor) {
+    closeLangMenu();
+    const p = document.createElement("div");
+    p.className = "time-picker lang-picker";
+    p.setAttribute("role", "menu");
+    p.innerHTML = `<b>Translate to</b><button type="button" role="menuitem" data-lang="en">English</button>` +
+        `<button type="button" role="menuitem" data-lang="id">Bahasa Indonesia</button>`;
+    p.onclick = (e) => {
+        const b = e.target.closest("button[data-lang]");
+        if (!b) return;
+        closeLangMenu();
+        showTranslation(el, m, b.dataset.lang, b.textContent);
+    };
+    document.body.appendChild(p);
+    const a = anchor.getBoundingClientRect();
+    p.style.left = `${Math.max(8, Math.min(a.right - p.offsetWidth, innerWidth - p.offsetWidth - 8))}px`;
+    p.style.top = `${a.bottom + 4 + p.offsetHeight > innerHeight ? a.top - p.offsetHeight - 4 : a.bottom + 4}px`;
+    langMenu = p;
+}
+document.addEventListener("mousedown", (e) => {
+    if (langMenu && !e.composedPath().includes(langMenu) && !e.target.closest?.("[data-lang-anchor]")) closeLangMenu();
+});
+
+async function showTranslation(el, m, lang, name) {
+    el.querySelector(".translation")?.remove();
+    const box = document.createElement("div");
+    box.className = "translation";
+    box.innerHTML = `<div class="translation-head"><span>Translating to ${esc(name)}…</span></div>`;
+    (el.querySelector(".files") || el.querySelector(".body")).after(box);
+    try {
+        const text = await go.translateMessage(m.id, lang);
+        box.innerHTML = `<div class="translation-head"><span>${icon("translate")}Translated to ${esc(name)} (only you see this)</span>` +
+            `<button type="button" class="link-btn translation-hide">Hide</button></div><div class="body">${render(text)}</div>`;
+        box.querySelector(".translation-hide").onclick = () => box.remove();
+    } catch (err) {
+        box.remove();
+        showBanner(errText(err));
+    }
+}
 
 async function remindMe(m, anchor) {
     const at = await pickTime(anchor, "Remind me");

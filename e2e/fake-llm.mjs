@@ -70,6 +70,12 @@ http.createServer((req, res) => {
     const text = parts.length ? parts.filter((p) => p.type === "text").map((p) => p.text).join("\n") : String(last.content || "");
     // "E2E costly": a reply that costs $0.30 (spending alerts).
     if (text.includes("E2E costly")) return send(res, r.model, { content: "That was a costly answer." }, "stop", 0.3);
+    // Translate (core/service/translate.go): the system prompt says which language.
+    const sys0 = String(r.messages[0]?.content || "");
+    if (sys0.startsWith("You translate chat messages")) {
+      const lang = sys0.includes("into English") ? "EN" : "ID";
+      return send(res, r.model, { content: `[${lang}] ${text}` }, "stop");
+    }
     // "What did I miss?" (core/service/catchup.go).
     if (text.startsWith("<unread>")) return send(res, r.model, { content: "**Needs you:** nothing.\n\n- The slow job is finished." }, "stop");
     // The weekly review (core/app/review.go).

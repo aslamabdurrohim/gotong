@@ -3618,3 +3618,26 @@ test("spending alerts: past half of the monthly limit, Gotong says how much of i
     await setCap("0"); // agents must keep answering in the other tests
   }
 });
+
+test("translate: a message shown in English or Bahasa Indonesia under it, only for you; Hide removes it", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const word = `tr${testInfo.project.name}${Date.now()}`;
+  await send(page, `@assistant E2E echo ${word}`);
+  const msg = page.locator(".msg.agent", { hasText: `Echo: ${word}` });
+  await expect(msg).toBeVisible({ timeout: 15000 });
+  await msg.hover().catch(() => {});
+  await press(msg.locator('[data-act="translate"]'), testInfo);
+  await press(page.locator(".lang-picker button", { hasText: "Bahasa Indonesia" }), testInfo);
+  const tr = msg.locator(".translation");
+  await expect(tr).toContainText(`[ID] Echo: ${word}`);
+  await expect(tr).toContainText("Translated to Bahasa Indonesia (only you see this)");
+  await msg.screenshot({ path: testInfo.outputPath("translate-message.png") });
+  await msg.hover().catch(() => {});
+  await press(msg.locator('[data-act="translate"]'), testInfo);
+  await press(page.locator(".lang-picker button", { hasText: "English" }), testInfo);
+  await expect(tr).toContainText(`[EN] Echo: ${word}`);
+  await press(tr.locator(".translation-hide"), testInfo);
+  await expect(msg.locator(".translation")).toHaveCount(0);
+  await expect(msg.locator(".body").first()).toHaveText(`Echo: ${word}`); // the message itself is unchanged
+});

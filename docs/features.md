@@ -233,6 +233,9 @@ phone clears the number on the desktop too. After an upgrade every channel start
 - **Spending alerts:** with a monthly limit set (Settings → Agent teams), Gotong tells you
   once each when the month's cost reaches 50%, 80% and 100% of it: a notice in the app and
   a push notification (with "When an agent needs me" on). It starts again each month.
+- **Translate:** the translate button on a message shows it in English or Bahasa Indonesia
+  under the message, only for you (the reading model from Web search; its cost is in Usage).
+  **Hide** removes it. The message itself doesn't change.
 - **What did I miss?** When agents' replies wait unread, the side menu shows **What did I
   miss?** with the number. It opens a short summary of the unread replies in all channels
   and DMs (written by the reading model from Web search; things that need you come first),
