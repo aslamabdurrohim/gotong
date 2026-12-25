@@ -14,12 +14,14 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/agent"
 	"github.com/aslamabdurrohim/gotong/core/config"
 	"github.com/aslamabdurrohim/gotong/core/llm"
+	"github.com/aslamabdurrohim/gotong/core/service"
 )
 
 // ReviewSettings is Settings → Weekly review as the app shows it.
 type ReviewSettings struct {
 	On    bool   `json:"on"`
 	Last  string `json:"last"`  // RFC 3339, "" = never
+	Next  string `json:"next"`  // RFC 3339: the next Monday review ("" = off)
 	Model string `json:"model"` // the helper model that reviews
 }
 
@@ -36,6 +38,10 @@ func (a *App) WeeklyReview() ReviewSettings {
 	s := ReviewSettings{On: a.settings.WeeklyReview, Last: a.settings.LastReview}
 	a.settingsMu.Unlock()
 	s.Model = a.webReadModel()
+	if s.On {
+		last, _ := time.Parse(time.RFC3339, s.Last)
+		s.Next = service.NextReview(last, time.Now()).Format(time.RFC3339)
+	}
 	return s
 }
 

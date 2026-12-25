@@ -36,6 +36,17 @@ func TestReviewDue(t *testing.T) {
 	}
 }
 
+func TestNextReview(t *testing.T) {
+	loc := time.FixedZone("WIB", 7*3600)
+	at := func(d, h int) time.Time { return time.Date(2026, 12, d, h, 0, 0, 0, loc) }
+	if got := NextReview(at(23, 15), at(23, 15)); !got.Equal(at(28, 9)) { // done this week (turned on now)
+		t.Errorf("next = %v", got)
+	}
+	if got := NextReview(at(14, 9), at(23, 15)); !got.Equal(at(21, 9)) { // missed: due now
+		t.Errorf("missed = %v", got)
+	}
+}
+
 func TestWeeklyReview(t *testing.T) {
 	st := store.NewMem()
 	ev := newEvents()
