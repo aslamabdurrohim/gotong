@@ -70,6 +70,15 @@ func reviewDue(on bool, last, now time.Time) bool {
 	return !now.Before(start) && last.Before(start)
 }
 
+// NextReview is when the Monday review will next be posted, if it is on.
+func NextReview(last, now time.Time) time.Time {
+	start := weekStart(now)
+	if last.Before(start) {
+		return start // due now (posted at the next check)
+	}
+	return start.AddDate(0, 0, 7)
+}
+
 // weekStart is the Monday at 09:00 on or before now (local time); before
 // Monday 09:00 it is the Monday before.
 func weekStart(now time.Time) time.Time {

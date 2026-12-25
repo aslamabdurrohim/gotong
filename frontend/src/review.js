@@ -3,8 +3,9 @@
 import {$, go} from "./core.js";
 import {errText} from "./notices.js";
 
-function showLast(last) {
-    $("review-last").textContent = last ? `Last review: ${new Date(last).toLocaleString()}` : "";
+function showNext(r) {
+    const when = (t) => new Date(t).toLocaleString([], {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+    $("review-last").textContent = r.on && r.next ? `Next review: ${when(r.next)}` : "";
 }
 
 export async function loadReviewSettings() {
@@ -20,7 +21,7 @@ export async function loadReviewSettings() {
     sec.classList.remove("hidden");
     $("review-on").checked = r.on;
     $("review-model").textContent = r.model;
-    showLast(r.on ? r.last : "");
+    showNext(r);
 }
 
 $("review-on").onchange = async () => {
@@ -28,7 +29,7 @@ $("review-on").onchange = async () => {
     msg.classList.remove("ok");
     try {
         const r = await go.setWeeklyReview($("review-on").checked);
-        showLast(r.on ? r.last : "");
+        showNext(r);
         msg.textContent = r.on ? "On. The first review comes next Monday." : "Off.";
         msg.classList.add("ok");
     } catch (err) {

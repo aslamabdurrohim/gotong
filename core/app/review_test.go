@@ -41,6 +41,9 @@ func TestWeeklyReviewSetting(t *testing.T) {
 	if err != nil || time.Since(last) > time.Minute {
 		t.Errorf("last = %q", st.Last)
 	}
+	if next, err := time.Parse(time.RFC3339, st.Next); err != nil || !next.After(time.Now()) || next.Weekday() != time.Monday || next.Hour() != 9 {
+		t.Errorf("next = %q", st.Next)
+	}
 	a.reviewDone(time.Date(2026, 12, 21, 9, 0, 0, 0, time.Local))
 	if got := a.WeeklyReview().Last; !strings.HasPrefix(got, "2026-12-21T09:00:00") {
 		t.Errorf("saved last = %q", got)

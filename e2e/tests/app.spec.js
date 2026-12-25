@@ -3336,7 +3336,7 @@ test("weekly review: Settings turns the Monday review on, and Review now posts s
   await expect(on).not.toBeChecked();
   await on.check();
   await expect(page.locator("#review-msg")).toHaveText("On. The first review comes next Monday.");
-  await expect(page.locator("#review-last")).toContainText("Last review:");
+  await expect(page.locator("#review-last")).toContainText("Next review:");
   await press(page.locator("#review-now"), testInfo);
   await expect(page.locator("#review-msg")).toHaveText("Posted in #main.", { timeout: 30_000 });
   await sec.screenshot({ path: testInfo.outputPath("review-settings.png") });
