@@ -537,7 +537,7 @@ test("team file: export is checked JSON, and import says where a mistake is", as
   const box = page.locator("#json-text");
   await expect(box).toHaveValue(/"format": "gotong-team"/);
   const team = JSON.parse(await box.inputValue());
-  expect(team.version).toBe(3);
+  expect(team.version).toBe(4);
   expect(team.agents.some((a) => a.handle === "assistant" && typeof a.instructions === "string")).toBe(true);
   expect(Array.isArray(team.channels) && Array.isArray(team.routines) && Array.isArray(team.skills)).toBe(true);
   await page.locator("#json-modal .modal-box").screenshot({ path: testInfo.outputPath("team-export-json.png") });
