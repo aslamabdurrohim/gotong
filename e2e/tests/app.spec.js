@@ -3697,3 +3697,63 @@ test("deep research: the agent searches the web and writes a report with sources
     await tavilyKey("");
   }
 });
+
+test("permission levels: Ask first makes every tool ask; Full access runs without asking", async ({ page }, testInfo) => {
+  const handle = `lvl${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator('#agent-list li[data-h=""]').click();
+  await page.locator("#af-handle").fill(handle);
+  await page.locator("#af-model").fill("local/fake");
+  await page.locator("#af-prompt").fill("You are a test agent for permission levels.");
+  // The levels show only when the agent can use tools.
+  await expect(page.locator("#af-access")).toBeHidden();
+  await page.locator("#af-tools").check();
+  await expect(page.locator("#af-access")).toBeVisible();
+  await expect(page.locator('input[name="af-access"][value=""]')).toBeChecked(); // Standard
+  const gotools = page.locator('#af-policies details[data-src="Gotools"]');
+  await gotools.locator("summary").click();
+  await gotools.locator("input[data-group-use]").check();
+  const toolSelect = gotools.locator(".pol:not(.pol-all):not(.pol-new) select").first();
+  await expect(toolSelect).toBeVisible();
+
+  // Ask first: the level decides, so the per-tool choices hide; the ticks stay.
+  await page.locator("#af-access label", { hasText: "Ask first" }).click();
+  await expect(toolSelect).toBeHidden();
+  await expect(gotools.locator("input[data-group-use]")).toBeVisible();
+  await page.locator("#af-access").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("level-editor.png") });
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator("#af-error")).toHaveText("Saved.");
+  await press(page.locator("#agent-close"), testInfo);
+
+  // A tool that normally runs by itself (the clock) now asks, without "Always allow".
+  await send(page, `@${handle} E2E steps`);
+  const run = page.locator(`.msg.agent[data-author="${handle}"]`).last();
+  const card = run.locator(".approval");
+  await expect(card).toBeVisible();
+  await expect(card).toContainText("set to Ask first");
+  await expect(card.getByRole("button", { name: "Always allow" })).toHaveCount(0);
+  await expect(card.getByRole("button", { name: "Always deny" })).toBeVisible();
+  await card.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("level-card.png") });
+  await press(card.getByRole("button", { name: "Allow once" }), testInfo);
+  await expect(run).toContainText("Done:", { timeout: 10_000 });
+
+  // Full access: a tool that normally asks (go vet) runs without a card.
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator(`#agent-list li[data-h="${handle}"]`).click();
+  await expect(page.locator('input[name="af-access"][value="ask"]')).toBeChecked(); // saved
+  await page.locator("#af-access label", { hasText: "Full access" }).click();
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator("#af-error")).toHaveText("Saved.");
+  await press(page.locator("#agent-close"), testInfo);
+  await send(page, `@${handle} E2E approve`);
+  const run2 = page.locator(`.msg.agent[data-author="${handle}"]`).last();
+  await expect(run2).not.toHaveClass(/running/, { timeout: 15_000 });
+  await expect(run2.locator(".approval")).toHaveCount(0);
+  await expect(run2.locator("details.tool")).toHaveCount(1);
+});

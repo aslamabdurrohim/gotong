@@ -326,6 +326,14 @@ phone clears the number on the desktop too. After an upgrade every channel start
   `read_lines` to read part of a file with line numbers (up to 400 lines; hidden files and links
   out of the folder are refused). `gotools -readonly <folder>` is for
   reviewers: no `go_mod_tidy`, and `gofmt` only lists files.
+- **Permission levels:** an agent that can use tools has one simple choice in the agent
+  editor, above its tool list. **Ask first:** every tool asks you before it runs (the card
+  has no "Always allow"). **Standard** (the default): safe tools run; tools that change
+  files, run code or use your apps ask first, and you can change single tools in the list.
+  **Full access:** every tool runs without asking; changes to agents, skills and scheduled
+  tasks, and About me, still ask. The level never gives an agent a tool you turned off.
+  Only you can choose Full access: a team file or link can't (it uses Standard and says
+  so), and an agent that builds agents can only set another agent to Ask first.
 - **Tool settings per agent:** the agent editor has one closed section per group (Built-in,
   then each MCP server) with a count ("3 of 12 on"). Open one to pick the tools this agent
   gets: a tool that is off is not offered to the agent at all (saved as `deny`); a tool

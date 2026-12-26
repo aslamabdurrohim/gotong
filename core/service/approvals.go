@@ -29,6 +29,9 @@ type ApprovalRequest struct {
 	// Detail says in words what the call will change, when the server can
 	// say it better than the arguments (fix_issue: the repair, before → after).
 	Detail string `json:"detail,omitempty"`
+	// AskFirst: the agent's permission level is Ask first, so every tool
+	// asks and the card has no "Always allow" (it would change nothing).
+	AskFirst bool `json:"askFirst,omitempty"`
 }
 
 // ApprovalDone is the payload of EvApprovalDone.
@@ -56,12 +59,13 @@ type pendingApproval struct {
 func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch Channel, threadRootID string, call llm.ToolCall) (bool, error) {
 	// Use the agent's current policy, not the copy the run started with:
 	// "Always allow" on an earlier card of this run must count.
-	policy := a.PolicyFor(call.Function.Name)
+	policy, access := a.PolicyFor(call.Function.Name), a.Access
 	s.mu.Lock()
 	if cur, ok := s.agents[a.Handle]; ok {
-		policy = cur.PolicyFor(call.Function.Name)
+		policy, access = cur.PolicyFor(call.Function.Name), cur.Access
 	}
 	s.mu.Unlock()
+	askFirst := access == agent.AccessAsk
 	switch policy {
 	case agent.PolicyAuto:
 		return true, nil
@@ -98,7 +102,7 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 
 	s.emit.Emit(EvApproval, ApprovalRequest{
 		ID: id, RunID: runID, ChannelID: ch.ID, ThreadRootID: threadRootID,
-		Agent: a.Handle, Tool: call.Function.Name, Args: call.Function.Arguments, Detail: detail,
+		Agent: a.Handle, Tool: call.Function.Name, Args: call.Function.Arguments, Detail: detail, AskFirst: askFirst,
 	})
 	if timeout <= 0 {
 		timeout = DefaultLimits.ApprovalTimeout
@@ -109,7 +113,7 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 	select {
 	case ans := <-answer:
 		reason := "user"
-		if ans.always && agent.AlwaysAsk(call.Function.Name) {
+		if ans.always && (agent.AlwaysAsk(call.Function.Name) || (askFirst && ans.allow)) {
 			ans.always = false // asks every time; nothing to remember
 		}
 		if ans.always {

@@ -28,6 +28,7 @@ export async function openAgentDraft(ag, isNew, by) {
     $("af-thinking").value = ag.thinking || "";
     fillHandOff(ag.handle || "", ag.handOff || "");
     $("af-tools").checked = !!ag.useTools;
+    setAccess(ag.access || "");
     $("af-fallbacks").value = (ag.fallbacks || []).join(", ");
     renderPolicies(ag.toolPolicy || {});
     if (isNew && (ag.skills || []).length) draftExtra = {skills: ag.skills};
@@ -152,6 +153,7 @@ async function editAgent(handle) {
     $("af-thinking").value = a.thinking || "";
     fillHandOff(a.handle || "", a.handOff || "");
     $("af-tools").checked = !!a.useTools;
+    setAccess(a.access || "");
     $("af-build").checked = !!a.canBuildAgents;
     $("af-aboutme").checked = !a.skipAboutMe;
     $("af-alltools").checked = !!a.allTools;
@@ -275,6 +277,28 @@ const permSelect = (key, cur, label, extra = "", withDeny = false) =>
         .map(([v, text]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${text}</option>`).join("") +
     `</select>`;
 
+// The permission level (agent.Access): "ask", "" (standard) or "full".
+function getAccess() {
+    return document.querySelector('input[name="af-access"]:checked')?.value || "";
+}
+
+function setAccess(level) {
+    const radio = document.querySelector(`input[name="af-access"][value="${level}"]`) ||
+        document.querySelector('input[name="af-access"][value=""]');
+    radio.checked = true;
+    showAccess();
+}
+
+// showAccess shows the levels when the agent can use tools. At Ask first
+// and Full access the level decides how every tool runs, so the per-tool
+// Auto/Ask choices are hidden; ticking which tools it has stays.
+function showAccess() {
+    const tools = $("af-tools").checked;
+    $("af-access").classList.toggle("hidden", !tools);
+    $("af-policies").classList.toggle("level-set", getAccess() !== "");
+}
+for (const r of document.querySelectorAll('input[name="af-access"]')) r.onchange = showAccess;
+
 function renderPolicies(policy, {newAgent = false} = {}) {
     const box = $("af-policies");
     box.classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
@@ -336,7 +360,10 @@ function wireGroup(g) {
     update();
 }
 
-$("af-tools").onchange = () => $("af-policies").classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
+$("af-tools").onchange = () => {
+    $("af-policies").classList.toggle("hidden", !$("af-tools").checked || !state.tools.length);
+    showAccess();
+};
 $("af-model").oninput = showModelInfo;
 
 function showModelInfo() {
@@ -384,6 +411,7 @@ $("agent-form").onsubmit = async (e) => {
         thinking: $("af-thinking").value,
         handOff: $("af-handoff").value,
         useTools: $("af-tools").checked,
+        access: getAccess(),
         canBuildAgents: $("af-build").checked,
         skipAboutMe: !$("af-aboutme").checked,
         allTools: $("af-alltools").checked,
