@@ -55,6 +55,8 @@ func validateAgent(a agent.Agent) (agent.Agent, error) {
 		return a, errors.New("temperature must be between 0 and 2")
 	case !llm.ValidThinking(a.Thinking):
 		return a, fmt.Errorf("thinking: use off, %s", strings.Join(llm.ThinkingLevels, ", "))
+	case !agent.ValidAccess(a.Access):
+		return a, errors.New(`permission level: use "ask" (ask first), "" (standard) or "full" (full access)`)
 	}
 	a.HandOff = normalizeHandle(a.HandOff)
 	switch {
@@ -264,14 +266,19 @@ func (s *Service) prepareAgentBy(by string, a agent.Agent, isNew bool) (agent.Ag
 		if agent.IsBuilderTool(tool) {
 			continue // only the user changes these
 		}
-		if p == agent.PolicyAuto && !strings.HasPrefix(tool, "builtin__") && old.PolicyFor(tool) != agent.PolicyAuto {
+		if p == agent.PolicyAuto && !strings.HasPrefix(tool, "builtin__") && old.OwnPolicy(tool) != agent.PolicyAuto {
 			return a, fmt.Errorf("tool %s: only the user can let an agent run MCP tools without asking; use \"ask\" or \"deny\"", tool)
 		}
 		policy[tool] = p
 	}
+	// The permission level: an agent may make another agent ask first,
+	// never give it more freedom (only the user does that).
+	wantAsk := a.Access == agent.AccessAsk
+	a.Access = agent.AccessStandard
 	a.CanBuildAgents = false
 	if exists {
 		a.ID = old.ID
+		a.Access = old.Access
 		a.CanBuildAgents = old.CanBuildAgents
 		for tool, p := range old.ToolPolicy {
 			if agent.IsBuilderTool(tool) {
@@ -280,6 +287,9 @@ func (s *Service) prepareAgentBy(by string, a agent.Agent, isNew bool) (agent.Ag
 		}
 	} else {
 		a.ID = ""
+	}
+	if wantAsk {
+		a.Access = agent.AccessAsk
 	}
 	a.ToolPolicy = policy
 	if len(a.ToolPolicy) == 0 {

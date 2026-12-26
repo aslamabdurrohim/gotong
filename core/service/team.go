@@ -421,6 +421,16 @@ func (im *teamImport) safeAgent(h string, a agent.Agent) (agent.Agent, []string)
 		sort.Strings(loosened)
 		notes = append(notes, "asks before using "+strings.Join(loosened, ", ")+" (was: run without asking)")
 	}
+	// Full access is only given by the user: a team file can't give it
+	// (an existing agent that already has it keeps it).
+	if a.Access == agent.AccessFull {
+		a.Access = agent.AccessStandard
+		if cur, ok := im.s.Agent(h); ok && im.hadAgent[h] && cur.Access == agent.AccessFull {
+			a.Access = agent.AccessFull
+		} else {
+			notes = append(notes, "\"Full access\" left off: it uses Standard (choose Full access yourself in the agent editor)")
+		}
+	}
 	// A new agent does not get "Can build agents"; an existing one keeps
 	// its own setting.
 	wanted := a.CanBuildAgents

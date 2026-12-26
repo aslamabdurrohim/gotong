@@ -36,6 +36,12 @@ type Agent struct {
 	// entry of its own, including tools the server adds later. Tools not
 	// covered use DefaultPolicy.
 	ToolPolicy map[string]string `json:"toolPolicy,omitempty"`
+	// Access is the agent's permission level: AccessAsk, AccessStandard
+	// ("", ToolPolicy and DefaultPolicy decide) or AccessFull. It decides
+	// whether a tool asks first; whether the agent has a tool at all stays
+	// with ToolPolicy (deny). Only the user sets AccessFull (agent editor):
+	// agents and team files cannot.
+	Access string `json:"access,omitempty"`
 
 	// Skills are the names of skills this agent may load (see use_skill).
 	Skills []string `json:"skills,omitempty"`
@@ -167,6 +173,18 @@ func PickColor(used []string) string {
 	return best
 }
 
+// Permission levels (Agent.Access): one simple choice per agent.
+const (
+	AccessAsk      = "ask"  // every tool asks before it runs
+	AccessStandard = ""     // safe tools run, the rest ask (DefaultPolicy), and per-tool settings
+	AccessFull     = "full" // every tool runs without asking (AlwaysAsk tools still ask)
+)
+
+// ValidAccess reports whether s is a permission level.
+func ValidAccess(s string) bool {
+	return s == AccessAsk || s == AccessStandard || s == AccessFull
+}
+
 // Tool policies: what happens when the agent wants to call a tool.
 const (
 	PolicyAuto = "auto" // run without asking
@@ -245,6 +263,25 @@ func (a Agent) PolicyFor(tool string) string {
 		}
 		return PolicyAuto // looking things up is harmless
 	}
+	p := a.OwnPolicy(tool)
+	if p == PolicyDeny {
+		return p // a tool that is off stays off at every level
+	}
+	switch a.Access {
+	case AccessAsk:
+		return PolicyAsk
+	case AccessFull:
+		if AlwaysAsk(tool) {
+			return PolicyAsk // changes agents, skills, scheduled tasks or Gotong itself: always your call
+		}
+		return PolicyAuto
+	}
+	return p
+}
+
+// OwnPolicy is the tool's own setting, without the permission level:
+// ToolPolicy, its server's "<server>__*" entry, or DefaultPolicy.
+func (a Agent) OwnPolicy(tool string) string {
 	switch p := a.ToolPolicy[tool]; p {
 	case PolicyAuto, PolicyAsk, PolicyDeny:
 		return p

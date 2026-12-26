@@ -144,10 +144,10 @@ export function toolApprovalCard(a) {
     const src = toolSource(a.tool);
     card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to use
         <b title="${esc(a.tool)}">${esc(toolName(a.tool))}</b>${src ? ` <span class="hint">(${esc(src)})</span>` : ""}</span></div>
-        <pre>${esc(a.args || "{}")}</pre>
+        <pre>${esc(a.args || "{}")}</pre>${a.askFirst ? `<div class="hint">@${esc(a.agent)} is set to Ask first, so every tool asks.</div>` : ""}
         <div class="buttons">
             <button class="allow" data-allow="1">Allow once</button>
-            <button data-allow="1" data-always="1">Always allow</button>
+            ${a.askFirst ? "" : `<button data-allow="1" data-always="1">Always allow</button>`}
             <button class="deny" data-allow="0">Deny</button>
             <button data-allow="0" data-always="1">Always deny</button>
         </div>`;

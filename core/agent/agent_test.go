@@ -508,3 +508,52 @@ func TestCompactOld_LeavesOutOldToolPictures(t *testing.T) {
 		t.Error("msgs itself was changed")
 	}
 }
+
+// The permission level decides whether a tool asks; a tool that is off
+// stays off, and tools that always ask keep asking at Full access.
+func TestPolicyFor_AccessLevels(t *testing.T) {
+	policy := map[string]string{
+		"builtin__web_search": PolicyDeny, // off
+		"builtin__run_go":     PolicyAuto, // the user allowed it
+		"files__read":         PolicyAuto,
+	}
+	cases := []struct {
+		access, tool, want string
+	}{
+		{AccessStandard, "builtin__read_page", PolicyAuto}, // default: built-in look-ups run
+		{AccessStandard, "builtin__write_file", PolicyAsk}, // default: changes ask
+		{AccessStandard, "builtin__run_go", PolicyAuto},    // own setting
+		{AccessStandard, "notion__search", PolicyAsk},      // MCP tools ask
+		{AccessAsk, "builtin__read_page", PolicyAsk},
+		{AccessAsk, "builtin__run_go", PolicyAsk},
+		{AccessAsk, "files__read", PolicyAsk},
+		{AccessAsk, "builtin__web_search", PolicyDeny},
+		{AccessFull, "builtin__write_file", PolicyAuto},
+		{AccessFull, "notion__search", PolicyAuto},
+		{AccessFull, "builtin__web_search", PolicyDeny},
+		{AccessFull, ToolFixIssue, PolicyAsk},
+		{AccessFull, ToolCreateRoutine, PolicyAsk},
+	}
+	for _, c := range cases {
+		a := Agent{Access: c.access, ToolPolicy: policy, CanBuildAgents: true}
+		if got := a.PolicyFor(c.tool); got != c.want {
+			t.Errorf("level %q, %s: got %s, want %s", c.access, c.tool, got, c.want)
+		}
+	}
+	// update_about_me always asks, at every level.
+	if got := (Agent{Access: AccessFull}).PolicyFor(ToolUpdateAboutMe); got != PolicyAsk {
+		t.Errorf("about me at full access: %s", got)
+	}
+	// OwnPolicy ignores the level.
+	if got := (Agent{Access: AccessFull}).OwnPolicy("notion__search"); got != PolicyAsk {
+		t.Errorf("OwnPolicy = %s", got)
+	}
+	for _, s := range []string{"", "ask", "full"} {
+		if !ValidAccess(s) {
+			t.Errorf("ValidAccess(%q) = false", s)
+		}
+	}
+	if ValidAccess("auto") {
+		t.Error(`ValidAccess("auto") = true`)
+	}
+}
