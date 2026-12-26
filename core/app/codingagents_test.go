@@ -77,7 +77,7 @@ func TestCodexTool(t *testing.T) {
 		return out
 	}
 	task, _ := agent.WithTurn(service.WithConversation(context.Background(), ch, res.Message.ID, "m"))
-	if got := names(context.Background()); strings.Join(got, ",") != "codex,copilot,antigravity" {
+	if got := names(context.Background()); strings.Join(got, ",") != "antigravity,codex,copilot" { // sorted by name
 		t.Errorf("Tools screen lists %v", got)
 	}
 	if got := names(task); len(got) != 0 {
