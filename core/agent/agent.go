@@ -205,6 +205,7 @@ const (
 var askFirstBuiltins = map[string]bool{
 	"builtin__run_go":      true,
 	"builtin__claude_code": true,
+	"builtin__codex":       true, // the other coding agents, like claude_code
 	"builtin__write_file":  true,
 	"builtin__edit_file":   true,
 	"builtin__delete_file": true,

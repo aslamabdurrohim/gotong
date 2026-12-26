@@ -1102,3 +1102,8 @@ p.hint { margin: 0; }
 .access .access-opt:has(input:checked) b { color: var(--accent); }
 /* At Ask first and Full access the level decides; only the on/off ticks stay. */
 .policies.level-set .pol:not(.pol-new) select { display: none; }
+
+/* Settings → Projects → Other coding agents */
+#ca-list { display: flex; flex-direction: column; gap: 14px; }
+.ca-item { display: flex; flex-direction: column; gap: 6px; }
+.ca-item .hint { margin: 0; }

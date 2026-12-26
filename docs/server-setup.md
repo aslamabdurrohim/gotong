@@ -281,6 +281,33 @@ At most two Claude Code jobs run at once on a server. The tool is offered only i
 project threads and only while it is turned on; like other tools, you can set it to
 ask or never per agent.
 
+### Codex in tasks (optional)
+
+OpenAI's Codex CLI can take the same coding jobs as Claude Code, with the `codex`
+tool, on your ChatGPT plan (Plus, Pro, Business…).
+
+1. Install Codex on the server machine (`npm i -g @openai/codex`) and run `codex` once
+   in a terminal there, as the same user that runs gotong-server; choose **Sign in with
+   ChatGPT**. Gotong removes `OPENAI_API_KEY` and `CODEX_API_KEY` from its environment,
+   so it uses that sign-in, not an API key.
+2. **Settings → Projects → Other coding agents → Codex:** tick **Let agents use Codex**
+   and Save. Gotong checks that `codex --version` runs; if the server can't find it,
+   enter the full path from `which codex`. **Model** (optional, like `gpt-5-codex`) is
+   passed as `-m`; empty uses Codex's own default. **Time limit per job:** 1–60 minutes.
+
+Gotong runs `codex exec -p gotong --ephemeral --ignore-rules --web-search disabled
+--json -` in the task's folder, with the job on standard input. Before each job it
+writes `gotong.config.toml` in Codex's folder (`~/.codex`, or `$CODEX_HOME`): a
+permissions profile that lets Codex's commands read the disk except Gotong's data
+folder, folders with keys (`~/.ssh`, `~/.aws`, `~/.claude`, …) and Codex's own sign-in
+and history, write only in the task's folder, and reach no network. Don't edit that
+file: Gotong writes it again before every job.
+
+Codex uses a folder's own `.codex/config.toml` only for projects you marked as
+trusted. Agents can write that file in a task, so Gotong refuses to run Codex when
+your `~/.codex/config.toml` trusts the task's folder or a folder above it (like
+Gotong's data folder): remove that `trust_level` line and try again.
+
 ### The older way: MCP servers on one folder
 
 To let agents work on a project folder (like a small software team), add two
