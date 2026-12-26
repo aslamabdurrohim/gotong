@@ -355,7 +355,7 @@ func (p Provider) Run(ctx context.Context, s Settings, dir, job string, private 
 	if err != nil {
 		return Result{}, fmt.Errorf("%s program %q not found (Gotong looks in: %s). Set its full path in Settings → Projects", p.Name, s.Command, os.Getenv("PATH"))
 	}
-	args, err := p.args(s, dir, append(private, os.Getenv("GOTONG_HOME")))
+	args, err := p.args(s, dir, append(private, os.Getenv("GOTONG_HOME")), job)
 	if err != nil {
 		return Result{}, err
 	}

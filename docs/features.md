@@ -481,6 +481,11 @@ agent's own bot chat. When Telegram turns the group into a supergroup, the link 
   edits only in the task's folder and never reaches the web. With **Also let it run
   commands** it gets the shell too, in Copilot's OS sandbox. See
   [server-setup.md](server-setup.md#copilot-cli-in-tasks-optional).
+- **Antigravity CLI in tasks:** the same with Google's Antigravity CLI (`agy`, which replaced
+  Gemini CLI for personal Google plans), through the `antigravity` tool (asks first). It only
+  reads and edits files in the task's folder and runs no commands. Gotong checks Antigravity's
+  own settings first and refuses settings that would let it reach past the folder. See
+  [server-setup.md](server-setup.md#antigravity-cli-in-tasks-optional).
 - **Terminal:** `gotong-cli` pairs with the server like a device, then chats (live
   answers, tool approvals), sends one message from a script and prints the answers
   (`gotong-cli send`), and lists channels, agents and history. See

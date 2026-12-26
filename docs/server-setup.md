@@ -337,6 +337,35 @@ Agents can write those files in a task, so Gotong refuses to run Copilot when
 `~/.copilot/config.json` lists the task's folder (or a folder above it) in
 `trustedFolders`.
 
+### Antigravity CLI in tasks (optional)
+
+Google's Antigravity CLI (`agy`) replaced Gemini CLI for personal Google plans (free,
+Google AI Pro and Ultra) in June 2026. Gotong hands it coding jobs with the
+`antigravity` tool.
+
+1. Install it on the server machine (see antigravity.google) and run `agy` once in a
+   terminal there as the same user that runs gotong-server; sign in with your Google
+   account. Gotong removes `GEMINI_API_KEY`, `GOOGLE_API_KEY` and `AGY_ADC_AUTH` from
+   its environment, so it uses that sign-in, not an API key.
+2. **Settings → Projects → Other coding agents → Antigravity CLI:** tick **Let agents
+   use Antigravity CLI** and Save (Gotong checks `agy --version`). **Model** is passed as
+   `--model` (a name from `agy models`).
+
+Gotong runs `agy --mode accept-edits --sandbox --output-format json --prompt=<job>` in
+the task's folder. Edits in the folder go ahead; commands, files outside the folder
+and web pages would need approval, and a headless run refuses those. So Antigravity
+only reads and edits files there: the agent runs the checks itself afterwards.
+
+Antigravity keeps most of its safety settings in your own
+`~/.gemini/antigravity-cli/settings.json`, so Gotong reads it before each job and
+refuses to run when it would loosen these rules: `allowNonWorkspaceAccess` on,
+`toolPermission` set to `always-proceed`, an allow rule such as `read_file(*)`,
+`command(*)` or `unsandboxed(…)`, or the task's folder (or a folder above it) in
+`trustedWorkspaces`. Gotong also refuses when the task's folder has its own
+Antigravity hooks, MCP servers or plugins (`.agents/hooks.json`, `mcp_config.json`,
+`plugins.json`, `.gemini/settings.json`), because agents can write those files.
+Rules and skills (`AGENTS.md`, `.agents/rules`) are only instructions and are fine.
+
 ### The older way: MCP servers on one folder
 
 To let agents work on a project folder (like a small software team), add two

@@ -26,8 +26,13 @@ type Provider struct {
 	ModelHint string
 	// Login says how to sign in on the server, for Settings.
 	Login string
+	// NoShell: Gotong runs it without commands (files only), so there is no
+	// "Allow shell commands" choice.
+	NoShell bool
 
-	args  func(s Settings, dir string, private []string) ([]string, error)
+	// args returns the program's arguments. job is the job text, for a
+	// program that takes it as an argument (most read it on stdin).
+	args  func(s Settings, dir string, private []string, job string) ([]string, error)
 	parse func(stdout []byte) (Result, error)
 	// dropEnv are extra variables removed from the program's environment
 	// (API keys that would bill an account instead of the subscription).
@@ -38,7 +43,7 @@ type Provider struct {
 var Claude = Provider{
 	ID: "claude", Name: "Claude Code", Command: DefaultCommand, ModelHint: "opus",
 	Login: "run claude once on the server and sign in with your Claude account",
-	args: func(s Settings, dir string, private []string) ([]string, error) {
+	args: func(s Settings, dir string, private []string, _ string) ([]string, error) {
 		return ArgsIn(s, dir, private...), nil
 	},
 	parse: Parse,
@@ -47,7 +52,7 @@ var Claude = Provider{
 // Providers are the coding agents other than Claude Code, in the order
 // Settings shows them. (Claude Code keeps its own settings and tool,
 // claude_code, from before.)
-func Providers() []Provider { return []Provider{Codex, Copilot} }
+func Providers() []Provider { return []Provider{Codex, Copilot, Antigravity} }
 
 // ProviderByID returns a provider from Providers.
 func ProviderByID(id string) (Provider, bool) {
