@@ -59,7 +59,7 @@ func codexHome() string {
 	return filepath.Join(home, ".codex")
 }
 
-func codexArgs(s Settings, dir string, private []string) ([]string, error) {
+func codexArgs(s Settings, dir string, private []string, _ string) ([]string, error) {
 	home := codexHome()
 	if home == "" {
 		return nil, errors.New("Codex: can't find the home folder; set CODEX_HOME for the server")

@@ -22,7 +22,10 @@ export async function loadCodingAgents() {
 
 function itemHTML(a) {
     const id = esc(a.id);
-    const shell = a.sandboxed
+    const shell = a.noShell
+        ? `<p class="hint">It only reads and edits files in the task's folder and runs no commands, so the agent
+            runs the checks itself afterwards. Gotong checks ${esc(a.name)}'s own settings before each job.</p>`
+        : a.sandboxed
         ? `<p class="hint">Its commands (builds, tests, git) always run in ${esc(a.name)}'s own sandbox: no network,
             writes only in the task's folder, and Gotong's data folder and your keys can't be read.</p>`
         : `<label class="check"><input type="checkbox" data-f="shell"/><span>Also let it run commands (builds, tests, git) in the task's folder</span></label>`;

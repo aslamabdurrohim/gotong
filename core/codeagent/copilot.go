@@ -59,7 +59,7 @@ func copilotHome() string {
 	return filepath.Join(home, ".copilot")
 }
 
-func copilotArgs(s Settings, dir string, _ []string) ([]string, error) {
+func copilotArgs(s Settings, dir string, _ []string, _ string) ([]string, error) {
 	if p, ok := copilotTrusts(copilotHome(), dir); ok {
 		return nil, fmt.Errorf("Copilot CLI trusts the folder %s, so it would use the task's own Copilot settings and hooks, which agents can write. "+
 			"Remove it from trustedFolders in %s and try again", p, filepath.Join(copilotHome(), "config.json"))

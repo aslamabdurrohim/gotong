@@ -95,7 +95,7 @@ An agent can only use the tools you give it.
   Tailscale addresses, cloud metadata addresses and IPv6 addresses with a
   zone, also after redirects and DNS lookups.
 - **Built-in tools that change things ask first** by default: `run_go`,
-  `claude_code`, `codex`, `copilot`, `write_file`, `edit_file`, `delete_file` (coding tasks) and
+  `claude_code`, `codex`, `copilot`, `antigravity`, `write_file`, `edit_file`, `delete_file` (coding tasks) and
   `remember` (notes). `run_go` runs code in the task's folder with your
   user's permissions; it gets a short list of environment variables (PATH,
   HOME, Go settings, proxies), not your keys. The "Coding team" template lets
@@ -146,6 +146,13 @@ An agent can only use the tools you give it.
   commands run in Copilot's OS sandbox (the task's folder and developer tools
   only; network is allowed there). Gotong refuses to run it when Copilot trusts
   the task's folder. `copilot` asks first.
+- **Antigravity CLI in coding tasks** (off by default) runs `agy` in a task's
+  folder on your Google plan, in `accept-edits` mode: it edits files there and
+  nothing else (commands, outside files and web pages need approval, which a
+  headless run refuses). Antigravity keeps its rules in your own settings file,
+  so Gotong reads it first and refuses settings that would loosen this, and
+  refuses a task folder with its own Antigravity hooks, MCP servers or plugins.
+  `antigravity` asks first.
 - **MCP servers over the network** must use `https://`, except on this
   computer (`localhost`, `127.0.0.1`, `::1`). Headers you set for a server
   (tokens) are only sent to that server's own address, never to another host
