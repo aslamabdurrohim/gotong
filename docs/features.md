@@ -486,6 +486,11 @@ agent's own bot chat. When Telegram turns the group into a supergroup, the link 
   reads and edits files in the task's folder and runs no commands. Gotong checks Antigravity's
   own settings first and refuses settings that would let it reach past the folder. See
   [server-setup.md](server-setup.md#antigravity-cli-in-tasks-optional).
+- **Grok Build in tasks:** the same with xAI's Grok Build (`grok`, which took over the
+  Cursor CLI), through the `grok` tool (asks first). It runs in Grok Build's strict
+  sandbox (only the task's folder), with web and MCP tools off and its telemetry off.
+  Commands are your choice. See
+  [server-setup.md](server-setup.md#grok-build-in-tasks-optional).
 - **Terminal:** `gotong-cli` pairs with the server like a device, then chats (live
   answers, tool approvals), sends one message from a script and prints the answers
   (`gotong-cli send`), and lists channels, agents and history. See

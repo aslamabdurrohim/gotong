@@ -95,7 +95,7 @@ An agent can only use the tools you give it.
   Tailscale addresses, cloud metadata addresses and IPv6 addresses with a
   zone, also after redirects and DNS lookups.
 - **Built-in tools that change things ask first** by default: `run_go`,
-  `claude_code`, `codex`, `copilot`, `antigravity`, `write_file`, `edit_file`, `delete_file` (coding tasks) and
+  `claude_code`, `codex`, `copilot`, `antigravity`, `grok`, `write_file`, `edit_file`, `delete_file` (coding tasks) and
   `remember` (notes). `run_go` runs code in the task's folder with your
   user's permissions; it gets a short list of environment variables (PATH,
   HOME, Go settings, proxies), not your keys. The "Coding team" template lets
@@ -153,6 +153,12 @@ An agent can only use the tools you give it.
   so Gotong reads it first and refuses settings that would loosen this, and
   refuses a task folder with its own Antigravity hooks, MCP servers or plugins.
   `antigravity` asks first.
+- **Grok Build in coding tasks** (off by default) runs `grok` in a task's
+  folder in its `strict` sandbox (reads and writes only there; commands get no
+  network on Linux, but on macOS Grok Build does not block their network), with
+  web and MCP tools off and telemetry off. Gotong refuses a task folder that
+  Grok Build trusts or that has its own Grok, Claude or Cursor hook and MCP
+  files. `grok` asks first.
 - **MCP servers over the network** must use `https://`, except on this
   computer (`localhost`, `127.0.0.1`, `::1`). Headers you set for a server
   (tokens) are only sent to that server's own address, never to another host

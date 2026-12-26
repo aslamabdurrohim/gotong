@@ -28,7 +28,8 @@ function itemHTML(a) {
         : a.sandboxed
         ? `<p class="hint">Its commands (builds, tests, git) always run in ${esc(a.name)}'s own sandbox: no network,
             writes only in the task's folder, and Gotong's data folder and your keys can't be read.</p>`
-        : `<label class="check"><input type="checkbox" data-f="shell"/><span>Also let it run commands (builds, tests, git) in the task's folder</span></label>`;
+        : `<label class="check"><input type="checkbox" data-f="shell"/><span>Also let it run commands (builds, tests, git) in the task's folder</span></label>
+            ${a.shellNote ? `<p class="hint">${esc(a.shellNote)}</p>` : ""}`;
     return `<div class="ca-item" data-id="${id}">
         <b>${esc(a.name)}</b>
         <div class="ca-status wh-info"></div>
