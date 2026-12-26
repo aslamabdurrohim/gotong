@@ -308,6 +308,35 @@ trusted. Agents can write that file in a task, so Gotong refuses to run Codex wh
 your `~/.codex/config.toml` trusts the task's folder or a folder above it (like
 Gotong's data folder): remove that `trust_level` line and try again.
 
+### Copilot CLI in tasks (optional)
+
+GitHub Copilot CLI can take the same coding jobs with the `copilot` tool, on your
+Copilot plan.
+
+1. Install it on the server machine (`npm i -g @github/copilot`), run `copilot` once in
+   a terminal there as the same user that runs gotong-server, and type `/login`
+   (Copilot can also use the GitHub CLI's sign-in). Gotong removes
+   `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` from its environment, so it
+   uses that sign-in and its commands get no GitHub token.
+2. **Settings → Projects → Other coding agents → Copilot CLI:** tick **Let agents use
+   Copilot CLI** and Save (Gotong checks `copilot --version`; use the full path from
+   `which copilot` if needed). **Model** is passed as `--model` (`auto` lets Copilot pick).
+
+Gotong pipes the job to `copilot` in the task's folder with `--output-format json`,
+`--available-tools=view,create,edit,grep,glob` (no web, memory, sub-agents or MCP
+tools), `--allow-tool=write`, `--deny-tool=url`, `--deny-tool=memory`,
+`--deny-tool=shell`, `--disable-builtin-mcps`, `--disallow-temp-dir`,
+`--no-ask-user` and `--no-auto-update`. Copilot keeps file access to the working
+folder. **Also let it run commands** adds the shell tools with `--allow-tool=shell
+--sandbox`: commands then run in Copilot's OS sandbox, which sees only the task's
+folder and developer tools (macOS 15 or later; on Linux it needs `bwrap`). That
+sandbox allows network by default.
+
+Copilot uses a folder's own settings, hooks and agents only for folders you trusted.
+Agents can write those files in a task, so Gotong refuses to run Copilot when
+`~/.copilot/config.json` lists the task's folder (or a folder above it) in
+`trustedFolders`.
+
 ### The older way: MCP servers on one folder
 
 To let agents work on a project folder (like a small software team), add two

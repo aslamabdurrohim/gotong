@@ -95,7 +95,7 @@ An agent can only use the tools you give it.
   Tailscale addresses, cloud metadata addresses and IPv6 addresses with a
   zone, also after redirects and DNS lookups.
 - **Built-in tools that change things ask first** by default: `run_go`,
-  `claude_code`, `codex`, `write_file`, `edit_file`, `delete_file` (coding tasks) and
+  `claude_code`, `codex`, `copilot`, `write_file`, `edit_file`, `delete_file` (coding tasks) and
   `remember` (notes). `run_go` runs code in the task's folder with your
   user's permissions; it gets a short list of environment variables (PATH,
   HOME, Go settings, proxies), not your keys. The "Coding team" template lets
@@ -139,6 +139,13 @@ An agent can only use the tools you give it.
   web search is off. Gotong refuses to run it when Codex trusts the task's
   folder (a trusted folder's own `.codex/config.toml` could change these
   rules). `codex` asks first, like `claude_code`.
+- **Copilot CLI in coding tasks** (off by default) runs `copilot` in a task's
+  folder on your Copilot plan. It sees only file tools, edits only in that
+  folder, and gets no web, memory, MCP or GitHub MCP tools; Gotong removes
+  GitHub tokens from its environment. With "Also let it run commands" its
+  commands run in Copilot's OS sandbox (the task's folder and developer tools
+  only; network is allowed there). Gotong refuses to run it when Copilot trusts
+  the task's folder. `copilot` asks first.
 - **MCP servers over the network** must use `https://`, except on this
   computer (`localhost`, `127.0.0.1`, `::1`). Headers you set for a server
   (tokens) are only sent to that server's own address, never to another host

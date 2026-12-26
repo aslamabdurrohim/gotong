@@ -476,6 +476,11 @@ agent's own bot chat. When Telegram turns the group into a supergroup, the link 
   first). Its commands always run in Codex's own sandbox: no network, writes only in the
   task's folder, and Gotong's data folder, your keys and Codex's sign-in can't be read. See
   [server-setup.md](server-setup.md#codex-in-tasks-optional).
+- **Copilot CLI in tasks:** the same with GitHub Copilot CLI on your Copilot plan, through
+  the `copilot` tool (asks first). It sees only file tools (view, create, edit, grep, glob),
+  edits only in the task's folder and never reaches the web. With **Also let it run
+  commands** it gets the shell too, in Copilot's OS sandbox. See
+  [server-setup.md](server-setup.md#copilot-cli-in-tasks-optional).
 - **Terminal:** `gotong-cli` pairs with the server like a device, then chats (live
   answers, tool approvals), sends one message from a script and prints the answers
   (`gotong-cli send`), and lists channels, agents and history. See
