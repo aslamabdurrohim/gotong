@@ -1,6 +1,6 @@
 // A fake OpenAI-compatible model server (like Ollama) for the UI tests.
 // It streams one reply; "E2E create" makes the agent call create_agent;
-// "E2E files" says which files it got; "E2E readfile <name>" opens that file with read_file and quotes it; "E2E write <path>" writes a file with write_file (in a project task); "E2E claude <job>" hands the job to claude_code; "E2E codex <job>" hands it to codex; "E2E copilot <job>" to copilot; "E2E antigravity <job>" to antigravity; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E think" waits 3 seconds before it writes anything; "E2E reason" streams thinking, then writes a 3 KB tool call slowly; "E2E steerme" works 3 s, then calls a tool (a message sent meanwhile steers it); "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
+// "E2E files" says which files it got; "E2E readfile <name>" opens that file with read_file and quotes it; "E2E write <path>" writes a file with write_file (in a project task); "E2E claude <job>" hands the job to claude_code; "E2E codex <job>" hands it to codex; "E2E copilot <job>" to copilot; "E2E antigravity <job>" to antigravity; "E2E grok <job>" to grok; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E think" waits 3 seconds before it writes anything; "E2E reason" streams thinking, then writes a 3 KB tool call slowly; "E2E steerme" works 3 s, then calls a tool (a message sent meanwhile steers it); "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
 // result it answers, so an agent with 1 step stops at its limit).
 import http from "node:http";
 import zlib from "node:zlib";
@@ -124,6 +124,12 @@ http.createServer((req, res) => {
       // A coding task: hand the job to Claude Code (claude_code).
       return send(res, r.model, { tool_calls: [{ index: 0, id: "cc1", type: "function",
         function: { name: "builtin__claude_code", arguments: JSON.stringify({ job: cc[1] }) } }] }, "tool_calls");
+    }
+    const gk = text.match(/E2E grok (.+)/);
+    if (gk && last.role !== "tool") {
+      // A coding task: hand the job to Grok Build (grok).
+      return send(res, r.model, { tool_calls: [{ index: 0, id: "gk1", type: "function",
+        function: { name: "builtin__grok", arguments: JSON.stringify({ job: gk[1] }) } }] }, "tool_calls");
     }
     const ag = text.match(/E2E antigravity (.+)/);
     if (ag && last.role !== "tool") {

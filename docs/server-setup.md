@@ -366,6 +366,40 @@ Antigravity hooks, MCP servers or plugins (`.agents/hooks.json`, `mcp_config.jso
 `plugins.json`, `.gemini/settings.json`), because agents can write those files.
 Rules and skills (`AGENTS.md`, `.agents/rules`) are only instructions and are fine.
 
+### Grok Build in tasks (optional)
+
+Grok Build (`grok`) is xAI's coding agent; it took over the Cursor CLI in December
+2026. Gotong hands it coding jobs with the `grok` tool. Its source is public, so
+the rules below were checked against it (but not run against a real account).
+
+1. Install it on the server machine and run `grok login` once in a terminal there,
+   as the same user that runs gotong-server (`grok login --device-auth` without a
+   browser). Gotong removes `XAI_API_KEY` from its environment, so it uses that
+   sign-in, not an API key.
+2. **Settings → Projects → Other coding agents → Grok Build:** tick **Let agents use
+   Grok Build** and Save (Gotong checks `grok --version`). **Model** is passed as
+   `--model`. Tick **Also let it run commands** if it should run builds and tests.
+
+Gotong runs it in the task's folder with:
+
+- `--sandbox strict`: the program and its commands can read only the task's folder,
+  system paths and `~/.grok`, and write only the task's folder, `~/.grok/sessions`
+  and temp folders. Commands get no network **on Linux only**; on macOS Grok Build
+  does not block their network.
+- `--permission-mode bypassPermissions`, so nothing waits for a click inside that
+  sandbox.
+- Web, image and video tools removed and MCP tools denied; without "run commands",
+  the terminal tool is removed too.
+- `GROK_TELEMETRY_ENABLED=false` and `GROK_TELEMETRY_TRACE_UPLOAD=false`. Coding-data
+  sharing for training is an account setting: check it with `/privacy` in `grok`.
+
+Gotong refuses to run when Grok Build trusts the task's folder or a folder above it
+(`~/.grok/trusted_folders.toml`), when folder trust is turned off in
+`~/.grok/config.toml`, or when the task's folder has its own `.grok/config.toml`,
+`.grok/hooks`, `.grok/plugins`, `.claude/settings.json`, `.mcp.json` or
+`.cursor/hooks.json`, because agents can write those and they make Grok Build run
+programs. `AGENTS.md` and skills are only instructions and are fine.
+
 ### The older way: MCP servers on one folder
 
 To let agents work on a project folder (like a small software team), add two

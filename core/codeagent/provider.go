@@ -29,6 +29,8 @@ type Provider struct {
 	// NoShell: Gotong runs it without commands (files only), so there is no
 	// "Allow shell commands" choice.
 	NoShell bool
+	// ShellNote is shown under the "run commands" choice in Settings.
+	ShellNote string
 
 	// args returns the program's arguments. job is the job text, for a
 	// program that takes it as an argument (most read it on stdin).
@@ -37,6 +39,9 @@ type Provider struct {
 	// dropEnv are extra variables removed from the program's environment
 	// (API keys that would bill an account instead of the subscription).
 	dropEnv []string
+	// setEnv are variables set for the program ("NAME=value"), such as
+	// turning its telemetry off.
+	setEnv []string
 }
 
 // Claude is Claude Code (`claude -p`).
@@ -52,7 +57,7 @@ var Claude = Provider{
 // Providers are the coding agents other than Claude Code, in the order
 // Settings shows them. (Claude Code keeps its own settings and tool,
 // claude_code, from before.)
-func Providers() []Provider { return []Provider{Codex, Copilot, Antigravity} }
+func Providers() []Provider { return []Provider{Codex, Copilot, Antigravity, Grok} }
 
 // ProviderByID returns a provider from Providers.
 func ProviderByID(id string) (Provider, bool) {
@@ -76,11 +81,15 @@ func (p Provider) ToolName() string {
 // and the provider's API keys.
 func (p Provider) env(parent []string) []string {
 	out := Env(parent)
-	if len(p.dropEnv) == 0 {
+	if len(p.dropEnv) == 0 && len(p.setEnv) == 0 {
 		return out
 	}
 	drop := map[string]bool{}
 	for _, k := range p.dropEnv {
+		drop[k] = true
+	}
+	for _, kv := range p.setEnv {
+		k, _, _ := strings.Cut(kv, "=")
 		drop[k] = true
 	}
 	keep := out[:0]
@@ -90,7 +99,7 @@ func (p Provider) env(parent []string) []string {
 			keep = append(keep, kv)
 		}
 	}
-	return keep
+	return append(keep, p.setEnv...)
 }
 
 func (p Provider) errOff() error {

@@ -20,6 +20,7 @@ type CodingAgentStatus struct {
 	Sandboxed bool   `json:"sandboxed"` // commands always run, in its own sandbox
 	NoShell   bool   `json:"noShell"`   // files only: it runs no commands
 	ModelHint string `json:"modelHint"`
+	ShellNote string `json:"shellNote,omitempty"`
 	Login     string `json:"login"`
 	codeagent.Settings
 	Version string `json:"version,omitempty"`
@@ -43,7 +44,7 @@ func (a *App) codingStatus(ctx context.Context, p codeagent.Provider, s codeagen
 	if p.Sandboxed || p.NoShell {
 		s.AllowShell = false // not a choice: its sandbox decides, or it runs no commands
 	}
-	st := CodingAgentStatus{ID: p.ID, Name: p.Name, Sandboxed: p.Sandboxed, NoShell: p.NoShell, ModelHint: p.ModelHint, Login: p.Login, Settings: s}
+	st := CodingAgentStatus{ID: p.ID, Name: p.Name, Sandboxed: p.Sandboxed, NoShell: p.NoShell, ModelHint: p.ModelHint, ShellNote: p.ShellNote, Login: p.Login, Settings: s}
 	if s.Enabled {
 		if v, err := p.Version(ctx, s.Command); err != nil {
 			st.Problem = err.Error()

@@ -208,6 +208,7 @@ var askFirstBuiltins = map[string]bool{
 	"builtin__codex":       true, // the other coding agents, like claude_code
 	"builtin__copilot":     true,
 	"builtin__antigravity": true,
+	"builtin__grok":        true,
 	"builtin__write_file":  true,
 	"builtin__edit_file":   true,
 	"builtin__delete_file": true,
