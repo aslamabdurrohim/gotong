@@ -77,7 +77,7 @@ func TestCodexTool(t *testing.T) {
 		return out
 	}
 	task, _ := agent.WithTurn(service.WithConversation(context.Background(), ch, res.Message.ID, "m"))
-	if got := names(context.Background()); strings.Join(got, ",") != "antigravity,codex,copilot,grok" { // sorted by name
+	if got := names(context.Background()); strings.Join(got, ",") != "antigravity,codex,copilot,grok,opencode" { // sorted by name
 		t.Errorf("Tools screen lists %v", got)
 	}
 	if got := names(task); len(got) != 0 {
@@ -106,7 +106,7 @@ func TestCodexTool(t *testing.T) {
 	svc.WaitBackground()
 
 	// Coding agents run code, so agents ask first by default.
-	for _, tool := range []string{"builtin__codex", "builtin__copilot", "builtin__antigravity", "builtin__grok"} {
+	for _, tool := range []string{"builtin__codex", "builtin__copilot", "builtin__antigravity", "builtin__grok", "builtin__opencode"} {
 		if p := (agent.Agent{}).PolicyFor(tool); p != agent.PolicyAsk {
 			t.Errorf("%s: default policy %s", tool, p)
 		}
@@ -117,7 +117,7 @@ func TestSetCodingAgent(t *testing.T) {
 	a := &App{dir: t.TempDir()}
 	ctx := context.Background()
 	list := a.CodingAgents(ctx)
-	if len(list) != 4 || list[0].ID != "codex" || list[0].Enabled || list[0].Command != "codex" || !list[0].Sandboxed || list[0].Login == "" {
+	if len(list) != 5 || list[0].ID != "codex" || list[0].Enabled || list[0].Command != "codex" || !list[0].Sandboxed || list[0].Login == "" {
 		t.Fatalf("list = %+v", list)
 	}
 	if list[1].ID != "copilot" || list[1].Sandboxed || list[1].Command != "copilot" {
@@ -128,6 +128,9 @@ func TestSetCodingAgent(t *testing.T) {
 	}
 	if list[3].ID != "grok" || list[3].NoShell || list[3].Sandboxed || list[3].Command != "grok" || !strings.Contains(list[3].ShellNote, "macOS") {
 		t.Errorf("grok = %+v (a run-commands choice with a note)", list[3])
+	}
+	if list[4].ID != "opencode" || !list[4].NoShell || list[4].Command != "opencode" {
+		t.Errorf("opencode = %+v (files only)", list[4])
 	}
 	if _, err := a.SetCodingAgent(ctx, "nope", codeagent.Settings{}); err == nil {
 		t.Error("unknown provider saved")

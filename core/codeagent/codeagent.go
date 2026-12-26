@@ -70,7 +70,7 @@ func (s Settings) Normal() (Settings, error) {
 	}
 	s.Model = strings.TrimSpace(s.Model)
 	if s.Model != "" && !modelRE.MatchString(s.Model) {
-		return s, errors.New("model: use a model name like opus, sonnet or gpt-5-codex (letters, digits, . - _)")
+		return s, errors.New("model: use a model name like opus, gpt-5-codex or anthropic/claude-sonnet-5-5 (letters, digits, . - _ / : #)")
 	}
 	if s.Minutes < 1 || s.Minutes > MaxMinutes {
 		return s, fmt.Errorf("time limit: 1 to %d minutes", MaxMinutes)
@@ -79,7 +79,9 @@ func (s Settings) Normal() (Settings, error) {
 }
 
 // modelRE is what a --model value may look like (never an option).
-var modelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._\[\]-]{0,79}$`)
+// "/", ":" and "#" are for provider/model#variant names (OpenCode); the first
+// character is a letter or digit, so a model name is never read as a flag.
+var modelRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._\[\]/:#-]{0,119}$`)
 
 // Timeout is how long one job may take.
 func (s Settings) Timeout() time.Duration {
