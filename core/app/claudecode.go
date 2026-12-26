@@ -175,8 +175,15 @@ func codingReport(name string, r codeagent.Result, files string) string {
 	if r.Failed {
 		state = "stopped without finishing"
 	}
-	fmt.Fprintf(&b, "%s %s after %s (%d steps).\n\nIts report:\n%s\n\n%s\n\n",
-		name, state, r.Elapsed.Round(time.Second), r.Turns, r.Answer, files)
+	steps := ""
+	switch {
+	case r.Turns == 1:
+		steps = " (1 step)"
+	case r.Turns > 1:
+		steps = fmt.Sprintf(" (%d steps)", r.Turns)
+	}
+	fmt.Fprintf(&b, "%s %s after %s%s.\n\nIts report:\n%s\n\n%s\n\n",
+		name, state, r.Elapsed.Round(time.Second), steps, r.Answer, files)
 	b.WriteString("Check the changes with task_diff and run the checks before you tell the user it works.")
 	return b.String()
 }

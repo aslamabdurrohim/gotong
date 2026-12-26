@@ -47,7 +47,7 @@ var Claude = Provider{
 // Providers are the coding agents other than Claude Code, in the order
 // Settings shows them. (Claude Code keeps its own settings and tool,
 // claude_code, from before.)
-func Providers() []Provider { return []Provider{Codex} }
+func Providers() []Provider { return []Provider{Codex, Copilot} }
 
 // ProviderByID returns a provider from Providers.
 func ProviderByID(id string) (Provider, bool) {

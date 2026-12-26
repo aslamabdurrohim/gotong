@@ -400,6 +400,15 @@ func (p Provider) Run(ctx context.Context, s Settings, dir, job string, private 
 		}
 		return r, fmt.Errorf("%v: %s", perr, cut(msg, 2000))
 	}
+	if runErr != nil && r.Answer == "" {
+		// It stopped with an error and said nothing in its answer: its
+		// error message (a sign-in problem, say) is the useful part.
+		msg := strings.TrimSpace(stderr.String())
+		if msg == "" {
+			msg = runErr.Error()
+		}
+		return r, fmt.Errorf("%s failed (%v): %s", p.Name, runErr, cut(msg, 2000))
+	}
 	r.Answer = cut(r.Answer, MaxAnswer)
 	return r, nil
 }

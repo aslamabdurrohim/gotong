@@ -77,7 +77,7 @@ func TestCodexTool(t *testing.T) {
 		return out
 	}
 	task, _ := agent.WithTurn(service.WithConversation(context.Background(), ch, res.Message.ID, "m"))
-	if got := names(context.Background()); strings.Join(got, ",") != "codex" {
+	if got := names(context.Background()); strings.Join(got, ",") != "codex,copilot" {
 		t.Errorf("Tools screen lists %v", got)
 	}
 	if got := names(task); len(got) != 0 {
@@ -105,9 +105,11 @@ func TestCodexTool(t *testing.T) {
 	}
 	svc.WaitBackground()
 
-	// Codex runs code, so agents ask first by default.
-	if p := (agent.Agent{}).PolicyFor("builtin__codex"); p != agent.PolicyAsk {
-		t.Errorf("default policy %s", p)
+	// Coding agents run code, so agents ask first by default.
+	for _, tool := range []string{"builtin__codex", "builtin__copilot"} {
+		if p := (agent.Agent{}).PolicyFor(tool); p != agent.PolicyAsk {
+			t.Errorf("%s: default policy %s", tool, p)
+		}
 	}
 }
 
@@ -115,8 +117,11 @@ func TestSetCodingAgent(t *testing.T) {
 	a := &App{dir: t.TempDir()}
 	ctx := context.Background()
 	list := a.CodingAgents(ctx)
-	if len(list) != 1 || list[0].ID != "codex" || list[0].Enabled || list[0].Command != "codex" || !list[0].Sandboxed || list[0].Login == "" {
+	if len(list) != 2 || list[0].ID != "codex" || list[0].Enabled || list[0].Command != "codex" || !list[0].Sandboxed || list[0].Login == "" {
 		t.Fatalf("list = %+v", list)
+	}
+	if list[1].ID != "copilot" || list[1].Sandboxed || list[1].Command != "copilot" {
+		t.Errorf("copilot = %+v (it has a run-commands choice)", list[1])
 	}
 	if _, err := a.SetCodingAgent(ctx, "nope", codeagent.Settings{}); err == nil {
 		t.Error("unknown provider saved")

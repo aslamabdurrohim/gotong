@@ -3853,3 +3853,78 @@ test("Codex: turn it on in Settings, an agent in a coding task hands it a job in
     });
   }
 });
+
+test("Copilot CLI: turn it on with commands allowed; a job runs with file tools and Copilot's sandbox", async ({ page }, testInfo) => {
+  const u = `cp-${testInfo.project.name}-${Date.now()}`;
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "gotong-e2e-copilot-bin-"));
+  const fake = path.join(bin, "copilot");
+  fs.writeFileSync(fake, [
+    "#!/bin/sh",
+    'if [ "$1" = "--version" ]; then echo "GitHub Copilot CLI 9.9.9."; exit 0; fi',
+    `printf '%s\\n' "$@" > "${bin}/args"`,
+    `cat > "${bin}/job"`,
+    "printf 'package main\\n\\nfunc hello() string { return \"hi\" }\\n' > hello.go",
+    `echo '{"type":"tool.execution_complete","data":{"toolCallId":"t1","success":true}}'`,
+    `echo '{"type":"assistant.message","data":{"messageId":"m1","content":"Copilot added hello.go.","toolRequests":[]}}'`,
+    `echo '{"type":"result","exitCode":0,"usage":{}}'`,
+  ].join("\n") + "\n", { mode: 0o755 });
+
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  const item = page.locator('#ca-list .ca-item[data-id="copilot"]');
+  await item.scrollIntoViewIfNeeded();
+  await expect(item).toContainText("/login");
+  await item.locator('[data-f="on"]').check();
+  // Copilot has a run-commands choice (Codex doesn't).
+  const shell = item.locator('[data-f="shell"]');
+  await expect(shell).toBeVisible();
+  await shell.check();
+  await item.locator('[data-f="cmd"]').fill(fake);
+  await press(item.locator(".ca-save"), testInfo);
+  await expect(item.locator(".ca-msg")).toHaveText("Saved.");
+  await expect(item.locator(".ca-status")).toContainText("On: GitHub Copilot CLI 9.9.9.");
+  await item.screenshot({ path: testInfo.outputPath("copilot-settings.png") });
+
+  try {
+    const { repo, pname } = await projectChannel(page, testInfo, u);
+    await press(page.locator("#settings-close"), testInfo);
+    await openMenu(page, testInfo);
+    await press(page.locator("#new-channel-btn"), testInfo);
+    const name = `code-${u}`;
+    await page.locator("#new-channel-name").fill(name);
+    await page.locator("#new-channel-form button[type=submit]").click();
+    await expect(page.locator("#chat-title")).toContainText(name);
+    await press(page.locator("#channel-opts-btn"), testInfo);
+    await page.locator("#co-project").selectOption(pname);
+    await expect(page.locator("#co-msg")).toBeEmpty();
+    await press(page.locator("#co-close"), testInfo);
+
+    await send(page, "@assistant E2E copilot add a hello function in hello.go");
+    await expect(page.locator("#thread")).toBeVisible();
+    const approval = page.locator("#thread .approval").last();
+    await expect(approval).toContainText(/copilot/i);
+    await press(approval.getByRole("button", { name: "Allow once" }), testInfo);
+    await expect(page.locator("#task-card")).toContainText("hello.go", { timeout: 20000 });
+    const reply = page.locator("#thread .msg.agent").last();
+    await expect(reply).not.toHaveClass(/running/, { timeout: 15000 });
+    await expect(reply).toContainText("Copilot added hello.go.");
+    await page.screenshot({ path: testInfo.outputPath("copilot-task.png") });
+
+    expect(fs.readFileSync(path.join(bin, "job"), "utf8")).toContain("add a hello function in hello.go");
+    const args = fs.readFileSync(path.join(bin, "args"), "utf8").split("\n");
+    expect(args).toContain("--available-tools=view,create,edit,grep,glob,bash,read_bash,write_bash,stop_bash,list_bash");
+    expect(args).toContain("--sandbox");
+    expect(args).toContain("--deny-tool=url");
+    expect(args).toContain("--disable-builtin-mcps");
+    expect(args.join(" ")).not.toContain("--allow-all");
+    expect(fs.existsSync(path.join(repo, "hello.go"))).toBe(false);
+  } finally {
+    await page.evaluate(async () => {
+      await fetch("/v1/rpc/SetCodingAgent", { method: "POST", headers: {
+        Authorization: "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" },
+        body: JSON.stringify(["copilot", { enabled: false }]) });
+    });
+  }
+});
