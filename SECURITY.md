@@ -95,7 +95,7 @@ An agent can only use the tools you give it.
   Tailscale addresses, cloud metadata addresses and IPv6 addresses with a
   zone, also after redirects and DNS lookups.
 - **Built-in tools that change things ask first** by default: `run_go`,
-  `claude_code`, `write_file`, `edit_file`, `delete_file` (coding tasks) and
+  `claude_code`, `codex`, `write_file`, `edit_file`, `delete_file` (coding tasks) and
   `remember` (notes). `run_go` runs code in the task's folder with your
   user's permissions; it gets a short list of environment variables (PATH,
   HOME, Go settings, proxies), not your keys. The "Coding team" template lets
@@ -131,6 +131,14 @@ An agent can only use the tools you give it.
   "Also let it run commands" it can run any shell command, like gotools, and
   then these limits don't hold. An agent writes the job, so text the agent
   read can reach Claude Code too; this is why `claude_code` asks first.
+- **Codex in coding tasks** (Settings → Projects → Other coding agents, off by
+  default) runs `codex exec` in a task's folder on your ChatGPT plan, with a
+  permissions profile Gotong writes (`~/.codex/gotong.config.toml`): Codex's
+  commands run in its OS sandbox, can't read Gotong's data folder, folders with
+  keys or Codex's sign-in, write only in the task's folder, and have no network;
+  web search is off. Gotong refuses to run it when Codex trusts the task's
+  folder (a trusted folder's own `.codex/config.toml` could change these
+  rules). `codex` asks first, like `claude_code`.
 - **MCP servers over the network** must use `https://`, except on this
   computer (`localhost`, `127.0.0.1`, `::1`). Headers you set for a server
   (tokens) are only sent to that server's own address, never to another host

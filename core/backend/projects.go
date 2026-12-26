@@ -127,3 +127,22 @@ func (c *Backend) CloseTask(rootID string) (service.TaskView, error) {
 	}
 	return s.CloseTask(rootID)
 }
+
+// CodingAgents lists the coding agents other than Claude Code (Codex, …)
+// with their settings, and checks the programs that are on.
+func (c *Backend) CodingAgents() ([]app.CodingAgentStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return nil, err
+	}
+	return a.CodingAgents(context.Background()), nil
+}
+
+// SetCodingAgent saves one coding agent's settings ("codex", …).
+func (c *Backend) SetCodingAgent(id string, s codeagent.Settings) (app.CodingAgentStatus, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.CodingAgentStatus{}, err
+	}
+	return a.SetCodingAgent(context.Background(), id, s)
+}

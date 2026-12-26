@@ -86,19 +86,26 @@ func (a *App) SetClaudeCode(ctx context.Context, s codeagent.Settings) (ClaudeCo
 // dataDir is Gotong's data folder; Claude Code may never read or change it
 // (it holds secrets.json and the database).
 func addClaudeCodeTool(h *tools.FuncHost, svc func() *service.Service, settings func() codeagent.Settings, dataDir string) {
+	addCodingTool(h, svc, codeagent.Claude, settings, dataDir,
+		"Hand a coding job to Claude Code, a strong coding agent, which works in this task's folder on its own "+
+			"and comes back with a short report. Use it for changes that touch several files or need careful work; "+
+			"for a one-line fix, edit_file is quicker. Give the whole job in one message: what to change, why, "+
+			"which files if you know them, and how to check it. Claude Code reads and edits the task's files"+
+			" (it runs commands only if the user allowed that); its changes join this task's diff like yours. "+
+			"It can take several minutes. Afterwards look at task_diff and run the checks yourself.")
+}
+
+// addCodingTool adds the tool that hands a job to provider p, offered in
+// project threads while p is on in Settings → Projects.
+func addCodingTool(h *tools.FuncHost, svc func() *service.Service, p codeagent.Provider, settings func() codeagent.Settings, dataDir, description string) {
 	h.Add(tools.FuncTool{
 		Tool: tools.Tool{
-			Name: ClaudeCodeTool,
-			Description: "Hand a coding job to Claude Code, a strong coding agent, which works in this task's folder on its own " +
-				"and comes back with a short report. Use it for changes that touch several files or need careful work; " +
-				"for a one-line fix, edit_file is quicker. Give the whole job in one message: what to change, why, " +
-				"which files if you know them, and how to check it. Claude Code reads and edits the task's files" +
-				" (it runs commands only if the user allowed that); its changes join this task's diff like yours. " +
-				"It can take several minutes. Afterwards look at task_diff and run the checks yourself.",
+			Name:        p.ToolName(),
+			Description: description,
 			InputSchema: json.RawMessage(`{"type":"object","properties":{` +
-				`"job":{"type":"string","description":"the whole coding job for Claude Code, in plain words"}},"required":["job"]}`),
-			// The runner's 60-second limit would stop it; codeagent.Run
-			// keeps to the user's own time limit (at most an hour).
+				`"job":{"type":"string","description":"the whole coding job for ` + p.Name + `, in plain words"}},"required":["job"]}`),
+			// The runner's 60-second limit would stop it; Run keeps to the
+			// user's own time limit (at most an hour).
 			Timeout: time.Duration(codeagent.MaxMinutes)*time.Minute + time.Minute,
 		},
 		Available: func(ctx context.Context) bool {
@@ -116,18 +123,19 @@ func addClaudeCodeTool(h *tools.FuncHost, svc func() *service.Service, settings 
 				}
 			}
 			cs := settings()
-			if !cs.Enabled {
-				return "", codeagent.ErrOff
-			}
 			s := svc()
 			if s == nil {
 				return "", errors.New("not ready")
+			}
+			if !cs.Enabled {
+				_, err := p.Run(ctx, cs, "", "") // the "turned off" error
+				return "", err
 			}
 			w, err := s.TaskWorkspace(ctx, true)
 			if err != nil {
 				return "", err
 			}
-			r, err := codeagent.Run(ctx, cs, w.Dir, in.Job, dataDir)
+			r, err := p.Run(ctx, cs, w.Dir, in.Job, dataDir)
 			files := changedFiles(ctx, w)
 			if err != nil {
 				if files != "" {
@@ -135,7 +143,7 @@ func addClaudeCodeTool(h *tools.FuncHost, svc func() *service.Service, settings 
 				}
 				return "", err
 			}
-			return claudeCodeReport(r, files), nil
+			return codingReport(p.Name, r, files), nil
 		},
 	})
 }
@@ -161,14 +169,14 @@ func changedFiles(ctx context.Context, w service.Workspace) string {
 	return b.String()
 }
 
-func claudeCodeReport(r codeagent.Result, files string) string {
+func codingReport(name string, r codeagent.Result, files string) string {
 	var b strings.Builder
 	state := "finished"
 	if r.Failed {
 		state = "stopped without finishing"
 	}
-	fmt.Fprintf(&b, "Claude Code %s after %s (%d steps).\n\nIts report:\n%s\n\n%s\n\n",
-		state, r.Elapsed.Round(time.Second), r.Turns, r.Answer, files)
+	fmt.Fprintf(&b, "%s %s after %s (%d steps).\n\nIts report:\n%s\n\n%s\n\n",
+		name, state, r.Elapsed.Round(time.Second), r.Turns, r.Answer, files)
 	b.WriteString("Check the changes with task_diff and run the checks before you tell the user it works.")
 	return b.String()
 }

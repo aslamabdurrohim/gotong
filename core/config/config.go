@@ -229,6 +229,9 @@ type Settings struct {
 	// ClaudeCode lets agents in coding tasks hand a job to Claude Code
 	// (claude -p) in the task's folder. Nil = off.
 	ClaudeCode *codeagent.Settings `json:"claudeCode,omitempty"`
+	// CodingAgents are the other coding agent programs (codeagent.Providers),
+	// by provider ID ("codex"), with the same settings. Missing = off.
+	CodingAgents map[string]codeagent.Settings `json:"codingAgents,omitempty"`
 
 	// Telegram: per agent handle, its bot and the Telegram account linked
 	// to it. The bot tokens are secrets (TelegramTokenSecret), not here.

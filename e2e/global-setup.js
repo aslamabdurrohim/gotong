@@ -43,6 +43,7 @@ export default async function globalSetup() {
 async function start() {
   const bin = path.join(here, ".run", "gotong-server");
   const data = fs.mkdtempSync(path.join(os.tmpdir(), "gotong-e2e-"));
+  const codexHome = fs.mkdtempSync(path.join(os.tmpdir(), "gotong-e2e-codex-"));
   fs.mkdirSync(path.dirname(bin), { recursive: true });
   if (!process.env.E2E_SKIP_BUILD) {
     execFileSync("bash", ["scripts/build-web.sh"], { cwd: root, stdio: "inherit" });
@@ -51,7 +52,8 @@ async function start() {
   const env = { ...process.env, GOTONG_HOME: data, GOTONG_NO_UPDATE_CHECK: "1", // no GitHub calls in tests
     GOTONG_TELEGRAM_API: `http://127.0.0.1:${TELEGRAM_PORT}`, // bots talk to fake-telegram.mjs
     GOTONG_GITHUB_API: `http://127.0.0.1:${FAKE_PORT}`, // install_skills downloads from fake-llm.mjs
-    GOTONG_TAVILY_URL: `http://127.0.0.1:${FAKE_PORT}/tavily` }; // web_search uses fake-llm.mjs's fake Tavily
+    GOTONG_TAVILY_URL: `http://127.0.0.1:${FAKE_PORT}/tavily`, // web_search uses fake-llm.mjs's fake Tavily
+    CODEX_HOME: codexHome }; // Gotong writes its Codex profile here, never in the real ~/.codex
   execFileSync(bin, ["set-key"], { env, input: "sk-or-v1-dummy-e2e-key\n" });
   const tokenOut = execFileSync(bin, ["token", "add", "e2e"], { env }).toString();
   const token = tokenOut.match(/gts_[0-9a-f]+/)?.[0];
@@ -67,7 +69,7 @@ async function start() {
   const log = fs.openSync(path.join(here, ".run", "server.log"), "w");
   const server = spawn(bin, ["-addr", `127.0.0.1:${PORT}`], { env, stdio: ["ignore", log, log] });
   fs.writeFileSync(path.join(here, ".run", "state.json"),
-    JSON.stringify({ token, data, pids: [server.pid, fake.pid, tg.pid, oapp.pid] }));
+    JSON.stringify({ token, data, codexHome, pids: [server.pid, fake.pid, tg.pid, oapp.pid] }));
   await waitFor(`http://127.0.0.1:${PORT}/healthz`);
   await waitFor(`http://127.0.0.1:${FAKE_PORT}/v1/models`);
 

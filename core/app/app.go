@@ -224,6 +224,7 @@ func (a *App) addBuiltinTools(svc func() *service.Service) {
 	a.addPreviewTools(b, svc)
 	a.addChannelTools(b, svc)
 	addClaudeCodeTool(b, svc, a.claudeCode, a.dir)
+	addCodingAgentTools(b, svc, a.codingAgent, a.dir)
 	addSkillTool(b, svc)
 	a.addBuilderTools(b, svc)
 	a.addDoctorTools(b, svc)

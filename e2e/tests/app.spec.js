@@ -3759,3 +3759,97 @@ test("permission levels: Ask first makes every tool ask; Full access runs withou
   await expect(run2.locator(".approval")).toHaveCount(0);
   await expect(run2.locator("details.tool")).toHaveCount(1);
 });
+
+test("Codex: turn it on in Settings, an agent in a coding task hands it a job in Codex's sandbox", async ({ page }, testInfo) => {
+  const u = `cx-${testInfo.project.name}-${Date.now()}`;
+  // A fake codex: --version, and a job that writes hello.go and prints JSON lines.
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "gotong-e2e-codex-bin-"));
+  const fake = path.join(bin, "codex");
+  fs.writeFileSync(fake, [
+    "#!/bin/sh",
+    'if [ "$1" = "--version" ]; then echo "codex-cli 9.9.9"; exit 0; fi',
+    `printf '%s\\n' "$@" > "${bin}/args"`,
+    `cat > "${bin}/job"`,
+    "printf 'package main\\n\\nfunc hello() string { return \"hi\" }\\n' > hello.go",
+    `echo '{"type":"item.completed","item":{"id":"1","type":"file_change"}}'`,
+    `echo '{"type":"item.completed","item":{"id":"2","type":"agent_message","text":"Codex added hello.go."}}'`,
+    `echo '{"type":"turn.completed","usage":{"input_tokens":1,"output_tokens":1}}'`,
+  ].join("\n") + "\n", { mode: 0o755 });
+
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  const item = page.locator('#ca-list .ca-item[data-id="codex"]');
+  await item.scrollIntoViewIfNeeded();
+  await expect(item).toBeVisible();
+  await expect(item).toContainText("Sign in with ChatGPT");
+  // No "run commands" switch: Codex's own sandbox decides.
+  await expect(item.locator('[data-f="shell"]')).toHaveCount(0);
+  await expect(item).toContainText("no network");
+
+  // A program that doesn't exist is refused while turning it on.
+  await item.locator('[data-f="on"]').check();
+  await item.locator('[data-f="cmd"]').fill(path.join(bin, "nope", "codex"));
+  await press(item.locator(".ca-save"), testInfo);
+  await expect(item.locator(".ca-msg")).toContainText("not found");
+  await item.locator('[data-f="cmd"]').fill(fake);
+  await item.locator('[data-f="model"]').fill("gpt-5-codex");
+  await item.locator('[data-f="min"]').fill("5");
+  await press(item.locator(".ca-save"), testInfo);
+  await expect(item.locator(".ca-msg")).toHaveText("Saved.");
+  await expect(item.locator(".ca-status")).toContainText("On: codex-cli 9.9.9, model gpt-5-codex");
+  for (const f of ["cmd", "model", "min"]) {
+    const b = await item.locator(`[data-f="${f}"]`).boundingBox();
+    expect(b.x + b.width).toBeLessThanOrEqual(page.viewportSize().width + 1);
+  }
+  await item.screenshot({ path: testInfo.outputPath("codex-settings.png") });
+
+  try {
+    const { repo, pname } = await projectChannel(page, testInfo, u);
+    await press(page.locator("#settings-close"), testInfo);
+    await openMenu(page, testInfo);
+    await press(page.locator("#new-channel-btn"), testInfo);
+    const name = `code-${u}`;
+    await page.locator("#new-channel-name").fill(name);
+    await page.locator("#new-channel-form button[type=submit]").click();
+    await expect(page.locator("#chat-title")).toContainText(name);
+    await press(page.locator("#channel-opts-btn"), testInfo);
+    await page.locator("#co-project").selectOption(pname);
+    await expect(page.locator("#co-msg")).toBeEmpty();
+    await press(page.locator("#co-close"), testInfo);
+
+    await send(page, "@assistant E2E codex add a hello function in hello.go");
+    await expect(page.locator("#thread")).toBeVisible();
+    // Codex runs code, so it asks first.
+    const approval = page.locator("#thread .approval").last();
+    await expect(approval).toContainText(/codex/i);
+    await press(approval.getByRole("button", { name: "Allow once" }), testInfo);
+    const card = page.locator("#task-card");
+    await expect(card).toContainText("hello.go", { timeout: 20000 });
+    const reply = page.locator("#thread .msg.agent").last();
+    await expect(reply).not.toHaveClass(/running/, { timeout: 15000 });
+    await expect(reply).toContainText("Codex added hello.go.");
+    await page.screenshot({ path: testInfo.outputPath("codex-task.png") });
+
+    // Codex got the job on stdin, with Gotong's profile; the profile keeps it
+    // out of Gotong's data folder and lets it write only in the task.
+    expect(fs.readFileSync(path.join(bin, "job"), "utf8")).toContain("add a hello function in hello.go");
+    const args = fs.readFileSync(path.join(bin, "args"), "utf8").split("\n");
+    expect(args.slice(0, 3)).toEqual(["exec", "-p", "gotong"]);
+    expect(args).toContain("--ignore-rules");
+    expect(args).toContain("gpt-5-codex");
+    const profile = fs.readFileSync(path.join(state().codexHome, "gotong.config.toml"), "utf8");
+    expect(profile).toContain('default_permissions = "gotong"');
+    expect(profile).toContain(`${JSON.stringify(state().data)} = "none"`);
+    expect(profile).toContain('":project_roots" = "write"');
+    expect(fs.existsSync(path.join(repo, "hello.go"))).toBe(false);
+  } finally {
+    // Turn it off again: other tests share this server.
+    await page.evaluate(async () => {
+      await fetch("/v1/rpc/SetCodingAgent", { method: "POST", headers: {
+        Authorization: "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" },
+        body: JSON.stringify(["codex", { enabled: false }]) });
+    });
+  }
+});

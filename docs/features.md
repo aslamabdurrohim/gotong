@@ -471,6 +471,11 @@ agent's own bot chat. When Telegram turns the group into a supergroup, the link 
   a task can hand a coding job to Claude Code (`claude_code`), which runs `claude -p` in
   the task's folder on the server's Claude subscription; its changes join the task's
   diff. See [server-setup.md](server-setup.md#claude-code-in-tasks-optional).
+- **Codex in tasks:** Settings → Projects → Other coding agents → Codex works the same way
+  with OpenAI's Codex CLI (`codex exec`) on your ChatGPT plan, through the `codex` tool (asks
+  first). Its commands always run in Codex's own sandbox: no network, writes only in the
+  task's folder, and Gotong's data folder, your keys and Codex's sign-in can't be read. See
+  [server-setup.md](server-setup.md#codex-in-tasks-optional).
 - **Terminal:** `gotong-cli` pairs with the server like a device, then chats (live
   answers, tool approvals), sends one message from a script and prints the answers
   (`gotong-cli send`), and lists channels, agents and history. See

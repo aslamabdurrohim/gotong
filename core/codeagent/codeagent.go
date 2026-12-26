@@ -1,5 +1,9 @@
-// Package codeagent hands a coding job to Claude Code (`claude -p`), run in
-// a coding task's own folder (its git worktree). Claude Code works on the
+// Package codeagent hands a coding job to a coding agent program (Claude
+// Code, Codex; see Provider), run in a coding task's own folder (its git
+// worktree). The comments below are about Claude Code; codex.go has Codex's
+// rules.
+//
+// Claude Code (`claude -p`) runs in the task's folder. Claude Code works on the
 // user's own Claude subscription, so Gotong removes Anthropic API keys from
 // its environment: with one set, Claude Code would bill the API instead.
 //
@@ -59,14 +63,14 @@ func (s Settings) Normal() (Settings, error) {
 		s.Command = DefaultCommand
 	}
 	if strings.ContainsAny(s.Command, "\n\r\x00") {
-		return s, errors.New("the Claude Code program name has a line break in it")
+		return s, errors.New("the program name has a line break in it")
 	}
 	if s.Minutes == 0 {
 		s.Minutes = DefaultMinutes
 	}
 	s.Model = strings.TrimSpace(s.Model)
 	if s.Model != "" && !modelRE.MatchString(s.Model) {
-		return s, errors.New("model: use a name like opus, sonnet or claude-opus-5-5")
+		return s, errors.New("model: use a model name like opus, sonnet or gpt-5-codex (letters, digits, . - _)")
 	}
 	if s.Minutes < 1 || s.Minutes > MaxMinutes {
 		return s, fmt.Errorf("time limit: 1 to %d minutes", MaxMinutes)
@@ -319,13 +323,22 @@ var jobs = make(chan struct{}, MaxJobs)
 // ErrOff means Claude Code is not turned on in Settings → Projects.
 var ErrOff = errors.New("Claude Code is turned off. The user can turn it on in Settings → Projects")
 
-// Run runs one job in dir and waits for it (up to the settings' time limit
-// or ctx). The caller checks dir is the task's own folder.
-// private are folders Claude Code must never read or change, like Gotong's
-// data folder (its default place depends on how the server was started).
+// Run runs one Claude Code job in dir and waits for it (up to the
+// settings' time limit or ctx). The caller checks dir is the task's own
+// folder. private are folders Claude Code must never read or change, like
+// Gotong's data folder (its default place depends on how the server was
+// started).
 func Run(ctx context.Context, s Settings, dir, job string, private ...string) (Result, error) {
+	return Claude.Run(ctx, s, dir, job, private...)
+}
+
+// Run runs one job with this provider's program in dir and waits for it.
+func (p Provider) Run(ctx context.Context, s Settings, dir, job string, private ...string) (Result, error) {
 	if !s.Enabled {
-		return Result{}, ErrOff
+		return Result{}, p.errOff()
+	}
+	if s.Command == "" {
+		s.Command = p.Command
 	}
 	s, err := s.Normal()
 	if err != nil {
@@ -333,14 +346,18 @@ func Run(ctx context.Context, s Settings, dir, job string, private ...string) (R
 	}
 	job = strings.TrimSpace(job)
 	if job == "" {
-		return Result{}, errors.New("job: say what Claude Code should do")
+		return Result{}, fmt.Errorf("job: say what %s should do", p.Name)
 	}
 	if len(job) > MaxPrompt {
 		return Result{}, fmt.Errorf("job: at most %d characters", MaxPrompt)
 	}
 	path, err := exec.LookPath(s.Command)
 	if err != nil {
-		return Result{}, fmt.Errorf("Claude Code program %q not found (Gotong looks in: %s). Set its full path in Settings → Projects", s.Command, os.Getenv("PATH"))
+		return Result{}, fmt.Errorf("%s program %q not found (Gotong looks in: %s). Set its full path in Settings → Projects", p.Name, s.Command, os.Getenv("PATH"))
+	}
+	args, err := p.args(s, dir, append(private, os.Getenv("GOTONG_HOME")))
+	if err != nil {
+		return Result{}, err
 	}
 
 	select {
@@ -353,9 +370,9 @@ func Run(ctx context.Context, s Settings, dir, job string, private ...string) (R
 	ctx, cancel := context.WithTimeout(ctx, s.Timeout())
 	defer cancel()
 	start := time.Now()
-	cmd := exec.CommandContext(ctx, path, ArgsIn(s, dir, append(private, os.Getenv("GOTONG_HOME"))...)...)
+	cmd := exec.CommandContext(ctx, path, args...)
 	cmd.Dir = dir
-	cmd.Env = Env(os.Environ())
+	cmd.Env = p.env(os.Environ())
 	cmd.Stdin = strings.NewReader(job)
 	var stdout, stderr limitedBuffer
 	stdout.max, stderr.max = 8<<20, 64<<10
@@ -366,12 +383,12 @@ func Run(ctx context.Context, s Settings, dir, job string, private ...string) (R
 	elapsed := time.Since(start)
 
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return Result{Elapsed: elapsed}, fmt.Errorf("Claude Code was stopped at the time limit of %d minutes; its edits so far stay in the task", s.Minutes)
+		return Result{Elapsed: elapsed}, fmt.Errorf("%s was stopped at the time limit of %d minutes; its edits so far stay in the task", p.Name, s.Minutes)
 	}
 	if err := ctx.Err(); err != nil {
 		return Result{Elapsed: elapsed}, err
 	}
-	r, perr := Parse(stdout.Bytes())
+	r, perr := p.parse(stdout.Bytes())
 	r.Elapsed = elapsed
 	if perr != nil {
 		msg := strings.TrimSpace(stderr.String())
@@ -379,7 +396,7 @@ func Run(ctx context.Context, s Settings, dir, job string, private ...string) (R
 			msg = strings.TrimSpace(stdout.String())
 		}
 		if runErr != nil {
-			return r, fmt.Errorf("Claude Code failed (%v): %s", runErr, cut(msg, 2000))
+			return r, fmt.Errorf("%s failed (%v): %s", p.Name, runErr, cut(msg, 2000))
 		}
 		return r, fmt.Errorf("%v: %s", perr, cut(msg, 2000))
 	}
@@ -389,18 +406,26 @@ func Run(ctx context.Context, s Settings, dir, job string, private ...string) (R
 
 // Version runs `claude --version`, to check the program in Settings.
 func Version(ctx context.Context, command string) (string, error) {
+	return Claude.Version(ctx, command)
+}
+
+// Version runs the program with --version, to check it in Settings.
+func (p Provider) Version(ctx context.Context, command string) (string, error) {
+	if strings.TrimSpace(command) == "" {
+		command = p.Command
+	}
 	s, err := Settings{Command: command}.Normal()
 	if err != nil {
 		return "", err
 	}
 	path, err := exec.LookPath(s.Command)
 	if err != nil {
-		return "", fmt.Errorf("program %q not found (Gotong looks in: %s); use its full path, e.g. the output of `which claude`", s.Command, os.Getenv("PATH"))
+		return "", fmt.Errorf("program %q not found (Gotong looks in: %s); use its full path, e.g. the output of `which %s`", s.Command, os.Getenv("PATH"), p.Command)
 	}
 	ctx, cancel := context.WithTimeout(ctx, 30*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, path, "--version")
-	cmd.Env = Env(os.Environ())
+	cmd.Env = p.env(os.Environ())
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("%s --version failed: %v %s", s.Command, err, cut(strings.TrimSpace(string(out)), 500))

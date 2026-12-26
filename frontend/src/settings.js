@@ -13,6 +13,7 @@ import {saveDownload, savedText, sizeText} from "./composer.js";
 import {showThemeChoice} from "./appearance.js";
 import {loadLocalModels} from "./localmodels.js";
 import {loadClaudeCode, loadProjects} from "./projects.js";
+import {loadCodingAgents} from "./codingagents.js";
 import {b64ToBytes, loadPush, logOut} from "./webapp.js";
 import {loadAboutMe} from "./aboutme.js";
 import {loadVoiceSettings} from "./voice.js";
@@ -290,6 +291,7 @@ export async function openSettings() {
     loadLocalModels();
     loadProjects();
     loadClaudeCode();
+    loadCodingAgents();
     loadVersion();
     loadBackups();
     loadDevices();
