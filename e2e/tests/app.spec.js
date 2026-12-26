@@ -3708,7 +3708,9 @@ test("permission levels: Ask first makes every tool ask; Full access runs withou
   await page.locator("#af-handle").fill(handle);
   await page.locator("#af-model").fill("local/fake");
   await page.locator("#af-prompt").fill("You are a test agent for permission levels.");
-  // The levels show only when the agent can use tools.
+  // The levels show only when the agent can use tools (a new agent starts with tools on).
+  await expect(page.locator("#af-access")).toBeVisible();
+  await page.locator("#af-tools").uncheck();
   await expect(page.locator("#af-access")).toBeHidden();
   await page.locator("#af-tools").check();
   await expect(page.locator("#af-access")).toBeVisible();
