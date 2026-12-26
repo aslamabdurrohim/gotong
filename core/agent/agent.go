@@ -209,6 +209,7 @@ var askFirstBuiltins = map[string]bool{
 	"builtin__copilot":     true,
 	"builtin__antigravity": true,
 	"builtin__grok":        true,
+	"builtin__opencode":    true,
 	"builtin__write_file":  true,
 	"builtin__edit_file":   true,
 	"builtin__delete_file": true,

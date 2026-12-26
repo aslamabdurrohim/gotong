@@ -280,12 +280,14 @@ func TestModel(t *testing.T) {
 	if a := Args(s); a[len(a)-2] != "--model" || a[len(a)-1] != "opus" {
 		t.Errorf("args: %v", a)
 	}
-	for _, bad := range []string{"-p", "--dangerously-skip-permissions", "opus sonnet", "a/b"} {
+	for _, bad := range []string{"-p", "--dangerously-skip-permissions", "opus sonnet", "/etc/x", "../x", "a\nb"} {
 		if _, err := (Settings{Model: bad}).Normal(); err == nil {
 			t.Errorf("%q accepted", bad)
 		}
 	}
-	if _, err := (Settings{Model: "claude-opus-5-5[1m]"}).Normal(); err != nil {
-		t.Errorf("full name: %v", err)
+	for _, good := range []string{"claude-opus-5-5[1m]", "anthropic/claude-sonnet-5-5", "openai/gpt-5.5#high", "ollama:llama4"} {
+		if _, err := (Settings{Model: good}).Normal(); err != nil {
+			t.Errorf("%q: %v", good, err)
+		}
 	}
 }

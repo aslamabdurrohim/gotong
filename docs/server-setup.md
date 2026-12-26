@@ -400,6 +400,35 @@ Gotong refuses to run when Grok Build trusts the task's folder or a folder above
 `.cursor/hooks.json`, because agents can write those and they make Grok Build run
 programs. `AGENTS.md` and skills are only instructions and are fine.
 
+### OpenCode in tasks (optional)
+
+OpenCode (`opencode`) is an open-source coding agent that works with many model
+providers. Gotong hands it coding jobs with the `opencode` tool. The rules below were
+checked against OpenCode's source (but not run against a real account).
+
+1. Install it on the server machine and run `opencode auth login` once in a terminal
+   there, as the same user that runs gotong-server.
+2. **Settings → Projects → Other coding agents → OpenCode:** tick **Let agents use
+   OpenCode** and Save (Gotong checks `opencode --version`). **Model** is
+   `provider/model`, as `opencode models` lists it (for example
+   `anthropic/claude-sonnet-5-5`).
+
+OpenCode has no sandbox of its own on a local machine, so Gotong runs it **files
+only**: `opencode run --standalone --format json --agent build` in the task's
+folder, with:
+
+- `OPENCODE_CONFIG_CONTENT`, which loads above your own and the project's config
+  files: deny everything, then allow reading, editing and searching. Files outside the
+  task's folder, commands, web and MCP tools stay denied (OpenCode's last matching
+  rule wins, and the same rules go on the build agent). A headless run rejects
+  anything that would ask.
+- `--standalone`: a private OpenCode server for the job, so these rules apply even
+  when OpenCode's background service is running.
+- `OPENCODE_DISABLE_PROJECT_CONFIG=1`: the task's own `opencode.json` and plugins
+  are not loaded. Gotong also refuses a task folder that has them.
+
+MCP servers in your own OpenCode config still start, but their tools are denied.
+
 ### The older way: MCP servers on one folder
 
 To let agents work on a project folder (like a small software team), add two

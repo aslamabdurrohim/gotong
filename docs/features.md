@@ -491,6 +491,11 @@ agent's own bot chat. When Telegram turns the group into a supergroup, the link 
   sandbox (only the task's folder), with web and MCP tools off and its telemetry off.
   Commands are your choice. See
   [server-setup.md](server-setup.md#grok-build-in-tasks-optional).
+- **OpenCode in tasks:** the same with the OpenCode CLI (`opencode`), on whatever model
+  accounts you signed in to there, through the `opencode` tool (asks first). OpenCode has
+  no sandbox on a local machine, so it only reads and edits files in the task's folder
+  and runs no commands. See
+  [server-setup.md](server-setup.md#opencode-in-tasks-optional).
 - **Terminal:** `gotong-cli` pairs with the server like a device, then chats (live
   answers, tool approvals), sends one message from a script and prints the answers
   (`gotong-cli send`), and lists channels, agents and history. See
