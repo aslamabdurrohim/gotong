@@ -3722,7 +3722,7 @@ test("permission levels: Ask first makes every tool ask; Full access runs withou
   await expect(toolSelect).toBeVisible();
 
   // Ask first: the level decides, so the per-tool choices hide; the ticks stay.
-  await page.locator("#af-access label", { hasText: "Ask first" }).click();
+  await page.locator('#af-access label:has(input[value="ask"])').click();
   await expect(toolSelect).toBeHidden();
   await expect(gotools.locator("input[data-group-use]")).toBeVisible();
   await page.locator("#af-access").scrollIntoViewIfNeeded();
@@ -3749,7 +3749,7 @@ test("permission levels: Ask first makes every tool ask; Full access runs withou
   await press(page.locator("#agents-btn"), testInfo);
   await page.locator(`#agent-list li[data-h="${handle}"]`).click();
   await expect(page.locator('input[name="af-access"][value="ask"]')).toBeChecked(); // saved
-  await page.locator("#af-access label", { hasText: "Full access" }).click();
+  await page.locator('#af-access label:has(input[value="full"])').click();
   await page.locator("#agent-modal button[type=submit]").click();
   await expect(page.locator("#af-error")).toHaveText("Saved.");
   await press(page.locator("#agent-close"), testInfo);
