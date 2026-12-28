@@ -17,9 +17,14 @@ function themeChoice() {
 function applyTheme(choice) {
     if (choice === "light" || choice === "dark") document.documentElement.dataset.theme = choice;
     else delete document.documentElement.dataset.theme;
-    // The phone's status bar and the browser's bar follow the page.
+    // The phone's status bar and the browser's bar follow the page. With
+    // "system", each theme-color tag keeps its own colour and the phone picks
+    // one by its theme (no script needed, so it also works while the app
+    // sleeps); a chosen theme puts its colour in both.
     const bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
-    document.querySelector('meta[name="theme-color"]')?.setAttribute("content", bg || "#18181b");
+    for (const m of document.querySelectorAll('meta[name="theme-color"]')) {
+        m.setAttribute("content", choice === "system" ? m.dataset.system : bg || m.dataset.system);
+    }
 }
 function setTheme(choice) {
     try {
@@ -32,6 +37,8 @@ function setTheme(choice) {
 }
 applyTheme(themeChoice());
 lightQuery.addEventListener("change", () => applyTheme(themeChoice()));
+// A Home Screen app can miss the change while it sleeps: check again when it comes back.
+document.addEventListener("visibilitychange", () => document.visibilityState === "visible" && applyTheme(themeChoice()));
 for (const r of document.querySelectorAll('input[name="theme"]')) {
     r.onchange = () => r.checked && setTheme(r.value);
 }
