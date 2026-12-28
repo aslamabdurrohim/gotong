@@ -613,6 +613,10 @@
                     <label>New key <input id="or-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"/></label>
                     <small class="hint">Get a key at <code>openrouter.ai/keys</code>.</small>
                 </div>
+                <div class="row"><span id="or-msg" class="key-error"></span>
+                    <button type="button" id="or-save" class="small hidden">Save key</button></div>
+                <hr/>
+                </div>
                 <div id="cc-section" class="hidden">
                 <b>Claude Code</b>
                 <p class="hint">Agents in coding tasks can hand a job to Claude Code (<code>claude -p</code>) with the
@@ -625,6 +629,10 @@
                     <label>Model <input id="cc-model" placeholder="empty: Claude Code's default (e.g. opus, sonnet)" autocomplete="off" spellcheck="false"/></label>
                     <label class="check"><input id="cc-shell" type="checkbox"/><span>Also let it run commands (builds, tests, git) in the task's folder</span></label>
                     <label>Time limit per job (minutes) <input id="cc-min" type="number" min="1" max="60" inputmode="numeric" placeholder="20"/></label>
+                </div>
+                <div class="row"><span id="cc-msg" class="key-error"></span>
+                    <button type="button" id="cc-save" class="small">Save</button></div>
+                <hr/>
                 </div>
                 <div id="ca-section" class="hidden">
                 <div id="ca-list"></div>
@@ -652,6 +660,17 @@
                     <label>Hand-offs per message <input id="tl-hops" type="number" min="1" max="10" step="1"/></label>
                     <label>Cost limit per message ($) <input id="tl-cost" type="number" min="0.01" max="5" step="0.05"/></label>
                 </div>
+                <div class="row">
+                    <label>Monthly limit ($, 0 = none) <input id="tl-month" type="number" min="0" max="10000" step="1"/>
+                        <small id="tl-spent" class="field-note"></small></label>
+                </div>
+                <p class="hint">The monthly limit stops all agent replies (your messages, scheduled tasks, webhooks) for the rest
+                    of the calendar month once they cost that much. Raise it or set 0 to go on. You get a notice (and a
+                    push notification) when the month reaches 50%, 80% and 100% of it.</p>
+                <div class="row"><span id="tl-msg" class="key-error"></span>
+                    <button type="button" id="tl-save" class="small">Save</button></div>
+                <hr/>
+                </div>
             </div>
             <div class="set-group" data-group="skills" hidden>
                 <div id="proj-section">
@@ -673,6 +692,10 @@
                     <div class="row end"><button type="button" id="pj-cancel" class="small secondary-btn">Cancel</button>
                         <button type="button" id="pj-save" class="small">Save</button></div>
                 </div>
+                <div class="row"><span id="proj-msg" class="key-error"></span>
+                    <button type="button" id="proj-add" class="small">Add a project</button></div>
+                <hr/>
+                </div>
                 <div id="ws-section">
                 <b>Web search</b>
                 <p class="hint">Agents can read public web pages with <code>read_page</code>. With a Tavily key they can
@@ -681,6 +704,16 @@
                 <div id="ws-keyrow">
                     <label>Tavily key <input id="ws-key" type="password" autocomplete="off" spellcheck="false" placeholder="tvly-… (leave empty to keep the saved one)"/></label>
                     <small class="hint">Get a free key at <code>app.tavily.com</code>.</small>
+                </div>
+                <p id="ws-server" class="hint hidden">To set the search key here, update the server. Until then, set it on
+                    the server with <code>gotong-server setup</code>.</p>
+                <label>Helper model <small>(reads long web pages, and sums up the older part of long chats for the agents)</small>
+                    <input id="ws-model" autocomplete="off" spellcheck="false" placeholder="openai/gpt-4o-mini"/></label>
+                <div class="row"><span id="ws-msg" class="key-error"></span>
+                    <button type="button" id="ws-remove" class="small">Remove key</button>
+                    <button type="button" id="ws-test" class="small">Test search</button>
+                    <button type="button" id="ws-save" class="small">Save</button></div>
+                <hr/>
                 </div>
                 <div id="pdf-section">
                 <b>PDF reader</b>
@@ -693,6 +726,12 @@
                         <small class="hint">Also reads pictures of text. $2 per 1,000 pages (OpenRouter).</small></span></label>
                     <label class="check"><input type="radio" name="pdf-mode" value="model"/><span>A model that reads PDFs
                         <small class="hint">It writes out the PDF's text once; the agent reads that text. Costs that model's tokens.</small></span></label>
+                </div>
+                <label id="pdf-model-row" class="hidden">Reader model <small>(only models that read PDFs)</small>
+                    <input id="pdf-model" autocomplete="off" spellcheck="false" placeholder="google/gemini-2.5-flash"/></label>
+                <div class="row"><span id="pdf-msg" class="key-error"></span>
+                    <button type="button" id="pdf-save" class="small">Save</button></div>
+                <hr/>
                 </div>
                 <div id="voice-section" class="hidden">
                 <b>Voice notes</b>
@@ -763,6 +802,12 @@
                 <div id="cn-remote">
                     <label>Server address <input id="cn-url" autocomplete="off" placeholder="https://my-mac.tailnet.ts.net"/></label>
                     <label>Pairing code <input id="cn-token" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH (leave empty to keep this device's token)"/></label>
+                </div>
+                <div class="row"><span id="cn-msg" class="key-error"></span>
+                    <button type="button" id="cn-forget" class="small secondary-btn">Disconnect</button>
+                    <button type="button" id="cn-test" class="small">Test</button>
+                    <button type="button" id="cn-save" class="small">Connect</button></div>
+                <hr/>
                 </div>
                 <div id="dv-section" class="hidden">
                 <b>Devices</b>
