@@ -536,301 +536,280 @@
 </div>
 
 <div id="settings-modal" class="modal hidden">
-    <div class="modal-box small-box">
-        <header class="modal-head"><b>Settings</b>
+    <div class="modal-box small-box settings-box">
+        <header class="modal-head"><button id="settings-back" type="button" class="icon-btn set-back" title="All settings" aria-label="All settings" data-icon="back"></button>
+            <b id="settings-title">Settings</b>
             <button id="settings-close" class="icon-btn" title="Close" data-icon="close"></button></header>
-        <div class="json-body">
-            <div id="theme-section">
-                <b>Appearance</b>
-                <p class="hint">Saved on this device only. System follows your computer's or phone's light or dark mode.</p>
-                <div class="theme-pick" role="radiogroup" aria-label="Theme">
-                    <label><input type="radio" name="theme" value="system"/> System</label>
-                    <label><input type="radio" name="theme" value="light"/> Light</label>
-                    <label><input type="radio" name="theme" value="dark"/> Dark</label>
+        <div class="json-body settings-body">
+            <nav class="set-nav" aria-label="Settings groups">
+                <button type="button" class="set-nav-item" data-group="general"><b>General</b><small>Theme, About me, Quick prompts, Notifications</small></button>
+                <button type="button" class="set-nav-item" data-group="models"><b>Models</b><small>OpenRouter key, Local models, Claude Code, Other coding agents</small></button>
+                <button type="button" class="set-nav-item" data-group="spending"><b>Spending & limits</b><small>Monthly limit, cost and hand-off limits</small></button>
+                <button type="button" class="set-nav-item" data-group="skills"><b>Agent skills</b><small>Projects, Web search, PDF reader, Voice notes, Spoken replies, Pictures, Weekly review</small></button>
+                <button type="button" class="set-nav-item" data-group="server"><b>Server & data</b><small>Setup check, Server, Devices, Webhook, Backups, Archived channels, Version</small></button>
+            </nav>
+            <div class="set-content">
+            <div class="set-group" data-group="general" hidden>
+                <div id="theme-section">
+                    <b>Appearance</b>
+                    <p class="hint">Saved on this device only. System follows your computer's or phone's light or dark mode.</p>
+                    <div class="theme-pick" role="radiogroup" aria-label="Theme">
+                        <label><input type="radio" name="theme" value="system"/> System</label>
+                        <label><input type="radio" name="theme" value="light"/> Light</label>
+                        <label><input type="radio" name="theme" value="dark"/> Dark</label>
+                    </div>
+                    <p class="hint">Enter key, when you write a message:</p>
+                    <div class="theme-pick" role="radiogroup" aria-label="Enter key">
+                        <label><input type="radio" name="enter-key" value="send"/> Sends</label>
+                        <label><input type="radio" name="enter-key" value="newline"/> New line</label>
+                    </div>
+                    <p class="hint">Sends: Shift+Enter is a new line. New line: tap Send, or press Ctrl+Enter (⌘+Enter on a Mac).</p>
+                    <hr/>
                 </div>
-                <p class="hint">Enter key, when you write a message:</p>
-                <div class="theme-pick" role="radiogroup" aria-label="Enter key">
-                    <label><input type="radio" name="enter-key" value="send"/> Sends</label>
-                    <label><input type="radio" name="enter-key" value="newline"/> New line</label>
+                <div id="about-section">
+                    <b>About me</b>
+                    <p class="hint">What every agent should know about you: your name, work, family, what you like, the language you
+                        want. Agents read it with each reply, so you don't tell each one the same things (turn it off for an agent
+                        in the agent editor). It is sent to the model like your messages. Agents can suggest changes; you approve each one.</p>
+                    <textarea id="about-text" rows="6" aria-label="About me"
+                        placeholder="For example: My name is Sam. I'm a teacher in Bandung, married, two kids. I like short answers. Answer in the language I write in."></textarea>
+                    <div class="row"><span id="about-msg" class="key-error"></span><small id="about-count" class="hint"></small>
+                        <button type="button" id="about-save" class="small">Save</button></div>
+                    <hr/>
                 </div>
-                <p class="hint">Sends: Shift+Enter is a new line. New line: tap Send, or press Ctrl+Enter (⌘+Enter on a Mac).</p>
+                <div id="prompts-section" class="hidden">
+                <b>Quick prompts</b>
+                <p class="hint">Your own saved prompts. Type <code>/</code> in the message box and pick one: its text goes
+                    into the box, and you can change it before you send. The name is one short word, like <code>summary</code>.</p>
+                <ul id="prompts-list" class="prompts-list"></ul>
+                <div class="row"><span id="prompts-msg" class="key-error"></span>
+                    <button type="button" id="prompts-add" class="small secondary-btn">Add a prompt</button>
+                    <button type="button" id="prompts-save" class="small">Save</button></div>
                 <hr/>
+                </div>
+                <div id="web-section" class="hidden">
+                    <b>Notifications</b>
+                    <p class="hint">Get a notification on this device when an agent needs you (@you), and if you like,
+                        when an agent finishes a reply. On iPhone this works only in the app added to the Home Screen
+                        (Share → Add to Home Screen), opened over HTTPS. No notification comes for the conversation
+                        you have open on screen, on any of your devices.</p>
+                    <div id="np-status" class="wh-info"></div>
+                    <label class="check"><input id="np-asks" type="checkbox" checked/> When an agent needs me (@you, and tool approvals with Allow / Deny)</label>
+                    <label class="check"><input id="np-replies" type="checkbox"/> When an agent finishes a reply</label>
+                    <div class="row"><span id="np-msg" class="key-error"></span>
+                        <button type="button" id="np-test" class="small secondary-btn hidden">Send a test</button>
+                        <button type="button" id="np-off" class="small secondary-btn hidden">Turn off</button>
+                        <button type="button" id="np-on" class="small">Turn on</button></div>
+                    <hr/>
+                </div>
             </div>
-            <div id="about-section">
-                <b>About me</b>
-                <p class="hint">What every agent should know about you: your name, work, family, what you like, the language you
-                    want. Agents read it with each reply, so you don't tell each one the same things (turn it off for an agent
-                    in the agent editor). It is sent to the model like your messages. Agents can suggest changes; you approve each one.</p>
-                <textarea id="about-text" rows="6" aria-label="About me"
-                    placeholder="For example: My name is Sam. I'm a teacher in Bandung, married, two kids. I like short answers. Answer in the language I write in."></textarea>
-                <div class="row"><span id="about-msg" class="key-error"></span><small id="about-count" class="hint"></small>
-                    <button type="button" id="about-save" class="small">Save</button></div>
+            <div class="set-group" data-group="models" hidden>
+                <div id="or-section">
+                <b>OpenRouter key</b>
+                <p class="hint">Agents use OpenRouter models with this key. It is sent to your server and kept there;
+                    Gotong never shows it again.</p>
+                <div id="or-status" class="wh-info"></div>
+                <div id="or-keyrow" class="hidden">
+                    <label>New key <input id="or-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"/></label>
+                    <small class="hint">Get a key at <code>openrouter.ai/keys</code>.</small>
+                </div>
+                <div id="lm-section">
+                <b>Local models</b>
+                <p class="hint">Use models running on this computer or your network for free, with an OpenAI-compatible
+                    server such as Ollama (<code>http://127.0.0.1:11434/v1</code>) or LM Studio
+                    (<code>http://127.0.0.1:1234/v1</code>). The main server's models appear in the model list as
+                    <code>local/…</code>; add more servers (another computer on your network) with a short name, and their
+                    models appear as <code>local@name/…</code>. Pick one that supports tools for agents that use tools.</p>
+                <div id="lm-servers" class="lm-servers"></div>
+                <div class="row"><button type="button" id="lm-add" class="small">Add a server</button>
+                    <span id="lm-msg" class="key-error"></span>
+                    <button type="button" id="lm-save" class="small">Save and check</button></div>
                 <hr/>
-            </div>
-            <div id="setup-section" class="hidden">
-                <b>Setup check</b>
-                <p class="hint">Checks the OpenRouter key and credit, the agents' models, local model servers, MCP servers, Telegram bots and backups, and says how to fix what is wrong.</p>
-                <div class="row"><button type="button" id="setup-run" class="small">Check now</button>
-                    <span id="setup-msg" class="hint"></span></div>
-                <ul id="setup-list" class="setup-list"></ul>
+                </div>
+                <div id="cc-section" class="hidden">
+                <b>Claude Code</b>
+                <p class="hint">Agents in coding tasks can hand a job to Claude Code (<code>claude -p</code>) with the
+                    <code>claude_code</code> tool. It runs on the server, on the Claude subscription you signed in to there
+                    with <code>claude</code>, works in the task's own folder, and its changes join the task's diff.</p>
+                <div id="cc-status" class="wh-info"></div>
+                <label class="check"><input id="cc-on" type="checkbox"/><span>Let agents use Claude Code</span></label>
+                <div id="cc-opts" class="sub-fields">
+                    <label>Program <input id="cc-cmd" placeholder="claude (or its full path, from: which claude)" autocomplete="off" spellcheck="false"/></label>
+                    <label>Model <input id="cc-model" placeholder="empty: Claude Code's default (e.g. opus, sonnet)" autocomplete="off" spellcheck="false"/></label>
+                    <label class="check"><input id="cc-shell" type="checkbox"/><span>Also let it run commands (builds, tests, git) in the task's folder</span></label>
+                    <label>Time limit per job (minutes) <input id="cc-min" type="number" min="1" max="60" inputmode="numeric" placeholder="20"/></label>
+                </div>
+                <div id="ca-section" class="hidden">
+                <b>Other coding agents</b>
+                <p class="hint">Like Claude Code, these work in the task's own folder on your own subscription. Sign in to
+                    each program on the server first. Each one has its own tool (for example <code>codex</code>), which
+                    asks you before it runs unless you change that in the agent's tool settings.</p>
+                <div id="ca-list"></div>
                 <hr/>
+                </div>
             </div>
-            <div id="version-section">
-                <b>Version</b>
-                <div id="version-info" class="wh-info"><span class="hint">Checking…</span></div>
-                <div id="server-where" class="wh-info"></div>
+            <div class="set-group" data-group="spending" hidden>
+                <div id="tl-section">
+                <b>Agent teams</b>
+                <p class="hint">When an agent @mentions another agent, that agent answers next. These limits stop a
+                    chain of hand-offs that one message of yours started.</p>
+                <div class="row">
+                    <label>Hand-offs per message <input id="tl-hops" type="number" min="1" max="10" step="1"/></label>
+                    <label>Cost limit per message ($) <input id="tl-cost" type="number" min="0.01" max="5" step="0.05"/></label>
+                </div>
+            </div>
+            <div class="set-group" data-group="skills" hidden>
+                <div id="proj-section">
+                <b>Projects</b>
+                <p class="hint">Git folders on the server that agents can work on. Link a channel to a project in the
+                    channel's menu: each message there becomes a task with its own branch and folder (a git worktree), and
+                    you keep, undo, merge or push its changes.</p>
+                <ul id="proj-list" class="proj-list"></ul>
+                <div id="proj-form" class="proj-form hidden">
+                    <label>Name <input id="pj-name" placeholder="my-app" autocomplete="off" spellcheck="false"/></label>
+                    <label>Folder on the server <input id="pj-dir" placeholder="/Users/you/code/my-app" autocomplete="off" spellcheck="false"/></label>
+                    <label>Base branch <input id="pj-base" placeholder="empty: the folder's current branch" autocomplete="off" spellcheck="false"/></label>
+                    <label>Preview command <small>(optional: starts the web page, so agents can test it in the web browser)</small>
+                        <input id="pj-preview" placeholder="npx vite --port {port}" autocomplete="off" spellcheck="false"/></label>
+                    <label>Preview setup <small>(optional: runs once in a new task's folder first)</small>
+                        <input id="pj-preview-setup" placeholder="npm ci" autocomplete="off" spellcheck="false"/></label>
+                    <p class="hint">{port} is a free port Gotong picks (also in $PORT). One program and its arguments: Gotong runs it
+                        without a shell. Agents start it with start_preview, after you allow it.</p>
+                    <div class="row end"><button type="button" id="pj-cancel" class="small secondary-btn">Cancel</button>
+                        <button type="button" id="pj-save" class="small">Save</button></div>
+                </div>
+                <div id="ws-section">
+                <b>Web search</b>
+                <p class="hint">Agents can read public web pages with <code>read_page</code>. With a Tavily key they can
+                    also search the web with <code>web_search</code> (Tavily's free plan: 1,000 searches a month, no card).</p>
+                <div id="ws-status" class="wh-info"></div>
+                <div id="ws-keyrow">
+                    <label>Tavily key <input id="ws-key" type="password" autocomplete="off" spellcheck="false" placeholder="tvly-… (leave empty to keep the saved one)"/></label>
+                    <small class="hint">Get a free key at <code>app.tavily.com</code>.</small>
+                </div>
+                <div id="pdf-section">
+                <b>PDF reader</b>
+                <p class="hint">Agents whose model reads PDFs itself (Claude, Gemini, GPT-4o …) always get the PDF as it is.
+                    This setting is for the other agents.</p>
+                <div class="pdf-modes" role="radiogroup" aria-label="PDF reader">
+                    <label class="check"><input type="radio" name="pdf-mode" value=""/><span>Free text reader
+                        <small class="hint">Free. Finds no text in a PDF made of pictures (a scan, some resumes).</small></span></label>
+                    <label class="check"><input type="radio" name="pdf-mode" value="ocr"/><span>OCR
+                        <small class="hint">Also reads pictures of text. $2 per 1,000 pages (OpenRouter).</small></span></label>
+                    <label class="check"><input type="radio" name="pdf-mode" value="model"/><span>A model that reads PDFs
+                        <small class="hint">It writes out the PDF's text once; the agent reads that text. Costs that model's tokens.</small></span></label>
+                </div>
+                <div id="voice-section" class="hidden">
+                <b>Voice notes</b>
+                <p class="hint">The mic button next to Send records you. The server turns the recording into text with this
+                    model, and the text goes into the message box, so you can fix a word before you send it.
+                    Speech-to-text models are paid per minute of audio (OpenRouter).</p>
+                <p id="voice-ready" class="key-error hidden">Voice notes need an OpenRouter key on the server.</p>
+                <label>Speech-to-text model <select id="voice-model"></select></label>
+                <label>Language you speak <select id="voice-language">
+                    <option value="">Any (the model guesses)</option>
+                    <option value="en">English</option>
+                    <option value="id">Bahasa Indonesia</option>
+                </select></label>
+                <div class="row"><span id="voice-msg" class="key-error"></span>
+                    <button type="button" id="voice-save" class="small">Save</button></div>
                 <hr/>
-            </div>
-            <div id="archived-section" class="hidden">
-                <b>Archived channels</b>
-                <p class="hint">Archived channels are read-only and hidden from the menu. Open one to read it.</p>
-                <ul id="archived-list" class="archived-list"></ul>
-                <div id="archived-msg" class="key-error"></div>
+                </div>
+                <div id="speech-section" class="hidden">
+                <b>Spoken replies</b>
+                <p class="hint">Agents' replies read aloud by an OpenRouter speech model: a Listen button on each reply,
+                    and, if you want, a voice message after each reply in Telegram. Speech models are paid per
+                    character read (OpenRouter); this cost is not in Gotong's Usage.</p>
+                <p id="speech-ready" class="key-error hidden">Spoken replies need an OpenRouter key on the server.</p>
+                <label>Speech model <select id="speech-model"><option value="">Off</option></select></label>
+                <label>Voice <select id="speech-voice"><option value="">The model's default</option></select></label>
+                <label class="check"><input id="speech-telegram" type="checkbox"/> Also send each reply in Telegram as a voice message</label>
+                <div class="row"><span id="speech-msg" class="key-error"></span>
+                    <button type="button" id="speech-save" class="small">Save</button></div>
                 <hr/>
-            </div>
-            <div id="backup-section">
-                <b>Backups</b>
-                <p id="bk-about" class="hint bk-about"></p>
-                <p id="bk-sizes" class="hint bk-about"></p>
-                <div class="row"><button type="button" id="bk-now" class="small">Back up now</button>
-                    <span id="bk-msg" class="hint"></span></div>
-                <ul id="bk-list" class="bk-list"></ul>
+                </div>
+                <div id="picture-section" class="hidden">
+                <b>Pictures</b>
+                <p class="hint">With a model picked, agents can make pictures (make_picture): drawings, photo-like images,
+                    logos. The picture is sent with the agent's reply, and its cost is in Usage. Image models are paid per
+                    picture (OpenRouter).</p>
+                <p id="picture-ready" class="key-error hidden">Pictures need an OpenRouter key on the server.</p>
+                <label>Image model <select id="picture-model"></select></label>
+                <div class="row"><span id="picture-msg" class="key-error"></span>
+                    <button type="button" id="picture-save" class="small">Save</button></div>
                 <hr/>
-            </div>
-            <div id="web-section" class="hidden">
-                <b>Notifications</b>
-                <p class="hint">Get a notification on this device when an agent needs you (@you), and if you like,
-                    when an agent finishes a reply. On iPhone this works only in the app added to the Home Screen
-                    (Share → Add to Home Screen), opened over HTTPS. No notification comes for the conversation
-                    you have open on screen, on any of your devices.</p>
-                <div id="np-status" class="wh-info"></div>
-                <label class="check"><input id="np-asks" type="checkbox" checked/> When an agent needs me (@you, and tool approvals with Allow / Deny)</label>
-                <label class="check"><input id="np-replies" type="checkbox"/> When an agent finishes a reply</label>
-                <div class="row"><span id="np-msg" class="key-error"></span>
-                    <button type="button" id="np-test" class="small secondary-btn hidden">Send a test</button>
-                    <button type="button" id="np-off" class="small secondary-btn hidden">Turn off</button>
-                    <button type="button" id="np-on" class="small">Turn on</button></div>
+                </div>
+                <div id="review-section" class="hidden">
+                <b>Weekly review</b>
+                <p class="hint">Every Monday at 09:00, a cheap model looks at each agent's week (failed replies, limits hit,
+                    tools that failed, cost) and posts a few suggestions in #main. It only suggests: nothing is changed.
+                    It uses the reading model from Web search (<span id="review-model"></span>); its cost is in Usage.</p>
+                <label class="check"><input type="checkbox" id="review-on"/> Post a review every Monday</label>
+                <p id="review-last" class="hint"></p>
+                <div class="row"><span id="review-msg" class="key-error"></span>
+                    <button type="button" id="review-now" class="small secondary-btn">Review the last 7 days now</button></div>
                 <hr/>
+                </div>
             </div>
-            <div id="cn-section">
-            <b>Server</b>
-            <p class="hint">This app shows the agents, chats and scheduled tasks of your gotong-server (for example
-                over Tailscale). To connect to another server, enter its address and a pairing code from its
-                setup page.</p>
-            <div id="cn-remote">
-                <label>Server address <input id="cn-url" autocomplete="off" placeholder="https://my-mac.tailnet.ts.net"/></label>
-                <label>Pairing code <input id="cn-token" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH (leave empty to keep this device's token)"/></label>
+            <div class="set-group" data-group="server" hidden>
+                <div id="setup-section" class="hidden">
+                    <b>Setup check</b>
+                    <p class="hint">Checks the OpenRouter key and credit, the agents' models, local model servers, MCP servers, Telegram bots and backups, and says how to fix what is wrong.</p>
+                    <div class="row"><button type="button" id="setup-run" class="small">Check now</button>
+                        <span id="setup-msg" class="hint"></span></div>
+                    <ul id="setup-list" class="setup-list"></ul>
+                    <hr/>
+                </div>
+                <div id="cn-section">
+                <b>Server</b>
+                <p class="hint">This app shows the agents, chats and scheduled tasks of your gotong-server (for example
+                    over Tailscale). To connect to another server, enter its address and a pairing code from its
+                    setup page.</p>
+                <div id="cn-remote">
+                    <label>Server address <input id="cn-url" autocomplete="off" placeholder="https://my-mac.tailnet.ts.net"/></label>
+                    <label>Pairing code <input id="cn-token" autocomplete="off" spellcheck="false" placeholder="ABCD-EFGH (leave empty to keep this device's token)"/></label>
+                </div>
+                <div id="dv-section" class="hidden">
+                <b>Devices</b>
+                <p class="hint">Phones, browsers and computers paired with this server. To add one, make a pairing
+                    code here and enter it on the new device. A code works once, for 10 minutes.</p>
+                <p id="dv-where" class="hint hidden">This device is connected to <code id="web-url"></code>.
+                    Log out removes its access from this browser.</p>
+                <div id="dv-status" class="wh-info"></div>
+                <ul id="dv-list" class="bk-list dv-list"></ul>
+                <div id="dv-code" class="dv-code hidden"></div>
+                <div class="row"><span id="dv-msg" class="key-error"></span>
+                    <button type="button" id="dv-pair" class="small">Pair a new device</button></div>
+                <hr/>
+                </div>
+                <div id="wh-section">
+                <b>Webhook</b>
+                <p id="wh-remote" class="hint"></p>
+                </div>
+                <div id="backup-section">
+                    <b>Backups</b>
+                    <p id="bk-about" class="hint bk-about"></p>
+                    <p id="bk-sizes" class="hint bk-about"></p>
+                    <div class="row"><button type="button" id="bk-now" class="small">Back up now</button>
+                        <span id="bk-msg" class="hint"></span></div>
+                    <ul id="bk-list" class="bk-list"></ul>
+                    <hr/>
+                </div>
+                <div id="archived-section" class="hidden">
+                    <b>Archived channels</b>
+                    <p class="hint">Archived channels are read-only and hidden from the menu. Open one to read it.</p>
+                    <ul id="archived-list" class="archived-list"></ul>
+                    <div id="archived-msg" class="key-error"></div>
+                    <hr/>
+                </div>
+                <div id="version-section">
+                    <b>Version</b>
+                    <div id="version-info" class="wh-info"><span class="hint">Checking…</span></div>
+                    <div id="server-where" class="wh-info"></div>
+                    <hr/>
+                </div>
             </div>
-            <div class="row"><span id="cn-msg" class="key-error"></span>
-                <button type="button" id="cn-forget" class="small secondary-btn">Disconnect</button>
-                <button type="button" id="cn-test" class="small">Test</button>
-                <button type="button" id="cn-save" class="small">Connect</button></div>
-            <hr/>
             </div>
-            <div id="dv-section" class="hidden">
-            <b>Devices</b>
-            <p class="hint">Phones, browsers and computers paired with this server. To add one, make a pairing
-                code here and enter it on the new device. A code works once, for 10 minutes.</p>
-            <p id="dv-where" class="hint hidden">This device is connected to <code id="web-url"></code>.
-                Log out removes its access from this browser.</p>
-            <div id="dv-status" class="wh-info"></div>
-            <ul id="dv-list" class="bk-list dv-list"></ul>
-            <div id="dv-code" class="dv-code hidden"></div>
-            <div class="row"><span id="dv-msg" class="key-error"></span>
-                <button type="button" id="dv-pair" class="small">Pair a new device</button></div>
-            <hr/>
-            </div>
-            <b>Agent teams</b>
-            <p class="hint">When an agent @mentions another agent, that agent answers next. These limits stop a
-                chain of hand-offs that one message of yours started.</p>
-            <div class="row">
-                <label>Hand-offs per message <input id="tl-hops" type="number" min="1" max="10" step="1"/></label>
-                <label>Cost limit per message ($) <input id="tl-cost" type="number" min="0.01" max="5" step="0.05"/></label>
-            </div>
-            <div class="row">
-                <label>Monthly limit ($, 0 = none) <input id="tl-month" type="number" min="0" max="10000" step="1"/>
-                    <small id="tl-spent" class="field-note"></small></label>
-            </div>
-            <p class="hint">The monthly limit stops all agent replies (your messages, scheduled tasks, webhooks) for the rest
-                of the calendar month once they cost that much. Raise it or set 0 to go on. You get a notice (and a
-                push notification) when the month reaches 50%, 80% and 100% of it.</p>
-            <div class="row"><span id="tl-msg" class="key-error"></span>
-                <button type="button" id="tl-save" class="small">Save</button></div>
-            <hr/>
-            <div id="or-section">
-            <b>OpenRouter key</b>
-            <p class="hint">Agents use OpenRouter models with this key. It is sent to your server and kept there;
-                Gotong never shows it again.</p>
-            <div id="or-status" class="wh-info"></div>
-            <div id="or-keyrow" class="hidden">
-                <label>New key <input id="or-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"/></label>
-                <small class="hint">Get a key at <code>openrouter.ai/keys</code>.</small>
-            </div>
-            <div class="row"><span id="or-msg" class="key-error"></span>
-                <button type="button" id="or-save" class="small hidden">Save key</button></div>
-            <hr/>
-            </div>
-            <div id="lm-section">
-            <b>Local models</b>
-            <p class="hint">Use models running on this computer or your network for free, with an OpenAI-compatible
-                server such as Ollama (<code>http://127.0.0.1:11434/v1</code>) or LM Studio
-                (<code>http://127.0.0.1:1234/v1</code>). The main server's models appear in the model list as
-                <code>local/…</code>; add more servers (another computer on your network) with a short name, and their
-                models appear as <code>local@name/…</code>. Pick one that supports tools for agents that use tools.</p>
-            <div id="lm-servers" class="lm-servers"></div>
-            <div class="row"><button type="button" id="lm-add" class="small">Add a server</button>
-                <span id="lm-msg" class="key-error"></span>
-                <button type="button" id="lm-save" class="small">Save and check</button></div>
-            <hr/>
-            </div>
-            <div id="proj-section">
-            <b>Projects</b>
-            <p class="hint">Git folders on the server that agents can work on. Link a channel to a project in the
-                channel's menu: each message there becomes a task with its own branch and folder (a git worktree), and
-                you keep, undo, merge or push its changes.</p>
-            <ul id="proj-list" class="proj-list"></ul>
-            <div id="proj-form" class="proj-form hidden">
-                <label>Name <input id="pj-name" placeholder="my-app" autocomplete="off" spellcheck="false"/></label>
-                <label>Folder on the server <input id="pj-dir" placeholder="/Users/you/code/my-app" autocomplete="off" spellcheck="false"/></label>
-                <label>Base branch <input id="pj-base" placeholder="empty: the folder's current branch" autocomplete="off" spellcheck="false"/></label>
-                <label>Preview command <small>(optional: starts the web page, so agents can test it in the web browser)</small>
-                    <input id="pj-preview" placeholder="npx vite --port {port}" autocomplete="off" spellcheck="false"/></label>
-                <label>Preview setup <small>(optional: runs once in a new task's folder first)</small>
-                    <input id="pj-preview-setup" placeholder="npm ci" autocomplete="off" spellcheck="false"/></label>
-                <p class="hint">{port} is a free port Gotong picks (also in $PORT). One program and its arguments: Gotong runs it
-                    without a shell. Agents start it with start_preview, after you allow it.</p>
-                <div class="row end"><button type="button" id="pj-cancel" class="small secondary-btn">Cancel</button>
-                    <button type="button" id="pj-save" class="small">Save</button></div>
-            </div>
-            <div class="row"><span id="proj-msg" class="key-error"></span>
-                <button type="button" id="proj-add" class="small">Add a project</button></div>
-            <hr/>
-            </div>
-            <div id="cc-section" class="hidden">
-            <b>Claude Code</b>
-            <p class="hint">Agents in coding tasks can hand a job to Claude Code (<code>claude -p</code>) with the
-                <code>claude_code</code> tool. It runs on the server, on the Claude subscription you signed in to there
-                with <code>claude</code>, works in the task's own folder, and its changes join the task's diff.</p>
-            <div id="cc-status" class="wh-info"></div>
-            <label class="check"><input id="cc-on" type="checkbox"/><span>Let agents use Claude Code</span></label>
-            <div id="cc-opts" class="sub-fields">
-                <label>Program <input id="cc-cmd" placeholder="claude (or its full path, from: which claude)" autocomplete="off" spellcheck="false"/></label>
-                <label>Model <input id="cc-model" placeholder="empty: Claude Code's default (e.g. opus, sonnet)" autocomplete="off" spellcheck="false"/></label>
-                <label class="check"><input id="cc-shell" type="checkbox"/><span>Also let it run commands (builds, tests, git) in the task's folder</span></label>
-                <label>Time limit per job (minutes) <input id="cc-min" type="number" min="1" max="60" inputmode="numeric" placeholder="20"/></label>
-            </div>
-            <div class="row"><span id="cc-msg" class="key-error"></span>
-                <button type="button" id="cc-save" class="small">Save</button></div>
-            <hr/>
-            </div>
-            <div id="ca-section" class="hidden">
-            <b>Other coding agents</b>
-            <p class="hint">Like Claude Code, these work in the task's own folder on your own subscription. Sign in to
-                each program on the server first. Each one has its own tool (for example <code>codex</code>), which
-                asks you before it runs unless you change that in the agent's tool settings.</p>
-            <div id="ca-list"></div>
-            <hr/>
-            </div>
-            <div id="ws-section">
-            <b>Web search</b>
-            <p class="hint">Agents can read public web pages with <code>read_page</code>. With a Tavily key they can
-                also search the web with <code>web_search</code> (Tavily's free plan: 1,000 searches a month, no card).</p>
-            <div id="ws-status" class="wh-info"></div>
-            <div id="ws-keyrow">
-                <label>Tavily key <input id="ws-key" type="password" autocomplete="off" spellcheck="false" placeholder="tvly-… (leave empty to keep the saved one)"/></label>
-                <small class="hint">Get a free key at <code>app.tavily.com</code>.</small>
-            </div>
-            <p id="ws-server" class="hint hidden">To set the search key here, update the server. Until then, set it on
-                the server with <code>gotong-server setup</code>.</p>
-            <label>Helper model <small>(reads long web pages, and sums up the older part of long chats for the agents)</small>
-                <input id="ws-model" autocomplete="off" spellcheck="false" placeholder="openai/gpt-4o-mini"/></label>
-            <div class="row"><span id="ws-msg" class="key-error"></span>
-                <button type="button" id="ws-remove" class="small">Remove key</button>
-                <button type="button" id="ws-test" class="small">Test search</button>
-                <button type="button" id="ws-save" class="small">Save</button></div>
-            <hr/>
-            </div>
-            <div id="pdf-section">
-            <b>PDF reader</b>
-            <p class="hint">Agents whose model reads PDFs itself (Claude, Gemini, GPT-4o …) always get the PDF as it is.
-                This setting is for the other agents.</p>
-            <div class="pdf-modes" role="radiogroup" aria-label="PDF reader">
-                <label class="check"><input type="radio" name="pdf-mode" value=""/><span>Free text reader
-                    <small class="hint">Free. Finds no text in a PDF made of pictures (a scan, some resumes).</small></span></label>
-                <label class="check"><input type="radio" name="pdf-mode" value="ocr"/><span>OCR
-                    <small class="hint">Also reads pictures of text. $2 per 1,000 pages (OpenRouter).</small></span></label>
-                <label class="check"><input type="radio" name="pdf-mode" value="model"/><span>A model that reads PDFs
-                    <small class="hint">It writes out the PDF's text once; the agent reads that text. Costs that model's tokens.</small></span></label>
-            </div>
-            <label id="pdf-model-row" class="hidden">Reader model <small>(only models that read PDFs)</small>
-                <input id="pdf-model" autocomplete="off" spellcheck="false" placeholder="google/gemini-2.5-flash"/></label>
-            <div class="row"><span id="pdf-msg" class="key-error"></span>
-                <button type="button" id="pdf-save" class="small">Save</button></div>
-            <hr/>
-            </div>
-            <div id="voice-section" class="hidden">
-            <b>Voice notes</b>
-            <p class="hint">The mic button next to Send records you. The server turns the recording into text with this
-                model, and the text goes into the message box, so you can fix a word before you send it.
-                Speech-to-text models are paid per minute of audio (OpenRouter).</p>
-            <p id="voice-ready" class="key-error hidden">Voice notes need an OpenRouter key on the server.</p>
-            <label>Speech-to-text model <select id="voice-model"></select></label>
-            <label>Language you speak <select id="voice-language">
-                <option value="">Any (the model guesses)</option>
-                <option value="en">English</option>
-                <option value="id">Bahasa Indonesia</option>
-            </select></label>
-            <div class="row"><span id="voice-msg" class="key-error"></span>
-                <button type="button" id="voice-save" class="small">Save</button></div>
-            <hr/>
-            </div>
-            <div id="review-section" class="hidden">
-            <b>Weekly review</b>
-            <p class="hint">Every Monday at 09:00, a cheap model looks at each agent's week (failed replies, limits hit,
-                tools that failed, cost) and posts a few suggestions in #main. It only suggests: nothing is changed.
-                It uses the reading model from Web search (<span id="review-model"></span>); its cost is in Usage.</p>
-            <label class="check"><input type="checkbox" id="review-on"/> Post a review every Monday</label>
-            <p id="review-last" class="hint"></p>
-            <div class="row"><span id="review-msg" class="key-error"></span>
-                <button type="button" id="review-now" class="small secondary-btn">Review the last 7 days now</button></div>
-            <hr/>
-            </div>
-            <div id="picture-section" class="hidden">
-            <b>Pictures</b>
-            <p class="hint">With a model picked, agents can make pictures (make_picture): drawings, photo-like images,
-                logos. The picture is sent with the agent's reply, and its cost is in Usage. Image models are paid per
-                picture (OpenRouter).</p>
-            <p id="picture-ready" class="key-error hidden">Pictures need an OpenRouter key on the server.</p>
-            <label>Image model <select id="picture-model"></select></label>
-            <div class="row"><span id="picture-msg" class="key-error"></span>
-                <button type="button" id="picture-save" class="small">Save</button></div>
-            <hr/>
-            </div>
-            <div id="speech-section" class="hidden">
-            <b>Spoken replies</b>
-            <p class="hint">Agents' replies read aloud by an OpenRouter speech model: a Listen button on each reply,
-                and, if you want, a voice message after each reply in Telegram. Speech models are paid per
-                character read (OpenRouter); this cost is not in Gotong's Usage.</p>
-            <p id="speech-ready" class="key-error hidden">Spoken replies need an OpenRouter key on the server.</p>
-            <label>Speech model <select id="speech-model"><option value="">Off</option></select></label>
-            <label>Voice <select id="speech-voice"><option value="">The model's default</option></select></label>
-            <label class="check"><input id="speech-telegram" type="checkbox"/> Also send each reply in Telegram as a voice message</label>
-            <div class="row"><span id="speech-msg" class="key-error"></span>
-                <button type="button" id="speech-save" class="small">Save</button></div>
-            <hr/>
-            </div>
-            <div id="prompts-section" class="hidden">
-            <b>Quick prompts</b>
-            <p class="hint">Your own saved prompts. Type <code>/</code> in the message box and pick one: its text goes
-                into the box, and you can change it before you send. The name is one short word, like <code>summary</code>.</p>
-            <ul id="prompts-list" class="prompts-list"></ul>
-            <div class="row"><span id="prompts-msg" class="key-error"></span>
-                <button type="button" id="prompts-add" class="small secondary-btn">Add a prompt</button>
-                <button type="button" id="prompts-save" class="small">Save</button></div>
-            <hr/>
-            </div>
-            <b>Webhook</b>
-            <p id="wh-remote" class="hint"></p>
         </div>
     </div>
 </div>

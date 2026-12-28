@@ -1,6 +1,6 @@
 // Gotong web app: the flows people use most and the ones that broke before.
 // Runs twice: "iphone" (WebKit, touch, 390 px wide) and "desktop" (Chromium).
-import { test, expect, isPhone, openMenu, press, send, state } from "./helpers.js";
+import { test, expect, isPhone, openMenu, openSettings, press, send, settingsGroup, state } from "./helpers.js";
 import { test as plain } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -864,7 +864,7 @@ test("appearance: light theme from Settings, kept after a reload; System follows
   await expect(page.locator("#chat-title")).toContainText("main");
   expect(await bg()).toBe("rgb(24, 24, 27)"); // dark: the test browser asks for dark
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "general");
   await expect(page.locator('input[name="theme"][value="system"]')).toBeChecked();
   await press(page.locator(".theme-pick label", { hasText: "Light" }), testInfo);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
@@ -896,7 +896,7 @@ test("appearance: light theme from Settings, kept after a reload; System follows
 
   // System: follows the device again (dark here, light when the device is light).
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "general");
   await expect(page.locator('input[name="theme"][value="light"]')).toBeChecked();
   await press(page.locator(".theme-pick label", { hasText: "System" }), testInfo);
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.*/);
@@ -914,7 +914,7 @@ test("enter key: Settings picks Send or New line for this device", async ({ page
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "general");
   await expect(page.locator('input[name="enter-key"][value="send"]')).toBeChecked(); // the default
   await press(page.locator(".theme-pick label", { hasText: "New line" }), testInfo);
   await page.locator("#theme-section").screenshot({ path: testInfo.outputPath("enter-key-settings.png") });
@@ -937,7 +937,7 @@ test("enter key: Settings picks Send or New line for this device", async ({ page
   // Kept after a reload; back to Send: Enter sends again.
   await page.reload();
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "general");
   await expect(page.locator('input[name="enter-key"][value="newline"]')).toBeChecked();
   await press(page.locator(".theme-pick label", { hasText: "Sends" }), testInfo);
   await press(page.locator("#settings-close"), testInfo);
@@ -1036,7 +1036,7 @@ test("local models: Settings shows a small Ollama context with a warning", async
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "models");
   const status = page.locator("#lm-status");
   await expect(status).toContainText("local/fake");
   await expect(status).toContainText("running, 4,096 tokens of context");
@@ -1113,7 +1113,7 @@ test("agent files: a project's files are listed by folder, hidden ones and links
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "skills");
   await page.locator("#proj-add").scrollIntoViewIfNeeded();
   const { repo, pname } = await projectChannel(page, testInfo, u);
   await press(page.locator("#settings-close"), testInfo);
@@ -1423,7 +1423,7 @@ test("settings: PDF reader for models that can't read PDFs", async ({ page }, te
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "skills");
   const section = page.locator("#pdf-section");
   await section.scrollIntoViewIfNeeded();
   await expect(section).toContainText("PDF reader");
@@ -1446,7 +1446,7 @@ test("settings: PDF reader for models that can't read PDFs", async ({ page }, te
     await expect(page.locator("#pdf-msg")).toHaveText("Saved.");
     await page.reload();
     await openMenu(page, testInfo);
-    await press(page.locator("#settings-btn"), testInfo);
+    await openSettings(page, testInfo, "skills");
     await expect(page.locator('#pdf-section input[name="pdf-mode"][value="ocr"]')).toBeChecked();
     await page.locator("#pdf-section label", { hasText: "Free text reader" }).click();
     await press(page.locator("#pdf-save"), testInfo);
@@ -1459,7 +1459,7 @@ test("settings: set the server's keys from the app, never see them", async ({ pa
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "models");
   await expect(page.locator("#or-status")).toContainText("A key is set on the server");
   const field = page.locator("#or-key");
   await field.scrollIntoViewIfNeeded();
@@ -1479,7 +1479,8 @@ test("settings: set the server's keys from the app, never see them", async ({ pa
   await expect(page.locator("#or-status")).toContainText("A key is set on the server");
   await page.screenshot({ path: testInfo.outputPath("keys-openrouter.png") });
 
-  // The Tavily key can be set here too.
+  // The Tavily key can be set here too (Agent skills).
+  await settingsGroup(page, testInfo, "skills");
   await expect(page.locator("#ws-keyrow")).toBeVisible();
   await expect(page.locator("#ws-server")).toBeHidden();
   if (!isPhone(testInfo)) { // one size only: the search key is shared by the whole server
@@ -1493,18 +1494,21 @@ test("settings: set the server's keys from the app, never see them", async ({ pa
   }
   await page.locator("#ws-key").scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("keys-search.png") });
-  // Each section of Settings, for a person to check the layout.
-  for (const id of ["or-section", "lm-section", "proj-section", "cc-section", "ws-section"]) {
+  // Each section of Settings, for a person to check the layout, and each
+  // section's button sits on the right.
+  for (const [group, id, btn] of [["skills", "ws-section"], ["skills", "proj-section", "#proj-add"],
+    ["models", "or-section", "#or-save"], ["models", "lm-section"], ["models", "cc-section", "#cc-save"]]) {
+    if (!(await page.locator(`.set-group[data-group="${group}"]`).isVisible())) await settingsGroup(page, testInfo, group);
+    await page.locator(`#${id}`).scrollIntoViewIfNeeded();
     await page.locator(`#${id}`).screenshot({ path: testInfo.outputPath(`keys-layout-${id}.png`) });
+    if (btn) {
+      const b = await page.locator(btn).boundingBox();
+      const box = await page.locator(`#${id}`).boundingBox();
+      expect(b.x + b.width).toBeGreaterThan(box.x + box.width - 4);
+    }
   }
-  // Claude Code's extra fields show only while it is on, and each section's
-  // button sits on the right.
+  // Claude Code's extra fields show only while it is on.
   await expect(page.locator("#cc-opts")).toBeVisible({ visible: await page.locator("#cc-on").isChecked() });
-  for (const [btn, sec] of [["#proj-add", "#proj-section"], ["#cc-save", "#cc-section"], ["#or-save", "#or-section"]]) {
-    const b = await page.locator(btn).boundingBox();
-    const box = await page.locator(sec).boundingBox();
-    expect(b.x + b.width).toBeGreaterThan(box.x + box.width - 4);
-  }
   await press(page.locator("#settings-close"), testInfo);
 });
 
@@ -1557,7 +1561,7 @@ test("settings: the server's version is shown", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "server");
   const v = page.locator("#version-info");
   await expect(v).toContainText("Server: dev");
   await expect(v).toContainText("a build from main, not a release");
@@ -1565,6 +1569,7 @@ test("settings: the server's version is shown", async ({ page }, testInfo) => {
   await expect(page.locator("#server-where")).toContainText("Data folder on the server");
   await page.screenshot({ path: testInfo.outputPath("settings-top.png") });
   // Fields fit the screen, with a gap above their buttons.
+  await settingsGroup(page, testInfo, "skills");
   await page.locator("#ws-test").scrollIntoViewIfNeeded();
   const field = await page.locator("#ws-model").boundingBox();
   const button = await page.locator("#ws-test").boundingBox();
@@ -1607,7 +1612,7 @@ test("channel options: archive makes it read-only, unarchive, then delete for go
   await openMenu(page, testInfo);
   const side = page.locator("#channels");
   await expect(side.locator("li", { hasText: name })).toHaveCount(0);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "server");
   const row = page.locator("#archived-list li", { hasText: name });
   await expect(row).toBeVisible();
   await page.locator("#archived-section").screenshot({ path: testInfo.outputPath("settings-archived.png") });
@@ -1699,7 +1704,7 @@ test("settings: Back up now makes a backup on the server", async ({ page }, test
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "server");
   await expect(page.locator("#bk-about")).toContainText("They stay on the server computer");
   await press(page.locator("#bk-now"), testInfo);
   // Both screen sizes share one server: a second backup within a minute is refused.
@@ -1844,7 +1849,7 @@ test("local models: add a second server with a name; its models are local@name/�
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "models");
   await expect(page.locator("#lm-status")).toContainText("local/fake");
   const mainURL = await page.locator(".lm-server").first().locator(".lm-url").inputValue();
   const name = `pc-${testInfo.project.name}`;
@@ -2191,7 +2196,7 @@ test("coding task: a project channel, the agent writes a file in its own branch;
 
   // Settings → Projects → Add.
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "skills");
   await page.locator("#proj-add").scrollIntoViewIfNeeded();
   await press(page.locator("#proj-add"), testInfo);
   await page.locator("#pj-name").fill(`p-${u}`.slice(0, 40).toLowerCase());
@@ -2291,7 +2296,7 @@ test("coding task: a task with no changes can be closed, then its channel can be
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "skills");
   await page.locator("#proj-add").scrollIntoViewIfNeeded();
   const { pname } = await projectChannel(page, testInfo, u);
   await press(page.locator("#settings-close"), testInfo);
@@ -2365,7 +2370,7 @@ test("Claude Code: turn it on in Settings, an agent in a coding task hands it a 
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "models");
   const cc = page.locator("#cc-section");
   await cc.scrollIntoViewIfNeeded();
   await expect(cc).toBeVisible();
@@ -2441,7 +2446,7 @@ plain("devices: Log out on this device's row signs this browser out", async ({ p
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "server");
   await press(page.locator("#dv-list li", { hasText: "this device" }).locator(".dv-logout"), testInfo);
   await expect(page.locator("#login")).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("gotong.token"))).toBeNull();
@@ -2451,7 +2456,7 @@ test("devices: pair a new device from Settings, see it in the list, remove it", 
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "server");
   const list = page.locator("#dv-list");
   await expect(list.locator("li", { hasText: "this device" })).toHaveCount(1);
   await expect(list.locator("li", { hasText: "this device" }).locator(".dv-remove")).toHaveCount(0); // not itself
@@ -2495,7 +2500,7 @@ test("devices: pair a new device from Settings, see it in the list, remove it", 
   if (isPhone(testInfo) && !/nav-open/.test(await page.locator("body").getAttribute("class") || "")) {
     await openMenu(page, testInfo);
   }
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "server");
   await expect(page.locator("#dv-code")).toBeHidden(); // the old code is not shown again
   const row = list.locator("li", { has: page.locator(`.dv-remove[data-name="${newName}"]`) });
   await expect(row).toHaveCount(1);
@@ -2651,7 +2656,7 @@ test("About me: write it in Settings, an agent reads it, suggests a change on a 
 
   // Settings: a too long text is refused; a good one is saved.
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "general");
   const box = page.locator("#about-text");
   await expect(box).toBeVisible();
   await box.fill("x".repeat(4001));
@@ -2704,7 +2709,7 @@ test("pairing link: opens with the code filled in, leaves the address bar, pairs
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "server");
   await press(page.locator("#dv-pair"), testInfo);
   const code = await page.locator("#dv-code .dv-pin").textContent();
   const origin = new URL(page.url()).origin;
@@ -2781,7 +2786,7 @@ test.describe("pairing QR code", () => {
     await page.goto("/");
     await expect(page.locator("#chat-title")).toContainText("main");
     await openMenu(page, testInfo);
-    await press(page.locator("#settings-btn"), testInfo);
+    await openSettings(page, testInfo, "server");
     await press(page.locator("#dv-pair"), testInfo);
     const code = await page.locator("#dv-code .dv-pin").textContent();
     const link = `${addr}/#pair=${code}`;
@@ -3101,7 +3106,7 @@ test.describe("voice notes", () => {
 
     // Settings → Voice notes.
     await openMenu(page, testInfo);
-    await press(page.locator("#settings-btn"), testInfo);
+    await openSettings(page, testInfo, "skills");
     const sec = page.locator("#voice-section");
     await sec.scrollIntoViewIfNeeded();
     await expect(sec).toBeVisible();
@@ -3170,7 +3175,7 @@ test.describe("setup check", () => {
     await page.goto("/");
     await expect(page.locator("#chat-title")).toContainText("main");
     await openMenu(page, testInfo);
-    await press(page.locator("#settings-btn"), testInfo);
+    await openSettings(page, testInfo, "server");
     const sec = page.locator("#setup-section");
     await sec.scrollIntoViewIfNeeded();
     await expect(sec).toBeVisible();
@@ -3265,7 +3270,7 @@ test.describe("spoken replies", () => {
     await page.goto("/");
     await expect(page.locator("#chat-title")).toContainText("main");
     await openMenu(page, testInfo);
-    await press(page.locator("#settings-btn"), testInfo);
+    await openSettings(page, testInfo, "skills");
     const sec = page.locator("#speech-section");
     await sec.scrollIntoViewIfNeeded();
     await expect(sec).toBeVisible();
@@ -3302,7 +3307,7 @@ test.describe("pictures", () => {
     await page.goto("/");
     await expect(page.locator("#chat-title")).toContainText("main");
     await openMenu(page, testInfo);
-    await press(page.locator("#settings-btn"), testInfo);
+    await openSettings(page, testInfo, "skills");
     const sec = page.locator("#picture-section");
     await sec.scrollIntoViewIfNeeded();
     await expect(sec).toBeVisible();
@@ -3317,7 +3322,7 @@ test.describe("pictures", () => {
     // The server kept it: open Settings again.
     await press(page.locator("#settings-close"), testInfo);
     await openMenu(page, testInfo);
-    await press(page.locator("#settings-btn"), testInfo);
+    await openSettings(page, testInfo, "skills");
     await expect(sel).toHaveValue("acme/pic-1");
     // Off again, so the other size's test starts from off.
     await sel.selectOption("");
@@ -3335,7 +3340,7 @@ test("weekly review: Settings turns the Monday review on, and Review now posts s
   await expect(page.locator(".msg.agent", { hasText: `Echo: ${word}` })).toBeVisible({ timeout: 15_000 });
 
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "skills");
   const sec = page.locator("#review-section");
   await sec.scrollIntoViewIfNeeded();
   await expect(sec).toBeVisible();
@@ -3548,7 +3553,7 @@ test("quick prompts: save prompts in Settings; / in the message box lists them a
   await box.fill("");
 
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "general");
   const sec = page.locator("#prompts-section");
   await sec.scrollIntoViewIfNeeded();
   await expect(sec).toBeVisible();
@@ -3583,7 +3588,7 @@ test("quick prompts: save prompts in Settings; / in the message box lists them a
 
   // Clear them again for the other size.
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "general");
   for (let n = await page.locator("#prompts-list .prompt-remove").count(); n > 0; n--) {
     await page.locator("#prompts-list .prompt-remove").first().click();
   }
@@ -3610,7 +3615,7 @@ test("spending alerts: past half of the monthly limit, Gotong says how much of i
   await expect(page.locator(".msg.agent", { hasText: "That was a costly answer." }).last()).toBeVisible({ timeout: 15000 });
   const setCap = async (v) => {
     await openMenu(page, testInfo);
-    await press(page.locator("#settings-btn"), testInfo);
+    await openSettings(page, testInfo, "spending");
     await page.locator("#tl-month").scrollIntoViewIfNeeded();
     await page.locator("#tl-month").fill(v);
     await press(page.locator("#tl-save"), testInfo);
@@ -3789,7 +3794,7 @@ test("Codex: turn it on in Settings, an agent in a coding task hands it a job in
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "models");
   const item = page.locator('#ca-list .ca-item[data-id="codex"]');
   await item.scrollIntoViewIfNeeded();
   await expect(item).toBeVisible();
@@ -3882,7 +3887,7 @@ test("Copilot CLI: turn it on with commands allowed; a job runs with file tools 
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "models");
   const item = page.locator('#ca-list .ca-item[data-id="copilot"]');
   await item.scrollIntoViewIfNeeded();
   await expect(item).toContainText("/login");
@@ -3954,7 +3959,7 @@ test("Antigravity CLI: files only; a job runs in accept-edits mode with Antigrav
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "models");
   const item = page.locator('#ca-list .ca-item[data-id="antigravity"]');
   await item.scrollIntoViewIfNeeded();
   await expect(item).toContainText("Google account");
@@ -4022,7 +4027,7 @@ test("Grok Build: a run-commands choice with the macOS note; a job runs in the s
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "models");
   const item = page.locator('#ca-list .ca-item[data-id="grok"]');
   await item.scrollIntoViewIfNeeded();
   await expect(item).toContainText("xAI account");
@@ -4092,7 +4097,7 @@ test("OpenCode: files only; a job runs on a private server with project config o
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await press(page.locator("#settings-btn"), testInfo);
+  await openSettings(page, testInfo, "models");
   const item = page.locator('#ca-list .ca-item[data-id="opencode"]');
   await item.scrollIntoViewIfNeeded();
   await expect(item).toContainText("opencode auth login");
@@ -4196,4 +4201,49 @@ test("goal mode: the mode menu keeps the text box wide; the agent works in round
   await expect(note).toBeHidden();
   await page.locator("#messages .msg").last().scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("goal-done.png") });
+});
+
+test("settings groups: the phone shows the list first; a computer shows the list beside one group", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  const nav = page.locator(".set-nav");
+  await expect(nav.locator(".set-nav-item")).toHaveText([/General/, /Models/, /Spending/, /Agent skills/, /Server/]);
+  if (isPhone(testInfo)) {
+    // The list, with what each group holds; no group yet.
+    await expect(nav).toBeVisible();
+    await expect(page.locator(".set-content")).toBeHidden();
+    await expect(page.locator("#settings-back")).toBeHidden();
+    await expect(nav.locator('[data-group="models"] small')).toContainText("Claude Code");
+    await page.screenshot({ path: testInfo.outputPath("settings-groups-list.png") });
+    await press(nav.locator('[data-group="skills"]'), testInfo);
+    await expect(page.locator("#settings-title")).toHaveText("Agent skills");
+    await expect(nav).toBeHidden();
+    await expect(page.locator("#ws-section")).toBeVisible();
+    await expect(page.locator("#theme-section")).toBeHidden();
+    await page.screenshot({ path: testInfo.outputPath("settings-groups-skills.png") });
+    await press(page.locator("#settings-back"), testInfo);
+    await expect(nav).toBeVisible();
+    await expect(page.locator("#settings-title")).toHaveText("Settings");
+  } else {
+    // The list and the first group side by side; a click changes the group.
+    await expect(nav).toBeVisible();
+    await expect(page.locator("#settings-back")).toBeHidden();
+    await expect(page.locator("#theme-section")).toBeVisible();
+    await expect(nav.locator('[data-group="general"]')).toHaveAttribute("aria-current", "page");
+    await press(nav.locator('[data-group="server"]'), testInfo);
+    await expect(page.locator("#version-section")).toBeVisible();
+    await expect(page.locator("#theme-section")).toBeHidden();
+    await expect(page.locator("#settings-title")).toHaveText("Settings");
+    const n = await nav.boundingBox();
+    const c = await page.locator(".set-content").boundingBox();
+    expect(c.x).toBeGreaterThanOrEqual(n.x + n.width - 1); // beside, not below
+    await page.screenshot({ path: testInfo.outputPath("settings-groups-desktop.png") });
+    // Closing and opening again keeps the last group.
+    await press(page.locator("#settings-close"), testInfo);
+    await press(page.locator("#settings-btn"), testInfo);
+    await expect(page.locator("#version-section")).toBeVisible();
+  }
+  await press(page.locator("#settings-close"), testInfo);
 });

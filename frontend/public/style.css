@@ -722,7 +722,7 @@ p.hint { margin: 0; }
 .json-body label + .row, .json-body .wh-info + .row, .json-body label + .wh-info + .row { margin-top: 6px; }
 .json-body .row .key-error { margin-top: 0; }
 /* Settings sections: the same space between every line inside a section as between the section's parts. */
-#settings-modal .json-body > div:not(.row) { display: flex; flex-direction: column; gap: 8px; }
+#settings-modal .set-group > div:not(.row) { display: flex; flex-direction: column; gap: 8px; }
 #settings-modal .json-body hr { margin: 8px 0; }
 /* A section's message takes the free space, so its buttons sit on the right
    (buttons before the message, like "Add a server", stay on the left). */
@@ -1123,3 +1123,32 @@ p.hint { margin: 0; }
 .composer .goal-note .goal-off .icon { width: 14px; height: 14px; }
 .msg .goal-tag { font-size: 11px; color: var(--accent); border: 1px solid var(--accent); border-radius: 9px; padding: 0 6px; }
 @media (max-width: 760px) { .composer .goal-note input { font-size: 16px; } } /* under 16px, iPhone zooms in on focus */
+
+/* Settings groups: on a computer, the group list on the left and one group
+   on the right; on a phone, the list first, then one group with Back. */
+.settings-box { width: min(880px, 94vw); height: min(700px, 88vh); max-height: none; }
+.settings-box .modal-head > b { flex: 1; }
+.set-back { display: none; margin-right: 4px; }
+#settings-modal .settings-body { display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 0; padding: 0; overflow: hidden; }
+.set-nav { display: flex; flex-direction: column; gap: 2px; padding: 10px 8px; border-right: 1px solid var(--line); overflow-y: auto; }
+.set-nav-item { display: flex; flex-direction: column; gap: 2px; text-align: left; background: none; border: 0; border-radius: 8px;
+    padding: 8px 10px; color: var(--muted); font: inherit; cursor: pointer; }
+.set-nav-item b { font-weight: 600; }
+.set-nav-item small { display: none; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.set-nav-item:hover { background: var(--hover); color: var(--text); }
+.set-nav-item.active { background: var(--hover); color: var(--text); box-shadow: inset 3px 0 0 var(--accent); }
+.set-nav-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.set-content { min-height: 0; overflow-y: auto; padding: 12px 16px; }
+.set-group { display: flex; flex-direction: column; gap: 8px; }
+.set-group[hidden] { display: none; }
+@media (max-width: 760px) {
+    #settings-modal .settings-body { display: block; overflow-y: auto; }
+    .settings-box:not(.in-group) .set-content { display: none; }
+    .settings-box.in-group .set-nav { display: none; }
+    .settings-box.in-group .set-back { display: inline-flex; }
+    .set-nav { border-right: 0; padding: 4px 16px; gap: 0; overflow: visible; }
+    .set-nav-item { border-radius: 0; padding: 14px 2px; border-bottom: 1px solid var(--line); color: var(--text); }
+    .set-nav-item small { display: block; }
+    .set-nav-item.active { box-shadow: none; background: none; }
+    .set-content { padding: 10px 12px; overflow: visible; }
+}

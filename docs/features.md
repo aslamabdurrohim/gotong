@@ -83,6 +83,19 @@ Channels, then **Agents** (tap one to chat with it; the button on the heading op
 agent editor), then **Scheduled** (your scheduled tasks; tap one to open it), then **Needs you** (when an agent
 waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
 
+**Settings** is split into groups. On a computer the groups are listed on the left; on a phone
+Settings opens on the list (tap a group, ‹ to go back). Where each section is:
+
+| Group | Sections |
+|---|---|
+| General | Appearance, About me, Quick prompts, Notifications |
+| Models | OpenRouter key, Local models, Claude Code, Other coding agents |
+| Spending & limits | Agent teams (hand-offs, cost per message, monthly limit) |
+| Agent skills | Projects, Web search, PDF reader, Voice notes, Spoken replies, Pictures, Weekly review |
+| Server & data | Setup check, Server, Devices, Webhook, Backups, Archived channels, Version |
+
+So "Settings → Web search" is in Agent skills. Links in the app (like the Setup check's Open) go to the right group.
+
 **Files** (the folder button at the top): every file sent in your channels and DMs, newest
 first, by you or by agents. Search by file name, pick one channel, open a picture, save any
 file, or tap **Show** to open the message it came with. Files of deleted messages are gone.
