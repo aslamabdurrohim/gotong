@@ -869,7 +869,11 @@ test("appearance: light theme from Settings, kept after a reload; System follows
   await press(page.locator(".theme-pick label", { hasText: "Light" }), testInfo);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(await bg()).toBe("rgb(255, 255, 255)");
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#ffffff");
+  // The status bar: both theme-color tags take the chosen theme's colour.
+  const darkTag = page.locator('meta[name="theme-color"][media*="dark"]');
+  const lightTag = page.locator('meta[name="theme-color"][media*="light"]');
+  await expect(darkTag).toHaveAttribute("content", "#ffffff");
+  await expect(lightTag).toHaveAttribute("content", "#ffffff");
   await page.locator("#settings-modal .modal-box").screenshot({ path: testInfo.outputPath("theme-settings.png") });
   await press(page.locator("#settings-close"), testInfo);
 
@@ -888,6 +892,7 @@ test("appearance: light theme from Settings, kept after a reload; System follows
   await page.reload();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(await bg()).toBe("rgb(255, 255, 255)");
+  await expect(darkTag).toHaveAttribute("content", "#ffffff"); // set by theme.js before drawing
 
   // System: follows the device again (dark here, light when the device is light).
   await openMenu(page, testInfo);
@@ -896,6 +901,9 @@ test("appearance: light theme from Settings, kept after a reload; System follows
   await press(page.locator(".theme-pick label", { hasText: "System" }), testInfo);
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.*/);
   expect(await bg()).toBe("rgb(24, 24, 27)");
+  // Each tag has its own theme's colour again, so the phone switches the status bar by itself.
+  await expect(darkTag).toHaveAttribute("content", "#18181b");
+  await expect(lightTag).toHaveAttribute("content", "#ffffff");
   await page.emulateMedia({ colorScheme: "light" });
   expect(await bg()).toBe("rgb(255, 255, 255)");
   await page.emulateMedia({ colorScheme: "dark" });
