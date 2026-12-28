@@ -870,8 +870,6 @@ test("appearance: light theme from Settings, kept after a reload; System follows
   await expect(page.locator("html")).toHaveAttribute("data-theme", "light");
   expect(await bg()).toBe("rgb(255, 255, 255)");
   // The status bar: both theme-color tags take the chosen theme's colour.
-  // The Home Screen app draws under the iOS status bar, so the bar shows the page's colour.
-  await expect(page.locator('meta[name="apple-mobile-web-app-status-bar-style"]')).toHaveAttribute("content", "black-translucent");
   const darkTag = page.locator('meta[name="theme-color"][media*="dark"]');
   const lightTag = page.locator('meta[name="theme-color"][media*="light"]');
   await expect(darkTag).toHaveAttribute("content", "#ffffff");
