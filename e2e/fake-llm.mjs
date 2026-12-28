@@ -1,6 +1,6 @@
 // A fake OpenAI-compatible model server (like Ollama) for the UI tests.
 // It streams one reply; "E2E create" makes the agent call create_agent;
-// "E2E files" says which files it got; "E2E readfile <name>" opens that file with read_file and quotes it; "E2E write <path>" writes a file with write_file (in a project task); "E2E claude <job>" hands the job to claude_code; "E2E codex <job>" hands it to codex; "E2E copilot <job>" to copilot; "E2E antigravity <job>" to antigravity; "E2E grok <job>" to grok; "E2E opencode <job>" to opencode; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E think" waits 3 seconds before it writes anything; "E2E reason" streams thinking, then writes a 3 KB tool call slowly; "E2E steerme" works 3 s, then calls a tool (a message sent meanwhile steers it); "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
+// "E2E files" says which files it got; "E2E readfile <name>" opens that file with read_file and quotes it; "E2E write <path>" writes a file with write_file (in a project task); "E2E claude <job>" hands the job to claude_code; "E2E codex <job>" hands it to codex; "E2E copilot <job>" to copilot; "E2E antigravity <job>" to antigravity; "E2E grok <job>" to grok; "E2E opencode <job>" to opencode; "E2E goal <word>" sent as a goal writes one part per round; "E2E markdown" answers with formatted text; "E2E slow" takes 5 seconds; "E2E think" waits 3 seconds before it writes anything; "E2E reason" streams thinking, then writes a 3 KB tool call slowly; "E2E steerme" works 3 s, then calls a tool (a message sent meanwhile steers it); "E2E empty" answers with no text; "E2E loop" calls a tool (after the tool
 // result it answers, so an agent with 1 step stops at its limit).
 import http from "node:http";
 import zlib from "node:zlib";
@@ -98,6 +98,20 @@ http.createServer((req, res) => {
           function: { name: "builtin__web_search", arguments: JSON.stringify({ query: word }) } }] }, "tool_calls");
       }
       return send(res, r.model, { content: `${word} is explained in two sources [1][2].\n\n## Findings\n\nThe pages agree.\n\n## Sources\n1. [All about ${word}](https://example.com/about)\n2. [${word} news](https://example.org/news)` }, "stop");
+    }
+    // Goal mode (core/service/goal.go). The check: part 2 done → done, else continue.
+    if (sys0.startsWith("You check an AI agent's progress toward a goal")) {
+      const verdict = text.includes("part 2 done")
+        ? { status: "done", reason: "Both parts are written.", next: "" }
+        : { status: "continue", reason: "One part is left.", next: "write part 2" };
+      return send(res, r.model, { content: JSON.stringify(verdict) }, "stop");
+    }
+    // "E2E goal <word>" sent as a goal: each round writes one part (after 1.5 s, so a test sees the run).
+    if (sys0.includes("## Goal mode")) {
+      const all = r.messages.map((m) => String(typeof m.content === "string" ? m.content : "")).join("\n");
+      const word = [...all.matchAll(/E2E goal (\S+)/g)].at(-1)?.[1] || "nothing";
+      const round = sys0.match(/This is round (\d+) of/)?.[1] || "?";
+      return setTimeout(() => send(res, r.model, { content: `${word} part ${round} done.` }, "stop"), 1500);
     }
     // "What did I miss?" (core/service/catchup.go).
     if (text.startsWith("<unread>")) return send(res, r.model, { content: "**Needs you:** nothing.\n\n- The slow job is finished." }, "stop");

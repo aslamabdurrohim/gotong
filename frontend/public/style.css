@@ -1074,14 +1074,14 @@ p.hint { margin: 0; }
 
 /* Deep research */
 /* Send later and Deep research are plain icons, like attach and mic (not Send's blue). */
-.composer .later-btn, .composer .research-btn { align-self: center; padding: 6px; background: none; color: var(--muted); font-weight: normal; display: inline-grid; place-items: center; }
-.composer .later-btn:hover, .composer .research-btn:hover { color: var(--text); background: var(--hover); }
-.composer .later-btn .icon, .composer .research-btn .icon { width: 20px; height: 20px; }
-.composer .research-btn[aria-pressed=true] { color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.composer .later-btn, .composer .mode-pick { align-self: center; padding: 6px; background: none; color: var(--muted); font-weight: normal; display: inline-grid; place-items: center; }
+.composer .later-btn:hover, .composer .mode-pick:hover { color: var(--text); background: var(--hover); }
+.composer .later-btn .icon, .composer .mode-pick .icon { width: 20px; height: 20px; }
+.composer .mode-pick.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
 @media (max-width: 760px) {
     /* five buttons next to the box: keep the box wide enough to write in */
     .composer { gap: 4px; }
-    .composer .attach-btn, .composer .later-btn, .composer .research-btn, .composer .mic-btn { padding: 4px; }
+    .composer .attach-btn, .composer .later-btn, .composer .mode-pick, .composer .mic-btn { padding: 4px; }
     .composer button[type=submit] { padding: 0 12px; }
 }
 .composer .research-note { flex-basis: 100%; display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); padding: 6px 8px; border: 1px solid var(--accent); border-radius: 8px; }
@@ -1107,3 +1107,19 @@ p.hint { margin: 0; }
 #ca-list { display: flex; flex-direction: column; gap: 14px; }
 .ca-item { display: flex; flex-direction: column; gap: 6px; }
 .ca-item .hint { margin: 0; }
+
+/* Message mode: an icon with an invisible <select> on top, so it takes one
+   button's room (phones open their own picker; desktops a dropdown). */
+.composer .mode-pick { position: relative; cursor: pointer; border-radius: 8px; }
+.composer .mode-pick .mode-icon { display: inline-grid; place-items: center; pointer-events: none; }
+.composer .mode-pick .mode-select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.composer .mode-pick:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.composer .goal-note { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; line-height: 1.4; color: var(--muted); padding: 6px 8px; border: 1px solid var(--accent); border-radius: 8px; }
+.composer .goal-note b { color: var(--accent); white-space: nowrap; }
+.composer .goal-note span { flex: 1 1 60%; min-width: 0; }
+.composer .goal-note label { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.composer .goal-note input { width: 4.2em; padding: 2px 4px; font-size: 13px; }
+.composer .goal-note .goal-off { padding: 0; margin-left: auto; }
+.composer .goal-note .goal-off .icon { width: 14px; height: 14px; }
+.msg .goal-tag { font-size: 11px; color: var(--accent); border: 1px solid var(--accent); border-radius: 9px; padding: 0 6px; }
+@media (max-width: 760px) { .composer .goal-note input { font-size: 16px; } } /* under 16px, iPhone zooms in on focus */

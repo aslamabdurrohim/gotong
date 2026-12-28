@@ -59,7 +59,9 @@ type RunStart struct {
 	ThreadRootID string `json:"threadRootId,omitempty"`
 	Agent        string `json:"agent"`
 	AgentName    string `json:"agentName"`
-	Research     bool   `json:"research,omitempty"` // a deep-research reply
+	Research     bool   `json:"research,omitempty"`   // a deep-research reply
+	GoalRound    int    `json:"goalRound,omitempty"`  // a round of a goal: this round …
+	GoalRounds   int    `json:"goalRounds,omitempty"` // … of at most this many
 }
 
 // RunDelta is the payload of EvRunDelta.
@@ -440,7 +442,8 @@ func (s *Service) sendMsg(channelID, threadRootID, text string, files []store.Fi
 
 // sendOpts change how a message is answered.
 type sendOpts struct {
-	research bool // the first agent answers with deep research
+	research bool       // the first agent answers with deep research
+	goal     *goalState // the first agent works on this goal in rounds (goal.go)
 }
 
 func (s *Service) sendMsgOpts(channelID, threadRootID, text string, files []store.FileRef, authorType, author, agent string, done func(), opts sendOpts) (res SendResult, err error) {
@@ -513,7 +516,7 @@ func (s *Service) sendMsgOpts(channelID, threadRootID, text string, files []stor
 	// working here now, which reads it before its next step.
 	// (A message with files waits for its turn instead: a working agent
 	// only reads the text of messages sent to it mid-run.)
-	if box := s.steer[key]; box != nil && authorType == "user" && agent == "" && len(files) == 0 && !opts.research {
+	if box := s.steer[key]; box != nil && authorType == "user" && agent == "" && len(files) == 0 && !opts.research && opts.goal == nil {
 		named := s.mentionedLocked(text)
 		if len(named) == 0 || (len(named) == 1 && named[0] == box.handle) || ch.Kind == store.KindDM {
 			box.msgs = append(box.msgs, steerMsg{id: msg.ID, text: text})
@@ -554,7 +557,7 @@ func (s *Service) sendMsgOpts(channelID, threadRootID, text string, files []stor
 			}
 			lock.Lock() // wait for an earlier turn in this channel/thread
 			defer lock.Unlock()
-			s.runChainWith(ch, threadRootID, handles, opts.research)
+			s.runChainWith(ch, threadRootID, handles, opts)
 		}()
 	}
 	return SendResult{Message: msg, Agents: handles, Thread: autoThread}, nil
@@ -622,9 +625,10 @@ func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) Run
 // runOpts change one run (Retry): another model, and the conversation as
 // it was before an earlier reply.
 type runOpts struct {
-	model    string    // "" = the agent's own model
-	before   time.Time // zero = all messages
-	research bool      // deep research (see research.go)
+	model    string     // "" = the agent's own model
+	before   time.Time  // zero = all messages
+	research bool       // deep research (see research.go)
+	goal     *goalState // a round of a goal (see goal.go)
 }
 
 func (s *Service) runAgentWith(ch Channel, threadRootID, handle string, hop int, opts runOpts) RunEnd {
@@ -678,7 +682,11 @@ func (s *Service) runAgentWith(ch Channel, threadRootID, handle string, hop int,
 		s.mu.Unlock()
 	}
 
-	s.emit.Emit(EvRunStart, RunStart{RunID: runID, ChannelID: ch.ID, ThreadRootID: threadRootID, Agent: a.Handle, AgentName: a.Name, Hop: hop, Research: opts.research})
+	start := RunStart{RunID: runID, ChannelID: ch.ID, ThreadRootID: threadRootID, Agent: a.Handle, AgentName: a.Name, Hop: hop, Research: opts.research}
+	if opts.goal != nil {
+		start.GoalRound, start.GoalRounds = opts.goal.round, opts.goal.rounds
+	}
+	s.emit.Emit(EvRunStart, start)
 	if err != nil {
 		closeBox()
 		end := RunEnd{RunID: runID, Status: "failed", Error: "load history: " + err.Error(), unread: unread}
@@ -693,6 +701,9 @@ func (s *Service) runAgentWith(ch Channel, threadRootID, handle string, hop int,
 	if opts.research {
 		a = researchAgent(a)
 		ctx = agent.WithResearch(ctx)
+	}
+	if opts.goal != nil {
+		a = goalAgent(a, opts.goal)
 	}
 	started := time.Now()
 	var steps []store.ToolStep // kept with the reply (hooks run on this goroutine's run, one call at a time)

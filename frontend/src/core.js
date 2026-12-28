@@ -47,6 +47,7 @@ export const go = {
     saved: () => call("Saved"),
     remindMe: (id, at) => call("RemindMe", id, at),
     research: (channelId, threadRootId, text) => call("Research", channelId, threadRootId, text),
+    goal: (channelId, threadRootId, text, rounds, budgetUsd) => call("Goal", channelId, threadRootId, text, rounds, budgetUsd),
     sendLater: (channelId, threadRootId, text, at) => call("SendLater", channelId, threadRootId, text, at),
     timers: () => call("Timers"),
     cancelTimer: (id) => call("CancelTimer", id),
