@@ -445,6 +445,7 @@ body.web .chat-header { --wails-draggable: no-drag; }
         position: fixed; inset: 0; z-index: 20; border-left: 0;
         padding-top: env(safe-area-inset-top);
     }
+    .thread .chat-header { padding-top: 10px; } /* the thread already keeps clear of the status bar */
     /* minmax(0, 1fr): a full-screen dialog is exactly the screen's height, so
        its body scrolls instead of growing past the bottom. */
     .modal { place-items: stretch; grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
