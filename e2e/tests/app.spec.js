@@ -108,6 +108,12 @@ test("agent editor: make an agent; it gets a DM", async ({ page }, testInfo) => 
   await page.locator("#af-model").fill("local/fake");
   await page.locator("#af-prompt").fill("You are a test agent.");
   await page.locator("#agent-modal button[type=submit]").click();
+  // "Saved." is green, not the red of a problem.
+  const msg = page.locator("#af-error");
+  await expect(msg).toHaveText("Saved.");
+  await expect(msg).toHaveClass(/\bok\b/);
+  expect(await msg.evaluate((e) => getComputedStyle(e).color)).toBe(
+    await page.evaluate(() => { const d = document.createElement("span"); d.style.color = "var(--ok-text)"; document.body.append(d); const c = getComputedStyle(d).color; d.remove(); return c; }));
   await expect(page.locator(`.sidebar li[data-id="dm-${handle}"]`)).toHaveCount(1);
 });
 

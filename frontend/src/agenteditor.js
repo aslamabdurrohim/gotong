@@ -11,6 +11,14 @@ import {shortWhen} from "./messages.js";
 import {esc} from "./markdown.js";
 import {isLocalID} from "./localmodels.js";
 
+// showMsg writes the line under the editor's buttons: green for a success
+// ("Saved."), red for a problem.
+function showMsg(text, ok = false) {
+    const el = $("af-error");
+    el.textContent = text;
+    el.classList.toggle("ok", ok && !!text);
+}
+
 // openAgentDraft opens the agent editor filled with an agent's proposal,
 // so you can change it before saving yourself.
 let draftExtra = {}; // draft fields the editor has no input for (skills)
@@ -33,7 +41,7 @@ export async function openAgentDraft(ag, isNew, by) {
     renderPolicies(ag.toolPolicy || {});
     if (isNew && (ag.skills || []).length) draftExtra = {skills: ag.skills};
     showModelInfo();
-    $("af-error").textContent = `Draft from @${by}. Check it, then Save.`;
+    showMsg(`Draft from @${by}. Check it, then Save.`);
 }
 
 // "Help me write this": open a DM with an agent that can build agents,
@@ -164,7 +172,7 @@ async function editAgent(handle) {
     renderDocs(handle);
     $("af-delete").classList.toggle("hidden", handle === "");
     $("af-activity").classList.toggle("hidden", handle === "");
-    $("af-error").textContent = "";
+    showMsg("");
     $("af-help-msg").textContent = "";
     renderPolicies(a.toolPolicy || {}, {newAgent: handle === ""});
     $("af-skills").innerHTML = a.handle && (a.skills || []).length
@@ -419,7 +427,7 @@ $("agent-form").onsubmit = async (e) => {
         fallbacks: $("af-fallbacks").value.split(",").map((x) => x.trim()).filter(Boolean),
         color: $("af-colors").querySelector("input:checked")?.value || old.color || "",
     };
-    $("af-error").textContent = "";
+    showMsg("");
     try {
         const saved = await go.saveAgent(agent, isNew);
         editing = saved.handle;
@@ -428,9 +436,9 @@ $("agent-form").onsubmit = async (e) => {
         renderDocs(saved.handle);
         $("af-handle").disabled = true;
         $("af-delete").classList.remove("hidden");
-        $("af-error").textContent = "Saved.";
+        showMsg("Saved.", true);
     } catch (err) {
-        $("af-error").textContent = errText(err);
+        showMsg(errText(err));
     }
 };
 
@@ -450,7 +458,7 @@ $("af-delete").onclick = async () => {
         await go.deleteAgent(editing);
         editAgent(state.agents[0]?.handle ?? "");
     } catch (err) {
-        $("af-error").textContent = errText(err);
+        showMsg(errText(err));
     }
 };
 
@@ -463,14 +471,14 @@ async function renderNotes(handle) {
     try {
         notes = (await go.notes(handle)) || [];
     } catch (err) {
-        $("af-error").textContent = errText(err);
+        showMsg(errText(err));
     }
     $("af-notes").innerHTML = notes.length
         ? notes.map((n) => `<li><span>${esc(n.text)}</span><button type="button" data-id="${esc(n.id)}" title="Forget" aria-label="Forget">${icon("close")}</button></li>`).join("")
         : `<li><span class="hint">No notes yet. The agent can save some with its remember tool.</span></li>`;
     for (const b of $("af-notes").querySelectorAll("button")) {
         b.onclick = async () => {
-            await go.deleteNote(handle, b.dataset.id).catch((err) => ($("af-error").textContent = errText(err)));
+            await go.deleteNote(handle, b.dataset.id).catch((err) => (showMsg(errText(err))));
             renderNotes(handle);
         };
     }
@@ -483,7 +491,7 @@ async function renderNoteHistory(handle) {
     try {
         list = (await go.noteHistory(handle)) || [];
     } catch (err) {
-        $("af-error").textContent = errText(err);
+        showMsg(errText(err));
     }
     const who = {agent: `@${handle}`, you: "you", undo: "undo"};
     $("af-history-list").innerHTML = list.length ? list.map((c) => {
@@ -500,7 +508,7 @@ async function renderNoteHistory(handle) {
             try {
                 await go.undoNoteChange(handle, b.dataset.id);
             } catch (err) {
-                $("af-error").textContent = errText(err);
+                showMsg(errText(err));
             }
             renderNotes(handle);
             renderNoteHistory(handle);
@@ -525,7 +533,7 @@ $("af-note-add").onclick = async () => {
         $("af-note-new").value = "";
         renderNotes(editing);
     } catch (err) {
-        $("af-error").textContent = errText(err);
+        showMsg(errText(err));
     }
 };
 
@@ -591,7 +599,7 @@ async function renderDocs(handle) {
     try {
         docs = (await go.documents(handle)) || [];
     } catch (err) {
-        $("af-error").textContent = errText(err);
+        showMsg(errText(err));
     }
     $("af-docs").innerHTML = docs.length
         ? docs.map((d) => `<li><span class="doc">${icon("file")}${esc(d.name)} <small class="hint">${d.size.toLocaleString()} characters</small></span>
@@ -599,7 +607,7 @@ async function renderDocs(handle) {
         : `<li><span class="hint">No files yet.</span></li>`;
     for (const b of $("af-docs").querySelectorAll("button")) {
         b.onclick = async () => {
-            await go.deleteDocument(b.dataset.id).catch((err) => ($("af-error").textContent = errText(err)));
+            await go.deleteDocument(b.dataset.id).catch((err) => (showMsg(errText(err))));
             renderDocs(handle);
         };
     }
@@ -612,7 +620,7 @@ $("af-doc-file").onchange = async (e) => {
         try {
             await go.addDocument(handle, file.name, await file.text());
         } catch (err) {
-            $("af-error").textContent = `${file.name}: ${errText(err)}`;
+            showMsg(`${file.name}: ${errText(err)}`);
         }
     }
     e.target.value = "";
