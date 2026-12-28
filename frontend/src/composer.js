@@ -328,6 +328,8 @@ function setupComposer(form, send) {
     };
     const research = (text) => sendMode(text, "Deep research", (thread) => go.research(state.current, thread, text));
     const goal = (text) => {
+        // The forms have novalidate: these messages show instead of the
+        // browser's own bubble, which blocks Send without saying why on phones.
         const rounds = Number(form.querySelector(".goal-rounds").value);
         const budget = Number(form.querySelector(".goal-budget").value);
         if (!Number.isInteger(rounds) || rounds < 2 || rounds > 20) return showBanner("Rounds: pick 2 to 20.");

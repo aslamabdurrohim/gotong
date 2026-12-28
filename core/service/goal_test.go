@@ -75,7 +75,9 @@ func TestGoal_ChecksBeforeSending(t *testing.T) {
 	if _, err := svc.Goal(MainChannelID, "", "write a guide", 0, 0); err == nil || !strings.Contains(err.Error(), "helper model") {
 		t.Fatalf("no helper: err = %v", err)
 	}
-	svc.SetHelper(func(context.Context, string, string) (string, string, llm.Usage, error) { return "", "", llm.Usage{}, nil })
+	svc.SetHelper(func(context.Context, string, string) (string, string, llm.Usage, error) {
+		return "", "", llm.Usage{}, nil
+	})
 	for _, c := range []struct {
 		text   string
 		rounds int
