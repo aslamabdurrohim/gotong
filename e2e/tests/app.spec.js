@@ -3653,9 +3653,10 @@ test("deep research: the agent searches the web and writes a report with sources
   await expect(page.locator("#chat-title")).toContainText("main");
   await tavilyKey(""); // web search off first
   const box = page.locator("#composer textarea");
-  const btn = page.locator("#composer .research-btn");
-  await press(btn, testInfo);
-  await expect(btn).toHaveAttribute("aria-pressed", "true");
+  const btn = page.locator("#composer .mode-pick");
+  const mode = page.locator("#composer .mode-select");
+  await mode.selectOption("research");
+  await expect(btn).toHaveClass(/\bon\b/);
   await expect(page.locator("#composer .research-note")).toBeVisible();
   await expect(box).toHaveAttribute("placeholder", "What should the agent research?");
   await box.fill(`@assistant E2E research ${word}`);
@@ -3665,7 +3666,7 @@ test("deep research: the agent searches the web and writes a report with sources
   await press(page.locator("#composer button[type=submit]"), testInfo);
   await expect(page.locator("#banner")).toContainText("Settings → Web search");
   await expect(box).toHaveValue(`@assistant E2E research ${word}`);
-  await expect(btn).toHaveAttribute("aria-pressed", "true");
+  await expect(mode).toHaveValue("research");
   await page.locator("#banner .banner-close").click();
 
   await tavilyKey("tvly-e2e-not-a-real-key");
@@ -3682,17 +3683,18 @@ test("deep research: the agent searches the web and writes a report with sources
     await expect(reply).toContainText("Sources");
     await expect(reply.locator('a[href="https://example.com/about"]')).toBeVisible();
     await expect(running).toHaveCount(0);
-    // The button turns off after one question.
-    await expect(btn).toHaveAttribute("aria-pressed", "false");
+    // The mode goes back to normal after one question.
+    await expect(mode).toHaveValue("");
+    await expect(btn).not.toHaveClass(/\bon\b/);
     await expect(page.locator("#composer .research-note")).toBeHidden();
     await expect(box).toHaveAttribute("placeholder", "Message");
     await reply.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath("research-report.png") });
 
     // The × turns it off too.
-    await press(btn, testInfo);
+    await mode.selectOption("research");
     await press(page.locator("#composer .research-off"), testInfo);
-    await expect(btn).toHaveAttribute("aria-pressed", "false");
+    await expect(mode).toHaveValue("");
   } finally {
     await tavilyKey("");
   }
@@ -4134,4 +4136,53 @@ test("OpenCode: files only; a job runs on a private server with project config o
         body: JSON.stringify(["opencode", { enabled: false }]) });
     });
   }
+});
+
+test("goal mode: the mode menu keeps the text box wide; the agent works in rounds until the check says done", async ({ page }, testInfo) => {
+  const word = `goal-${testInfo.project.name}-${Date.now()}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const box = page.locator("#composer textarea");
+  const boxWidth = (await box.boundingBox()).width;
+  const mode = page.locator("#composer .mode-select");
+  await expect(mode.locator("option")).toHaveText(["Normal message", "Deep research", "Goal: work until done"]);
+  await mode.selectOption("goal");
+  const note = page.locator("#composer .goal-note");
+  await expect(note).toBeVisible();
+  await expect(page.locator("#composer .mode-pick")).toHaveClass(/\bon\b/);
+  await expect(box).toHaveAttribute("placeholder", /What is the goal/);
+  // The note sits above the row, so the text box is as wide as before.
+  expect(Math.abs((await box.boundingBox()).width - boxWidth)).toBeLessThan(2);
+  // The note and its inputs fit the screen.
+  const vw = page.viewportSize().width;
+  for (const el of [note, note.locator(".goal-rounds"), note.locator(".goal-budget"), note.locator(".goal-off")]) {
+    const b = await el.boundingBox();
+    expect(b.x + b.width).toBeLessThanOrEqual(vw + 1);
+  }
+  await note.locator(".goal-rounds").fill("1");
+  await box.fill(`@assistant E2E goal ${word}`);
+  await page.screenshot({ path: testInfo.outputPath("goal-on.png") });
+  await press(page.locator("#composer button[type=submit]"), testInfo);
+  await expect(page.locator("#banner")).toContainText("Rounds: pick 2 to 20");
+  await page.locator("#banner .banner-close").click();
+  await expect(box).toHaveValue(`@assistant E2E goal ${word}`);
+  await note.locator(".goal-rounds").fill("3");
+  await press(page.locator("#composer button[type=submit]"), testInfo);
+
+  // Round 1 shows its label while it works, then the check asks for round 2.
+  await expect(page.locator(".msg .goal-tag").first()).toContainText("Goal · round 1 of 3");
+  await page.screenshot({ path: testInfo.outputPath("goal-running.png") });
+  const msgs = page.locator("#messages");
+  await expect(msgs).toContainText(`${word} part 1 done.`, { timeout: 15_000 });
+  await expect(msgs).toContainText("Goal: round 2 of 3");
+  await expect(msgs).toContainText("Next: write part 2");
+  await expect(msgs).toContainText(`${word} part 2 done.`, { timeout: 15_000 });
+  await expect(msgs).toContainText("Goal done in 2 round(s)", { timeout: 15_000 });
+  await expect(msgs).toContainText("Both parts are written.");
+  await expect(page.locator(".msg .goal-tag")).toHaveCount(0);
+  // The mode is back to normal.
+  await expect(mode).toHaveValue("");
+  await expect(note).toBeHidden();
+  await page.locator("#messages .msg").last().scrollIntoViewIfNeeded();
+  await page.screenshot({ path: testInfo.outputPath("goal-done.png") });
 });

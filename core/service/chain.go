@@ -18,6 +18,7 @@ type chainJob struct {
 	handle   string
 	hop      int
 	research bool
+	goal     *goalState // a round of a goal: after it, goalAfter decides what is next
 }
 
 // runChain runs the agents you mentioned, then any agents *they* mention
@@ -25,12 +26,13 @@ type chainJob struct {
 // Like a relay race with a referee: the baton may be passed at most
 // MaxHops times, and the race stops once it has cost CostCapUSD.
 func (s *Service) runChain(ch Channel, threadRootID string, first []string) {
-	s.runChainWith(ch, threadRootID, first, false)
+	s.runChainWith(ch, threadRootID, first, sendOpts{})
 }
 
 // runChainWith is runChain; with research the first agent answers with
-// deep research (the others as usual).
-func (s *Service) runChainWith(ch Channel, threadRootID string, first []string, research bool) {
+// deep research, with a goal it works on the goal in rounds (the others
+// as usual).
+func (s *Service) runChainWith(ch Channel, threadRootID string, first []string, opts sendOpts) {
 	s.mu.Lock()
 	lim := s.limits
 	s.mu.Unlock()
@@ -38,7 +40,11 @@ func (s *Service) runChainWith(ch Channel, threadRootID string, first []string, 
 	queue := make([]chainJob, 0, len(first))
 	queued := map[string]bool{}
 	for i, h := range first {
-		queue = append(queue, chainJob{handle: h, research: research && i == 0})
+		j := chainJob{handle: h}
+		if i == 0 {
+			j.research, j.goal = opts.research, opts.goal
+		}
+		queue = append(queue, j)
 		queued[h] = true
 	}
 	var spent float64
@@ -62,14 +68,26 @@ func (s *Service) runChainWith(ch Channel, threadRootID string, first []string, 
 			s.notice(ch, threadRootID, fmt.Sprintf("Stopped before @%s answered: the server was stopped.", j.handle))
 			return
 		}
-		if lim.CostCapUSD > 0 && spent >= lim.CostCapUSD {
+		// A goal has its own budget, which the user set for it.
+		if j.goal == nil && lim.CostCapUSD > 0 && spent >= lim.CostCapUSD {
 			s.notice(ch, threadRootID, fmt.Sprintf(
 				"Stopped before @%s answered: replies to this message already cost $%.4f (limit $%.2f, set in Settings → Agent teams).",
 				j.handle, spent, lim.CostCapUSD))
 			return
 		}
-		end := s.runAgentWith(ch, threadRootID, j.handle, j.hop, runOpts{research: j.research})
+		end := s.runAgentWith(ch, threadRootID, j.handle, j.hop, runOpts{research: j.research, goal: j.goal})
 		spent += end.Usage.Cost
+		if j.goal != nil {
+			// While a goal runs, only its agent works: its next round
+			// comes first, and mentions in its replies start no one.
+			if next := s.goalAfter(ch, threadRootID, j, end); next != nil {
+				queue = append([]chainJob{*next}, queue...)
+			} else if end.unread && !queued[j.handle] {
+				queue = append([]chainJob{{handle: j.handle, hop: j.hop}}, queue...)
+				queued[j.handle] = true
+			}
+			continue
+		}
 		if end.unread {
 			// You wrote to this agent while it worked, but it finished
 			// before reading it: it answers next (even after a cancel,

@@ -277,25 +277,39 @@ function setupComposer(form, send) {
         }
     };
 
-    // Deep research: the next message is researched in depth (web
-    // searches, then a report with sources).
-    const researchBtn = form.querySelector(".research-btn");
+    // The mode dropdown (in the place of one button, so the text box
+    // keeps its width on phones): a normal message, deep research (web
+    // searches, then a report with sources) or a goal (the agent works in
+    // rounds until a check says it is done). The note above the text box
+    // says what the mode does; the mode goes back to normal after one send.
+    const modeSel = form.querySelector(".mode-select");
+    const modePick = form.querySelector(".mode-pick");
+    const modeIcon = form.querySelector(".mode-icon");
     const researchNote = form.querySelector(".research-note");
+    const goalNote = form.querySelector(".goal-note");
     const placeholder = input.placeholder;
-    const setResearch = (on) => {
-        researchBtn.setAttribute("aria-pressed", String(on));
-        researchNote.classList.toggle("hidden", !on);
-        form.classList.toggle("research-on", on);
-        input.placeholder = on ? "What should the agent research?" : placeholder;
+    const placeholders = {research: "What should the agent research?", goal: "What is the goal? Say what \"done\" looks like."};
+    const titles = {"": "Message mode: normal, deep research or goal", research: "Mode: deep research", goal: "Mode: goal"};
+    const setMode = (m) => {
+        modeSel.value = m;
+        form.dataset.mode = m;
+        researchNote.classList.toggle("hidden", m !== "research");
+        goalNote.classList.toggle("hidden", m !== "goal");
+        form.classList.toggle("research-on", m === "research");
+        modePick.classList.toggle("on", m !== "");
+        modePick.title = titles[m];
+        modeIcon.innerHTML = icon(m || "mode");
+        input.placeholder = placeholders[m] || placeholder;
     };
-    researchBtn.onclick = () => {
-        setResearch(researchBtn.getAttribute("aria-pressed") !== "true");
-        input.focus();
-    };
-    form.querySelector(".research-off").onclick = () => { setResearch(false); input.focus(); };
-    const research = async (text) => {
+    modeSel.onchange = () => { setMode(modeSel.value); input.focus(); };
+    form.querySelector(".research-off").onclick = () => { setMode(""); input.focus(); };
+    form.querySelector(".goal-off").onclick = () => { setMode(""); input.focus(); };
+
+    // sendMode sends a research question or a goal (no files: the agent
+    // works from the text).
+    const sendMode = async (text, what, call) => {
         if (files.ready().length || files.uploading()) {
-            showBanner("Deep research takes a written question only: remove the files, or turn off deep research.");
+            showBanner(`${what} takes written text only: remove the files, or set the mode back to normal.`);
             return;
         }
         const thread = form.id === "thread-composer" ? state.thread : "";
@@ -303,21 +317,29 @@ function setupComposer(form, send) {
         autoGrow();
         hideMenu();
         try {
-            const res = await go.research(state.current, thread, text);
-            setResearch(false);
+            const res = await call(thread);
+            setMode("");
             if (!thread && res?.thread) openThread(res.thread);
         } catch (err) {
-            input.value = text; // keep the question to fix and try again
+            input.value = text; // keep the text to fix and try again
             autoGrow();
             showBanner(errText(err));
         }
+    };
+    const research = (text) => sendMode(text, "Deep research", (thread) => go.research(state.current, thread, text));
+    const goal = (text) => {
+        const rounds = Number(form.querySelector(".goal-rounds").value);
+        const budget = Number(form.querySelector(".goal-budget").value);
+        if (!Number.isInteger(rounds) || rounds < 2 || rounds > 20) return showBanner("Rounds: pick 2 to 20.");
+        if (!(budget >= 0.05 && budget <= 20)) return showBanner("Max $: pick 0.05 to 20.");
+        return sendMode(text, "Goal mode", (thread) => go.goal(state.current, thread, text, rounds, budget));
     };
 
     form.addEventListener("submit", async (e) => {
         e.preventDefault();
         const text = input.value.trim();
-        if (researchBtn.getAttribute("aria-pressed") === "true") {
-            if (text && state.current) await research(text);
+        if (modeSel.value) {
+            if (text && state.current) await (modeSel.value === "goal" ? goal(text) : research(text));
             return;
         }
         if (files.uploading()) {

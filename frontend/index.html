@@ -94,10 +94,11 @@
             <div class="mention-menu hidden"></div>
             <div class="attachments hidden"></div>
             <div class="research-note hidden" role="status"><b>Deep research</b> <span>The agent searches the web, reads the best pages and writes a report with sources. It takes a few minutes.</span> <button type="button" class="icon-btn research-off" title="Turn off deep research" aria-label="Turn off deep research" data-icon="close"></button></div>
+            <div class="goal-note hidden" role="status"><b>Goal</b> <span>The agent works in rounds. After each round, a check says if the goal is done.</span> <label>Rounds <input type="number" class="goal-rounds" min="2" max="20" step="1" value="5" inputmode="numeric"/></label> <label>Max $ <input type="number" class="goal-budget" min="0.05" max="20" step="0.05" value="1" inputmode="decimal"/></label> <button type="button" class="icon-btn goal-off" title="Turn off goal mode" aria-label="Turn off goal mode" data-icon="close"></button></div>
             <button type="button" class="icon-btn attach-btn" title="Attach images, PDFs or text files" data-icon="attach"></button>
             <input type="file" class="file-input hidden" multiple/>
             <textarea rows="1" placeholder="Message" autocomplete="off"></textarea>
-            <button type="button" class="icon-btn research-btn" title="Deep research" aria-label="Deep research" aria-pressed="false" data-icon="research"></button>
+            <label class="icon-btn mode-pick" title="Message mode: normal, deep research or goal"><span class="mode-icon" aria-hidden="true" data-icon="mode"></span><select class="mode-select" aria-label="Message mode"><option value="">Normal message</option><option value="research">Deep research</option><option value="goal">Goal: work until done</option></select></label>
             <button type="button" class="icon-btn later-btn" title="Send later" aria-label="Send later" data-icon="routine" data-time-anchor="1"></button>
             <button type="button" class="icon-btn mic-btn hidden" title="Record a voice note" aria-label="Record a voice note" data-icon="mic"></button>
             <button type="submit">Send</button>
@@ -119,10 +120,11 @@
             <div class="mention-menu hidden"></div>
             <div class="attachments hidden"></div>
             <div class="research-note hidden" role="status"><b>Deep research</b> <span>The agent searches the web, reads the best pages and writes a report with sources. It takes a few minutes.</span> <button type="button" class="icon-btn research-off" title="Turn off deep research" aria-label="Turn off deep research" data-icon="close"></button></div>
+            <div class="goal-note hidden" role="status"><b>Goal</b> <span>The agent works in rounds. After each round, a check says if the goal is done.</span> <label>Rounds <input type="number" class="goal-rounds" min="2" max="20" step="1" value="5" inputmode="numeric"/></label> <label>Max $ <input type="number" class="goal-budget" min="0.05" max="20" step="0.05" value="1" inputmode="decimal"/></label> <button type="button" class="icon-btn goal-off" title="Turn off goal mode" aria-label="Turn off goal mode" data-icon="close"></button></div>
             <button type="button" class="icon-btn attach-btn" title="Attach images, PDFs or text files" data-icon="attach"></button>
             <input type="file" class="file-input hidden" multiple/>
             <textarea rows="1" placeholder="Reply in thread" autocomplete="off"></textarea>
-            <button type="button" class="icon-btn research-btn" title="Deep research" aria-label="Deep research" aria-pressed="false" data-icon="research"></button>
+            <label class="icon-btn mode-pick" title="Message mode: normal, deep research or goal"><span class="mode-icon" aria-hidden="true" data-icon="mode"></span><select class="mode-select" aria-label="Message mode"><option value="">Normal message</option><option value="research">Deep research</option><option value="goal">Goal: work until done</option></select></label>
             <button type="button" class="icon-btn later-btn" title="Send later" aria-label="Send later" data-icon="routine" data-time-anchor="1"></button>
             <button type="button" class="icon-btn mic-btn hidden" title="Record a voice note" aria-label="Record a voice note" data-icon="mic"></button>
             <button type="submit">Reply</button>
