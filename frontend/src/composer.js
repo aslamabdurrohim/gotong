@@ -284,13 +284,15 @@ function setupComposer(form, send) {
     // says what the mode does; the mode goes back to normal after one send.
     const modeSel = form.querySelector(".mode-select");
     const modePick = form.querySelector(".mode-pick");
-    const modeIcon = form.querySelector(".mode-icon");
+    const modeIcons = [...form.querySelectorAll(".mode-icon")];
     const researchNote = form.querySelector(".research-note");
     const goalNote = form.querySelector(".goal-note");
     const placeholder = input.placeholder;
     const placeholders = {research: "What should the agent research?", goal: "What is the goal? Say what \"done\" looks like."};
     const titles = {"": "Message mode: normal, deep research or goal", research: "Mode: deep research", goal: "Mode: goal"};
-    const setMode = (m) => {
+    // Only these modes exist; anything else (a changed page) is normal.
+    const setMode = (v) => {
+        const m = Object.hasOwn(titles, v) ? v : "";
         modeSel.value = m;
         form.dataset.mode = m;
         researchNote.classList.toggle("hidden", m !== "research");
@@ -298,7 +300,7 @@ function setupComposer(form, send) {
         form.classList.toggle("research-on", m === "research");
         modePick.classList.toggle("on", m !== "");
         modePick.title = titles[m];
-        modeIcon.innerHTML = icon(m || "mode");
+        for (const el of modeIcons) el.classList.toggle("hidden", el.dataset.mode !== m);
         input.placeholder = placeholders[m] || placeholder;
     };
     modeSel.onchange = () => { setMode(modeSel.value); input.focus(); };

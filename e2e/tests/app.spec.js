@@ -4150,6 +4150,8 @@ test("goal mode: the mode menu keeps the text box wide; the agent works in round
   const note = page.locator("#composer .goal-note");
   await expect(note).toBeVisible();
   await expect(page.locator("#composer .mode-pick")).toHaveClass(/\bon\b/);
+  await expect(page.locator('#composer .mode-icon[data-mode="goal"]')).toBeVisible();
+  await expect(page.locator('#composer .mode-icon[data-mode=""]')).toBeHidden();
   await expect(box).toHaveAttribute("placeholder", /What is the goal/);
   // The note sits above the row, so the text box is as wide as before.
   expect(Math.abs((await box.boundingBox()).width - boxWidth)).toBeLessThan(2);
@@ -4182,6 +4184,7 @@ test("goal mode: the mode menu keeps the text box wide; the agent works in round
   await expect(page.locator(".msg .goal-tag")).toHaveCount(0);
   // The mode is back to normal.
   await expect(mode).toHaveValue("");
+  await expect(page.locator('#composer .mode-icon[data-mode=""]')).toBeVisible();
   await expect(note).toBeHidden();
   await page.locator("#messages .msg").last().scrollIntoViewIfNeeded();
   await page.screenshot({ path: testInfo.outputPath("goal-done.png") });
