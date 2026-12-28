@@ -9,7 +9,11 @@
     <meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" data-system="#ffffff"/>
     <meta name="apple-mobile-web-app-capable" content="yes"/>
     <meta name="mobile-web-app-capable" content="yes"/>
-    <meta name="apple-mobile-web-app-status-bar-style" content="black"/>
+    <!-- black-translucent: the Home Screen app draws under the status bar, so the bar always shows the
+         page's own colour, also after the theme changes while the app is open (iOS reads theme-color only
+         when the app starts). The status bar text follows light/dark by itself. The page keeps clear of the
+         bar with env(safe-area-inset-top) in style.css. Checked in the iOS 27 Simulator. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
     <meta name="apple-mobile-web-app-title" content="Gotong"/>
     <link rel="manifest" href="/manifest.webmanifest"/>
     <link rel="icon" href="/icon-192.png?v=3"/>
