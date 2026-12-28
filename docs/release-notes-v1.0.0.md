@@ -41,7 +41,7 @@ data, files and apps: see `docs/compatibility.md`.
 - **Coding tasks:** an agent works in its own copy of your project (a git worktree), you
   see the changes as a diff, then Keep, Merge or Push (#97, #110, #111).
 - **Claude Code hand-off:** an agent can give a job to Claude Code (`claude -p`) in the
-  task's folder. It is off until you turn it on in Settings → Projects → Claude Code (#100, #101, #106).
+  task's folder. It is off until you turn it on in Settings → Models → Claude Code (#100, #101, #106).
 
 **Files**
 

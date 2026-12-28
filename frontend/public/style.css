@@ -1104,8 +1104,8 @@ p.hint { margin: 0; }
 .policies.level-set .pol:not(.pol-new) select { display: none; }
 
 /* Settings → Projects → Other coding agents */
-#ca-list { display: flex; flex-direction: column; gap: 14px; }
-.ca-item { display: flex; flex-direction: column; gap: 6px; }
+#ca-list { display: flex; flex-direction: column; gap: 8px; }
+.ca-item { display: flex; flex-direction: column; gap: 8px; } /* each coding agent looks like its own section */
 .ca-item .hint { margin: 0; }
 
 /* Message mode: an icon with an invisible <select> on top, so it takes one

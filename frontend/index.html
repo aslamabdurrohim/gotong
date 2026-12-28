@@ -543,10 +543,10 @@
         <div class="json-body settings-body">
             <nav class="set-nav" aria-label="Settings groups">
                 <button type="button" class="set-nav-item" data-group="general"><b>General</b><small>Theme, About me, Quick prompts, Notifications</small></button>
-                <button type="button" class="set-nav-item" data-group="models"><b>Models</b><small>OpenRouter key, Local models, Claude Code, Other coding agents</small></button>
-                <button type="button" class="set-nav-item" data-group="spending"><b>Spending & limits</b><small>Monthly limit, cost and hand-off limits</small></button>
-                <button type="button" class="set-nav-item" data-group="skills"><b>Agent skills</b><small>Projects, Web search, PDF reader, Voice notes, Spoken replies, Pictures, Weekly review</small></button>
-                <button type="button" class="set-nav-item" data-group="server"><b>Server & data</b><small>Setup check, Server, Devices, Webhook, Backups, Archived channels, Version</small></button>
+                <button type="button" class="set-nav-item" data-group="models"><b>Models</b><small>OpenRouter key, Claude Code, Codex and other coding agents, Local models</small></button>
+                <button type="button" class="set-nav-item" data-group="spending"><b>Usage</b><small>Monthly limit, cost and hand-off limits</small></button>
+                <button type="button" class="set-nav-item" data-group="skills"><b>Agents</b><small>Projects, Web search, PDF reader, Voice notes, Spoken replies, Pictures, Weekly review</small></button>
+                <button type="button" class="set-nav-item" data-group="server"><b>Server</b><small>Setup check, Server, Devices, Webhook, Backups, Archived channels, Version</small></button>
             </nav>
             <div class="set-content">
             <div class="set-group" data-group="general" hidden>
@@ -613,19 +613,6 @@
                     <label>New key <input id="or-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"/></label>
                     <small class="hint">Get a key at <code>openrouter.ai/keys</code>.</small>
                 </div>
-                <div id="lm-section">
-                <b>Local models</b>
-                <p class="hint">Use models running on this computer or your network for free, with an OpenAI-compatible
-                    server such as Ollama (<code>http://127.0.0.1:11434/v1</code>) or LM Studio
-                    (<code>http://127.0.0.1:1234/v1</code>). The main server's models appear in the model list as
-                    <code>local/…</code>; add more servers (another computer on your network) with a short name, and their
-                    models appear as <code>local@name/…</code>. Pick one that supports tools for agents that use tools.</p>
-                <div id="lm-servers" class="lm-servers"></div>
-                <div class="row"><button type="button" id="lm-add" class="small">Add a server</button>
-                    <span id="lm-msg" class="key-error"></span>
-                    <button type="button" id="lm-save" class="small">Save and check</button></div>
-                <hr/>
-                </div>
                 <div id="cc-section" class="hidden">
                 <b>Claude Code</b>
                 <p class="hint">Agents in coding tasks can hand a job to Claude Code (<code>claude -p</code>) with the
@@ -640,11 +627,19 @@
                     <label>Time limit per job (minutes) <input id="cc-min" type="number" min="1" max="60" inputmode="numeric" placeholder="20"/></label>
                 </div>
                 <div id="ca-section" class="hidden">
-                <b>Other coding agents</b>
-                <p class="hint">Like Claude Code, these work in the task's own folder on your own subscription. Sign in to
-                    each program on the server first. Each one has its own tool (for example <code>codex</code>), which
-                    asks you before it runs unless you change that in the agent's tool settings.</p>
                 <div id="ca-list"></div>
+                </div>
+                <div id="lm-section">
+                <b>Local models</b>
+                <p class="hint">Use models running on this computer or your network for free, with an OpenAI-compatible
+                    server such as Ollama (<code>http://127.0.0.1:11434/v1</code>) or LM Studio
+                    (<code>http://127.0.0.1:1234/v1</code>). The main server's models appear in the model list as
+                    <code>local/…</code>; add more servers (another computer on your network) with a short name, and their
+                    models appear as <code>local@name/…</code>. Pick one that supports tools for agents that use tools.</p>
+                <div id="lm-servers" class="lm-servers"></div>
+                <div class="row"><button type="button" id="lm-add" class="small">Add a server</button>
+                    <span id="lm-msg" class="key-error"></span>
+                    <button type="button" id="lm-save" class="small">Save and check</button></div>
                 <hr/>
                 </div>
             </div>

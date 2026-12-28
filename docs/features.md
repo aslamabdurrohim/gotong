@@ -89,12 +89,12 @@ Settings opens on the list (tap a group, ‹ to go back). Where each section is:
 | Group | Sections |
 |---|---|
 | General | Appearance, About me, Quick prompts, Notifications |
-| Models | OpenRouter key, Local models, Claude Code, Other coding agents |
-| Spending & limits | Agent teams (hand-offs, cost per message, monthly limit) |
-| Agent skills | Projects, Web search, PDF reader, Voice notes, Spoken replies, Pictures, Weekly review |
-| Server & data | Setup check, Server, Devices, Webhook, Backups, Archived channels, Version |
+| Models | OpenRouter key, Claude Code, Codex and the other coding agents, Local models |
+| Usage | Agent teams (hand-offs, cost per message, monthly limit) |
+| Agents | Projects, Web search, PDF reader, Voice notes, Spoken replies, Pictures, Weekly review |
+| Server | Setup check, Server, Devices, Webhook, Backups, Archived channels, Version |
 
-So "Settings → Web search" is in Agent skills. Links in the app (like the Setup check's Open) go to the right group.
+So "Settings → Web search" is in Agents. Links in the app (like the Setup check's Open) go to the right group.
 
 **Files** (the folder button at the top): every file sent in your channels and DMs, newest
 first, by you or by agents. Search by file name, pick one channel, open a picture, save any
@@ -496,11 +496,11 @@ agent's own bot chat. When Telegram turns the group into a supergroup, the link 
   screenshots. A preview stops after 30 minutes or with `stop_preview`; at most 3 run at
   once. The agent needs the browser's tools ticked in its editor (new servers are on only
   for @assistant).
-- **Claude Code in tasks:** with Settings → Projects → Claude Code turned on, an agent in
+- **Claude Code in tasks:** with Settings → Models → Claude Code turned on, an agent in
   a task can hand a coding job to Claude Code (`claude_code`), which runs `claude -p` in
   the task's folder on the server's Claude subscription; its changes join the task's
   diff. See [server-setup.md](server-setup.md#claude-code-in-tasks-optional).
-- **Codex in tasks:** Settings → Projects → Other coding agents → Codex works the same way
+- **Codex in tasks:** Settings → Models → Codex works the same way
   with OpenAI's Codex CLI (`codex exec`) on your ChatGPT plan, through the `codex` tool (asks
   first). Its commands always run in Codex's own sandbox: no network, writes only in the
   task's folder, and Gotong's data folder, your keys and Codex's sign-in can't be read. See

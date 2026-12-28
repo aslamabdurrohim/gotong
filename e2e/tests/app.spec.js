@@ -1479,7 +1479,7 @@ test("settings: set the server's keys from the app, never see them", async ({ pa
   await expect(page.locator("#or-status")).toContainText("A key is set on the server");
   await page.screenshot({ path: testInfo.outputPath("keys-openrouter.png") });
 
-  // The Tavily key can be set here too (Agent skills).
+  // The Tavily key can be set here too (Agents).
   await settingsGroup(page, testInfo, "skills");
   await expect(page.locator("#ws-keyrow")).toBeVisible();
   await expect(page.locator("#ws-server")).toBeHidden();
@@ -4209,7 +4209,7 @@ test("settings groups: the phone shows the list first; a computer shows the list
   await openMenu(page, testInfo);
   await press(page.locator("#settings-btn"), testInfo);
   const nav = page.locator(".set-nav");
-  await expect(nav.locator(".set-nav-item")).toHaveText([/General/, /Models/, /Spending/, /Agent skills/, /Server/]);
+  await expect(nav.locator(".set-nav-item")).toHaveText([/General/, /Models/, /Usage/, /Agents/, /Server/]);
   if (isPhone(testInfo)) {
     // The list, with what each group holds; no group yet.
     await expect(nav).toBeVisible();
@@ -4218,7 +4218,7 @@ test("settings groups: the phone shows the list first; a computer shows the list
     await expect(nav.locator('[data-group="models"] small')).toContainText("Claude Code");
     await page.screenshot({ path: testInfo.outputPath("settings-groups-list.png") });
     await press(nav.locator('[data-group="skills"]'), testInfo);
-    await expect(page.locator("#settings-title")).toHaveText("Agent skills");
+    await expect(page.locator("#settings-title")).toHaveText("Agents");
     await expect(nav).toBeHidden();
     await expect(page.locator("#ws-section")).toBeVisible();
     await expect(page.locator("#theme-section")).toBeHidden();

@@ -1,5 +1,5 @@
-// Settings → Projects → Other coding agents: Codex and the others that,
-// like Claude Code, take coding jobs in a task's folder. One small form per
+// Settings → Models: Codex and the other coding agents that, like Claude
+// Code, take coding jobs in a task's folder. One small form per
 // program; the server says which ones exist (CodingAgents).
 
 import {$, go} from "./core.js";
@@ -32,6 +32,9 @@ function itemHTML(a) {
             ${a.shellNote ? `<p class="hint">${esc(a.shellNote)}</p>` : ""}`;
     return `<div class="ca-item" data-id="${id}">
         <b>${esc(a.name)}</b>
+        <p class="hint">Agents in coding tasks can hand a job to ${esc(a.name)} with the <code>${id}</code> tool. It runs on
+            the server, on your own ${esc(a.name)} account, in the task's own folder, and asks you before it runs unless
+            you change that in the agent's tool settings.</p>
         <div class="ca-status wh-info"></div>
         <p class="hint">To sign in: ${esc(a.login)}.</p>
         <label class="check"><input type="checkbox" data-f="on"/><span>Let agents use ${esc(a.name)}</span></label>
@@ -43,6 +46,7 @@ function itemHTML(a) {
         </div>
         <div class="row"><span class="key-error ca-msg"></span>
             <button type="button" class="small ca-save">Save</button></div>
+        <hr/>
     </div>`;
 }
 
