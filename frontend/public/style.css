@@ -1142,6 +1142,7 @@ p.hint { margin: 0; }
 .set-group { display: flex; flex-direction: column; gap: 8px; }
 .set-group[hidden] { display: none; }
 @media (max-width: 760px) {
+    .settings-box { width: 100%; height: 100%; } /* the whole screen, like the other dialogs on a phone */
     #settings-modal .settings-body { display: block; overflow-y: auto; }
     .settings-box:not(.in-group) .set-content { display: none; }
     .settings-box.in-group .set-nav { display: none; }

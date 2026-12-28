@@ -2283,6 +2283,9 @@ async function projectChannel(page, testInfo, u) {
   git("init", "--quiet", "--initial-branch=main");
   git("-c", "user.name=t", "-c", "user.email=t@x", "commit", "--quiet", "--allow-empty", "-m", "first");
   const pname = `p-${u}`.slice(0, 40).toLowerCase();
+  // Projects are in the Agents group of Settings.
+  if (!(await page.locator('.set-group[data-group="skills"]').isVisible())) await settingsGroup(page, testInfo, "skills");
+  await page.locator("#proj-add").scrollIntoViewIfNeeded();
   await press(page.locator("#proj-add"), testInfo);
   await page.locator("#pj-name").fill(pname);
   await page.locator("#pj-dir").fill(repo);
@@ -4216,6 +4219,10 @@ test("settings groups: the phone shows the list first; a computer shows the list
     await expect(page.locator(".set-content")).toBeHidden();
     await expect(page.locator("#settings-back")).toBeHidden();
     await expect(nav.locator('[data-group="models"] small')).toContainText("Claude Code");
+    // Settings covers the whole phone screen.
+    const win = await page.locator("#settings-modal .settings-box").boundingBox();
+    expect(win.width).toBeGreaterThanOrEqual(page.viewportSize().width - 1);
+    expect(win.height).toBeGreaterThanOrEqual(page.viewportSize().height - 1);
     await page.screenshot({ path: testInfo.outputPath("settings-groups-list.png") });
     await press(nav.locator('[data-group="skills"]'), testInfo);
     await expect(page.locator("#settings-title")).toHaveText("Agents");
