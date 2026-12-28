@@ -47,3 +47,21 @@ export async function send(page, text) {
   await box.fill(text);
   await page.locator("#composer button[type=submit]").click();
 }
+
+// openSettings opens Settings at one group ("general", "models", "skills",
+// "coding", "server"): the phone shows the group list first, a computer the
+// list beside a group; both take a tap on the group.
+export async function openSettings(page, testInfo, group) {
+  await press(page.locator("#settings-btn"), testInfo);
+  await press(page.locator(`.set-nav-item[data-group="${group}"]`), testInfo);
+  await expect(page.locator(`.set-group[data-group="${group}"]`)).toBeVisible();
+}
+
+// settingsGroup moves to another group while Settings is open (on the phone
+// through the group list).
+export async function settingsGroup(page, testInfo, group) {
+  const back = page.locator("#settings-back");
+  if (await back.isVisible()) await press(back, testInfo);
+  await press(page.locator(`.set-nav-item[data-group="${group}"]`), testInfo);
+  await expect(page.locator(`.set-group[data-group="${group}"]`)).toBeVisible();
+}

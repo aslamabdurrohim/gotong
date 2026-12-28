@@ -8,7 +8,7 @@ import {esc} from "./markdown.js";
 import {errText, hideBanner, showBanner} from "./notices.js";
 import {openAgentEditorAt} from "./agenteditor.js";
 import {openToolsAt} from "./mcp.js";
-import {openSettings} from "./settings.js";
+import {openSettings, showSection} from "./settings.js";
 
 const FLAG = "gotong.setupChecked";
 
@@ -78,7 +78,7 @@ async function openWhere(where) {
         return;
     }
     const section = {keys: "or-section", local: "lm-section", backup: "backup-section"}[where];
-    if (section) $(section).scrollIntoView({behavior: "smooth", block: "start"});
+    if (section) showSection(section, true);
 }
 
 // noteSetup: a new device runs the check once. If something must be
@@ -98,7 +98,7 @@ export async function noteSetup() {
         hideBanner();
         markChecked(); // seen: from now on only the health notice
         await openSettings();
-        $("setup-section").scrollIntoView({block: "start"});
+        showSection("setup-section");
         render(checks);
     };
 }

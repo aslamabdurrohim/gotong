@@ -25,8 +25,56 @@ import {showSetupSection} from "./setupcheck.js";
 
 // ---------- settings ----------
 
-$("settings-btn").onclick = openSettings;
+$("settings-btn").onclick = () => openSettings();
 $("settings-close").onclick = () => $("settings-modal").classList.add("hidden");
+
+// ---------- settings: groups ----------
+// The sections are grouped (General, Models & spending, …). A computer shows
+// the group list beside one group; a phone shows the list first, then one
+// group with a Back button, like the phone's own Settings.
+
+const phone = matchMedia("(max-width: 760px)");
+let lastGroup = "general";
+
+// showGroup opens one group ("" = only the list, on a phone).
+export function showGroup(name) {
+    const box = $("settings-modal").querySelector(".settings-box");
+    if (!name && !phone.matches) name = lastGroup; // a computer always shows a group
+    let title = "Settings";
+    for (const g of document.querySelectorAll(".set-group")) g.hidden = g.dataset.group !== name;
+    for (const b of document.querySelectorAll(".set-nav-item")) {
+        const on = b.dataset.group === name;
+        b.classList.toggle("active", on);
+        if (on) {
+            b.setAttribute("aria-current", "page");
+            title = b.querySelector("b").textContent;
+        } else {
+            b.removeAttribute("aria-current");
+        }
+    }
+    box.classList.toggle("in-group", !!name);
+    $("settings-title").textContent = phone.matches && name ? title : "Settings";
+    if (name) lastGroup = name;
+    $("settings-modal").querySelector(".settings-body").scrollTop = 0;
+    const content = $("settings-modal").querySelector(".set-content");
+    if (content) content.scrollTop = 0;
+}
+
+for (const b of document.querySelectorAll(".set-nav-item")) b.onclick = () => showGroup(b.dataset.group);
+$("settings-back").onclick = () => showGroup("");
+phone.addEventListener("change", () => {
+    if ($("settings-modal").classList.contains("hidden")) return;
+    showGroup($("settings-modal").querySelector(".settings-box").classList.contains("in-group") ? lastGroup : "");
+});
+
+// showSection opens the group that holds a section and scrolls to it.
+export function showSection(id, smooth = false) {
+    const el = $(id);
+    const group = el && el.closest(".set-group");
+    if (!group) return;
+    showGroup(group.dataset.group);
+    el.scrollIntoView({block: "start", behavior: smooth ? "smooth" : "auto"});
+}
 
 // ---------- settings: version ----------
 
@@ -263,9 +311,12 @@ $("dv-list").onclick = async (e) => {
     }
 };
 
-export async function openSettings() {
+// openSettings opens Settings at the group list (phone) or the last group
+// (computer); section = an element ID to open its group at.
+export async function openSettings(section) {
     showThemeChoice();
     $("settings-modal").classList.remove("hidden");
+    if (section) showSection(section); else showGroup("");
     $("cn-msg").textContent = conn.error || "";
     const web = conn.mode === "web";
     $("web-section").classList.toggle("hidden", !web);
