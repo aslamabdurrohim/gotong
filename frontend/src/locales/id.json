@@ -1125,5 +1125,22 @@
   },
   "viewer": {
     "file": "File"
+  },
+  "usagebar": {
+    "title": "Pemakaian",
+    "updated": "Diperbarui {time}",
+    "refresh": "Muat ulang",
+    "month": "Bulan ini di Gotong",
+    "resets_in": "Direset dalam {n} hari",
+    "resets_tomorrow": "Direset besok",
+    "pct_used": "{n}% terpakai",
+    "of": "{used} dari {total}",
+    "no_limit": "{used} terpakai, tanpa batas bulanan.",
+    "set_limit": "Atur batas",
+    "credits": "Kredit OpenRouter",
+    "key": "Batas key ini sendiri",
+    "left": "sisa {left}",
+    "failed": "Tidak bisa mengambil angka dari OpenRouter: {error}",
+    "no_key": "Tambahkan key OpenRouter untuk melihat kredit kamu."
   }
 }

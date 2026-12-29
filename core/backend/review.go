@@ -38,3 +38,17 @@ func (c *Backend) ReviewNow() (string, error) {
 	defer cancel()
 	return a.ReviewNow(ctx)
 }
+
+// ---- Usage bars ----
+
+// OpenRouterUsage returns the numbers for the usage bars under OpenRouter
+// in Settings → Models.
+func (c *Backend) OpenRouterUsage() (app.OpenRouterUsage, error) {
+	a, err := c.appCore()
+	if err != nil {
+		return app.OpenRouterUsage{}, err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return a.OpenRouterUsage(ctx), nil
+}

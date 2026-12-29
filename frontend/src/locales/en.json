@@ -1125,5 +1125,22 @@
   },
   "viewer": {
     "file": "File"
+  },
+  "usagebar": {
+    "title": "Usage",
+    "updated": "Updated {time}",
+    "refresh": "Refresh",
+    "month": "This month in Gotong",
+    "resets_in": "Resets in {n} days",
+    "resets_tomorrow": "Resets tomorrow",
+    "pct_used": "{n}% used",
+    "of": "{used} of {total}",
+    "no_limit": "{used} spent, no monthly limit.",
+    "set_limit": "Set a limit",
+    "credits": "OpenRouter credits",
+    "key": "This key's own limit",
+    "left": "{left} left",
+    "failed": "Could not get OpenRouter's numbers: {error}",
+    "no_key": "Add an OpenRouter key to see your credits."
   }
 }

@@ -4319,3 +4319,52 @@ test("i18n files: every key is in en.json and id.json, with the same tags and {n
   }
   expect([...new Set(used.filter((k) => !(k in en)))], "keys not in en.json").toEqual([]);
 });
+
+test.describe("usage bars", () => {
+  test.use({ serviceWorkers: "block" }); // page.route must see every RPC
+  test("this month against the monthly limit, OpenRouter credits and the key's limit", async ({ page }, testInfo) => {
+  const reset = new Date();
+  reset.setMonth(reset.getMonth() + 1, 1);
+  reset.setHours(0, 0, 0, 0);
+  let usage = { monthSpentUsd: 4.5, monthlyCapUsd: 20, resetsAt: reset.toISOString(), hasKey: true,
+    creditsTotal: 25, creditsUsed: 21, keyLimit: 10, keyUsed: 10 };
+  let calls = 0;
+  await page.route("**/v1/rpc/OpenRouterUsage", (route) => {
+    calls++;
+    return route.fulfill({ contentType: "application/json", body: JSON.stringify({ result: usage }) });
+  });
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openSettings(page, testInfo, "models");
+  const box = page.locator("#or-usage");
+  const month = box.locator('[data-bar="month"]');
+  await expect(month).toContainText("This month in Gotong");
+  await expect(month).toContainText(/Resets (tomorrow|in \d+ days)/);
+  await expect(month.locator(".ub-pct")).toHaveText("23% used");
+  await expect(month.locator(".ub-detail")).toHaveText("$4.50 of $20.00");
+  await expect(month.locator('[role="progressbar"]')).toHaveAttribute("aria-valuenow", "23");
+  const credits = box.locator('[data-bar="credits"]');
+  await expect(credits.locator(".ub-pct")).toHaveText("84% used");
+  await expect(credits).toContainText("$4.00 left");
+  await expect(credits.locator(".ub-bar")).toHaveClass(/high/);
+  await expect(box.locator('[data-bar="key"] .ub-bar')).toHaveClass(/full/);
+  // Everything fits the screen.
+  const sec = await page.locator("#or-section").boundingBox();
+  for (const row of await box.locator(".ub-row").all()) {
+    const r = await row.boundingBox();
+    expect(r.x + r.width).toBeLessThanOrEqual(sec.x + sec.width + 1);
+  }
+  await page.locator("#or-section").screenshot({ path: testInfo.outputPath("usage-bars.png") });
+
+  // No monthly limit: no bar for the month, and a button to set one.
+  usage = { ...usage, monthlyCapUsd: 0, creditsTotal: undefined, creditsUsed: undefined, keyLimit: undefined, keyUsed: undefined };
+  const before = calls;
+  await press(box.locator(".ub-refresh"), testInfo);
+  await expect.poll(() => calls).toBeGreaterThan(before);
+  await expect(month).toContainText("$4.50 spent, no monthly limit.");
+  await expect(box.locator(".ub-row")).toHaveCount(1);
+  await page.locator("#or-section").screenshot({ path: testInfo.outputPath("usage-bars-nolimit.png") });
+  await press(month.locator(".ub-set"), testInfo);
+  await expect(page.locator("#tl-month")).toBeVisible();
+});
+});

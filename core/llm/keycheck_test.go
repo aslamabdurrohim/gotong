@@ -34,7 +34,7 @@ func TestCheckKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if k.Usage != 1.5 || *k.Limit != 10 || *k.LimitRemaining != 8.5 || k.CreditsLeft == nil || *k.CreditsLeft != 0.75 {
+	if k.Usage != 1.5 || *k.Limit != 10 || *k.LimitRemaining != 8.5 || k.CreditsLeft == nil || *k.CreditsLeft != 0.75 || k.CreditsTotal != 20 || k.CreditsUsed != 19.25 {
 		t.Errorf("info = %+v", k)
 	}
 	// /credits refused: the key still works, credits unknown.

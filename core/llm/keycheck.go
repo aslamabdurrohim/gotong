@@ -18,6 +18,9 @@ type KeyInfo struct {
 	// Credits left on the account (bought minus used); nil when OpenRouter
 	// doesn't tell this key.
 	CreditsLeft *float64
+	// CreditsTotal and CreditsUsed are the account's credits bought and
+	// used (both set when CreditsLeft is).
+	CreditsTotal, CreditsUsed float64
 }
 
 // CheckKey asks OpenRouter about the key (GET /key, then /credits). A
@@ -46,6 +49,7 @@ func (c *Client) CheckKey(ctx context.Context) (KeyInfo, error) {
 	if c.getJSON(ctx, "/credits", &cr) == nil && cr.Data.Total != nil && cr.Data.Used != nil {
 		left := *cr.Data.Total - *cr.Data.Used
 		info.CreditsLeft = &left
+		info.CreditsTotal, info.CreditsUsed = *cr.Data.Total, *cr.Data.Used
 	}
 	return info, nil
 }

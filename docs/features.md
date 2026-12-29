@@ -76,6 +76,9 @@ Everything Gotong does, in more detail than the [README](../README.md).
 - **Search** across all chats, and a **usage view** (cost today, last 7 and 30 days, per
   agent and model). An optional **monthly limit** stops all agent replies once the month's
   cost reaches it.
+- **Usage bars** (Settings → Models, under OpenRouter): this month in Gotong against the
+  monthly limit ("23% used", "Resets in 12 days"), the OpenRouter account's credits, and the
+  key's own limit when it has one. The bar turns yellow at 80% and red at 100%.
 
 ## The side menu
 
