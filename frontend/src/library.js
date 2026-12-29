@@ -1,5 +1,6 @@
 // The file library, agent files and usage.
 
+import {locale} from "./i18n.js";
 import {platform} from "gotong-runtime";
 import {icon} from "./icons.js";
 import {$, go, state} from "./core.js";
@@ -262,7 +263,7 @@ async function openUsage() {
             : "";
         const ws = await go.webStatus().catch(() => null);
         const searches = ws && ws.hasKey
-            ? `<p class="hint">Web searches this month: <b>${ws.searches}</b> of ${ws.freeLimit.toLocaleString()} free (Tavily).</p>` : "";
+            ? `<p class="hint">Web searches this month: <b>${ws.searches}</b> of ${ws.freeLimit.toLocaleString(locale())} free (Tavily).</p>` : "";
         body.innerHTML = `<div class="usage-cards">${card("Today", u.today)}${card("Last 7 days", u.week)}${card("Last 30 days", u.month)}</div>` +
             searches +
             table("Agent (30 days)", u.byAgent || [], (r) => `@${r.agent}`, true) +

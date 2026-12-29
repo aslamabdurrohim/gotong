@@ -31,7 +31,9 @@
     "download": "Download"
   },
   "search": {
-    "search_messages": "Search messages"
+    "search_messages": "Search messages",
+    "title": "Search: {q}",
+    "none": "No messages found."
   },
   "common": {
     "agents": "Agents",
@@ -39,13 +41,20 @@
     "name": "Name",
     "save": "Save",
     "delete": "Delete",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "try_again": "Try again",
+    "copy": "Copy",
+    "copied": "Copied",
+    "cant_copy": "Can't copy",
+    "saving": "Saving…"
   },
   "saved": {
     "saved": "Saved"
   },
   "timers": {
-    "reminders_and_later": "Reminders and later"
+    "reminders_and_later": "Reminders and later",
+    "send": "Send",
+    "remind": "Remind"
   },
   "asks": {
     "needs_you": "Needs you"
@@ -74,7 +83,28 @@
     "record_a_voice_note": "Record a voice note",
     "send": "Send",
     "reply_in_thread": "Reply in thread",
-    "reply": "Reply"
+    "reply": "Reply",
+    "cant_read_file": "Can't read the file",
+    "uploading": "Uploading…",
+    "cant_send": "Can't send",
+    "pasted_image": "pasted image",
+    "too_big": "Too big (at most {mb} MB)",
+    "cant_load_image": "Can't load the image",
+    "saved_to": "Saved to {path}.",
+    "preview_cut": "… Only the start of this file is shown. Save it to see all of it.",
+    "later_write_first": "Write the message first, then pick when to send it.",
+    "later_no_files": "Messages with files can't be sent later yet: send the files now.",
+    "will_send": "Will send {when}.",
+    "placeholder_research": "What should the agent research?",
+    "placeholder_goal": "What is the goal? Say what \"done\" looks like.",
+    "mode_research": "Mode: deep research",
+    "mode_goal": "Mode: goal",
+    "mode_text_only": "{mode} takes written text only: remove the files, or set the mode back to normal.",
+    "rounds_range": "Rounds: pick 2 to 20.",
+    "budget_range": "Max $: pick 0.05 to 20.",
+    "goal_mode": "Goal mode",
+    "wait_upload": "Wait until the files are uploaded.",
+    "no_prompts": "No quick prompts yet. Add them in Settings → Quick prompts."
   },
   "archived_bar": {
     "this_channel_is_archived_so": "This channel is archived, so it is read-only.",
@@ -152,7 +182,11 @@
   },
   "pins": {
     "pinned": "Pinned",
-    "agents_in_this_channel_see": "Agents in this channel see pinned messages as important (the newest 10)."
+    "agents_in_this_channel_see": "Agents in this channel see pinned messages as important (the newest 10).",
+    "pinned_in": "Pinned in {channel}",
+    "pinned_here": "Pinned in this channel",
+    "show": "Show",
+    "empty": "Nothing is pinned here."
   },
   "channel_opts": {
     "channel": "Channel",
@@ -171,7 +205,23 @@
     "delete_for_good": "Delete for good"
   },
   "channel": {
-    "new_channel": "New channel"
+    "new_channel": "New channel",
+    "dm_hint": "direct chat · @mentions here open that agent's DM",
+    "default_hint": "@{agent} answers when nobody is mentioned",
+    "mention_hint": "@mention an agent to get an answer",
+    "placeholder_dm": "Message @{agent}",
+    "placeholder_short": "Message #{channel}",
+    "placeholder": "Message #{channel} — use @handle to ask a specific agent",
+    "empty_dm": "No messages yet.\nSay hi to @{agent}.",
+    "empty_default": "No messages yet.\n@{agent} answers anything you write here. Type @ to ask another agent.",
+    "empty": "No messages yet.\nType @ to pick an agent, then write your message.",
+    "load_failed": "Could not load messages.",
+    "deleted": "#{channel} was deleted.",
+    "unarchive_title": "Unarchive channel",
+    "unarchive_hint": "Shows the channel in the list again, so you and agents can write in it.",
+    "archive_hint": "Hides the channel from the list and makes it read-only. Messages stay and search still finds them. You can unarchive it any time.",
+    "exporting": "Exporting…",
+    "confirm_delete": "Delete #{channel} and everything in it? This can't be undone."
   },
   "new_channel": {
     "lowercase_spaces_become": "(lowercase; spaces become -)",
@@ -327,7 +377,19 @@
     "when_an_agent_finishes_a": "When an agent finishes a reply",
     "send_a_test": "Send a test",
     "turn_off": "Turn off",
-    "turn_on": "Turn on"
+    "turn_on": "Turn on",
+    "no_worker": "the app's service worker is not running in this browser; open Gotong from the Home Screen app or in Safari/Chrome over HTTPS",
+    "unsupported": "This browser can't get notifications here. On iPhone, add Gotong to the Home Screen and open it from there.",
+    "unsupported_https": "This browser can't get notifications here (it needs HTTPS). On iPhone, add Gotong to the Home Screen and open it from there.",
+    "on_here": "On for this device · {n} device(s) get notifications",
+    "blocked": "Notifications are blocked for Gotong in this browser's settings.",
+    "off_here": "Off for this device",
+    "cant_set_up": "Notifications can't be set up here: {error}.",
+    "turning_on": "Turning on…",
+    "not_allowed": "Notifications were not allowed. Allow them for Gotong in this browser's settings.",
+    "now_on": "Notifications are on. Try Send a test.",
+    "now_off": "Notifications are off for this device.",
+    "test_sent": "Sent. It should appear in a few seconds."
   },
   "openrouter": {
     "openrouter_key": "OpenRouter key",
@@ -458,7 +520,10 @@
   },
   "catchup": {
     "what_did_i_miss": "What did I miss?",
-    "mark_all_as_read": "Mark all as read"
+    "mark_all_as_read": "Mark all as read",
+    "reading": "Reading the new replies… (a few seconds)",
+    "summary_by": "Summary by {model}",
+    "marked_read": "Marked as read."
   },
   "activity": {
     "activity": "Activity"
@@ -481,6 +546,184 @@
   "retry": {
     "try_again_with_another_model": "Try again with another model",
     "only_this_time_the_agent": "Only this time: the agent keeps its own model. The new answer comes below, and doesn't see the old one.",
-    "try_again": "Try again"
+    "try_again": "Try again",
+    "again": "@{agent} answers again.",
+    "again_model": "@{agent} answers again (it uses {model}).",
+    "pick_model": "Pick a model first."
+  },
+  "sidebar": {
+    "reminder": "Reminder",
+    "read_only": "read-only",
+    "could_not_start": "{name} could not start: {error}",
+    "no_default_agent": "None (only @mentioned agents answer)"
+  },
+  "notice": {
+    "updated": "Gotong was updated. Tap here to reload.",
+    "restarting_one": "The server is restarting. It waits for the agent reply in progress first; new messages get no reply until it is back.",
+    "restarting_many": "The server is restarting. It waits for {n} agent replies in progress first; new messages get no reply until it is back.",
+    "restarting": "The server is restarting. New messages get no reply until it is back.",
+    "problem": "Something is wrong: {title}. Tap to diagnose.",
+    "problems": "Something is wrong: {title} (and {n} more). Tap to diagnose.",
+    "no_diagnose": "No agent can diagnose yet. Turn on “Can build agents” for one (for example @assistant).",
+    "new_version": "Gotong {version} is out. Settings → Version says how to update."
+  },
+  "time": {
+    "today_at": "Today {time}",
+    "tomorrow_at": "Tomorrow {time}",
+    "yesterday_at": "Yesterday {time}"
+  },
+  "message": {
+    "you": "you",
+    "deleted": "This message was deleted.",
+    "edited": "edited",
+    "edited_at": "Edited {when}",
+    "pinned": "pinned",
+    "pinned_at": "Pinned {when}",
+    "pin": "Pin to this channel",
+    "unpin": "Unpin",
+    "save": "Save for later",
+    "unsave": "Remove from Saved",
+    "remind": "Remind me about this",
+    "remind_me": "Remind me",
+    "translate": "Translate",
+    "translate_to": "Translate to",
+    "translating": "Translating to {language}…",
+    "translated": "Translated to {language} (only you see this)",
+    "hide": "Hide",
+    "edit": "Edit message",
+    "delete": "Delete message",
+    "listen": "Listen",
+    "react": "Add a reaction",
+    "reminder_set": "Reminder set for {when}.",
+    "edit_hint": "Enter saves · Esc cancels. Agents that already answered are not asked again.",
+    "confirm_delete": "Delete this message? This can't be undone.",
+    "confirm_delete_files": "Delete this message and its files? This can't be undone.",
+    "continue": "Continue",
+    "continue_title": "Ask @{agent} to continue where it stopped",
+    "steer_note": "sent while it worked",
+    "one_reply": "1 reply",
+    "replies": "{n} replies",
+    "copy_code": "Copy code"
+  },
+  "tool": {
+    "failed": "Failed",
+    "done": "Done",
+    "input": "Input:",
+    "running": "Running…"
+  },
+  "approval": {
+    "waiting_one": "{agent} is waiting for your OK to use {tool}",
+    "waiting_many": "{n} tool calls are waiting for your OK",
+    "other_channel": "@{agent} wants to run {tool} in another channel.",
+    "repair_head": "{agent} wants to repair Gotong",
+    "repair": "Repair",
+    "repair_hint": "The files it changes are backed up first. You can undo it: ask the agent, or run <code>gotong-server doctor -undo</code>.",
+    "install_head": "{agent} wants to install skills",
+    "install": "Install",
+    "install_hint": "Skills are instructions your agents follow. Install only from sources you trust, and read the warnings.",
+    "deny": "Deny",
+    "about_head": "{agent} wants to change About me",
+    "now": "Now",
+    "new": "New",
+    "about_hint": "Every agent that reads About me uses the new text from its next reply. You can also edit it in Settings.",
+    "save_change": "Save change",
+    "empty": "(empty)",
+    "use_head": "{agent} wants to use {tool}",
+    "ask_first_note": "@{agent} is set to Ask first, so every tool asks.",
+    "allow_once": "Allow once",
+    "always_allow": "Always allow",
+    "always_deny": "Always deny",
+    "create_agent": "{agent} wants to create a new agent",
+    "change_agent": "{agent} wants to change {target}",
+    "create_skill": "{agent} wants to create a skill",
+    "create_task": "{agent} wants to create a scheduled task",
+    "change_skill": "{agent} wants to change the skill {target}",
+    "change_task": "{agent} wants to change the scheduled task {target}",
+    "create": "Create",
+    "save_changes": "Save changes",
+    "open_in_editor": "Open in editor",
+    "result_opened": "Opened in the agent editor",
+    "result_allowed": "Allowed",
+    "result_denied": "Denied",
+    "result_always_allowed": "Always allowed",
+    "result_always_denied": "Always denied",
+    "result_timeout": "No answer in time: denied",
+    "result_cancelled": "Cancelled",
+    "result_answered": "Answered"
+  },
+  "preview": {
+    "agent": "Agent",
+    "model": "Model",
+    "backup_models": "Backup models",
+    "tools": "Tools",
+    "skills": "Skills",
+    "limits": "Limits per reply",
+    "temperature": "Temperature",
+    "instructions": "Instructions",
+    "name": "Name",
+    "when_to_use": "When to use",
+    "used_by": "Used by",
+    "posts_in": "Posts in",
+    "runs": "Runs",
+    "on": "On",
+    "prompt": "Prompt",
+    "local_model": "{id} (local)",
+    "model_price": "{id} · ${in} in / ${out} out per million tokens",
+    "runs_without_asking": " (runs without asking)",
+    "none": "none",
+    "no_tools": "no tools",
+    "tools_ask": "built-in, {tools} (ask you first)",
+    "builtin_only": "built-in only",
+    "steps": "{n} steps",
+    "minutes": "{n} min",
+    "no_repeat_limit": "no repeat limit",
+    "repeat_limit": "stops after {n} same tool calls",
+    "stop_after": "Stop after {n}",
+    "no_changes": "No changes.",
+    "no_agent": "no agent",
+    "yes": "yes",
+    "paused": "no, paused"
+  },
+  "run": {
+    "steer_sent": "Sent to @{agent} while it was working; it reads this before its next step.",
+    "thinking": "Thinking",
+    "writing": "Writing {tool} · {size}",
+    "stop": "Stop",
+    "deep_research": "Deep research",
+    "goal_round": "Goal · round {n} of {total}",
+    "diagnose": "Diagnose",
+    "usage": "{steps} step(s) · {tokens} tok · ${cost}",
+    "session_cost": "session ${cost}"
+  },
+  "conn": {
+    "token_refused": "The server refused this device's token. Enter a new one.",
+    "server_error_pair": "Server: {error}. Enter a new pairing code from the server's setup page.",
+    "reconnecting": "Reconnecting to the server at {url}… ({error})",
+    "lost": "lost",
+    "server_error_code": "Server: {error}. Enter a new pairing code.",
+    "not_ready": "The server's core is not ready: {error}",
+    "check_server": "check the server",
+    "link_not_used": "This device is already connected, so the pairing link was not used.",
+    "token_not_accepted": "The server did not accept this device's token. Enter a new pairing code from the server's setup page.",
+    "is_running": "{error}. Is gotong-server running, and is Tailscale on?",
+    "code_or_link": "{code}, or paste a pairing link",
+    "checking": "Checking…",
+    "token_use_code": "The server did not accept this token. Make a pairing code instead: on the server computer, run gotong-server setup",
+    "link_note": "A pairing link filled in the code. Tap <b>Connect</b> only if you trust this server: <code></code>",
+    "not_reachable": "Server not reachable",
+    "needs_key": "The server is waiting for its OpenRouter key. Enter it here; it is kept on the server.",
+    "needs_key_title": "OpenRouter key needed",
+    "enter_key": "Enter the key first.",
+    "saved_not_started": "Saved, but the agents did not start. Check the server.",
+    "too_old_key": "This server is too old to take the key from here. On the server computer, run: gotong-server setup",
+    "enter_address": "Enter the address first.",
+    "too_old_address": "This server is too old to take the address from here. On the server computer, run: gotong-server setup"
+  },
+  "timepick": {
+    "in_1h": "In 1 hour",
+    "in_3h": "In 3 hours",
+    "tomorrow": "Tomorrow at 9:00",
+    "pick": "Or pick a time",
+    "set": "Set"
   }
 }

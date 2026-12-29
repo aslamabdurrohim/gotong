@@ -1,5 +1,6 @@
 // The sidebar: channels, "Needs you", tools and the new-channel dialog.
 
+import {t} from "./i18n.js";
 import {groupTools, icon, toolName} from "./icons.js";
 import {$, go, on, state} from "./core.js";
 import {errText, showBanner} from "./notices.js";
@@ -86,7 +87,7 @@ function renderAsks() {
         const c = state.channels.find((x) => x.id === a.channelId);
         const where = c ? channelLabel(c) : "";
         // A reminder you set ("Remind me about this") is not an agent.
-        const who = a.agent === "reminder" ? `${icon("routine")}<b>Reminder</b>` : `${botIcon(a.agent)}<b>@${esc(a.agent)}</b>`;
+        const who = a.agent === "reminder" ? `${icon("routine")}<b>${esc(t("sidebar.reminder"))}</b>` : `${botIcon(a.agent)}<b>@${esc(a.agent)}</b>`;
         const text = a.agent === "reminder" ? a.text.replace(/^Reminder: /, "") : a.text;
         return `<li data-id="${esc(a.id)}" title="${esc(text)}"><span class="ask-text">` +
             `${who} <span class="ask-where">${esc(where)}</span><br>${esc(plainText(text))}</span>` +
@@ -155,18 +156,18 @@ export function renderTools(st) {
     lastRenderSt = st;
     $("tools").innerHTML = groupTools(st.info.tools || []).map(([source, ids]) =>
         `<li class="tool-group"><details data-src="${esc(source)}"${openToolGroups.has(source) ? " open" : ""}>` +
-        `<summary><span class="tool-source">${esc(source)}</span>${readOnlyServers.has(serverOf(ids[0])) ? `<span class="ro-label">read-only</span>` : ""}<span class="tool-count">${ids.length}</span></summary><ul>` +
+        `<summary><span class="tool-source">${esc(source)}</span>${readOnlyServers.has(serverOf(ids[0])) ? `<span class="ro-label">${esc(t("sidebar.read_only"))}</span>` : ""}<span class="tool-count">${ids.length}</span></summary><ul>` +
         ids.map((t) => `<li title="${esc(t)}">${esc(toolName(t))}</li>`).join("") + `</ul></details></li>`).join("");
     for (const d of $("tools").querySelectorAll("details")) {
         d.ontoggle = () => (d.open ? openToolGroups.add(d.dataset.src) : openToolGroups.delete(d.dataset.src));
     }
     $("mcp-errors").innerHTML = Object.entries(st.info.mcpErrors || {})
-        .map(([k, v]) => `<li title="${esc(v)}">${icon("warning")}<span>${esc(k)} could not start: ${esc(v)}</span></li>`).join("");
+        .map(([k, v]) => `<li title="${esc(v)}">${icon("warning")}<span>${esc(t("sidebar.could_not_start", {name: k, error: v}))}</span></li>`).join("");
     if (st.info.configDir) state.configDir = st.info.configDir;
 }
 
 export function renderAgentSelect() {
-    $("new-channel-agent").innerHTML = `<option value="">None (only @mentioned agents answer)</option>` +
+    $("new-channel-agent").innerHTML = `<option value="">${esc(t("sidebar.no_default_agent"))}</option>` +
         state.agents.map((a) => `<option value="${esc(a.handle)}">@${esc(a.handle)}</option>`).join("");
 }
 

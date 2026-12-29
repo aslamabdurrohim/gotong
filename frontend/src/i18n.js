@@ -48,6 +48,12 @@ export function setLang(choice) {
     location.reload();
 }
 
+// locale is for dates and numbers: Indonesian formats in Indonesian, the
+// device's own otherwise.
+export function locale() {
+    return lang() === "id" ? "id-ID" : undefined;
+}
+
 // flat turns {"a": {"b": "x"}} into {"a.b": "x"}.
 export function flat(obj, prefix = "", out = {}) {
     for (const [k, v] of Object.entries(obj)) {

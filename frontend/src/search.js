@@ -1,5 +1,6 @@
 // Search messages.
 
+import {t} from "./i18n.js";
 import {$, go, state} from "./core.js";
 import {errText, showBanner} from "./notices.js";
 import {channelLabel, renderSidebar} from "./sidebar.js";
@@ -15,7 +16,7 @@ $("search-form").onsubmit = async (e) => {
     state.current = null; // leaving the channel view
     renderSidebar();
     showChannelState(null);
-    $("chat-title").textContent = `Search: ${q}`;
+    $("chat-title").textContent = t("search.title", {q});
     $("chat-hint").textContent = "";
     const list = $("messages");
     list.innerHTML = "";
@@ -25,7 +26,7 @@ $("search-form").onsubmit = async (e) => {
     } catch (err) {
         return showBanner(errText(err));
     }
-    if (!hits.length) list.innerHTML = `<div class="hint">No messages found.</div>`;
+    if (!hits.length) list.innerHTML = `<div class="hint">${esc(t("search.none"))}</div>`;
     const words = q.toLowerCase().split(/\s+/).filter(Boolean);
     for (const m of hits) {
         const c = state.channels.find((x) => x.id === m.channelId);

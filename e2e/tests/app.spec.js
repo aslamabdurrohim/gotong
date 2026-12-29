@@ -4274,6 +4274,8 @@ test("language: Bahasa Indonesia from Settings; messages stay as written; back t
   // A message's own words are never translated.
   await send(page, "Settings");
   await expect(page.locator(".msg.user .body").last()).toHaveText("Settings");
+  // Text the code makes is translated too: the author label.
+  await expect(page.locator(".msg.user .who").last()).toHaveText("kamu");
   await openMenu(page, testInfo);
   await press(page.locator("#settings-btn"), testInfo);
   await expect(page.locator('.set-nav-item[data-group="general"] b')).toHaveText("Umum");

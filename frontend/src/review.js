@@ -1,10 +1,11 @@
 // Settings → Weekly review: a cheap model reviews each agent's week.
 
+import {locale} from "./i18n.js";
 import {$, go} from "./core.js";
 import {errText} from "./notices.js";
 
 function showNext(r) {
-    const when = (t) => new Date(t).toLocaleString([], {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+    const when = (t) => new Date(t).toLocaleString(locale(), {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
     $("review-last").textContent = r.on && r.next ? `Next review: ${when(r.next)}` : "";
 }
 

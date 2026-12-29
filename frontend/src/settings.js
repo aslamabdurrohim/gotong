@@ -1,6 +1,6 @@
 // Settings: version, devices, keys, web search, backups, archived channels.
 
-import {t} from "./i18n.js";
+import {locale, t} from "./i18n.js";
 import {$, conn, go, state} from "./core.js";
 import {errText} from "./notices.js";
 import {oldServer} from "./startup.js";
@@ -145,7 +145,7 @@ function showBackups(b) {
     $("bk-sizes").textContent = b.db_size ? `Database: ${sizeText(b.db_size)}. All backups: ${sizeText(b.backups_size || 0)}.` : "";
     const list = b.list || [];
     $("bk-list").innerHTML = list.length
-        ? list.slice(0, 5).map((x) => `<li><b title="${esc(new Date(x.at).toLocaleString())}">${esc(friendlyWhen(new Date(x.at)))}</b>` +
+        ? list.slice(0, 5).map((x) => `<li><b title="${esc(new Date(x.at).toLocaleString(locale()))}">${esc(friendlyWhen(new Date(x.at)))}</b>` +
             `<span>${sizeText(x.size)}</span><button type="button" class="small bk-download" data-name="${esc(x.name)}">Download</button></li>`).join("") +
             (list.length > 5 ? `<li>and ${list.length - 5} older</li>` : "")
         : `<li>No backups yet.</li>`;
@@ -233,7 +233,7 @@ async function loadDevices() {
     $("dv-status").innerHTML = `<span><span class="dot on"></span>${ds.length} ${ds.length === 1 ? "device" : "devices"} paired</span>`;
     $("dv-list").innerHTML = ds.map((d) => d.this ? thisDeviceRow(d, web) :
         `<li><b>${esc(d.name)}</b>` +
-        `<span title="${esc(new Date(d.createdAt).toLocaleString())}">added ${esc(friendlyWhen(new Date(d.createdAt)))}</span>` +
+        `<span title="${esc(new Date(d.createdAt).toLocaleString(locale()))}">added ${esc(friendlyWhen(new Date(d.createdAt)))}</span>` +
         `<button type="button" class="small secondary-btn dv-remove" data-name="${esc(d.name)}">Unpair</button>` +
         `</li>`).join("");
 }
@@ -462,7 +462,7 @@ async function loadWebSearch() {
 function showWebStatus(s) {
     const month = new Date(`${s.month}-01T00:00:00`).toLocaleDateString(undefined, {month: "long"});
     const line = s.hasKey
-        ? `<span><span class="dot on"></span>Web search is on · ${s.searches} of ${s.freeLimit.toLocaleString()} free searches used in ${esc(month)}</span>`
+        ? `<span><span class="dot on"></span>Web search is on · ${s.searches} of ${s.freeLimit.toLocaleString(locale())} free searches used in ${esc(month)}</span>`
         : `<span><span class="dot off"></span>Web search is off. Agents can still read pages you link to.</span>`;
     $("ws-status").innerHTML = line +
         (s.keyFromEnv ? `<span class="hint">The key comes from the TAVILY_API_KEY environment variable.</span>` : "") +

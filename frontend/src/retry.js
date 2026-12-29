@@ -1,6 +1,7 @@
 // "Try again with another model" on an agent's reply: the agent answers
 // once more with the model you pick; its own model stays the same.
 
+import {t} from "./i18n.js";
 import {$, go, state} from "./core.js";
 import {errText} from "./notices.js";
 import {attachModelPicker} from "./modelpicker.js";
@@ -11,7 +12,7 @@ let retrying = null; // the reply being tried again
 export function openRetry(m) {
     retrying = m;
     const agent = state.agents?.find((a) => a.handle === m.author);
-    $("retry-what").textContent = `@${m.author} answers again` + (agent?.model ? ` (it uses ${agent.model}).` : ".");
+    $("retry-what").textContent = agent?.model ? t("retry.again_model", {agent: m.author, model: agent.model}) : t("retry.again", {agent: m.author});
     $("retry-model").value = "";
     $("retry-error").textContent = "";
     $("retry-go").disabled = false;
@@ -31,7 +32,7 @@ attachModelPicker($("retry-model"), {load: loadModels});
 $("retry-go").onclick = async () => {
     const model = $("retry-model").value.trim();
     if (!model) {
-        $("retry-error").textContent = "Pick a model first.";
+        $("retry-error").textContent = t("retry.pick_model");
         return;
     }
     $("retry-go").disabled = true;
