@@ -31,6 +31,9 @@ type Hooks struct {
 	// (and forgets them). They are given to the model before its next
 	// step, so it can change course. Nil means none.
 	Steer func() []string
+	// OnCost is told what the reply has cost so far (tools that call models
+	// included), after each model call. The app shows it while it works.
+	OnCost func(usd float64)
 	// SeesImages: the agent's model can see pictures, so pictures from
 	// tools (a browser screenshot) go to it after the tool results.
 	SeesImages bool
@@ -206,6 +209,9 @@ func (t *turnRun) askModel(ctx context.Context) (*llm.Result, error) {
 		t.out.Usage = t.out.Usage.Add(res.Usage)
 		if res.Model != "" {
 			t.out.Model = res.Model
+		}
+		if t.h.OnCost != nil {
+			t.h.OnCost(t.spent())
 		}
 	}
 	if err != nil {

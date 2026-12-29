@@ -1,5 +1,6 @@
 // Agent runs: the approval dock, approval cards and live replies.
 
+import {addPause, addUsage, costText} from "./pause.js";
 import {t} from "./i18n.js";
 import {icon, toolName, toolSource} from "./icons.js";
 import {$, go, on, state} from "./core.js";
@@ -7,7 +8,7 @@ import {askDiagnose, errText, showBanner} from "./notices.js";
 import {channelLabel, YOU_RE} from "./sidebar.js";
 import {addApprovalCard, bumpReplies, isArchived, markUnread, targetList} from "./channels.js";
 import {
-    addContinue, addEndReact, addMsgActions, addThreadLinks, foldSteered, messageEl, render, scrollDown,
+    addEndReact, addMsgActions, addThreadLinks, foldSteered, messageEl, render, scrollDown,
     steerStepHTML, timeHTML, toolPicsHTML,
 } from "./messages.js";
 import {wireFiles} from "./composer.js";
@@ -464,6 +465,7 @@ function startRun(r) {
         tag.textContent = t("run.goal_round", {n: r.goalRound, total: r.goalRounds});
         el.querySelector(".meta").appendChild(tag);
     }
+    el.querySelector(".meta .who").insertAdjacentHTML("afterend", `<span class="usage live-cost" title="${esc(t("cost.so_far"))}"></span>`);
     el.querySelector(".meta").appendChild(stop);
     const run = {channelId: r.channelId, threadRootId: r.threadRootId || "", agent: r.agent, el, body: el.querySelector(".body"), text: "", reasoning: "", tools: new Map()};
     run.body.innerHTML = THINKING;
@@ -573,6 +575,13 @@ function drawTool(run, t) {
     scrollIfShown(run);
 }
 
+// run:cost: what a working reply has cost so far.
+on("run:cost", (ev) => {
+    const run = state.runs.get(ev.data.runId);
+    const span = run?.el.querySelector(".live-cost");
+    if (span) span.textContent = costText(ev.data.costUsd);
+});
+
 on("run:end", (ev) => {
     const e = ev.data;
     const run = state.runs.get(e.runId);
@@ -590,7 +599,8 @@ on("run:end", (ev) => {
         // Now it has an ID: React and Pin.
         if (!run.el.querySelector(".msg-actions") && !isArchived(e.message.channelId)) addMsgActions(run.el, e.message);
     }
-    if (e.message?.limit) addContinue(run.el, e.message);
+    run.el.querySelector(".live-cost")?.remove();
+    if (e.message) addPause(run.el, e.message);
     if (e.status !== "done") {
         run.el.classList.add(e.status);
         if (e.error) run.body.innerHTML += `<div class="error">${esc(e.error)}</div>`;
@@ -605,8 +615,8 @@ on("run:end", (ev) => {
     }
     const u = e.usage || {};
     state.cost += u.cost || 0;
-    run.el.querySelector(".meta").insertAdjacentHTML("beforeend",
-        `<span class="usage">${esc(t("run.usage", {steps: e.steps, tokens: u.total_tokens || 0, cost: (u.cost || 0).toFixed(5)}))}</span>`);
+    // The reply's cost; a failed run without a saved reply uses the run's.
+    addUsage(run.el, e.message?.costUsd || e.message?.steps ? e.message : {costUsd: u.cost || 0, steps: e.steps || 0, model: e.message?.model});
     $("cost").textContent = t("run.session_cost", {cost: state.cost.toFixed(4)});
 
     if (run.threadRootId) {

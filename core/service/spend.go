@@ -1,7 +1,7 @@
 package service
 
 // Spending alerts: when this month's cost reaches 50%, 80% and 100% of the
-// monthly limit (Settings → Agent teams), Gotong says so once per level and
+// monthly limit (Settings → Usage), Gotong says so once per level and
 // month: a notice in the app and a push notification. Checked by Tick.
 
 import (
@@ -73,7 +73,7 @@ func (s *Service) checkSpend(now time.Time) {
 	a := SpendAlert{Percent: level, SpentUSD: spent, CapUSD: capUSD, Month: month}
 	text := fmt.Sprintf("Spending: $%.2f this month, %d%% of your $%.2f monthly limit.", spent, level, capUSD)
 	if level >= 100 {
-		text += " Agents stop replying until next month, or until you raise the limit in Settings → Agent teams."
+		text += " Agents stop replying until next month, or until you raise the limit in Settings → Usage."
 	}
 	s.emit.Emit(EvNotice, Message{AuthorType: "system", Author: "gotong", Text: text})
 	s.emit.Emit(EvSpendAlert, a)
