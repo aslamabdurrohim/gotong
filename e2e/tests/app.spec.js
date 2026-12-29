@@ -4400,6 +4400,7 @@ test.describe("usage bars", () => {
   });
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
   await openSettings(page, testInfo, "models");
   const box = page.locator("#or-usage");
   const month = box.locator('[data-bar="month"]');
