@@ -169,8 +169,9 @@ html, body { margin: 0; height: 100%; }
 .msg.failed .body, .msg.cancelled .body { color: var(--muted); }
 .msg .error { color: var(--err); margin-top: 4px; font-size: 12px; }
 .usage { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
-button.usage { background: none; border: 0; padding: 2px 4px; margin: -2px 0; border-radius: 4px; cursor: pointer; font-family: inherit; }
+button.usage { flex: none; white-space: nowrap; line-height: 1.2; background: none; border: 0; padding: 2px 4px; margin: -2px 0; border-radius: 4px; cursor: pointer; font-family: inherit; }
 button.usage:hover, button.usage[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.live-cost { flex: none; white-space: nowrap; }
 .live-cost:empty { display: none; }
 .mention { color: var(--accent); background: var(--mention-bg); border-radius: 4px; padding: 0 3px; }
 .cursor { animation: blink 1s steps(2) infinite; color: var(--accent); }
