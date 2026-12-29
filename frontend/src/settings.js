@@ -1,5 +1,6 @@
 // Settings: version, devices, keys, web search, backups, archived channels.
 
+import {loadUsageBars} from "./usagebars.js";
 import {locale, t} from "./i18n.js";
 import {$, conn, go, state} from "./core.js";
 import {errText} from "./notices.js";
@@ -407,6 +408,7 @@ async function loadOpenRouterKey(ks) {
     $("or-keyrow").classList.toggle("hidden", !settable);
     $("or-save").classList.toggle("hidden", !settable);
     showOpenRouterStatus(ks);
+    loadUsageBars();
 }
 
 function showOpenRouterStatus(ks) {

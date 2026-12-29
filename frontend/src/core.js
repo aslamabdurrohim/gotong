@@ -153,6 +153,7 @@ export const go = {
     pdfReader: () => call("PDFReader"),
     setPDFReader: (mode, model) => call("SetPDFReader", mode, model),
     teamLimits: () => call("TeamLimits"),
+    openRouterUsage: () => call("OpenRouterUsage"),
     setTeamLimits: (l) => call("SetTeamLimits", l),
     projects: () => call("Projects"),
     saveProject: (p, oldName) => call("SaveProject", p, oldName),
