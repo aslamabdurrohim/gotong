@@ -1,5 +1,6 @@
 // Settings: version, devices, keys, web search, backups, archived channels.
 
+import {t} from "./i18n.js";
 import {$, conn, go, state} from "./core.js";
 import {errText} from "./notices.js";
 import {oldServer} from "./startup.js";
@@ -40,7 +41,7 @@ let lastGroup = "general";
 export function showGroup(name) {
     const box = $("settings-modal").querySelector(".settings-box");
     if (!name && !phone.matches) name = lastGroup; // a computer always shows a group
-    let title = "Settings";
+    let title = t("settings.settings");
     for (const g of document.querySelectorAll(".set-group")) g.hidden = g.dataset.group !== name;
     for (const b of document.querySelectorAll(".set-nav-item")) {
         const on = b.dataset.group === name;
@@ -53,7 +54,7 @@ export function showGroup(name) {
         }
     }
     box.classList.toggle("in-group", !!name);
-    $("settings-title").textContent = phone.matches && name ? title : "Settings";
+    $("settings-title").textContent = phone.matches && name ? title : t("settings.settings");
     if (name) lastGroup = name;
     $("settings-modal").querySelector(".settings-body").scrollTop = 0;
     const content = $("settings-modal").querySelector(".set-content");

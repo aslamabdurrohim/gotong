@@ -110,11 +110,13 @@ Say which checks you could not run.
 
 - **Simple English** everywhere a person reads it: UI text, errors, docs, PR bodies,
   comments. Short sentences, common words. The owner's English is intermediate.
-- **Two languages (i18n):** write UI text in English in the code as usual, and add its Bahasa Indonesia to
-  `frontend/src/i18n-id.js` (the English text is the key; `{name}` for a part that changes). The page and
-  everything the app adds later is translated by `frontend/src/i18n.js`; message bodies (`.body`), code and
-  `[data-no-i18n]` are never touched. Use `t("…", {vars})` for text that doesn't go into the page as is
-  (window titles, `confirm`). A key whose value is the same text stays English on purpose.
+- **Two languages (i18n):** UI words live in translation files, one per language:
+  `frontend/src/locales/en.json` (every key) and `id.json` (Bahasa Indonesia). Keys are grouped by the part
+  of the screen, like `settings.general`. In `index.html` use `data-i18n="key"` (text),
+  `data-i18n-html="key"` (text with `<b>`/`<code>`/`<a>`), `data-i18n-title`, `data-i18n-placeholder`,
+  `data-i18n-aria-label`; in JS use `t("key", {name})` from `i18n.js` (`{name}` parts are filled in).
+  Add every new key to both files; the UI test "i18n files" checks that. Examples and names
+  (`ABCD-EFGH`, URLs, model IDs) stay as plain text in the HTML.
 - Errors are sentences for the user and say what to do, often starting with the
   field: `"folder: give the full path, like /Users/you/code/my-app"`.
 - Comments explain *why*, not *what*.

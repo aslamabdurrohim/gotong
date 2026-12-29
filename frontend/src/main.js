@@ -29,6 +29,6 @@ import "./catchup.js";
 import "./saved.js";
 import "./timers.js";
 
+startI18n(); // first: fillIcons copies titles into aria-labels
 fillIcons();
-startI18n();
 init().catch((err) => showBanner(errText(err)));

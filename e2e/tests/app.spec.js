@@ -4262,9 +4262,6 @@ test("settings groups: the phone shows the list first; a computer shows the list
 });
 
 test("language: Bahasa Indonesia from Settings; messages stay as written; back to English", async ({ page }, testInfo) => {
-  // Collect English text that has no translation yet (printed for the
-  // translators; not a failure while the app's screens are translated in parts).
-  await page.addInitScript(() => { window.__i18nMissing = new Set(); });
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openSettings(page, testInfo, "general");
@@ -4287,11 +4284,35 @@ test("language: Bahasa Indonesia from Settings; messages stay as written; back t
   await expect(hint.locator("code").first()).toHaveText("/");
   await expect(page.locator('input[name="app-lang"][value="id"]')).toBeChecked();
   await page.screenshot({ path: testInfo.outputPath("lang-id-settings.png") });
-  for (const g of ["models", "spending", "skills", "server"]) await settingsGroup(page, testInfo, g);
-  console.log("I18N-MISSING " + JSON.stringify(await page.evaluate(() => [...window.__i18nMissing])));
-  await settingsGroup(page, testInfo, "general");
+
   // Back to English.
   await press(page.locator('input[name="app-lang"][value="en"]'), testInfo);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("#composer button[type=submit]")).toHaveText("Send");
+});
+
+test("i18n files: every key is in en.json and id.json, with the same tags and {names}", async () => {
+  const fs = await import("node:fs");
+  const read = (f) => fs.readFileSync(new URL(`../../frontend/${f}`, import.meta.url), "utf8");
+  const flat = (o, p = "", out = {}) => {
+    for (const [k, v] of Object.entries(o)) {
+      if (v && typeof v === "object") flat(v, `${p}${k}.`, out); else out[p + k] = v;
+    }
+    return out;
+  };
+  const en = flat(JSON.parse(read("src/locales/en.json")));
+  const id = flat(JSON.parse(read("src/locales/id.json")));
+  expect(Object.keys(id).filter((k) => !(k in en)), "keys in id.json but not in en.json").toEqual([]);
+  expect(Object.keys(en).filter((k) => !(k in id)), "keys missing in id.json").toEqual([]);
+  const shape = (s) => [...s.matchAll(/<\/?[a-z]+[^>]*>|\{[a-zA-Z]\w*\}/g)].map((m) => m[0]).sort().join(" ");
+  expect(Object.keys(en).filter((k) => shape(en[k]) !== shape(id[k])), "tags or {names} differ").toEqual([]);
+  // Every key the page and the code use is in en.json.
+  const html = read("index.html");
+  const used = [...html.matchAll(/data-i18n(?:-html|-title|-placeholder|-aria-label)?="([^"]+)"/g)].map((m) => m[1]);
+  const srcDir = new URL("../../frontend/src/", import.meta.url);
+  for (const f of fs.readdirSync(srcDir).filter((f) => f.endsWith(".js"))) {
+    const js = fs.readFileSync(new URL(f, srcDir), "utf8");
+    used.push(...[...js.matchAll(/\bt\("([a-z0-9_]+\.[a-z0-9_.]+)"/g)].map((m) => m[1]));
+  }
+  expect([...new Set(used.filter((k) => !(k in en)))], "keys not in en.json").toEqual([]);
 });
