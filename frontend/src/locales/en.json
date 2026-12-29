@@ -51,7 +51,8 @@
     "loading": "Loading…",
     "remove": "Remove",
     "none_yet": "None yet",
-    "click_again_delete": "Click again to delete"
+    "click_again_delete": "Click again to delete",
+    "click_again_remove": "Click again to remove"
   },
   "saved": {
     "saved": "Saved"
@@ -358,7 +359,8 @@
     "confirm_remove_link": "Remove the link? Programs that use it can no longer start this task.",
     "link_removed": "Link removed.",
     "checked": "Checked. If there was something new, the agent answers in the task's channel.",
-    "started": "Started. The answer appears in the task's channel."
+    "started": "Started. The answer appears in the task's channel.",
+    "off_cap": "Off"
   },
   "mcp": {
     "tools": "Tools",
@@ -385,7 +387,33 @@
     "sign_out": "Sign out",
     "save_and_connect": "Save and connect",
     "restart": "Restart",
-    "remove": "Remove"
+    "remove": "Remove",
+    "builtin": "Built-in",
+    "connect_app": "+ Connect an app",
+    "add_server": "+ Add MCP server",
+    "add_connect": "Add and connect",
+    "save_reconnect": "Save and reconnect",
+    "connected": "Connected · {n} tools",
+    "connected_one": "Connected · {n} tool",
+    "signed_in": " · signed in",
+    "turned_off": "Turned off",
+    "not_signed_in": "Not signed in yet",
+    "not_connected": "Not connected",
+    "sign_in_again": "Sign in again",
+    "connecting": "Connecting… (a new npx server may take a minute to download)",
+    "restarting": "Restarting…",
+    "signing_in": "Signing in…",
+    "opening_sign_in": "Opening the sign-in page…",
+    "new_server_note": "Only {agent} gets this server's tools. To give them to another agent, open Agents → that agent → Tools.",
+    "browser_note": "Only {agent} can use the browser. Reading pages runs at once; clicking and typing ask you first. It opens only public web addresses, with no logins.",
+    "setting_up": "Setting up… (up to a minute)",
+    "getting_sign_in": "Getting the sign-in page…",
+    "no_sign_in": "Connected without a sign-in.",
+    "open_sign_in": "Open the sign-in page",
+    "sign_in_wait": "Sign in on the page that opened, then come back here. Gotong waits 10 minutes.",
+    "signed_out": "Signed out. To remove Gotong completely, also remove it in the app's own settings (connected apps).",
+    "set_up_open": "Set up · open",
+    "connect": "Connect"
   },
   "skill": {
     "skills": "Skills",
@@ -635,10 +663,35 @@
     "channel": "Channel",
     "show_more": "Show more",
     "files_your_agents_wrote_in": "Files your agents wrote in their work folders and coding tasks, newest first. You can open or save them here, but not change them.",
-    "search_agent_file_names": "Search agent file names"
+    "search_agent_file_names": "Search agent file names",
+    "deleted_channel": "a deleted channel",
+    "open_file": "Open {file}",
+    "save_file": "Save {file}",
+    "in_thread": " (thread)",
+    "archived": " (archived)",
+    "all_channels": "All channels",
+    "kind_mcp": "MCP folder",
+    "kind_project": "Project",
+    "kind_task": "Coding task",
+    "kind_folder": "Folder",
+    "no_match": "No file names match.",
+    "no_folders": "No agent folders yet. Files show up here when an agent works in a project (Settings → Projects) or an MCP server works in a folder.",
+    "too_big": " · too big to open here",
+    "more_one": "{n} older file is not shown. Search to find it.",
+    "more": "{n} older files are not shown. Search to find them.",
+    "partial": "This folder is very big, so only part of it was looked at."
   },
   "usage": {
-    "usage": "Usage"
+    "usage": "Usage",
+    "runs_tokens": "{runs} runs · {tokens} tokens",
+    "runs": "Runs",
+    "tokens": "Tokens",
+    "cost": "Cost",
+    "web_searches": "Web searches this month: {n} of {free} free (Tavily).",
+    "month": "Last 30 days",
+    "by_agent": "Agent (30 days)",
+    "by_model": "Model (30 days)",
+    "source": "Costs come from OpenRouter's usage data for each reply."
   },
   "retry": {
     "try_again_with_another_model": "Try again with another model",
@@ -700,7 +753,9 @@
     "steer_note": "sent while it worked",
     "one_reply": "1 reply",
     "replies": "{n} replies",
-    "copy_code": "Copy code"
+    "copy_code": "Copy code",
+    "reaction_remove": "Your reaction: tap to remove",
+    "reaction": "Your reaction"
   },
   "tool": {
     "failed": "Failed",
@@ -871,5 +926,49 @@
     "found_some": "Found {n} item(s) (showing {shown}).",
     "first_check": "The first check after saving only remembers these; later, only new ones wake the agent.",
     "would_wake": "{n} of them would wake the agent now."
+  },
+  "cc": {
+    "on": "On: {version}",
+    "on_model": "On: {version}, model {model}"
+  },
+  "project": {
+    "base": "base: {base}",
+    "preview": "preview: {preview}",
+    "none": "No projects yet.",
+    "none_option": "None"
+  },
+  "task": {
+    "in": "Task in {project}",
+    "no_changes_pill": "no changes yet",
+    "status_open": "open",
+    "status_working": "agent working",
+    "status_merged": "merged",
+    "status_pushed": "pushed",
+    "status_closed": "closed",
+    "from": "from {base}",
+    "merged": "Merged into {base}. The task's folder and branch are removed.",
+    "pushed": "Pushed {branch} to origin: open a pull request there.",
+    "closed": "Closed. The changes were thrown away.",
+    "conflicts": "Merge conflicts in {files}: ask the agent to fix them, then Keep.",
+    "not_kept_one": "<b>Not kept yet:</b> {n} file",
+    "not_kept_many": "<b>Not kept yet:</b> {n} files",
+    "binary": "binary",
+    "hide_diff": "Hide the diff",
+    "show_diff": "Show the diff",
+    "diff_cut": "…(the diff is cut here)",
+    "confirm_undo": "Throw away these changes?",
+    "undo_changes": "Undo changes",
+    "keep": "Keep",
+    "ask_changes": "Ask for changes",
+    "confirm_close": "Close the task and throw away its branch?",
+    "close": "Close task",
+    "kept_one": "<b>Kept:</b> {n} commit on the branch",
+    "kept_many": "<b>Kept:</b> {n} commits on the branch",
+    "merge_into": "Merge into {base}",
+    "push": "Push branch",
+    "keep_first": "Keep or undo the new changes before you merge or push.",
+    "busy": "An agent is working in this task. The buttons work again when it finishes.",
+    "kept_note": "Kept: committed on the task's branch.",
+    "undone": "Undone."
   }
 }

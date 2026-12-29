@@ -1,5 +1,6 @@
 // Tools: MCP servers.
 
+import {t} from "./i18n.js";
 import {icon, toolName} from "./icons.js";
 import {$, conn, go, on, state} from "./core.js";
 import {openURL, platform} from "gotong-runtime";
@@ -59,10 +60,10 @@ async function refreshMCP(select = editingMCP) {
 function renderMCPList() {
     const dot = (s) => `<span class="dot ${s.running ? "on" : s.config.disabled ? "idle" : "off"}"></span>`;
     $("mcp-list").innerHTML =
-        `<li data-name="builtin" class="${editingMCP === "builtin" ? "active" : ""}"><span class="dot on"></span>Built-in</li>` +
+        `<li data-name="builtin" class="${editingMCP === "builtin" ? "active" : ""}"><span class="dot on"></span>${esc(t("mcp.builtin"))}</li>` +
         mcpServers.map((s) => `<li data-name="${esc(s.name)}" class="${s.name === editingMCP ? "active" : ""}">${dot(s)}${esc(s.name)}</li>`).join("") +
-        `<li data-name="${CATALOG}" class="new ${editingMCP === CATALOG ? "active" : ""}">+ Connect an app</li>` +
-        `<li data-name="" class="new ${editingMCP === "" ? "active" : ""}">+ Add MCP server</li>`;
+        `<li data-name="${CATALOG}" class="new ${editingMCP === CATALOG ? "active" : ""}">${esc(t("mcp.connect_app"))}</li>` +
+        `<li data-name="" class="new ${editingMCP === "" ? "active" : ""}">${esc(t("mcp.add_server"))}</li>`;
     for (const li of $("mcp-list").querySelectorAll("li")) li.onclick = () => editMCP(li.dataset.name);
 }
 
@@ -120,7 +121,7 @@ function editMCP(name) {
     $("mf-error").textContent = "";
     $("mf-restart").classList.toggle("hidden", name === "");
     $("mf-delete").classList.toggle("hidden", name === "");
-    $("mf-save").textContent = name === "" ? "Add and connect" : "Save and reconnect";
+    $("mf-save").textContent = t(name === "" ? "mcp.add_connect" : "mcp.save_reconnect");
     showMCPStatus(s);
 }
 
@@ -133,12 +134,12 @@ function showMCPStatus(s) {
         return;
     }
     $("mf-status").innerHTML = s.running
-        ? `<span class="dot on"></span>Connected · ${s.tools.length} tool${s.tools.length === 1 ? "" : "s"}${oauth ? " · signed in" : ""}`
-        : s.config.disabled ? `<span class="dot idle"></span>Turned off`
-            : oauth && !s.signedIn ? `<span class="dot off"></span>Not signed in yet`
-                : `<span class="dot off"></span>Not connected${s.error ? `: ${esc(s.error)}` : ""}`;
+        ? `<span class="dot on"></span>${esc(t(s.tools.length === 1 ? "mcp.connected_one" : "mcp.connected", {n: s.tools.length}))}${oauth ? esc(t("mcp.signed_in")) : ""}`
+        : s.config.disabled ? `<span class="dot idle"></span>${esc(t("mcp.turned_off"))}`
+            : oauth && !s.signedIn ? `<span class="dot off"></span>${esc(t("mcp.not_signed_in"))}`
+                : `<span class="dot off"></span>${esc(t("mcp.not_connected"))}${s.error ? `: ${esc(s.error)}` : ""}`;
     if (oauth) {
-        $("mf-signin").textContent = s.signedIn ? "Sign in again" : "Sign in";
+        $("mf-signin").textContent = t(s.signedIn ? "mcp.sign_in_again" : "mcp.sign_in");
         $("mf-signout").classList.toggle("hidden", !s.signedIn);
         if (s.running) $("mf-signin-msg").textContent = "";
     }
@@ -176,7 +177,7 @@ $("mcp-form").onsubmit = async (e) => {
     const btn = $("mf-save");
     btn.disabled = true;
     $("mf-error").textContent = "";
-    $("mf-status").innerHTML = `<span class="dot idle"></span>Connecting… (a new npx server may take a minute to download)`;
+    $("mf-status").innerHTML = `<span class="dot idle"></span>${esc(t("mcp.connecting"))}`;
     try {
         const s = await go.saveMCPServer($("mf-name").value.trim(), mcpConfig(), isNew);
         mcpServers = (await go.mcpServers()) || [];
@@ -191,7 +192,7 @@ $("mcp-form").onsubmit = async (e) => {
 };
 
 $("mf-restart").onclick = async () => {
-    $("mf-status").innerHTML = `<span class="dot idle"></span>Restarting…`;
+    $("mf-status").innerHTML = `<span class="dot idle"></span>${esc(t("mcp.restarting"))}`;
     try {
         await go.restartMCPServer(editingMCP);
         await refreshMCP(editingMCP);
@@ -204,12 +205,12 @@ $("mf-delete").onclick = async () => {
     const btn = $("mf-delete");
     if (btn.dataset.armed !== editingMCP) {
         btn.dataset.armed = editingMCP;
-        btn.textContent = "Click again to remove";
-        setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Remove"; }, 4000);
+        btn.textContent = t("common.click_again_remove");
+        setTimeout(() => { btn.dataset.armed = ""; btn.textContent = t("common.remove"); }, 4000);
         return;
     }
     btn.dataset.armed = "";
-    btn.textContent = "Remove";
+    btn.textContent = t("common.remove");
     try {
         await go.deleteMCPServer(editingMCP);
         editingMCP = null;
@@ -233,7 +234,7 @@ async function loadCatalog() {
     $("mcp-catalog-list").innerHTML = apps.map((a) =>
         `<li><button type="button" class="catalog-app" data-id="${esc(a.id)}">` +
         `<b>${esc(a.name)}</b><small>${esc(a.about)}</small>` +
-        `<span class="catalog-state">${a.added ? "Set up · open" : a.kind === "local" ? "Add" : "Connect"}</span></button></li>`).join("");
+        `<span class="catalog-state">${esc(t(a.added ? "mcp.set_up_open" : a.kind === "local" ? "team.add" : "mcp.connect"))}</span></button></li>`).join("");
     for (const b of $("mcp-catalog-list").querySelectorAll(".catalog-app")) {
         b.onclick = () => connectApp(apps.find((a) => a.id === b.dataset.id), b);
     }
@@ -254,13 +255,13 @@ function signInWindow() {
     if (!w) return null;
     try {
         w.opener = null; // the app's sign-in page must not reach back into Gotong
-        w.document.title = "Signing in…";
-        w.document.body.textContent = "Opening the sign-in page…";
+        w.document.title = t("mcp.signing_in");
+        w.document.body.textContent = t("mcp.opening_sign_in");
     } catch { /* ignore */ }
     return w;
 }
 
-const NEW_SERVER_NOTE = "Only @assistant gets this server's tools. To give them to another agent, open Agents → that agent → Tools.";
+const NEW_SERVER_NOTE = t("mcp.new_server_note", {agent: "@assistant"});
 
 async function connectApp(app, btn) {
     if (app.added) {
@@ -286,15 +287,14 @@ async function connectApp(app, btn) {
     }
 }
 
-const BROWSER_NOTE = "Only @assistant can use the browser. Reading pages runs at once; clicking and typing ask you first. " +
-    "It opens only public web addresses, with no logins.";
+const BROWSER_NOTE = t("mcp.browser_note", {agent: "@assistant"});
 
 // addLocalApp sets up an app that runs on the server and needs no sign-in
 // (the web browser). The first time, the server downloads its program.
 async function addLocalApp(app, btn) {
     btn.disabled = true;
     const state = btn.querySelector(".catalog-state");
-    state.textContent = "Setting up… (up to a minute)";
+    state.textContent = t("mcp.setting_up");
     $("mcp-catalog-error").textContent = "";
     try {
         await go.addCatalogApp(app.id);
@@ -303,7 +303,7 @@ async function addLocalApp(app, btn) {
         $("mf-new-note").textContent = BROWSER_NOTE;
     } catch (err) {
         $("mcp-catalog-error").textContent = errText(err);
-        state.textContent = "Add";
+        state.textContent = t("team.add");
         btn.disabled = false;
     }
 }
@@ -311,28 +311,28 @@ async function addLocalApp(app, btn) {
 async function signIn(name, win) {
     const msg = $("mf-signin-msg");
     $("mf-error").textContent = "";
-    msg.textContent = "Getting the sign-in page…";
+    msg.textContent = t("mcp.getting_sign_in");
     try {
         const r = await go.startMCPSignIn(name, conn.url || location.origin);
         if (!r?.url) {
             win?.close();
-            msg.textContent = "Connected without a sign-in.";
+            msg.textContent = t("mcp.no_sign_in");
             return;
         }
         if (win) {
             win.location.href = r.url;
         } else if (platform === "web" && homeScreenApp()) {
-            msg.textContent = "Opening the sign-in page…";
+            msg.textContent = t("mcp.opening_sign_in");
             location.href = r.url; // comes back with the page's Back to Gotong button
             return;
         } else if (platform === "web") {
             // The browser blocked the tab: a link works, because tapping it is a tap.
-            msg.innerHTML = `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">Open the sign-in page</a>`;
+            msg.innerHTML = `<a href="${esc(r.url)}" target="_blank" rel="noopener noreferrer">${esc(t("mcp.open_sign_in"))}</a>`;
             return;
         } else {
             openURL(r.url);
         }
-        msg.textContent = "Sign in on the page that opened, then come back here. Gotong waits 10 minutes.";
+        msg.textContent = t("mcp.sign_in_wait");
     } catch (err) {
         win?.close();
         msg.textContent = "";
@@ -347,7 +347,7 @@ $("mf-signout").onclick = async () => {
     try {
         await go.signOutMCP(editingMCP);
         await refreshMCP(editingMCP);
-        $("mf-signin-msg").textContent = "Signed out. To remove Gotong completely, also remove it in the app's own settings (connected apps).";
+        $("mf-signin-msg").textContent = t("mcp.signed_out");
     } catch (err) {
         $("mf-error").textContent = errText(err);
     }

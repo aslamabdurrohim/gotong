@@ -164,7 +164,7 @@ function addReactions(el, m, live) {
     const box = document.createElement("div");
     box.className = "reactions";
     box.innerHTML = m.reactions.map((r) =>
-        `<button type="button" class="reaction" data-r="${esc(r)}" title="${live ? "Your reaction: tap to remove" : "Your reaction"}"${live ? "" : " disabled"}>${esc(r)}</button>`).join("");
+        `<button type="button" class="reaction" data-r="${esc(r)}" title="${esc(tr(live ? "message.reaction_remove" : "message.reaction"))}"${live ? "" : " disabled"}>${esc(r)}</button>`).join("");
     for (const b of box.querySelectorAll(".reaction")) b.onclick = () => react(m, b.dataset.r);
     const after = el.querySelector(".files") || el.querySelector(".body");
     after.after(box);

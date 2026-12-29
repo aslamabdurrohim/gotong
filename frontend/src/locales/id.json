@@ -51,7 +51,8 @@
     "loading": "Memuat…",
     "remove": "Hapus",
     "none_yet": "Belum ada",
-    "click_again_delete": "Klik lagi untuk menghapus"
+    "click_again_delete": "Klik lagi untuk menghapus",
+    "click_again_remove": "Klik lagi untuk menghapus"
   },
   "saved": {
     "saved": "Disimpan"
@@ -358,7 +359,8 @@
     "confirm_remove_link": "Hapus tautan? Program yang memakainya tidak bisa lagi menjalankan tugas ini.",
     "link_removed": "Tautan dihapus.",
     "checked": "Sudah dicek. Kalau ada yang baru, agen menjawab di saluran tugas ini.",
-    "started": "Sudah dimulai. Jawabannya muncul di saluran tugas ini."
+    "started": "Sudah dimulai. Jawabannya muncul di saluran tugas ini.",
+    "off_cap": "Mati"
   },
   "mcp": {
     "tools": "Alat",
@@ -385,7 +387,33 @@
     "sign_out": "Keluar",
     "save_and_connect": "Simpan dan hubungkan",
     "restart": "Mulai ulang",
-    "remove": "Hapus"
+    "remove": "Hapus",
+    "builtin": "Bawaan",
+    "connect_app": "+ Hubungkan aplikasi",
+    "add_server": "+ Tambah server MCP",
+    "add_connect": "Tambah dan hubungkan",
+    "save_reconnect": "Simpan dan hubungkan ulang",
+    "connected": "Terhubung · {n} alat",
+    "connected_one": "Terhubung · {n} alat",
+    "signed_in": " · sudah masuk",
+    "turned_off": "Dimatikan",
+    "not_signed_in": "Belum masuk",
+    "not_connected": "Tidak terhubung",
+    "sign_in_again": "Masuk lagi",
+    "connecting": "Menghubungkan… (server npx baru mungkin butuh semenit untuk diunduh)",
+    "restarting": "Memulai ulang…",
+    "signing_in": "Sedang masuk…",
+    "opening_sign_in": "Membuka halaman masuk…",
+    "new_server_note": "Hanya {agent} yang mendapat alat dari server ini. Untuk memberikannya ke agen lain, buka Agen → agen itu → Alat.",
+    "browser_note": "Hanya {agent} yang bisa memakai browser. Membaca halaman langsung jalan; mengklik dan mengetik bertanya ke kamu dulu. Browser hanya membuka alamat web publik, tanpa login.",
+    "setting_up": "Menyiapkan… (paling lama semenit)",
+    "getting_sign_in": "Mengambil halaman masuk…",
+    "no_sign_in": "Terhubung tanpa perlu masuk.",
+    "open_sign_in": "Buka halaman masuk",
+    "sign_in_wait": "Masuk di halaman yang terbuka, lalu kembali ke sini. Gotong menunggu 10 menit.",
+    "signed_out": "Sudah keluar. Untuk menghapus Gotong sepenuhnya, hapus juga di pengaturan aplikasi itu (aplikasi terhubung).",
+    "set_up_open": "Sudah diatur · buka",
+    "connect": "Hubungkan"
   },
   "skill": {
     "skills": "Skill",
@@ -635,10 +663,35 @@
     "channel": "Saluran",
     "show_more": "Tampilkan lagi",
     "files_your_agents_wrote_in": "File yang ditulis agen kamu di folder kerja dan tugas coding, terbaru di atas. Kamu bisa membuka atau menyimpannya di sini, tapi tidak bisa mengubahnya.",
-    "search_agent_file_names": "Cari nama file agen"
+    "search_agent_file_names": "Cari nama file agen",
+    "deleted_channel": "saluran yang dihapus",
+    "open_file": "Buka {file}",
+    "save_file": "Simpan {file}",
+    "in_thread": " (utas)",
+    "archived": " (diarsipkan)",
+    "all_channels": "Semua saluran",
+    "kind_mcp": "Folder MCP",
+    "kind_project": "Proyek",
+    "kind_task": "Tugas coding",
+    "kind_folder": "Folder",
+    "no_match": "Tidak ada nama file yang cocok.",
+    "no_folders": "Belum ada folder agen. File muncul di sini saat agen bekerja di proyek (Pengaturan → Proyek) atau server MCP bekerja di folder.",
+    "too_big": " · terlalu besar untuk dibuka di sini",
+    "more_one": "{n} file lama tidak ditampilkan. Cari untuk menemukannya.",
+    "more": "{n} file lama tidak ditampilkan. Cari untuk menemukannya.",
+    "partial": "Folder ini sangat besar, jadi hanya sebagian yang diperiksa."
   },
   "usage": {
-    "usage": "Pemakaian"
+    "usage": "Pemakaian",
+    "runs_tokens": "{runs} kali jalan · {tokens} token",
+    "runs": "Jalan",
+    "tokens": "Token",
+    "cost": "Biaya",
+    "web_searches": "Pencarian web bulan ini: {n} dari {free} gratis (Tavily).",
+    "month": "30 hari terakhir",
+    "by_agent": "Agen (30 hari)",
+    "by_model": "Model (30 hari)",
+    "source": "Biaya diambil dari data pemakaian OpenRouter untuk setiap balasan."
   },
   "retry": {
     "try_again_with_another_model": "Coba lagi dengan model lain",
@@ -700,7 +753,9 @@
     "steer_note": "dikirim saat agen bekerja",
     "one_reply": "1 balasan",
     "replies": "{n} balasan",
-    "copy_code": "Salin kode"
+    "copy_code": "Salin kode",
+    "reaction_remove": "Reaksi kamu: ketuk untuk menghapus",
+    "reaction": "Reaksi kamu"
   },
   "tool": {
     "failed": "Gagal",
@@ -871,5 +926,49 @@
     "found_some": "Ditemukan {n} item (ditampilkan {shown}).",
     "first_check": "Cek pertama setelah disimpan hanya mengingat item ini; setelahnya, hanya item baru yang membangunkan agen.",
     "would_wake": "{n} di antaranya akan membangunkan agen sekarang."
+  },
+  "cc": {
+    "on": "Nyala: {version}",
+    "on_model": "Nyala: {version}, model {model}"
+  },
+  "project": {
+    "base": "base: {base}",
+    "preview": "pratinjau: {preview}",
+    "none": "Belum ada proyek.",
+    "none_option": "Tidak ada"
+  },
+  "task": {
+    "in": "Tugas di {project}",
+    "no_changes_pill": "belum ada perubahan",
+    "status_open": "terbuka",
+    "status_working": "agen bekerja",
+    "status_merged": "digabung",
+    "status_pushed": "di-push",
+    "status_closed": "ditutup",
+    "from": "dari {base}",
+    "merged": "Digabung ke {base}. Folder dan branch tugas ini sudah dihapus.",
+    "pushed": "{branch} sudah di-push ke origin: buka pull request di sana.",
+    "closed": "Ditutup. Perubahannya dibuang.",
+    "conflicts": "Konflik merge di {files}: minta agen memperbaikinya, lalu Simpan.",
+    "not_kept_one": "<b>Belum disimpan:</b> {n} file",
+    "not_kept_many": "<b>Belum disimpan:</b> {n} file",
+    "binary": "biner",
+    "hide_diff": "Sembunyikan diff",
+    "show_diff": "Tampilkan diff",
+    "diff_cut": "…(diff dipotong di sini)",
+    "confirm_undo": "Buang perubahan ini?",
+    "undo_changes": "Batalkan perubahan",
+    "keep": "Simpan",
+    "ask_changes": "Minta perubahan",
+    "confirm_close": "Tutup tugas dan buang branch-nya?",
+    "close": "Tutup tugas",
+    "kept_one": "<b>Disimpan:</b> {n} commit di branch",
+    "kept_many": "<b>Disimpan:</b> {n} commit di branch",
+    "merge_into": "Gabung ke {base}",
+    "push": "Push branch",
+    "keep_first": "Simpan atau batalkan perubahan baru sebelum kamu merge atau push.",
+    "busy": "Agen sedang bekerja di tugas ini. Tombol bisa dipakai lagi setelah selesai.",
+    "kept_note": "Disimpan: sudah di-commit di branch tugas.",
+    "undone": "Dibatalkan."
   }
 }

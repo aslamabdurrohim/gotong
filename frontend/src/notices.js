@@ -2,6 +2,7 @@
 
 import {t} from "./i18n.js";
 import {icon} from "./icons.js";
+import {esc} from "./markdown.js";
 import {$, go, on, state} from "./core.js";
 import {openChannel} from "./channels.js";
 
@@ -13,7 +14,7 @@ export function showBanner(text, {info = false} = {}) {
     const b = $("banner");
     clearTimeout(bannerTimer);
     b.innerHTML = `<span class="banner-text"></span>` +
-        `<button type="button" class="icon-btn banner-close" title="Close" aria-label="Close">${icon("close")}</button>`;
+        `<button type="button" class="icon-btn banner-close" title="${esc(t("common.close"))}" aria-label="${esc(t("common.close"))}">${icon("close")}</button>`;
     b.querySelector(".banner-text").textContent = text;
     b.querySelector(".banner-close").onclick = (e) => {
         e.stopPropagation();
