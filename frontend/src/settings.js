@@ -83,14 +83,14 @@ const UPDATE_CMD = "curl -fsSL https://github.com/aslamabdurrohim/gotong/release
 
 function versionHTML(v) {
     const latest = v.latest ? (v.url ? `<a href="${esc(v.url)}" target="_blank" rel="noopener">${esc(v.latest)}</a>` : esc(v.latest)) : "";
-    let html = `<div>Server: <code>${esc(v.current)}</code>${v.release ? "" : ` <span class="hint">(a build from main, not a release)</span>`}</div>`;
-    if (v.off) return html + `<div class="hint">Update checks are off on the server.</div>`;
+    let html = `<div>${t("version.server", {version: `<code>${esc(v.current)}</code>`})}${v.release ? "" : ` <span class="hint">${esc(t("version.from_main"))}</span>`}</div>`;
+    if (v.off) return html + `<div class="hint">${esc(t("version.checks_off"))}</div>`;
     if (v.error) return html + `<div class="hint">${esc(v.error)}</div>`;
     if (v.newer) {
-        return html + `<div class="update-new">${latest} is out. To update, run this on the server's computer:</div>` +
-            `<pre class="update-cmd">${esc(UPDATE_CMD)}</pre><div class="hint">When the new server starts, it copies your database to <code>backups/</code> before upgrading it.</div>`;
+        return html + `<div class="update-new">${t("version.newer", {version: latest})}</div>` +
+            `<pre class="update-cmd">${esc(UPDATE_CMD)}</pre><div class="hint">${t("version.backup_note")}</div>`;
     }
-    return html + (latest ? `<div class="hint">Latest release: ${latest}${v.release ? " — you have it." : ""}</div>` : "");
+    return html + (latest ? `<div class="hint">${t(v.release ? "version.latest_have" : "version.latest", {version: latest})}</div>` : "");
 }
 
 async function loadVersion() {
@@ -108,9 +108,9 @@ export function renderArchived() {
     const list = state.channels.filter((c) => c.kind === "channel" && c.archived);
     $("archived-section").classList.toggle("hidden", !list.length);
     $("archived-list").innerHTML = list.map((c) => `<li data-id="${esc(c.id)}"><span>${esc(channelLabel(c))}</span>` +
-        `<button type="button" class="small" data-act="open">Open</button>` +
-        `<button type="button" class="small" data-act="unarchive">Unarchive</button>` +
-        `<button type="button" class="small danger" data-act="delete">Delete</button></li>`).join("");
+        `<button type="button" class="small" data-act="open">${esc(t("activity.open"))}</button>` +
+        `<button type="button" class="small" data-act="unarchive">${esc(t("archived_bar.unarchive"))}</button>` +
+        `<button type="button" class="small danger" data-act="delete">${esc(t("common.delete"))}</button></li>`).join("");
     $("archived-msg").textContent = "";
 }
 
@@ -139,16 +139,16 @@ $("archived-list").onclick = async (e) => {
 // ---------- backups (they stay on the server computer) ----------
 
 function showBackups(b) {
-    const keep = b.keep ? `The server makes one every day and keeps the newest ${b.keep}.` : "Daily backups are off; backups you make here are all kept.";
-    $("bk-about").innerHTML = `${keep} They stay on the server computer, in <code>${esc(b.folder)}</code>. Download saves a copy on this device.`;
+    const keep = b.keep ? t("backup.daily", {n: b.keep}) : t("backup.daily_off");
+    $("bk-about").innerHTML = `${esc(keep)} ${t("backup.where", {folder: `<code>${esc(b.folder)}</code>`})}`;
     // Older servers don't send sizes.
-    $("bk-sizes").textContent = b.db_size ? `Database: ${sizeText(b.db_size)}. All backups: ${sizeText(b.backups_size || 0)}.` : "";
+    $("bk-sizes").textContent = b.db_size ? t("backup.sizes", {db: sizeText(b.db_size), all: sizeText(b.backups_size || 0)}) : "";
     const list = b.list || [];
     $("bk-list").innerHTML = list.length
         ? list.slice(0, 5).map((x) => `<li><b title="${esc(new Date(x.at).toLocaleString(locale()))}">${esc(friendlyWhen(new Date(x.at)))}</b>` +
-            `<span>${sizeText(x.size)}</span><button type="button" class="small bk-download" data-name="${esc(x.name)}">Download</button></li>`).join("") +
-            (list.length > 5 ? `<li>and ${list.length - 5} older</li>` : "")
-        : `<li>No backups yet.</li>`;
+            `<span>${sizeText(x.size)}</span><button type="button" class="small bk-download" data-name="${esc(x.name)}">${esc(t("app.download"))}</button></li>`).join("") +
+            (list.length > 5 ? `<li>${esc(t("backup.older", {n: list.length - 5}))}</li>` : "")
+        : `<li>${esc(t("backup.none"))}</li>`;
 }
 
 async function loadBackups() {
@@ -176,14 +176,14 @@ $("bk-list").onclick = async (e) => {
                 const c = await go.readBackup(name, offset);
                 size = c.size;
                 const n = b64ToBytes(c.data || "").length;
-                if (!n && offset < size) throw new Error("the download stopped early");
+                if (!n && offset < size) throw new Error(t("backup.stopped_early"));
                 await put(c.data || "");
                 offset += n;
-                msg.textContent = `Downloading… ${Math.round((offset / size) * 100)}%`;
+                msg.textContent = t("backup.downloading", {pct: Math.round((offset / size) * 100)});
             }
         });
         if (path === null) msg.textContent = "";
-        else msg.textContent = path ? savedText(path) : `Downloaded ${name}.`;
+        else msg.textContent = path ? savedText(path) : t("backup.downloaded", {name});
     } catch (err) {
         msg.textContent = errText(err);
     }
@@ -193,11 +193,11 @@ $("bk-list").onclick = async (e) => {
 $("bk-now").onclick = async () => {
     const msg = $("bk-msg");
     $("bk-now").disabled = true;
-    msg.textContent = "Backing up…";
+    msg.textContent = t("backup.backing_up");
     try {
         const b = await go.backupNow();
         showBackups(await go.listBackups());
-        msg.textContent = `Done (${sizeText(b.size)}).`;
+        msg.textContent = t("backup.done", {size: sizeText(b.size)});
     } catch (err) {
         msg.textContent = errText(err);
     }
@@ -224,24 +224,24 @@ async function loadDevices() {
         // An older server can't list devices: the web app still needs Log out.
         $("dv-section").classList.toggle("hidden", !web);
         $("dv-status").textContent = "";
-        $("dv-list").innerHTML = web ? thisDeviceRow({name: "This device", this: true}, web) : "";
+        $("dv-list").innerHTML = web ? thisDeviceRow({name: t("devices.this_device"), this: true}, web) : "";
         $("dv-pair").classList.add("hidden");
         return;
     }
     $("dv-section").classList.remove("hidden");
     $("dv-pair").classList.remove("hidden");
-    $("dv-status").innerHTML = `<span><span class="dot on"></span>${ds.length} ${ds.length === 1 ? "device" : "devices"} paired</span>`;
+    $("dv-status").innerHTML = `<span><span class="dot on"></span>${esc(t(ds.length === 1 ? "devices.paired_one" : "devices.paired", {n: ds.length}))}</span>`;
     $("dv-list").innerHTML = ds.map((d) => d.this ? thisDeviceRow(d, web) :
         `<li><b>${esc(d.name)}</b>` +
-        `<span title="${esc(new Date(d.createdAt).toLocaleString(locale()))}">added ${esc(friendlyWhen(new Date(d.createdAt)))}</span>` +
-        `<button type="button" class="small secondary-btn dv-remove" data-name="${esc(d.name)}">Unpair</button>` +
+        `<span title="${esc(new Date(d.createdAt).toLocaleString(locale()))}">${esc(t("devices.added", {when: friendlyWhen(new Date(d.createdAt))}))}</span>` +
+        `<button type="button" class="small secondary-btn dv-remove" data-name="${esc(d.name)}">${esc(t("devices.unpair"))}</button>` +
         `</li>`).join("");
 }
 
 // This device's row: in the web app it has Log out (other devices have Unpair).
 function thisDeviceRow(d, web) {
-    return `<li><b>${esc(d.name)}</b><span class="dv-this">this device</span>` +
-        (web ? `<button type="button" class="small secondary-btn dv-logout">Log out</button>` : "") + `</li>`;
+    return `<li><b>${esc(d.name)}</b><span class="dv-this">${esc(t("devices.this_device_lower"))}</span>` +
+        (web ? `<button type="button" class="small secondary-btn dv-logout">${esc(t("devices.log_out"))}</button>` : "") + `</li>`;
 }
 
 function showPairCode(pc) {
@@ -252,34 +252,34 @@ function showPairCode(pc) {
         const left = Math.max(0, Math.round((until - Date.now()) / 1000));
         if (!left) {
             clearInterval(pairTimer);
-            box.innerHTML = `<span>That code has expired. Make a new one if you still need it.</span>`;
+            box.innerHTML = `<span>${esc(t("devices.expired"))}</span>`;
             return;
         }
         const mm = Math.floor(left / 60), ss = String(left % 60).padStart(2, "0");
-        box.querySelector(".dv-left").textContent = `works once, for ${mm}:${ss} more`;
+        box.querySelector(".dv-left").textContent = t("devices.works_for", {time: `${mm}:${ss}`});
     };
     // The server sends its Tailscale address when it has one, so an app
     // connected through 127.0.0.1 still shows a link that works on a phone.
     const base = pc.address || conn.url || location.origin;
     const link = pc.link || pairLink(base, pc.code);
     const here = onlyHere(base);
-    box.innerHTML = `<span>On the new device, open <code>${esc(base)}</code> and enter:</span>` +
+    box.innerHTML = `<span>${t("devices.open_enter", {address: `<code>${esc(base)}</code>`})}</span>` +
         `<code class="dv-pin">${esc(pc.code)}</code><span class="dv-left"></span>` +
-        (here ? "" : `<span>Or scan this QR code with the new device's camera:</span><div class="dv-qr"></div>`) +
-        `<span>Or open this pairing link on the new device:</span>` +
+        (here ? "" : `<span>${esc(t("devices.scan_qr"))}</span><div class="dv-qr"></div>`) +
+        `<span>${esc(t("devices.open_link"))}</span>` +
         `<span class="dv-link"><code>${esc(link)}</code>` +
-        `<button type="button" class="small secondary-btn dv-copy">Copy link</button></span>` +
-        `<span class="hint">Keep the code, the QR code and the link private: anyone who has them can connect a device until one is used.` +
-        (here ? " This address works only on this computer. To pair a phone (and see a QR code), share the server over Tailscale on its setup page." : "") +
+        `<button type="button" class="small secondary-btn dv-copy">${esc(t("team_file.copy_link"))}</button></span>` +
+        `<span class="hint">${esc(t("devices.keep_private"))}` +
+        (here ? " " + esc(t("devices.only_here")) : "") +
         `</span>` +
-        `<span>Then the new device shows up in the list above.</span>`;
-    if (!here) box.querySelector(".dv-qr").append(qrSVG(link, "QR code for the pairing link"));
+        `<span>${esc(t("devices.then_listed"))}</span>`;
+    if (!here) box.querySelector(".dv-qr").append(qrSVG(link, t("devices.qr_label")));
     box.querySelector(".dv-copy").onclick = async (e) => {
         try {
             await copyText(link);
-            e.target.textContent = "Copied";
+            e.target.textContent = t("common.copied");
         } catch {
-            e.target.textContent = "Select the link and copy it";
+            e.target.textContent = t("devices.select_link");
         }
     };
     box.classList.remove("hidden");
@@ -303,7 +303,7 @@ $("dv-list").onclick = async (e) => {
     const b = e.target.closest(".dv-remove");
     if (!b) return;
     const name = b.dataset.name;
-    if (!confirm(`Unpair "${name}"? It stops working at once and needs a new pairing code to connect again.`)) return;
+    if (!confirm(t("devices.confirm_unpair", {name}))) return;
     try {
         await go.removeDevice(name);
         await loadDevices();
@@ -348,11 +348,9 @@ export async function openSettings(section) {
     loadBackups();
     loadDevices();
     renderArchived();
-    $("server-where").innerHTML = `<div>Address: <code>${esc(conn.url || "")}</code></div>` +
-        (state.configDir ? `<div>Data folder on the server: <code>${esc(state.configDir)}</code></div>` : "");
-    $("wh-remote").innerHTML = `Scripts can post a message: <code>POST ${esc(conn.url)}/v1/message</code> with a
-        device token (<code>Authorization: Bearer gts_…</code>); JSON fields: text, channel, agent, thread, from.
-        To start one scheduled task without a device token, give it a trigger link (Scheduled).`;
+    $("server-where").innerHTML = `<div>${t("server.address", {address: `<code>${esc(conn.url || "")}</code>`})}</div>` +
+        (state.configDir ? `<div>${t("server.data_folder", {folder: `<code>${esc(state.configDir)}</code>`})}</div>` : "");
+    $("wh-remote").innerHTML = t("server.webhook_remote", {endpoint: `<code>POST ${esc(conn.url)}/v1/message</code>`, auth: "<code>Authorization: Bearer gts_…</code>"});
 }
 
 async function loadTeamLimits() {
@@ -368,8 +366,8 @@ function showTeamLimits(l) {
     $("tl-hops").value = l.maxHops;
     $("tl-cost").value = l.costCapUsd;
     $("tl-month").value = l.monthlyCapUsd || 0;
-    const spent = `This month so far: $${(l.monthSpentUsd || 0).toFixed(2)}`;
-    $("tl-spent").textContent = l.monthlyCapUsd ? `${spent} of $${l.monthlyCapUsd.toFixed(2)}` : spent;
+    const spent = (l.monthSpentUsd || 0).toFixed(2);
+    $("tl-spent").textContent = l.monthlyCapUsd ? t("limits.spent_of", {spent, cap: l.monthlyCapUsd.toFixed(2)}) : t("limits.spent", {spent});
 }
 
 $("tl-save").onclick = async () => {
@@ -378,7 +376,7 @@ $("tl-save").onclick = async () => {
     try {
         showTeamLimits(await go.setTeamLimits({maxHops: Number($("tl-hops").value), costCapUsd: Number($("tl-cost").value),
             monthlyCapUsd: Number($("tl-month").value || 0)}));
-        msg.textContent = "Saved. It counts from your next message.";
+        msg.textContent = t("limits.saved");
         msg.classList.add("ok");
     } catch (err) {
         msg.textContent = errText(err);
@@ -413,23 +411,22 @@ async function loadOpenRouterKey(ks) {
 
 function showOpenRouterStatus(ks) {
     $("or-status").innerHTML = !ks
-        ? `<span class="hint">To set the key here, update the server. Until then, set it on the server with <code>gotong-server setup</code>.</span>`
+        ? `<span class="hint">${t("openrouter.update_server")}</span>`
         : (ks.openRouter
-            ? `<span><span class="dot on"></span>A key is set on the server</span>`
-            : `<span><span class="dot off"></span>No key: agents can use only local models</span>`) +
-          (ks.openRouterFromEnv ? `<span class="hint">The key comes from the OPENROUTER_API_KEY environment variable on the
-              server. Change it there and restart the server.</span>` : "");
+            ? `<span><span class="dot on"></span>${esc(t("openrouter.key_set"))}</span>`
+            : `<span><span class="dot off"></span>${esc(t("openrouter.no_key"))}</span>`) +
+          (ks.openRouterFromEnv ? `<span class="hint">${esc(t("openrouter.from_env", {name: "OPENROUTER_API_KEY"}))}</span>` : "");
 }
 
 $("or-save").onclick = async () => {
     const key = $("or-key").value.trim();
     const msg = (text, ok = false) => { $("or-msg").textContent = text; $("or-msg").classList.toggle("ok", ok); };
-    if (!key) return msg("Enter the new key first.");
+    if (!key) return msg(t("openrouter.enter_key"));
     try {
         await go.saveOpenRouterKey(key);
         $("or-key").value = "";
         showOpenRouterStatus(await loadKeys());
-        msg("Saved. Agents use the new key from now on.", true);
+        msg(t("openrouter.saved"), true);
     } catch (err) {
         msg(errText(err));
     }
@@ -450,7 +447,7 @@ async function loadWebSearch() {
     $("ws-msg").classList.remove("ok");
     $("ws-key").value = "";
     $("ws-remove").dataset.confirm = "";
-    $("ws-remove").textContent = "Remove key";
+    $("ws-remove").textContent = t("web_search.remove_key");
     try {
         showWebStatus(await go.webStatus());
     } catch (err) {
@@ -460,13 +457,13 @@ async function loadWebSearch() {
 }
 
 function showWebStatus(s) {
-    const month = new Date(`${s.month}-01T00:00:00`).toLocaleDateString(undefined, {month: "long"});
+    const month = new Date(`${s.month}-01T00:00:00`).toLocaleDateString(locale(), {month: "long"});
     const line = s.hasKey
-        ? `<span><span class="dot on"></span>Web search is on · ${s.searches} of ${s.freeLimit.toLocaleString(locale())} free searches used in ${esc(month)}</span>`
-        : `<span><span class="dot off"></span>Web search is off. Agents can still read pages you link to.</span>`;
+        ? `<span><span class="dot on"></span>${esc(t("web_search.on", {n: s.searches, free: s.freeLimit.toLocaleString(locale()), month}))}</span>`
+        : `<span><span class="dot off"></span>${esc(t("web_search.off"))}</span>`;
     $("ws-status").innerHTML = line +
-        (s.keyFromEnv ? `<span class="hint">The key comes from the TAVILY_API_KEY environment variable.</span>` : "") +
-        (s.lastError ? `<span class="key-error">Last search failed: ${esc(s.lastError)}</span>` : "") +
+        (s.keyFromEnv ? `<span class="hint">${esc(t("web_search.from_env", {name: "TAVILY_API_KEY"}))}</span>` : "") +
+        (s.lastError ? `<span class="key-error">${esc(t("web_search.last_failed", {error: s.lastError}))}</span>` : "") +
         (s.keyError ? `<span class="key-error">${esc(s.keyError)}</span>` : "");
     $("ws-model").value = s.readModel || "";
     $("ws-test").disabled = !s.hasKey;
@@ -488,14 +485,14 @@ $("ws-save").onclick = async () => {
         if (model !== current.readModel) st = await go.setWebReadModel(model);
         showWebStatus(st || current);
         $("ws-key").value = "";
-        wsMessage(key ? "Saved. Agents can search the web now." : "Saved.", true);
+        wsMessage(t(key ? "web_search.saved_key" : "common.saved"), true);
     } catch (err) {
         wsMessage(errText(err));
     }
 };
 
 $("ws-test").onclick = async () => {
-    wsMessage("Searching…");
+    wsMessage(t("web_search.searching"));
     try {
         const msg = await go.testWebSearch();
         showWebStatus(await go.webStatus());
@@ -510,18 +507,18 @@ $("ws-remove").onclick = async () => {
     const b = $("ws-remove");
     if (!b.dataset.confirm) {
         b.dataset.confirm = "1";
-        b.textContent = "Click again to remove";
+        b.textContent = t("common.click_again_remove");
         return;
     }
     try {
         await go.saveTavilyKey("");
         showWebStatus(await go.webStatus());
-        wsMessage("Key removed. Agents can no longer search the web.", true);
+        wsMessage(t("web_search.removed"), true);
     } catch (err) {
         wsMessage(errText(err));
     }
     b.dataset.confirm = "";
-    b.textContent = "Remove key";
+    b.textContent = t("web_search.remove_key");
 };
 
 // ---------- settings: PDF reader ----------
@@ -555,7 +552,7 @@ for (const r of document.querySelectorAll('input[name="pdf-mode"]')) {
 $("pdf-save").onclick = async () => {
     try {
         showPDFReader(await go.setPDFReader(pdfMode(), $("pdf-model").value.trim()));
-        $("pdf-msg").textContent = "Saved.";
+        $("pdf-msg").textContent = t("common.saved");
         $("pdf-msg").classList.add("ok");
     } catch (err) {
         $("pdf-msg").textContent = errText(err);

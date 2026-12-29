@@ -2,6 +2,7 @@
 // the channel through an agent's bot. Your messages in the group come to
 // the channel; the agents' replies here go to the group.
 
+import {t} from "./i18n.js";
 import {$, go} from "./core.js";
 import {esc} from "./markdown.js";
 import {errText} from "./notices.js";
@@ -27,31 +28,30 @@ export async function loadGroup(c) {
 function showGroup(st) {
     clearTimeout(groupTimer);
     const hint = $("co-tg-hint"), steps = $("co-tg-steps"), pick = $("co-tg-pick");
-    const botName = st.botName ? `@${esc(st.botName)}` : "the bot";
+    const botName = st.botName ? `@${esc(st.botName)}` : esc(t("tggroup.the_bot"));
     $("co-tg-unlink").classList.toggle("hidden", !st.linked);
     steps.classList.add("hidden");
     pick.classList.add("hidden");
     if (st.linked) {
-        hint.innerHTML = `Linked to <b>${esc(st.title || "a group")}</b> through ${botName} (@${esc(st.bot)}'s bot). ` +
-            "Your messages there come here, and the agents' replies here go there.";
+        hint.innerHTML = t("tggroup.linked", {group: `<b>${esc(st.title || t("tggroup.a_group"))}</b>`, bot: botName, owner: esc(st.bot)});
         return;
     }
     if (!st.bots.length) {
-        hint.textContent = "Talk to this channel's agents from a Telegram group. First give an agent a Telegram bot and link it to you (agent editor → Telegram).";
+        hint.textContent = t("tggroup.no_bots");
         return;
     }
-    hint.textContent = "Talk to this channel's agents from a Telegram group. Pick the bot that will be in the group; it posts the replies of every agent here.";
+    hint.textContent = t("tggroup.pick_bot");
     const sel = $("co-tg-bot");
     const keep = st.bot || sel.value;
-    sel.innerHTML = st.bots.map((h) => `<option value="${esc(h)}">@${esc(h)}'s bot</option>`).join("");
+    sel.innerHTML = st.bots.map((h) => `<option value="${esc(h)}">${esc(t("tggroup.bot_of", {agent: h}))}</option>`).join("");
     if (st.bots.includes(keep)) sel.value = keep;
     pick.classList.remove("hidden");
-    $("co-tg-link").textContent = st.code ? "New code" : "Get a code";
+    $("co-tg-link").textContent = t(st.code ? "tggroup.new_code" : "tggroup.get_code");
     if (!st.code) return;
     steps.innerHTML =
-        `<li>In Telegram, make a group (or open one) and add ${botName}.</li>` +
-        `<li>Make ${botName} an admin of the group, so it sees every message, not only commands.</li>` +
-        `<li>Send this in the group: <span class="tg-code">/link ${esc(st.code)}</span></li>`;
+        `<li>${t("tggroup.step_add", {bot: botName})}</li>` +
+        `<li>${t("tggroup.step_admin", {bot: botName})}</li>` +
+        `<li>${t("tggroup.step_send", {command: `<span class="tg-code">/link ${esc(st.code)}</span>`})}</li>`;
     steps.classList.remove("hidden");
     // Wait for the code to arrive, then show "Linked".
     const ch = groupChannel;

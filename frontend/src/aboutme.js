@@ -1,6 +1,7 @@
 // Settings → About me: one text about you that every agent reads (unless
 // its "Reads About me" switch is off). Agents can suggest changes on a card.
 
+import {t} from "./i18n.js";
 import {$, go} from "./core.js";
 import {errText} from "./notices.js";
 
@@ -31,7 +32,7 @@ $("about-save").onclick = async () => {
     $("about-msg").classList.remove("ok");
     try {
         $("about-text").value = await go.setAboutMe($("about-text").value);
-        $("about-msg").textContent = "Saved. Agents use it from their next reply.";
+        $("about-msg").textContent = t("about.saved");
         $("about-msg").classList.add("ok");
     } catch (err) {
         $("about-msg").textContent = errText(err);

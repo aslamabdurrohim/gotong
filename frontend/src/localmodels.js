@@ -1,5 +1,6 @@
 // Settings: local models.
 
+import {locale, t} from "./i18n.js";
 import {icon} from "./icons.js";
 import {$, go, local} from "./core.js";
 import {errText} from "./notices.js";
@@ -13,34 +14,32 @@ export const isLocalID = (id) => /^local(\/|@[^/]+\/)./.test(String(id || ""));
 // (local@name/…), each with its address and what it offers.
 function localStatusHTML(st) {
     const ctx = st.contexts || {};
-    const tokens = (n) => n.toLocaleString("en-US");
-    const model = (m) => `<code>${esc(m)}</code>` + (ctx[m] ? ` <span class="hint">(running, ${tokens(ctx[m])} tokens of context)</span>` : "");
+    const tokens = (n) => n.toLocaleString(locale() || "en-US");
+    const model = (m) => `<code>${esc(m)}</code>` + (ctx[m] ? ` <span class="hint">${esc(t("lm.running", {n: tokens(ctx[m])}))}</span>` : "");
     const small = (st.smallContext || []).map((m) =>
-        `<p class="key-error lm-small">${esc(m)} runs with only ${tokens(ctx[m])} tokens of context. Agents with tools need about 16,000; ` +
-        `with less, Ollama drops the start of the conversation without telling. Start Ollama with ` +
-        `<code>OLLAMA_CONTEXT_LENGTH=16384</code> (or set the context length in the Ollama app's settings), then restart it.</p>`).join("");
-    return !st.url ? `<span class="hint">Off.</span>`
-        : st.error ? `<span class="key-error">Can't reach it: ${esc(st.error)}</span>`
-        : st.models.length ? `<span>${st.models.length} model(s): ${st.models.map(model).join(" ")}</span>${small}`
-        : `<span class="hint">Reached, but it has no models yet (for Ollama: <code>ollama pull qwen3:8b</code>).</span>`;
+        `<p class="key-error lm-small">${t("lm.small_context", {model: esc(m), n: tokens(ctx[m]), need: tokens(16000), setting: "<code>OLLAMA_CONTEXT_LENGTH=16384</code>"})}</p>`).join("");
+    return !st.url ? `<span class="hint">${esc(t("lm.off"))}</span>`
+        : st.error ? `<span class="key-error">${esc(t("lm.cant_reach", {error: st.error}))}</span>`
+        : st.models.length ? `<span>${esc(t("lm.models", {n: st.models.length}))} ${st.models.map(model).join(" ")}</span>${small}`
+        : `<span class="hint">${t("lm.no_models", {command: "<code>ollama pull qwen3:8b</code>"})}</span>`;
 }
 
 function localServerEl(st, first) {
     const el = document.createElement("div");
     el.className = "lm-server";
     el.innerHTML = first
-        ? `<div class="lm-head"><b>Main server</b> <span class="hint">models: <code>local/…</code></span></div>`
-        : `<div class="lm-head"><label>Name <input class="lm-name" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. pc2" maxlength="24"/></label>
-            <button type="button" class="icon-btn lm-remove" title="Remove this server" aria-label="Remove this server">${icon("close")}</button></div>`;
-    el.insertAdjacentHTML("beforeend", `<label>Address <input class="lm-url" autocomplete="off" spellcheck="false"
-        placeholder="${first ? "http://127.0.0.1:11434/v1 (empty = off)" : "http://192.168.1.20:11434/v1"}"/></label>
+        ? `<div class="lm-head"><b>${esc(t("lm.main_server"))}</b> <span class="hint">${t("lm.models_prefix", {prefix: "<code>local/…</code>"})}</span></div>`
+        : `<div class="lm-head"><label>${esc(t("common.name"))} <input class="lm-name" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${esc(t("lm.name_example", {example: "pc2"}))}" maxlength="24"/></label>
+            <button type="button" class="icon-btn lm-remove" title="${esc(t("lm.remove_server"))}" aria-label="${esc(t("lm.remove_server"))}">${icon("close")}</button></div>`;
+    el.insertAdjacentHTML("beforeend", `<label>${esc(t("lm.address"))} <input class="lm-url" autocomplete="off" spellcheck="false"
+        placeholder="${first ? esc(t("lm.address_empty_off", {url: "http://127.0.0.1:11434/v1"})) : "http://192.168.1.20:11434/v1"}"/></label>
         <div class="lm-status wh-info"${first ? ' id="lm-status"' : ""}></div>`);
     el.querySelector(".lm-url").value = st?.url || "";
     if (!first) {
         el.querySelector(".lm-name").value = st?.name || "";
         el.querySelector(".lm-remove").onclick = () => el.remove();
     }
-    el.querySelector(".lm-status").innerHTML = st ? localStatusHTML(st) : `<span class="hint">New: press Save and check.</span>`;
+    el.querySelector(".lm-status").innerHTML = st ? localStatusHTML(st) : `<span class="hint">${esc(t("lm.new_save"))}</span>`;
     return el;
 }
 
@@ -72,7 +71,7 @@ $("lm-add").onclick = () => {
 $("lm-save").onclick = async () => {
     const msg = $("lm-msg");
     msg.classList.remove("ok");
-    msg.textContent = "Checking…";
+    msg.textContent = t("conn.checking");
     const servers = [...$("lm-servers").querySelectorAll(".lm-server")].map((el) => ({
         name: el.querySelector(".lm-name")?.value.trim().toLowerCase() || "",
         url: el.querySelector(".lm-url").value.trim(),
@@ -90,7 +89,7 @@ $("lm-save").onclick = async () => {
         const list = l.servers?.length ? l.servers : [l];
         const on = list.filter((s) => s.url);
         const down = on.filter((s) => s.error);
-        msg.textContent = !on.length ? "Local models are off." : down.length ? "Saved, but a server didn't answer (see above)." : "Saved.";
+        msg.textContent = t(!on.length ? "lm.all_off" : down.length ? "lm.saved_down" : "common.saved");
         if (on.length && !down.length) msg.classList.add("ok");
         forgetModels(); // the pickers list the local models next time
     } catch (err) {
@@ -101,7 +100,7 @@ $("lm-save").onclick = async () => {
 $("cn-test").onclick = async () => {
     const msg = $("cn-msg");
     msg.classList.remove("ok");
-    msg.textContent = "Testing…";
+    msg.textContent = t("server.testing");
     const code = $("cn-token").value.trim();
     try {
         // A pairing code works once, so Test only checks a device token (or the saved one).
@@ -113,7 +112,7 @@ $("cn-test").onclick = async () => {
 };
 
 $("cn-save").onclick = async () => {
-    $("cn-msg").textContent = "Connecting…";
+    $("cn-msg").textContent = t("server.connecting");
     const code = $("cn-token").value.trim();
     try {
         if (code) await local("Pair", $("cn-url").value, code);
@@ -125,7 +124,7 @@ $("cn-save").onclick = async () => {
 };
 
 $("cn-forget").onclick = async () => {
-    if (!confirm("Disconnect from this server? You need a new pairing code to connect again.")) return;
+    if (!confirm(t("server.confirm_disconnect"))) return;
     try {
         await local("Disconnect");
         location.reload();
