@@ -4266,7 +4266,7 @@ test("language: Bahasa Indonesia from Settings; messages stay as written; back t
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   await openSettings(page, testInfo, "general");
-  await press(page.locator('input[name="app-lang"][value="id"]'), testInfo);
+  await press(page.locator('.theme-pick label:has(input[name="app-lang"][value="id"])'), testInfo);
   // The page reloads in Indonesian.
   await expect(page.locator("html")).toHaveAttribute("lang", "id");
   await expect(page.locator("#chat-title")).toContainText("main");
@@ -4287,7 +4287,7 @@ test("language: Bahasa Indonesia from Settings; messages stay as written; back t
   await page.screenshot({ path: testInfo.outputPath("lang-id-settings.png") });
 
   // Back to English.
-  await press(page.locator('input[name="app-lang"][value="en"]'), testInfo);
+  await press(page.locator('.theme-pick label:has(input[name="app-lang"][value="en"])'), testInfo);
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page.locator("#composer button[type=submit]")).toHaveText("Send");
 });
