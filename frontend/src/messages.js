@@ -14,7 +14,7 @@ import {openRetry} from "./retry.js";
 import {loadSaved} from "./saved.js";
 import {pickTime} from "./timepick.js";
 import {listen} from "./speech.js";
-import {addPause, NOTICE_IN_CARD, usageChip, wireUsage} from "./pause.js";
+import {addPause, addUsage, NOTICE_IN_CARD} from "./pause.js";
 
 // ---------- dates ----------
 
@@ -91,13 +91,7 @@ export function messageEl(m, topLevel) {
     }
     if (m.reactions?.length && m.status !== "deleted") addReactions(el, m, live);
     if (live) addMsgActions(el, m);
-    if (m.authorType === "agent" && m.status !== "deleted") {
-        const chip = usageChip(m);
-        if (chip) {
-            el.querySelector(".meta").insertAdjacentHTML("beforeend", chip);
-            wireUsage(el);
-        }
-    }
+    if (m.authorType === "agent" && m.status !== "deleted") addUsage(el, m);
     if (m.pause && m.authorType === "system" && NOTICE_IN_CARD.includes(m.pause.by)) el.querySelector(".body")?.remove();
     if (m.authorType === "agent" || m.pause) addPause(el, m);
     if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);

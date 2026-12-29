@@ -26,8 +26,18 @@ export function usageChip(m) {
         `<span class="usage-cost">${esc(cost)}</span><span class="usage-more"></span></button>`;
 }
 
+// addUsage puts the cost chip next to the reply's time (so it stays on the
+// name's line on a phone) and makes it open and close its details.
+export function addUsage(el, m) {
+    const chip = usageChip(m);
+    if (!chip || el.querySelector("button.usage")) return;
+    const at = el.querySelector(".meta .msg-time") || el.querySelector(".meta .who");
+    if (at) at.insertAdjacentHTML("afterend", chip); else el.querySelector(".meta")?.insertAdjacentHTML("beforeend", chip);
+    wireUsage(el);
+}
+
 // wireUsage makes the chip open and close its details.
-export function wireUsage(el) {
+function wireUsage(el) {
     const b = el.querySelector("button.usage");
     if (!b) return;
     b.onclick = () => {
