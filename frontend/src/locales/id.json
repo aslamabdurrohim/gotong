@@ -68,7 +68,8 @@
   "login": {
     "connect_this_device": "Hubungkan perangkat ini",
     "enter_a_pairing_code_from": "Masukkan kode pairing dari server Gotong kamu. Buat kode di halaman setup server (di komputer server: <code>gotong-server setup</code>), atau dengan <code>gotong-server pair</code>. Link pairing mengisinya otomatis.",
-    "connect": "Hubungkan"
+    "connect": "Hubungkan",
+    "server_address": "Alamat server, mis. https://my-mac.tailnet.ts.net"
   },
   "composer": {
     "deep_research": "Riset mendalam",
@@ -1121,5 +1122,8 @@
     "off": "Mati (agen tidak bisa membuat gambar)",
     "saved_on": "Tersimpan. Agen sekarang bisa membuat gambar.",
     "saved_off": "Tersimpan. Gambar dimatikan."
+  },
+  "viewer": {
+    "file": "File"
   }
 }
