@@ -1,6 +1,7 @@
 // Quick prompts: your saved prompts. Settings → Quick prompts edits them;
 // the message box lists them when you type "/" (composer.js).
 
+import {t} from "./i18n.js";
 import {$, go, state} from "./core.js";
 import {errText} from "./notices.js";
 import {esc} from "./markdown.js";
@@ -52,7 +53,7 @@ $("prompts-save").onclick = async () => {
     try {
         state.quickPrompts = (await go.setQuickPrompts(list)) || [];
         $("prompts-list").innerHTML = state.quickPrompts.map(row).join("");
-        msg.textContent = state.quickPrompts.length ? "Saved. Type / in the message box to use them." : "Saved.";
+        msg.textContent = t(state.quickPrompts.length ? "prompts.saved" : "common.saved");
         msg.classList.add("ok");
     } catch (err) {
         msg.textContent = errText(err);

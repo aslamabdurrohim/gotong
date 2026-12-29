@@ -8,6 +8,7 @@
 //     multi:   the input holds a comma-separated list (fallbacks); picking
 //              replaces the part being typed
 //     onPick:  called after a model is picked
+import {t} from "./i18n.js";
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
@@ -16,17 +17,17 @@ const isFree = (m) => isLocal(m) || (m.promptPerM === 0 && m.completionPerM === 
 const CHEAP = 1; // USD per million input tokens
 
 const FILTERS = [
-    ["all", "All", () => true],
-    ["free", "Free", isFree],
-    ["cheap", `Under $${CHEAP}/M`, (m) => isFree(m) || m.promptPerM < CHEAP],
-    ["local", "Local", isLocal],
+    ["all", "picker.all", () => true],
+    ["free", "picker.free", isFree],
+    ["cheap", "picker.cheap", (m) => isFree(m) || m.promptPerM < CHEAP],
+    ["local", "picker.local", isLocal],
 ];
 
 function price(m) {
-    if (isLocal(m)) return "local, free";
-    if (isFree(m)) return "free";
+    if (isLocal(m)) return t("picker.local_free");
+    if (isFree(m)) return t("picker.free_lower");
     const f = (v) => (v < 0.1 ? v.toFixed(3) : v.toFixed(2)).replace(/\.?0+$/, "") || "0";
-    return `$${f(m.promptPerM)} in · $${f(m.completionPerM)} out /M`;
+    return t("picker.price", {in: f(m.promptPerM), out: f(m.completionPerM)});
 }
 
 function context(m) {
@@ -35,7 +36,7 @@ function context(m) {
     return n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M ctx` : `${Math.round(n / 1000)}k ctx`;
 }
 
-const provider = (m) => (m.id.includes("/") ? m.id.split("/")[0] : "other");
+const provider = (m) => (m.id.includes("/") ? m.id.split("/")[0] : t("picker.other"));
 
 let open = null; // the picker that is showing
 
@@ -101,10 +102,10 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
         if (active >= shown.length) active = Math.max(0, shown.length - 1);
 
         const chips = FILTERS.map(([key, label]) =>
-            `<button type="button" class="mp-chip${key === filter ? " on" : ""}" data-filter="${key}">${esc(label)}</button>`).join("");
+            `<button type="button" class="mp-chip${key === filter ? " on" : ""}" data-filter="${key}">${esc(t(label, {cheap: CHEAP}))}</button>`).join("");
         let rows = "";
-        if (!models) rows = `<div class="mp-note">${error ? `Could not load models: ${esc(error)}` : "Loading models…"}</div>`;
-        else if (!shown.length) rows = `<div class="mp-note">No model matches. You can still type any model ID.</div>`;
+        if (!models) rows = `<div class="mp-note">${esc(error ? t("picker.load_failed", {error}) : t("picker.loading"))}</div>`;
+        else if (!shown.length) rows = `<div class="mp-note">${esc(t("picker.no_match"))}</div>`;
         else {
             let last = "";
             shown.forEach((m, i) => {
@@ -115,12 +116,12 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
                 }
                 rows += `<div class="mp-row${i === active ? " active" : ""}" role="option" data-i="${i}">
                     <span class="mp-name">${esc(m.name || m.id)}</span>
-                    <span class="mp-meta">${esc(price(m))}${context(m) ? ` · ${esc(context(m))}` : ""}${m.thinks ? " · thinks" : ""}${m.pdfs ? " · reads PDFs" : ""}</span>
+                    <span class="mp-meta">${esc(price(m))}${context(m) ? ` · ${esc(context(m))}` : ""}${m.thinks ? " · thinks" : ""}${m.pdfs ? esc(t("picker.reads_pdfs")) : ""}</span>
                     <span class="mp-id">${esc(m.id)}</span></div>`;
             });
         }
         const total = (models || []).filter((m) => !only || only(m)).length;
-        const count = models ? `<span class="mp-count">${shown.length} of ${total}</span>` : "";
+        const count = models ? `<span class="mp-count">${esc(t("picker.count", {n: shown.length, total}))}</span>` : "";
         panel.innerHTML = `<div class="mp-head">${chips}${count}</div><div class="mp-list">${rows}</div>`;
         panel.querySelector(".mp-row.active")?.scrollIntoView({block: "nearest"});
     }

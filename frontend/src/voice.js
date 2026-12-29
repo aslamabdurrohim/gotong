@@ -5,6 +5,7 @@
 // The browser asks for the microphone the first time. It works only on a
 // secure page (https, or the server's own address on this computer).
 
+import {t} from "./i18n.js";
 import {$, go} from "./core.js";
 import {errText, showBanner} from "./notices.js";
 import {icon} from "./icons.js";
@@ -47,7 +48,7 @@ function setState(btn, mode, seconds = 0) {
     }
     btn.innerHTML = icon(mode === "recording" ? "stop" : "mic") +
         (mode === "recording" ? `<span class="rec-time">${clock(seconds)}</span>` : "");
-    const label = mode === "recording" ? "Stop and turn into text" : mode === "working" ? "Turning your voice into text…" : "Record a voice note";
+    const label = t(mode === "recording" ? "voice.stop" : mode === "working" ? "voice.working" : "voice.record");
     btn.title = label;
     btn.setAttribute("aria-label", label);
 }
@@ -59,8 +60,8 @@ async function start(btn) {
         stream = await navigator.mediaDevices.getUserMedia({audio: true});
     } catch (err) {
         showBanner(err?.name === "NotAllowedError"
-            ? "Gotong may not use the microphone. Allow it in your browser's or phone's settings, then try again."
-            : "Can't start the microphone: " + errText(err));
+            ? t("voice.not_allowed")
+            : t("voice.cant_start", {error: errText(err)}));
         return;
     }
     const type = pickType();
@@ -91,18 +92,18 @@ async function finish(rec) {
     const format = formatFor(blob.type);
     if (!blob.size) {
         setState(rec.btn, "idle");
-        return showBanner("Nothing was recorded. Try again.");
+        return showBanner(t("voice.nothing"));
     }
     if (!format) {
         setState(rec.btn, "idle");
-        return showBanner(`This browser records ${blob.type || "an unknown audio type"}, which Gotong can't turn into text.`);
+        return showBanner(t("voice.bad_type", {type: blob.type || t("voice.unknown_type")}));
     }
     setState(rec.btn, "working");
     try {
         const tr = await go.transcribe(await toBase64(blob), format);
         insertText(rec.form.querySelector("textarea"), tr.text);
     } catch (err) {
-        showBanner("Voice note: " + errText(err));
+        showBanner(t("voice.failed", {error: errText(err)}));
     } finally {
         setState(rec.btn, "idle");
     }
@@ -137,7 +138,7 @@ export function setupVoice() {
         setState(btn, "idle");
         btn.onclick = () => {
             if (active && active.btn === btn) return stop();
-            if (active) return showBanner("Another voice note is recording. Stop it first.");
+            if (active) return showBanner(t("voice.another"));
             start(btn);
         };
     }
@@ -177,7 +178,7 @@ $("voice-save").onclick = async () => {
     msg.classList.remove("ok");
     try {
         await go.setVoice($("voice-model").value, $("voice-language").value);
-        msg.textContent = "Saved.";
+        msg.textContent = t("common.saved");
         msg.classList.add("ok");
     } catch (err) {
         msg.textContent = errText(err);

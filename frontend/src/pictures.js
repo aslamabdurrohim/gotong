@@ -1,5 +1,6 @@
 // Settings → Pictures: the image model agents make pictures with.
 
+import {t} from "./i18n.js";
 import {$, go} from "./core.js";
 import {errText} from "./notices.js";
 
@@ -18,7 +19,7 @@ export async function loadPictureSettings() {
     sec.classList.remove("hidden");
     $("picture-ready").classList.toggle("hidden", p.ready);
     const sel = $("picture-model");
-    const off = `<option value="">Off (agents can't make pictures)</option>`;
+    const off = `<option value="">${esc(t("pictures.off"))}</option>`;
     const current = p.model ? `<option value="${esc(p.model)}">${esc(p.model)}</option>` : "";
     sel.innerHTML = off + current;
     sel.value = p.model || "";
@@ -37,7 +38,7 @@ $("picture-save").onclick = async () => {
     msg.classList.remove("ok");
     try {
         const p = await go.setPictures($("picture-model").value);
-        msg.textContent = p.model ? "Saved. Agents can make pictures now." : "Saved. Pictures are off.";
+        msg.textContent = t(p.model ? "pictures.saved_on" : "pictures.saved_off");
         msg.classList.add("ok");
     } catch (err) {
         msg.textContent = errText(err);

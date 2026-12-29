@@ -1,6 +1,6 @@
 // The agent editor: settings, Telegram, notes, activity, knowledge files.
 
-import {locale} from "./i18n.js";
+import {locale, t} from "./i18n.js";
 import {groupTools, icon, toolName} from "./icons.js";
 import {attachModelPicker} from "./modelpicker.js";
 import {$, go, on, state} from "./core.js";
@@ -42,7 +42,7 @@ export async function openAgentDraft(ag, isNew, by) {
     renderPolicies(ag.toolPolicy || {});
     if (isNew && (ag.skills || []).length) draftExtra = {skills: ag.skills};
     showModelInfo();
-    showMsg(`Draft from @${by}. Check it, then Save.`);
+    showMsg(t("agent.draft_from", {agent: by}));
 }
 
 // "Help me write this": open a DM with an agent that can build agents,
@@ -53,18 +53,18 @@ $("af-help").onclick = async () => {
         // Right under the button: the form's own message line is far below,
         // off the screen on a phone.
         $("af-help-msg").textContent = state.agents.some((x) => x.canBuildAgents)
-            ? `@${editing} can build agents, but an agent can't change itself. Edit it here, or turn on \u201cCan build agents\u201d for another agent (make one with + New agent) and ask that one.`
-            : "No agent can build agents yet. Turn on \u201cCan build agents\u201d for one (for example @assistant) and Save.";
+            ? t("agent.cant_change_itself", {agent: editing})
+            : t("agent.no_builder", {example: "@assistant"});
         return;
     }
     const lines = [];
     const add = (label, v) => { if (v) lines.push(`${label}: ${v}`); };
-    add("Handle", $("af-handle").value.trim());
-    add("Name", $("af-name").value.trim());
-    add("Model", $("af-model").value.trim());
-    add("Instructions so far", $("af-prompt").value.trim());
-    const text = (editing ? `Help me improve @${editing}.` : "Help me create a new agent.") +
-        (lines.length ? " Here is what I have:\n" + lines.join("\n") : " Ask me what you need to know.");
+    add(t("agent.help_handle"), $("af-handle").value.trim());
+    add(t("common.name"), $("af-name").value.trim());
+    add(t("preview.model"), $("af-model").value.trim());
+    add(t("agent.help_so_far"), $("af-prompt").value.trim());
+    const text = (editing ? t("agent.help_improve", {agent: editing}) : t("agent.help_create")) + " " +
+        (lines.length ? t("agent.help_have") + "\n" + lines.join("\n") : t("agent.help_ask"));
     for (const p of modelPickers) p.hide();
     $("agent-modal").classList.add("hidden");
     await openChannel(`dm-${builder.handle}`);
@@ -117,7 +117,7 @@ async function openAgentEditor() {
     $("agent-modal").classList.remove("hidden");
     renderAgentList();
     editAgent(state.agents[0]?.handle ?? "");
-    loadModels().catch((err) => ($("af-model-info").textContent = `(could not load models: ${errText(err)})`));
+    loadModels().catch((err) => ($("af-model-info").textContent = t("agent.models_failed", {error: errText(err)})));
 }
 
 // openAgentEditorAt opens the editor on one agent (the setup check's Open).
@@ -130,7 +130,7 @@ export function openAgentEditorAt(handle) {
 function fillHandOff(self, current) {
     const others = state.agents.map((a) => a.handle).filter((h) => h !== self);
     if (current && !others.includes(current)) others.push(current);
-    $("af-handoff").innerHTML = `<option value="">No one (the reply ends here)</option>` +
+    $("af-handoff").innerHTML = `<option value="">${esc(t("agent.handoff_none"))}</option>` +
         others.map((h) => `<option value="${esc(h)}">@${esc(h)}</option>`).join("");
     $("af-handoff").value = current;
 }
@@ -138,7 +138,7 @@ function fillHandOff(self, current) {
 export function renderAgentList() {
     $("agent-list").innerHTML = state.agents.map((a) =>
         `<li data-h="${esc(a.handle)}" class="${a.handle === editing ? "active" : ""}">${botIcon(a.handle)}@${esc(a.handle)}</li>`).join("") +
-        `<li data-h="" class="new ${editing === "" ? "active" : ""}">+ New agent</li>`;
+        `<li data-h="" class="new ${editing === "" ? "active" : ""}">${esc(t("agent.new_agent"))}</li>`;
     for (const li of $("agent-list").querySelectorAll("li")) li.onclick = () => editAgent(li.dataset.h);
 }
 
@@ -177,8 +177,8 @@ async function editAgent(handle) {
     $("af-help-msg").textContent = "";
     renderPolicies(a.toolPolicy || {}, {newAgent: handle === ""});
     $("af-skills").innerHTML = a.handle && (a.skills || []).length
-        ? `Skills: ${a.skills.map(esc).join(", ")}. Change them in Skills.`
-        : a.handle ? "No skills yet. Give it some in Skills." : "";
+        ? esc(t("agent.skills_list", {skills: a.skills.join(", ")}))
+        : a.handle ? esc(t("agent.no_skills")) : "";
     showModelInfo();
 }
 
@@ -209,20 +209,20 @@ function showTelegram(st) {
     const box = $("af-tg-status");
     const err = st.error ? `<span><span class="dot off"></span>${esc(st.error)}</span>` : "";
     if (!st.bot) {
-        box.innerHTML = `<span><span class="dot idle"></span>No bot yet.</span>`;
+        box.innerHTML = `<span><span class="dot idle"></span>${esc(t("telegram.no_bot"))}</span>`;
     } else if (st.linked) {
-        box.innerHTML = `<span><span class="dot on"></span>Linked to ${esc(st.name || "your account")} through @${esc(st.bot)}.</span>` + err;
+        box.innerHTML = `<span><span class="dot on"></span>${esc(t("telegram.linked", {name: st.name || t("telegram.your_account"), bot: st.bot}))}</span>` + err;
     } else {
-        box.innerHTML = `<span><span class="dot idle"></span>@${esc(st.bot)} is ready. Link your Telegram account:</span>` +
-            (st.code ? `<span><a href="${esc(st.link)}" target="_blank" rel="noopener">Open @${esc(st.bot)} in Telegram</a> and tap Start, ` +
-                `or send it this code: <span class="tg-code">${esc(st.code)}</span></span>` : "") + err;
+        box.innerHTML = `<span><span class="dot idle"></span>${esc(t("telegram.ready", {bot: st.bot}))}</span>` +
+            (st.code ? `<span>${t("telegram.link_how", {open: `<a href="${esc(st.link)}" target="_blank" rel="noopener">${esc(t("telegram.open_bot", {bot: st.bot}))}</a>`,
+                code: `<span class="tg-code">${esc(st.code)}</span>`})}</span>` : "") + err;
         // Wait for the code to arrive, then show "Linked".
         tgTimer = setTimeout(async () => {
             if (!tgHandle || $("agent-modal").classList.contains("hidden")) return;
             try { showTelegram(await go.telegramStatus(tgHandle)); } catch { /* keep the last state */ }
         }, 3000);
     }
-    $("af-tg-save").textContent = st.bot ? "Change token" : "Save token";
+    $("af-tg-save").textContent = t(st.bot ? "telegram.change_token" : "telegram.save_token");
     $("af-tg-unlink").classList.toggle("hidden", !st.linked);
     $("af-tg-remove").classList.toggle("hidden", !st.bot);
 }
@@ -239,7 +239,7 @@ async function telegramAction(fn, done) {
 $("af-tg-save").onclick = () => {
     const token = $("af-tg-token").value.trim();
     if (!token) {
-        $("af-tg-msg").textContent = "Paste the bot token from BotFather first.";
+        $("af-tg-msg").textContent = t("telegram.paste_token");
         return;
     }
     telegramAction(() => go.setTelegramBot(tgHandle, token), () => { $("af-tg-token").value = ""; });
@@ -257,12 +257,12 @@ $("af-tg-remove").onclick = () => {
     const btn = $("af-tg-remove");
     if (Date.now() - tgRemoveAt > 4000) {
         tgRemoveAt = Date.now();
-        btn.textContent = "Tap again to remove";
-        setTimeout(() => { btn.textContent = "Remove bot"; }, 4000);
+        btn.textContent = t("telegram.tap_again");
+        setTimeout(() => { btn.textContent = t("telegram.remove_bot"); }, 4000);
         return;
     }
     tgRemoveAt = 0;
-    btn.textContent = "Remove bot";
+    btn.textContent = t("telegram.remove_bot");
     telegramAction(() => go.removeTelegramBot(tgHandle));
 };
 
@@ -279,11 +279,11 @@ function renderColors(current) {
 // stored as "deny") and, when on, Run without asking / Ask me first. A server
 // also has "New tools from this server" ("<server>__*"), for tools it adds
 // later. New agents start with every MCP server off: pick what they need.
-const PERMS = [["auto", "Run without asking"], ["ask", "Ask me first"]];
+const PERMS = [["auto", "agent.perm_auto"], ["ask", "agent.perm_ask"]];
 const permSelect = (key, cur, label, extra = "", withDeny = false) =>
     `<select data-tool="${esc(key)}" aria-label="${esc(label)}"${extra}>` +
-    [...PERMS, ...(withDeny ? [["deny", "Don't use"]] : [])]
-        .map(([v, text]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${text}</option>`).join("") +
+    [...PERMS, ...(withDeny ? [["deny", "agent.perm_deny"]] : [])]
+        .map(([v, key]) => `<option value="${v}" ${cur === v ? "selected" : ""}>${esc(tr(key))}</option>`).join("") +
     `</select>`;
 
 // The permission level (agent.Access): "ask", "" (standard) or "full".
@@ -324,11 +324,11 @@ function renderPolicies(policy, {newAgent = false} = {}) {
             return `<div class="pol${on ? "" : " off"}"><label class="check"><input type="checkbox" data-use="${esc(t)}"${on ? " checked" : ""}/>` +
                 `<span title="${esc(t)}">${esc(toolName(t))}</span></label>${permSelect(t, perm, toolName(t), on ? "" : " disabled")}</div>`;
         }).join("");
-        const all = `<div class="pol pol-all"><label class="check"><input type="checkbox" data-group-use/> Use all</label>` +
-            `<select data-all aria-label="Permission for all tools of ${esc(source)}"><option value="" disabled selected>Set all to…</option>` +
-            PERMS.map(([v, text]) => `<option value="${v}">${text}</option>`).join("") + `</select></div>`;
-        const newRow = wild ? `<div class="pol pol-new"><span>New tools from this server</span>` +
-            permSelect(wild, wildCur, "New tools from " + source, ' data-wild="1"', true) + `</div>` : "";
+        const all = `<div class="pol pol-all"><label class="check"><input type="checkbox" data-group-use/> ${esc(tr("agent.use_all"))}</label>` +
+            `<select data-all aria-label="${esc(tr("agent.perm_all_of", {source}))}"><option value="" disabled selected>${esc(tr("agent.set_all"))}</option>` +
+            PERMS.map(([v, key]) => `<option value="${v}">${esc(tr(key))}</option>`).join("") + `</select></div>`;
+        const newRow = wild ? `<div class="pol pol-new"><span>${esc(tr("agent.new_tools"))}</span>` +
+            permSelect(wild, wildCur, tr("agent.new_tools_from", {source}), ' data-wild="1"', true) + `</div>` : "";
         return `<details class="pol-group" data-src="${esc(source)}"${open.has(source) ? " open" : ""}>` +
             `<summary><span class="pol-source">${esc(source)}${ro}</span><span class="pol-count"></span></summary>` +
             all + newRow + rows + `</details>`;
@@ -342,7 +342,7 @@ function wireGroup(g) {
     const groupUse = g.querySelector("input[data-group-use]");
     const update = () => {
         const n = uses.filter((u) => u.checked).length;
-        g.querySelector(".pol-count").textContent = `${n} of ${uses.length} on`;
+        g.querySelector(".pol-count").textContent = t("agent.n_of_on", {n, total: uses.length});
         groupUse.checked = n === uses.length;
         groupUse.indeterminate = n > 0 && n < uses.length;
         for (const u of uses) {
@@ -379,10 +379,10 @@ function showModelInfo() {
     const m = (state.models || []).find((x) => x.id === $("af-model").value.trim());
     const id = $("af-model").value.trim();
     $("af-model-info").textContent = m && isLocalID(id)
-        ? `${m.name} · runs on your local model server; check that it supports tools if this agent uses them`
-        : m ? `${m.name} · $${m.promptPerM.toFixed(2)} in / $${m.completionPerM.toFixed(2)} out per million tokens · supports tools`
-        : isLocalID(id) ? "(a local model; set its server in Settings → Local models)"
-        : (modelsLoaded && id ? "(not in OpenRouter's list of tool-capable models)" : "");
+        ? t("agent.model_local", {name: m.name})
+        : m ? t("agent.model_info", {name: m.name, in: m.promptPerM.toFixed(2), out: m.completionPerM.toFixed(2)})
+        : isLocalID(id) ? t("agent.model_local_unknown")
+        : (modelsLoaded && id ? t("agent.model_not_listed") : "");
 }
 
 $("agent-form").onsubmit = async (e) => {
@@ -437,7 +437,7 @@ $("agent-form").onsubmit = async (e) => {
         renderDocs(saved.handle);
         $("af-handle").disabled = true;
         $("af-delete").classList.remove("hidden");
-        showMsg("Saved.", true);
+        showMsg(t("common.saved"), true);
     } catch (err) {
         showMsg(errText(err));
     }
@@ -449,12 +449,12 @@ $("af-delete").onclick = async () => {
     const btn = $("af-delete");
     if (btn.dataset.armed !== editing) {
         btn.dataset.armed = editing;
-        btn.textContent = `Click again to delete @${editing}`;
-        setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Delete"; }, 4000);
+        btn.textContent = t("agent.click_again_delete", {agent: editing});
+        setTimeout(() => { btn.dataset.armed = ""; btn.textContent = t("common.delete"); }, 4000);
         return;
     }
     btn.dataset.armed = "";
-    btn.textContent = "Delete";
+    btn.textContent = t("common.delete");
     try {
         await go.deleteAgent(editing);
         editAgent(state.agents[0]?.handle ?? "");
@@ -475,8 +475,8 @@ async function renderNotes(handle) {
         showMsg(errText(err));
     }
     $("af-notes").innerHTML = notes.length
-        ? notes.map((n) => `<li><span>${esc(n.text)}</span><button type="button" data-id="${esc(n.id)}" title="Forget" aria-label="Forget">${icon("close")}</button></li>`).join("")
-        : `<li><span class="hint">No notes yet. The agent can save some with its remember tool.</span></li>`;
+        ? notes.map((n) => `<li><span>${esc(n.text)}</span><button type="button" data-id="${esc(n.id)}" title="${esc(t("agent.forget"))}" aria-label="${esc(t("agent.forget"))}">${icon("close")}</button></li>`).join("")
+        : `<li><span class="hint">${esc(t("agent.no_notes"))}</span></li>`;
     for (const b of $("af-notes").querySelectorAll("button")) {
         b.onclick = async () => {
             await go.deleteNote(handle, b.dataset.id).catch((err) => (showMsg(errText(err))));
@@ -494,16 +494,16 @@ async function renderNoteHistory(handle) {
     } catch (err) {
         showMsg(errText(err));
     }
-    const who = {agent: `@${handle}`, you: "you", undo: "undo"};
+    const who = {agent: `@${handle}`, you: t("message.you"), undo: t("agent.by_undo")};
     $("af-history-list").innerHTML = list.length ? list.map((c) => {
-        const what = c.action === "add" ? "added" : "removed";
-        const when = new Date(c.at).toLocaleString(undefined, {dateStyle: "medium", timeStyle: "short"});
+        const what = t(c.action === "add" ? "agent.note_added" : "agent.note_removed");
+        const when = new Date(c.at).toLocaleString(locale(), {dateStyle: "medium", timeStyle: "short"});
         const undo = c.by !== "undo" && !c.undone
-            ? `<button type="button" class="small secondary-btn" data-id="${esc(c.id)}">Undo</button>`
-            : c.undone ? `<small class="hint">undone</small>` : "";
-        return `<li class="${c.undone ? "undone" : ""}"><span><b>${esc(who[c.by] || c.by)}</b> ${what}: ${esc(c.text)}` +
+            ? `<button type="button" class="small secondary-btn" data-id="${esc(c.id)}">${esc(t("agent.undo"))}</button>`
+            : c.undone ? `<small class="hint">${esc(t("agent.undone"))}</small>` : "";
+        return `<li class="${c.undone ? "undone" : ""}"><span><b>${esc(who[c.by] || c.by)}</b> ${esc(what)}: ${esc(c.text)}` +
             `<small class="hint"> · ${esc(when)}</small></span>${undo}</li>`;
-    }).join("") : `<li><span class="hint">No changes yet.</span></li>`;
+    }).join("") : `<li><span class="hint">${esc(t("agent.no_note_changes"))}</span></li>`;
     for (const b of $("af-history-list").querySelectorAll("button[data-id]")) {
         b.onclick = async () => {
             try {
@@ -543,28 +543,30 @@ $("af-note-add").onclick = async () => {
 $("af-activity").onclick = () => editing && openActivity(editing);
 $("activity-close").onclick = () => $("activity-modal").classList.add("hidden");
 
-const LIMIT_WORDS = {steps: "its step limit", cost: "its cost limit", time: "its time limit", repeat: "a repeated tool call"};
+const LIMIT_WORDS = {steps: "activity.limit_steps", cost: "activity.limit_cost", time: "activity.limit_time", repeat: "activity.limit_repeat"};
+// tr is t where a function names its parameter t.
+const tr = t;
 
 export async function openActivity(handle) {
-    $("activity-title").innerHTML = `${botIcon(handle)} Activity of @${esc(handle)}`;
+    $("activity-title").innerHTML = `${botIcon(handle)} ${esc(t("activity.title", {agent: handle}))}`;
     $("activity-modal").classList.remove("hidden");
     const body = $("activity-body");
-    body.innerHTML = `<span class="hint">Loading…</span>`;
+    body.innerHTML = `<span class="hint">${esc(t("common.loading"))}</span>`;
     try {
         const a = await go.activity(handle);
         const money = (v) => `$${(v || 0).toFixed((v || 0) < 0.1 ? 4 : 2)}`;
-        const card = (label, t) => `<div><small>${label}</small><b>${money(t.costUsd)}</b><small>${t.runs} replies` +
-            `${t.failed ? ` · <span class="bad">${t.failed} failed</span>` : ""}${t.stopped ? ` · ${t.stopped} stopped at a limit` : ""}</small></div>`;
-        const state_ = (r) => r.status === "failed" ? `<span class="bad">failed</span>`
-            : r.limit ? `<span class="warn">stopped at ${LIMIT_WORDS[r.limit] || r.limit}</span>`
-            : r.status === "cancelled" ? "stopped by you" : "done";
+        const card = (label, t) => `<div><small>${esc(label)}</small><b>${money(t.costUsd)}</b><small>${esc(tr("activity.replies", {n: t.runs}))}` +
+            `${t.failed ? ` · <span class="bad">${esc(tr("activity.n_failed", {n: t.failed}))}</span>` : ""}${t.stopped ? ` · ${esc(tr("activity.n_stopped", {n: t.stopped}))}` : ""}</small></div>`;
+        const state_ = (r) => r.status === "failed" ? `<span class="bad">${esc(t("activity.failed"))}</span>`
+            : r.limit ? `<span class="warn">${esc(t("activity.stopped_at", {limit: LIMIT_WORDS[r.limit] ? t(LIMIT_WORDS[r.limit]) : r.limit}))}</span>`
+            : esc(t(r.status === "cancelled" ? "activity.stopped_by_you" : "activity.done"));
         const runs = a.runs.length ? a.runs.map((r, i) => `<li>
             <div class="act-head">${state_(r)}<span class="hint">${esc(shortWhen(new Date(r.startedAt)))}${r.channel ? ` · ${esc(r.channel)}` : ""}</span>
-                <span class="act-cost">${money(r.costUsd)}</span>${r.messageId && r.channel ? `<button type="button" class="act-open" data-i="${i}">Open</button>` : ""}</div>
-            <div class="hint">${esc(r.model)}${r.steps ? ` · ${r.steps} step${r.steps > 1 ? "s" : ""}` : ""} · ${Math.max(1, Math.round(r.seconds))} s · ${(r.promptTokens + r.completionTokens).toLocaleString("en-US")} tokens</div>
+                <span class="act-cost">${money(r.costUsd)}</span>${r.messageId && r.channel ? `<button type="button" class="act-open" data-i="${i}">${esc(t("activity.open"))}</button>` : ""}</div>
+            <div class="hint">${esc(r.model)}${r.steps ? ` · ${esc(t(r.steps > 1 ? "activity.steps" : "activity.step", {n: r.steps}))}` : ""} · ${Math.max(1, Math.round(r.seconds))} s · ${esc(t("activity.tokens", {n: (r.promptTokens + r.completionTokens).toLocaleString(locale() || "en-US")}))}</div>
             ${r.error ? `<div class="key-error">${esc(r.error)}</div>` : ""}
-        </li>`).join("") : `<li class="empty">No replies in the last 7 days.</li>`;
-        body.innerHTML = `<div class="usage-cards">${card("Today", a.today)}${card("Last 7 days", a.week)}</div>` +
+        </li>`).join("") : `<li class="empty">${esc(t("activity.none"))}</li>`;
+        body.innerHTML = `<div class="usage-cards">${card(t("activity.today"), a.today)}${card(t("activity.week"), a.week)}</div>` +
             `<ul class="activity-list">${runs}</ul>`;
         body.onclick = (e) => {
             const b = e.target.closest("button[data-i]");
@@ -603,9 +605,9 @@ async function renderDocs(handle) {
         showMsg(errText(err));
     }
     $("af-docs").innerHTML = docs.length
-        ? docs.map((d) => `<li><span class="doc">${icon("file")}${esc(d.name)} <small class="hint">${d.size.toLocaleString(locale())} characters</small></span>
-            <button type="button" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${icon("close")}</button></li>`).join("")
-        : `<li><span class="hint">No files yet.</span></li>`;
+        ? docs.map((d) => `<li><span class="doc">${icon("file")}${esc(d.name)} <small class="hint">${esc(t("agent.characters", {n: d.size.toLocaleString(locale())}))}</small></span>
+            <button type="button" data-id="${esc(d.id)}" title="${esc(t("common.remove"))}" aria-label="${esc(t("common.remove"))}">${icon("close")}</button></li>`).join("")
+        : `<li><span class="hint">${esc(t("agent.no_files"))}</span></li>`;
     for (const b of $("af-docs").querySelectorAll("button")) {
         b.onclick = async () => {
             await go.deleteDocument(b.dataset.id).catch((err) => (showMsg(errText(err))));

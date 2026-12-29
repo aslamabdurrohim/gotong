@@ -3,6 +3,7 @@
 // backups), each with an Open button that goes where you fix it.
 // A new device runs it once by itself and says when something needs fixing.
 
+import {t} from "./i18n.js";
 import {$, go} from "./core.js";
 import {esc} from "./markdown.js";
 import {errText, hideBanner, showBanner} from "./notices.js";
@@ -34,18 +35,18 @@ function render(checks) {
     list.innerHTML = checks.map((c, i) =>
         `<li class="setup-${esc(c.status)}"><span class="dot ${DOT[c.status] || "idle"}" title="${esc(c.status)}"></span>` +
         `<div><b>${esc(c.title)}</b><span class="hint">${esc(c.detail || "")}</span></div>` +
-        (c.where && c.status !== "ok" ? `<button type="button" class="small secondary-btn" data-i="${i}">Open</button>` : "") +
+        (c.where && c.status !== "ok" ? `<button type="button" class="small secondary-btn" data-i="${i}">${esc(t("activity.open"))}</button>` : "") +
         `</li>`).join("");
     for (const b of list.querySelectorAll("button[data-i]")) b.onclick = () => openWhere(checks[Number(b.dataset.i)].where);
     const bad = checks.filter((c) => c.status === "problem").length, warn = checks.filter((c) => c.status === "warning").length;
-    $("setup-msg").textContent = bad + warn === 0 ? "Everything works." :
-        [bad && `${bad} to fix`, warn && `${warn} to look at`].filter(Boolean).join(", ") + ".";
+    $("setup-msg").textContent = bad + warn === 0 ? t("setup.all_ok") :
+        [bad && t("setup.to_fix", {n: bad}), warn && t("setup.to_look", {n: warn})].filter(Boolean).join(", ") + ".";
 }
 
 export async function runSetupCheck() {
     const btn = $("setup-run");
     btn.disabled = true;
-    $("setup-msg").textContent = "Checking… (a few seconds)";
+    $("setup-msg").textContent = t("setup.checking");
     $("setup-list").innerHTML = "";
     try {
         const checks = (await go.setupCheck()) || [];
@@ -91,7 +92,7 @@ export async function noteSetup() {
         markChecked();
         return;
     }
-    showBanner(`Setup check: ${bad.length} thing${bad.length > 1 ? "s" : ""} to fix (${bad[0].title}). Tap to see.`);
+    showBanner(t(bad.length > 1 ? "setup.banner_many" : "setup.banner_one", {n: bad.length, first: bad[0].title}));
     const b = $("banner");
     b.classList.add("clickable");
     b.onclick = async () => {

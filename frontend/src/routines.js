@@ -1,5 +1,6 @@
 // Routines (scheduled agent jobs).
 
+import {t} from "./i18n.js";
 import {icon} from "./icons.js";
 import {$, conn, go, on, state} from "./core.js";
 import {errText} from "./notices.js";
@@ -8,6 +9,8 @@ import {friendlyWhen} from "./messages.js";
 import {esc} from "./markdown.js";
 
 export let routines = [];
+// tr is t where a function names its parameter t.
+const tr = t;
 let editingRoutine = null; // id, or "" for new
 
 $("routines-btn").onclick = openRoutines;
@@ -24,7 +27,7 @@ function renderRoutinesSide(list) {
     $("routines-side").innerHTML = list.length
         ? list.map((r) => `<li data-id="${esc(r.id)}" title="${esc(r.name)}">${icon(r.enabled ? "routine" : "pause")}<span>${esc(r.name)}</span>` +
             `${routineState(r)}</li>`).join("")
-        : `<li class="empty">None yet</li>`;
+        : `<li class="empty">${esc(t("common.none_yet"))}</li>`;
     for (const li of $("routines-side").querySelectorAll("li[data-id]")) li.onclick = () => openRoutines(li.dataset.id);
 }
 
@@ -51,8 +54,8 @@ async function openRoutines(id) {
 function renderRoutineList() {
     $("routine-list").innerHTML = routines.map((r) =>
         `<li data-id="${esc(r.id)}" class="${r.id === editingRoutine ? "active" : ""}">${icon(r.enabled ? "routine" : "pause")}${esc(r.name)}${routineState(r)}</li>`).join("") +
-        `<li data-id="" class="new ${editingRoutine === "" ? "active" : ""}">+ New scheduled task</li>` +
-        `<li data-id="" data-template="digest" class="new">+ Morning digest (ready-made)</li>`;
+        `<li data-id="" class="new ${editingRoutine === "" ? "active" : ""}">${esc(t("routine.new"))}</li>` +
+        `<li data-id="" data-template="digest" class="new">${esc(t("routine.new_digest"))}</li>`;
     for (const li of $("routine-list").querySelectorAll("li")) {
         li.onclick = () => (li.dataset.template ? editRoutine("", DIGEST()) : editRoutine(li.dataset.id));
     }
@@ -62,12 +65,12 @@ function renderRoutineList() {
 
 // A one-time task that has run is "done", not "paused".
 const routineDone = (r) => !r.enabled && /^once /.test(r.schedule || "") && r.lastRun && !r.lastRun.startsWith("0001");
-const routineState = (r) => (r.enabled ? "" : ` <small class="hint">${routineDone(r) ? "done" : "paused"}</small>`);
+const routineState = (r) => (r.enabled ? "" : ` <small class="hint">${esc(t(routineDone(r) ? "routine.done" : "routine.paused"))}</small>`);
 
 function routineWhen(r) {
-    const fmt = (t) => (t && !t.startsWith("0001") ? friendlyWhen(new Date(t)) : "never");
-    const what = r.watch ? "Next check" : "Next run";
-    return `${what}: ${r.enabled ? fmt(r.nextRun) : routineDone(r) ? "none (it ran once)" : "off"} · Last run: ${fmt(r.lastRun)}`;
+    const fmt = (x) => (x && !x.startsWith("0001") ? friendlyWhen(new Date(x)) : t("routine.never"));
+    const next = r.enabled ? fmt(r.nextRun) : t(routineDone(r) ? "routine.none_ran_once" : "routine.off");
+    return t(r.watch ? "routine.when_check" : "routine.when_run", {next, last: fmt(r.lastRun)});
 }
 
 // ---------- watchers: "When something new appears" ----------
@@ -96,7 +99,7 @@ function fillTools(current) {
     if (current && !names.includes(current)) names.unshift(current);
     $("rf-tool").innerHTML = names.length
         ? names.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("")
-        : `<option value="">(connect an app in Tools first)</option>`;
+        : `<option value="">${esc(tr("routine.connect_app"))}</option>`;
     if (current) $("rf-tool").value = current;
 }
 
@@ -127,15 +130,15 @@ function fillWatch(r) {
 }
 
 function watchState(w) {
-    if (!w.lastCheck || w.lastCheck.startsWith("0001")) return "Not checked yet.";
+    if (!w.lastCheck || w.lastCheck.startsWith("0001")) return t("watch.not_checked");
     const when = friendlyWhen(new Date(w.lastCheck));
-    if (w.lastError) return `Last check ${when} failed (${w.fails} in a row; it pauses after 3): ${w.lastError}`;
-    if (!w.primed) return `Last check ${when}.`;
-    if (!w.lastNew) return `Last check ${when}: nothing new.`;
-    if (w.then === "tell" && w.lastAsk !== "no") return `Last check ${when}: ${w.lastNew} new, posted in the channel.`;
-    if (w.lastAsk === "no") return `Last check ${when}: ${w.lastNew} new, but the model said no, so the agent wasn't woken.`;
+    if (w.lastError) return t("watch.failed", {when, n: w.fails, error: w.lastError});
+    if (!w.primed) return t("watch.checked", {when});
+    if (!w.lastNew) return t("watch.nothing_new", {when});
+    if (w.then === "tell" && w.lastAsk !== "no") return t("watch.posted", {when, n: w.lastNew});
+    if (w.lastAsk === "no") return t("watch.model_no", {when, n: w.lastNew});
     const note = w.lastAsk && w.lastAsk !== "yes" ? ` (${w.lastAsk})` : "";
-    return `Last check ${when}: ${w.lastNew} new, sent to the agent${note}.`;
+    return t("watch.sent", {when, n: w.lastNew, note});
 }
 
 async function watchWithPassword() {
@@ -151,7 +154,7 @@ function watchFromForm() {
     const text = $("rf-args").value.trim();
     let args = null;
     if (text && !$("rf-source").value) {
-        try { args = JSON.parse(text); } catch { throw new Error('arguments: write a JSON object, like {"state": "open"}'); }
+        try { args = JSON.parse(text); } catch { throw new Error(t("watch.args_json", {example: '{"state": "open"}'})); }
     }
     const source = $("rf-source").value;
     const lines = $("rf-cmd-args").value.split("\n").map((l) => l.trim()).filter(Boolean);
@@ -179,7 +182,7 @@ async function showMailSaved() {
     const host = $("rf-mail-host").value.trim(), user = $("rf-mail-user").value.trim();
     let saved = false;
     if (host && user) try { saved = await go.hasWatchMailPassword(host, user); } catch { /* older server */ }
-    $("rf-mail-saved").textContent = saved ? "(saved; type a new one to change it)" : "";
+    $("rf-mail-saved").textContent = saved ? t("watch.password_saved") : "";
 }
 $("rf-mail-user").onchange = showMailSaved;
 $("rf-mail-host").onchange = showMailSaved;
@@ -189,14 +192,12 @@ $("rf-check").onclick = async () => {
     list.innerHTML = "";
     let w;
     try { w = watchFromForm(); } catch (err) { msg.textContent = errText(err); return; }
-    msg.textContent = "Checking…";
+    msg.textContent = t("conn.checking");
     try {
         await saveMailPassword(w);
         const p = await go.checkWatch(w, editingRoutine);
-        const more = p.total > p.items.length ? ` (showing ${p.items.length})` : "";
-        msg.textContent = `Found ${p.total} item(s)${more}. ` + (p.new < 0
-            ? "The first check after saving only remembers these; later, only new ones wake the agent."
-            : `${p.new} of them would wake the agent now.`);
+        const found = p.total > p.items.length ? t("watch.found_some", {n: p.total, shown: p.items.length}) : t("watch.found", {n: p.total});
+        msg.textContent = found + " " + (p.new < 0 ? t("watch.first_check") : t("watch.would_wake", {n: p.new}));
         list.innerHTML = p.items.map((it) => `<li>${esc(it.text)}</li>`).join("");
     } catch (err) {
         msg.textContent = errText(err);
@@ -206,7 +207,7 @@ $("rf-check").onclick = async () => {
 // DIGEST is a ready-made task: a short summary each morning of what the
 // agents did, what went wrong and what waits for you (recent_activity).
 const DIGEST = () => ({
-    name: "Morning digest",
+    name: t("routine.digest_name"),
     agent: state.agents.some((a) => a.handle === "assistant") ? "assistant" : state.agents[0]?.handle,
     channelId: "main", schedule: "daily 07:30", enabled: true,
     prompt: "Write my morning digest. First call recent_activity for the last 24 hours. Then write a short summary " +
@@ -245,7 +246,7 @@ $("routine-form").onsubmit = async (e) => {
         });
         routines = (await go.routines()) || [];
         editRoutine(saved.id);
-        $("rf-error").textContent = "Saved.";
+        $("rf-error").textContent = t("common.saved");
     } catch (err) {
         $("rf-error").textContent = errText(err);
     }
@@ -257,32 +258,32 @@ async function showRoutineLink(r, token) {
     const box = $("rf-link-box");
     box.classList.toggle("hidden", !r.id);
     if (!r.id) return;
-    $("rf-link-new").textContent = r.hasLink || token ? "New link" : "Make link";
+    $("rf-link-new").textContent = t(r.hasLink || token ? "routine.new_link" : "routine.make_link");
     $("rf-link-remove").classList.toggle("hidden", !(r.hasLink || token));
     if (!token) {
         $("rf-link").innerHTML = r.hasLink
-            ? `<span>This task has a link. It was shown once when it was made; if you lost it, make a new one (the old one stops working).</span>`
-            : `<span class="hint">No link.</span>`;
+            ? `<span>${esc(t("routine.has_link"))}</span>`
+            : `<span class="hint">${esc(t("routine.no_link"))}</span>`;
         return;
     }
     const base = conn.url || "";
-    const url = `${base || "<your Gotong address>"}/v1/hook/${token}`;
+    const url = `${base || `<${t("routine.your_address")}>`}/v1/hook/${token}`;
     const example = `curl -X POST ${url} \\\n  -d 'Build 142 failed on main'`;
     $("rf-link").innerHTML = `
-        <span><b>Copy this link now:</b> it is not shown again.</span>
-        <span><code id="rf-link-url">${esc(url)}</code> <button type="button" id="rf-link-copy" class="small">Copy</button></span>
-        ${base ? "" : `<span class="key-error">Turn on the webhook in Settings so programs on this computer can reach the link.</span>`}
-        <span class="hint">Example (the text or JSON you send reaches the agent as data):</span><pre>${esc(example)}</pre>
-        <span class="hint">Keep the link secret: anyone who has it can start this task (at most once every 10 seconds).</span>`;
+        <span>${t("routine.copy_now")}</span>
+        <span><code id="rf-link-url">${esc(url)}</code> <button type="button" id="rf-link-copy" class="small">${esc(t("common.copy"))}</button></span>
+        ${base ? "" : `<span class="key-error">${esc(t("routine.turn_on_webhook"))}</span>`}
+        <span class="hint">${esc(t("routine.example"))}</span><pre>${esc(example)}</pre>
+        <span class="hint">${esc(t("routine.keep_secret"))}</span>`;
     $("rf-link-copy").onclick = () => navigator.clipboard.writeText(url)
-        .then(() => ($("rf-error").textContent = "Link copied."))
-        .catch(() => ($("rf-error").textContent = "Select the link and copy it."));
+        .then(() => ($("rf-error").textContent = t("routine.link_copied")))
+        .catch(() => ($("rf-error").textContent = t("routine.select_link")));
 }
 
 $("rf-link-new").onclick = async () => {
     const r = routines.find((x) => x.id === editingRoutine);
     if (!r) return;
-    if (r.hasLink && !confirm("Make a new link? The old link stops working.")) return;
+    if (r.hasLink && !confirm(t("routine.confirm_new_link"))) return;
     try {
         const token = await go.newRoutineLink(r.id);
         await showRoutineLink({...r, hasLink: true}, token);
@@ -294,11 +295,11 @@ $("rf-link-new").onclick = async () => {
 
 $("rf-link-remove").onclick = async () => {
     const r = routines.find((x) => x.id === editingRoutine);
-    if (!r || !confirm("Remove the link? Programs that use it can no longer start this task.")) return;
+    if (!r || !confirm(t("routine.confirm_remove_link"))) return;
     try {
         await go.removeRoutineLink(r.id);
         await showRoutineLink({...r, hasLink: false}, "");
-        $("rf-error").textContent = "Link removed.";
+        $("rf-error").textContent = t("routine.link_removed");
     } catch (err) {
         $("rf-error").textContent = errText(err);
     }
@@ -309,8 +310,8 @@ $("rf-run").onclick = async () => {
         await go.runRoutine(editingRoutine);
         const r = routines.find((x) => x.id === editingRoutine);
         $("rf-error").textContent = r?.watch
-            ? "Checked. If there was something new, the agent answers in the task's channel."
-            : "Started. The answer appears in the task's channel.";
+            ? t("routine.checked")
+            : t("routine.started");
     } catch (err) {
         $("rf-error").textContent = errText(err);
     }
@@ -320,12 +321,12 @@ $("rf-delete").onclick = async () => {
     const btn = $("rf-delete");
     if (btn.dataset.armed !== editingRoutine) {
         btn.dataset.armed = editingRoutine;
-        btn.textContent = "Click again to delete";
-        setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Delete"; }, 4000);
+        btn.textContent = t("common.click_again_delete");
+        setTimeout(() => { btn.dataset.armed = ""; btn.textContent = t("common.delete"); }, 4000);
         return;
     }
     btn.dataset.armed = "";
-    btn.textContent = "Delete";
+    btn.textContent = t("common.delete");
     try {
         await go.deleteRoutine(editingRoutine);
         routines = (await go.routines()) || [];

@@ -1,5 +1,6 @@
 // Skills.
 
+import {t} from "./i18n.js";
 import {icon} from "./icons.js";
 import {$, go, on, state} from "./core.js";
 import {errText} from "./notices.js";
@@ -27,7 +28,7 @@ export async function loadSkills() {
 function renderSkillsSide() {
     $("skills-side").innerHTML = skills.length
         ? skills.map((k) => `<li data-id="${esc(k.id)}" title="${esc(k.description)}">${esc(k.name)}</li>`).join("")
-        : `<li class="hint empty">None yet</li>`;
+        : `<li class="hint empty">${esc(t("common.none_yet"))}</li>`;
     for (const li of $("skills-side").querySelectorAll("li[data-id]")) li.onclick = () => openSkills(li.dataset.id);
 }
 
@@ -39,8 +40,8 @@ async function openSkills(id) {
 
 function renderSkillList() {
     $("skill-list").innerHTML = skills.map((k) =>
-        `<li data-id="${esc(k.id)}" class="${k.id === editingSkill ? "active" : ""}">${icon("skill")}${esc(k.name)}${k.warnings?.length ? `<span class="warn-mark" title="Has warnings">${icon("warning")}</span>` : ""}</li>`).join("") +
-        `<li data-id="" class="new ${editingSkill === "" ? "active" : ""}">+ New skill</li>`;
+        `<li data-id="${esc(k.id)}" class="${k.id === editingSkill ? "active" : ""}">${icon("skill")}${esc(k.name)}${k.warnings?.length ? `<span class="warn-mark" title="${esc(t("skill.has_warnings"))}">${icon("warning")}</span>` : ""}</li>`).join("") +
+        `<li data-id="" class="new ${editingSkill === "" ? "active" : ""}">${esc(t("skill.new"))}</li>`;
     for (const li of $("skill-list").querySelectorAll("li")) li.onclick = () => editSkill(li.dataset.id);
 }
 
@@ -48,8 +49,8 @@ function showSkillWarnings(warnings, imported) {
     const box = $("sf-warn");
     box.classList.toggle("hidden", !warnings?.length);
     if (!warnings?.length) return;
-    box.innerHTML = `${icon("warning")} <b>Read this skill before you use it.</b>
-        ${imported ? `<span class="hint">No agent gets it until you tick one below.</span>` : ""}
+    box.innerHTML = `${icon("warning")} <b>${esc(t("skill.read_first"))}</b>
+        ${imported ? `<span class="hint">${esc(t("skill.no_agent_yet"))}</span>` : ""}
         <ul>${warnings.map((w) => `<li>${esc(w)}</li>`).join("")}</ul>`;
 }
 
@@ -57,7 +58,7 @@ function fillSkillForm(k, agents) {
     showSkillWarnings(k.warnings, false);
     const fs = k.files || [];
     $("sf-files").classList.toggle("hidden", !fs.length);
-    $("sf-files").innerHTML = fs.length ? `Comes with ${fs.length} file(s) the agent can read: ` +
+    $("sf-files").innerHTML = fs.length ? esc(t("skill.comes_with", {n: fs.length})) + " " +
         fs.map((f) => `<code>${esc(f.path)}</code>`).join(", ") : "";
     $("sf-name").value = k.name || "";
     $("sf-desc").value = k.description || "";
@@ -89,7 +90,7 @@ $("skill-form").onsubmit = async (e) => {
         const v = await go.saveSkill(skillFromForm(), editingSkill === "", skillAgents());
         await loadSkills();
         editSkill(v.id);
-        $("sf-error").textContent = v.warnings?.length ? "Saved, with warnings (see above)." : "Saved.";
+        $("sf-error").textContent = t(v.warnings?.length ? "skill.saved_warnings" : "common.saved");
     } catch (err) {
         $("sf-error").textContent = errText(err);
     }
@@ -109,8 +110,8 @@ $("sf-import").onchange = async (e) => {
         showSkillWarnings(k.warnings, true);
         $("sf-delete").classList.toggle("hidden", editingSkill === "");
         $("sf-error").textContent = risky
-            ? `Loaded ${file.name}. It has warnings: read it carefully before you save it or give it to agents.`
-            : `Loaded ${file.name}. Check it, then Save.`;
+            ? t("skill.loaded_warnings", {file: file.name})
+            : t("skill.loaded", {file: file.name});
     } catch (err) {
         $("sf-error").textContent = `${file.name}: ${errText(err)}`;
     }
@@ -119,7 +120,7 @@ $("sf-import").onchange = async (e) => {
 $("sf-copy").onclick = async () => {
     try {
         await navigator.clipboard.writeText(await go.skillMarkdown(skillFromForm()));
-        $("sf-error").textContent = "Copied as SKILL.md.";
+        $("sf-error").textContent = t("skill.copied", {file: "SKILL.md"});
     } catch (err) {
         $("sf-error").textContent = errText(err);
     }
@@ -129,12 +130,12 @@ $("sf-delete").onclick = async () => {
     const btn = $("sf-delete");
     if (btn.dataset.armed !== editingSkill) {
         btn.dataset.armed = editingSkill;
-        btn.textContent = "Click again to delete";
-        setTimeout(() => { btn.dataset.armed = ""; btn.textContent = "Delete"; }, 4000);
+        btn.textContent = t("common.click_again_delete");
+        setTimeout(() => { btn.dataset.armed = ""; btn.textContent = t("common.delete"); }, 4000);
         return;
     }
     btn.dataset.armed = "";
-    btn.textContent = "Delete";
+    btn.textContent = t("common.delete");
     try {
         await go.deleteSkill(editingSkill);
         await loadSkills();

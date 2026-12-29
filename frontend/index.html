@@ -81,7 +81,7 @@
             <p data-i18n-html="login.enter_a_pairing_code_from"></p>
             <p id="login-link" class="hint login-link hidden" role="status"></p>
             <form id="login-form">
-                <input id="login-url" class="hidden" placeholder="Server address, e.g. https://my-mac.tailnet.ts.net" autocomplete="off" spellcheck="false"/>
+                <input id="login-url" class="hidden" data-i18n-placeholder="login.server_address" autocomplete="off" spellcheck="false"/>
                 <input id="login-token" placeholder="ABCD-EFGH" autocomplete="off" autocapitalize="characters" spellcheck="false"/>
                 <button type="submit" data-i18n="login.connect"></button>
             </form>
@@ -910,7 +910,7 @@
 </div>
 
 <script type="module" src="/src/main.js"></script>
-<div id="viewer" class="viewer hidden" role="dialog" aria-label="File">
+<div id="viewer" class="viewer hidden" role="dialog" data-i18n-aria-label="viewer.file">
     <div class="viewer-bar"><span id="viewer-name"></span>
         <button type="button" id="viewer-save" class="icon-btn" data-i18n-title="app.download" data-icon="download"></button>
         <button type="button" id="viewer-close" class="icon-btn" data-i18n-title="common.close" data-icon="close"></button></div>

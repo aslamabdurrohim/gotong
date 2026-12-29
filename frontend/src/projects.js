@@ -1,9 +1,14 @@
 // Projects, Claude Code, and a coding task's card.
 
+import {t} from "./i18n.js";
 import {$, go, on, state} from "./core.js";
 import {errText} from "./notices.js";
 import {coChannel, setChannel, showChannelState} from "./channels.js";
 import {esc} from "./markdown.js";
+
+// tr is t where a function names its parameter t.
+const tr = t;
+const TASK_STATUS = {open: "task.status_open", working: "task.status_working", merged: "task.status_merged", pushed: "task.status_pushed", closed: "task.status_closed"};
 
 // ---------- projects (Settings) and a channel's project ----------
 
@@ -44,10 +49,10 @@ function showClaudeCode(c) {
     $("cc-min").value = c.minutes || 20;
     showCCOptions();
     $("cc-status").innerHTML = !c.enabled
-        ? `<span><span class="dot off"></span>Off</span>`
+        ? `<span><span class="dot off"></span>${esc(tr("routine.off_cap"))}</span>`
         : c.problem
             ? `<span class="key-error">${esc(c.problem)}</span>`
-            : `<span><span class="dot on"></span>On: ${esc(c.version || "claude")}${c.model ? `, model ${esc(c.model)}` : ""}</span>`;
+            : `<span><span class="dot on"></span>${esc(c.model ? tr("cc.on_model", {version: c.version || "claude", model: c.model}) : tr("cc.on", {version: c.version || "claude"}))}</span>`;
 }
 
 // The program, commands and time limit only matter while Claude Code is on.
@@ -57,7 +62,7 @@ $("cc-on").onchange = showCCOptions;
 $("cc-save").onclick = async () => {
     const msg = $("cc-msg");
     msg.classList.remove("ok");
-    msg.textContent = $("cc-on").checked ? "Checking…" : "";
+    msg.textContent = $("cc-on").checked ? tr("conn.checking") : "";
     $("cc-save").disabled = true;
     try {
         showClaudeCode(await go.setClaudeCode({
@@ -65,7 +70,7 @@ $("cc-save").onclick = async () => {
             allowShell: $("cc-shell").checked, minutes: Number($("cc-min").value || 0),
             model: $("cc-model").value.trim(),
         }));
-        msg.textContent = "Saved.";
+        msg.textContent = tr("common.saved");
         msg.classList.add("ok");
     } catch (err) {
         msg.textContent = errText(err);
@@ -77,11 +82,11 @@ $("cc-save").onclick = async () => {
 function renderProjects() {
     $("proj-list").innerHTML = projectList.length ? projectList.map((p) =>
         `<li data-name="${esc(p.name)}"><div class="proj-main"><b>${esc(p.name)}</b>` +
-        `<code>${esc(p.dir)}</code><span class="hint">base: ${esc(p.base)}</span>` +
-        (p.preview ? `<span class="hint">preview: <code>${esc(p.preview)}</code></span>` : "") + `</div>` +
-        `<button type="button" class="small" data-act="edit">Edit</button>` +
-        `<button type="button" class="small danger" data-act="delete">Remove</button></li>`).join("")
-        : `<li class="hint">No projects yet.</li>`;
+        `<code>${esc(p.dir)}</code><span class="hint">${esc(tr("project.base", {base: p.base}))}</span>` +
+        (p.preview ? `<span class="hint">${tr("project.preview", {preview: `<code>${esc(p.preview)}</code>`})}</span>` : "") + `</div>` +
+        `<button type="button" class="small" data-act="edit">${esc(tr("message.edit"))}</button>` +
+        `<button type="button" class="small danger" data-act="delete">${esc(tr("common.remove"))}</button></li>`).join("")
+        : `<li class="hint">${esc(tr("project.none"))}</li>`;
 }
 
 function openProjectForm(p) {
@@ -108,7 +113,7 @@ $("pj-cancel").onclick = closeProjectForm;
 $("pj-save").onclick = async () => {
     const msg = $("proj-msg");
     msg.classList.remove("ok");
-    msg.textContent = "Checking…";
+    msg.textContent = tr("conn.checking");
     $("pj-save").disabled = true;
     try {
         projectList = (await go.saveProject({
@@ -117,7 +122,7 @@ $("pj-save").onclick = async () => {
         }, projEditing || "")) || [];
         closeProjectForm();
         renderProjects();
-        msg.textContent = "Saved.";
+        msg.textContent = tr("common.saved");
         msg.classList.add("ok");
     } catch (err) {
         msg.textContent = errText(err);
@@ -148,7 +153,7 @@ export async function fillProjectSelect(c) {
     const draw = () => {
         const names = projectList.map((p) => p.name);
         if (c.project && !names.includes(c.project)) names.push(c.project);
-        sel.innerHTML = `<option value="">None</option>` +
+        sel.innerHTML = `<option value="">${esc(tr("project.none_option"))}</option>` +
             names.map((n) => `<option value="${esc(n)}">${esc(n)}</option>`).join("");
         sel.value = c.project || "";
     };
@@ -222,8 +227,8 @@ export async function loadTask(rootId) {
 function renderTaskEmpty(project) {
     const card = $("task-card");
     card.classList.remove("hidden");
-    card.innerHTML = `<div class="task-head"><span class="task-title">Task in ${esc(project)}</span>` +
-        `<span class="task-pill">no changes yet</span></div>`;
+    card.innerHTML = `<div class="task-head"><span class="task-title">${esc(tr("task.in", {project}))}</span>` +
+        `<span class="task-pill">${esc(tr("task.no_changes_pill"))}</span></div>`;
 }
 
 function diffHTML(diff) {
@@ -241,67 +246,67 @@ function renderTask(t) {
     const c = t.changes || {};
     const files = c.files || [];
     const kept = c.kept || [];
-    const status = t.status === "open" ? (t.busy ? "agent working" : "open") : t.status;
+    const st = t.status === "open" && t.busy ? "working" : t.status;
+    const status = TASK_STATUS[st] ? tr(TASK_STATUS[st]) : st;
     let h = `<div class="task-head"><span class="task-title" title="${esc(t.title)}">${esc(t.title)}</span>` +
         `<span class="task-pill ${esc(t.status)}${t.busy ? " busy" : ""}">${esc(status)}</span></div>` +
-        `<div class="task-branch"><code>${esc(t.branch)}</code> <span class="hint">from ${esc(t.base || "")}</span></div>`;
+        `<div class="task-branch"><code>${esc(t.branch)}</code> <span class="hint">${esc(tr("task.from", {base: t.base || ""}))}</span></div>`;
     if (t.status === "merged") {
-        h += `<p class="task-done">Merged into <b>${esc(t.base)}</b>. The task's folder and branch are removed.</p>`;
+        h += `<p class="task-done">${tr("task.merged", {base: `<b>${esc(t.base)}</b>`})}</p>`;
     } else if (t.status === "pushed") {
-        h += `<p class="task-done">Pushed <code>${esc(t.branch)}</code> to origin: open a pull request there.</p>`;
+        h += `<p class="task-done">${tr("task.pushed", {branch: `<code>${esc(t.branch)}</code>`})}</p>`;
     } else if (t.status === "closed") {
-        h += `<p class="task-done">Closed. The changes were thrown away.</p>`;
+        h += `<p class="task-done">${esc(tr("task.closed"))}</p>`;
     } else {
         const dis = t.busy ? " disabled" : "";
         if (c.conflicts?.length) {
-            h += `<p class="task-warn">Merge conflicts in ${c.conflicts.map((f) => `<code>${esc(f)}</code>`).join(", ")}: ` +
-                `ask the agent to fix them, then Keep.</p>`;
+            h += `<p class="task-warn">${tr("task.conflicts", {files: c.conflicts.map((f) => `<code>${esc(f)}</code>`).join(", ")})}</p>`;
         }
         if (files.length) {
             const add = files.reduce((n, f) => n + (f.added || 0), 0);
             const del = files.reduce((n, f) => n + (f.removed || 0), 0);
-            h += `<div class="task-sub"><b>Not kept yet:</b> ${files.length} file${files.length > 1 ? "s" : ""} ` +
+            h += `<div class="task-sub">${tr(files.length > 1 ? "task.not_kept_many" : "task.not_kept_one", {n: files.length})} ` +
                 `<span class="d-add">+${add}</span> <span class="d-del">−${del}</span></div>` +
                 `<ul class="task-files">${files.map((f) => `<li><code>${esc(f.path)}</code>` +
-                    (f.binary ? ` <span class="hint">binary</span>` : ` <span class="d-add">+${f.added}</span> <span class="d-del">−${f.removed}</span>`) +
+                    (f.binary ? ` <span class="hint">${esc(tr("task.binary"))}</span>` : ` <span class="d-add">+${f.added}</span> <span class="d-del">−${f.removed}</span>`) +
                     `</li>`).join("")}</ul>` +
-                `<button type="button" class="link-btn" data-act="diff">${taskDiffOpen ? "Hide the diff" : "Show the diff"}</button>` +
-                (taskDiffOpen ? `<pre class="task-diff">${diffHTML(c.diff || "")}${c.cut ? "\n…(the diff is cut here)" : ""}</pre>` : "");
+                `<button type="button" class="link-btn" data-act="diff">${esc(tr(taskDiffOpen ? "task.hide_diff" : "task.show_diff"))}</button>` +
+                (taskDiffOpen ? `<pre class="task-diff">${diffHTML(c.diff || "")}${c.cut ? "\n" + esc(tr("task.diff_cut")) : ""}</pre>` : "");
             if (taskConfirm === "undo") {
-                h += `<div class="confirm-delete"><span>Throw away these changes?</span>` +
-                    `<button type="button" class="small secondary-btn" data-act="cancel">Cancel</button>` +
-                    `<button type="button" class="small danger" data-act="undo-yes">Undo changes</button></div>`;
+                h += `<div class="confirm-delete"><span>${esc(tr("task.confirm_undo"))}</span>` +
+                    `<button type="button" class="small secondary-btn" data-act="cancel">${esc(tr("common.cancel"))}</button>` +
+                    `<button type="button" class="small danger" data-act="undo-yes">${esc(tr("task.undo_changes"))}</button></div>`;
             } else {
-                h += `<div class="task-actions"><button type="button" class="small" data-act="keep"${dis}>Keep</button>` +
-                    `<button type="button" class="small secondary-btn" data-act="undo"${dis}>Undo</button>` +
-                    `<button type="button" class="small secondary-btn" data-act="ask">Ask for changes</button></div>`;
+                h += `<div class="task-actions"><button type="button" class="small" data-act="keep"${dis}>${esc(tr("task.keep"))}</button>` +
+                    `<button type="button" class="small secondary-btn" data-act="undo"${dis}>${esc(tr("agent.undo"))}</button>` +
+                    `<button type="button" class="small secondary-btn" data-act="ask">${esc(tr("task.ask_changes"))}</button></div>`;
             }
         } else if (!kept.length) {
-            h += `<p class="hint task-sub">No changes yet.</p>`;
+            h += `<p class="hint task-sub">${esc(tr("agent.no_note_changes"))}</p>`;
         }
-        const closeConfirm = `<div class="confirm-delete"><span>Close the task and throw away its branch?</span>` +
-            `<button type="button" class="small secondary-btn" data-act="cancel">Cancel</button>` +
-            `<button type="button" class="small danger" data-act="close-yes">Close task</button></div>`;
+        const closeConfirm = `<div class="confirm-delete"><span>${esc(tr("task.confirm_close"))}</span>` +
+            `<button type="button" class="small secondary-btn" data-act="cancel">${esc(tr("common.cancel"))}</button>` +
+            `<button type="button" class="small danger" data-act="close-yes">${esc(tr("task.close"))}</button></div>`;
         if (kept.length) {
-            h += `<div class="task-sub"><b>Kept:</b> ${kept.length} commit${kept.length > 1 ? "s" : ""} on the branch</div>` +
+            h += `<div class="task-sub">${tr(kept.length > 1 ? "task.kept_many" : "task.kept_one", {n: kept.length})}</div>` +
                 `<ul class="task-files">${kept.slice(0, 5).map((k) => `<li><code>${esc(k.slice(0, 7))}</code> ${esc(k.slice(8))}</li>`).join("")}</ul>`;
             if (taskConfirm === "close") {
                 h += closeConfirm;
             } else {
                 const blocked = dis || (files.length || c.merging ? " disabled" : "");
-                h += `<div class="task-actions"><button type="button" class="small" data-act="merge"${blocked}>Merge into ${esc(t.base)}</button>` +
-                    `<button type="button" class="small secondary-btn" data-act="push"${blocked}>Push branch</button>` +
-                    `<button type="button" class="small danger" data-act="close"${dis}>Close task</button></div>`;
-                if (files.length) h += `<p class="hint">Keep or undo the new changes before you merge or push.</p>`;
+                h += `<div class="task-actions"><button type="button" class="small" data-act="merge"${blocked}>${esc(tr("task.merge_into", {base: t.base}))}</button>` +
+                    `<button type="button" class="small secondary-btn" data-act="push"${blocked}>${esc(tr("task.push"))}</button>` +
+                    `<button type="button" class="small danger" data-act="close"${dis}>${esc(tr("task.close"))}</button></div>`;
+                if (files.length) h += `<p class="hint">${esc(tr("task.keep_first"))}</p>`;
             }
         } else if (!files.length) {
             // Nothing kept and nothing new: closing is the only thing left
             // (it needs the same confirm as above, or the button did nothing).
             h += taskConfirm === "close"
                 ? closeConfirm
-                : `<div class="task-actions"><button type="button" class="small danger" data-act="close"${dis}>Close task</button></div>`;
+                : `<div class="task-actions"><button type="button" class="small danger" data-act="close"${dis}>${esc(tr("task.close"))}</button></div>`;
         }
-        if (t.busy) h += `<p class="hint">An agent is working in this task. The buttons work again when it finishes.</p>`;
+        if (t.busy) h += `<p class="hint">${esc(tr("task.busy"))}</p>`;
     }
     if (taskNote) h += `<div class="task-msg ${taskNote.startsWith("!") ? "" : "ok"}">${esc(taskNote.replace(/^!/, ""))}</div>`;
     card.innerHTML = h;
@@ -341,7 +346,7 @@ $("task-card").onclick = async (e) => {
         const t = act === "push" ? res.task : res;
         // Merge and close say it in the card already; push shows git's
         // answer (it often has the pull request link).
-        taskNote = {keep: "Kept: committed on the task's branch.", "undo-yes": "Undone.", merge: "",
+        taskNote = {keep: tr("task.kept_note"), "undo-yes": tr("task.undone"), merge: "",
             push: (res.output || "").trim(), "close-yes": ""}[act];
         if (state.thread === root) renderTask(t);
     } catch (err) {

@@ -1,12 +1,12 @@
 // Settings → Weekly review: a cheap model reviews each agent's week.
 
-import {locale} from "./i18n.js";
+import {locale, t} from "./i18n.js";
 import {$, go} from "./core.js";
 import {errText} from "./notices.js";
 
 function showNext(r) {
     const when = (t) => new Date(t).toLocaleString(locale(), {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
-    $("review-last").textContent = r.on && r.next ? `Next review: ${when(r.next)}` : "";
+    $("review-last").textContent = r.on && r.next ? t("review.next", {when: when(r.next)}) : "";
 }
 
 export async function loadReviewSettings() {
@@ -31,7 +31,7 @@ $("review-on").onchange = async () => {
     try {
         const r = await go.setWeeklyReview($("review-on").checked);
         showNext(r);
-        msg.textContent = r.on ? "On. The first review comes next Monday." : "Off.";
+        msg.textContent = t(r.on ? "review.on" : "lm.off");
         msg.classList.add("ok");
     } catch (err) {
         msg.textContent = errText(err);
@@ -42,11 +42,11 @@ $("review-now").onclick = async () => {
     const msg = $("review-msg");
     const btn = $("review-now");
     msg.classList.remove("ok");
-    msg.textContent = "Reviewing… (about a minute)";
+    msg.textContent = t("review.reviewing");
     btn.disabled = true;
     try {
         await go.reviewNow();
-        msg.textContent = "Posted in #main.";
+        msg.textContent = t("review.posted", {channel: "#main"});
         msg.classList.add("ok");
     } catch (err) {
         msg.textContent = errText(err);

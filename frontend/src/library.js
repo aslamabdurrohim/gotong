@@ -1,6 +1,6 @@
 // The file library, agent files and usage.
 
-import {locale} from "./i18n.js";
+import {locale, t} from "./i18n.js";
 import {platform} from "gotong-runtime";
 import {icon} from "./icons.js";
 import {$, go, state} from "./core.js";
@@ -48,7 +48,7 @@ async function loadLibrary(more = false) {
     if (!more) {
         libFiles = [];
         libNext = 0;
-        $("library-list").innerHTML = `<li class="empty">Loading…</li>`;
+        $("library-list").innerHTML = `<li class="empty">${esc(t("common.loading"))}</li>`;
     }
     try {
         const page = await go.listFiles($("library-search").value.trim(), $("library-channel").value, more ? libNext : 0);
@@ -71,14 +71,14 @@ function drawLibrary() {
     }
     $("library-list").innerHTML = libFiles.map((f, i) => {
         const c = state.channels.find((x) => x.id === f.channelId);
-        const where = c ? channelLabel(c) : "a deleted channel";
-        const who = f.authorType === "agent" ? `@${f.author}` : f.author === "you" ? "you" : f.author;
+        const where = c ? channelLabel(c) : t("library.deleted_channel");
+        const who = f.authorType === "agent" ? `@${f.author}` : f.author === "you" ? t("message.you") : f.author;
         const img = IMAGE_TYPES.has(f.type);
         return `<li data-i="${i}"><span class="lib-icon">${icon(img ? "image" : "file")}</span>` +
-            `<span class="lib-main"><button type="button" class="lib-name" title="${img ? "Open" : "Save"} ${esc(f.name)}">${esc(f.name)}</button>` +
-            `<span class="lib-meta">${sizeText(f.size)} · ${esc(where)}${f.threadRootId ? " (thread)" : ""} · ${esc(who)} · ${esc(shortWhen(new Date(f.createdAt)))}</span></span>` +
-            `<button type="button" class="icon-btn lib-save" title="Save ${esc(f.name)}" aria-label="Save">${icon("download")}</button>` +
-            (c ? `<button type="button" class="lib-show">Show</button>` : "") + `</li>`;
+            `<span class="lib-main"><button type="button" class="lib-name" title="${esc(t(img ? "library.open_file" : "library.save_file", {file: f.name}))}">${esc(f.name)}</button>` +
+            `<span class="lib-meta">${sizeText(f.size)} · ${esc(where)}${f.threadRootId ? esc(t("library.in_thread")) : ""} · ${esc(who)} · ${esc(shortWhen(new Date(f.createdAt)))}</span></span>` +
+            `<button type="button" class="icon-btn lib-save" title="${esc(t("library.save_file", {file: f.name}))}" aria-label="${esc(t("common.save"))}">${icon("download")}</button>` +
+            (c ? `<button type="button" class="lib-show">${esc(t("pins.show"))}</button>` : "") + `</li>`;
     }).join("");
 }
 
@@ -96,9 +96,9 @@ $("library-list").onclick = (e) => {
 };
 
 function openLibrary() {
-    const opt = (c) => `<option value="${esc(c.id)}">${esc(channelLabel(c))}${c.archived ? " (archived)" : ""}</option>`;
+    const opt = (c) => `<option value="${esc(c.id)}">${esc(channelLabel(c))}${c.archived ? esc(t("library.archived")) : ""}</option>`;
     const keep = $("library-channel").value;
-    $("library-channel").innerHTML = `<option value="">All channels</option>` +
+    $("library-channel").innerHTML = `<option value="">${esc(t("library.all_channels"))}</option>` +
         state.channels.filter((c) => c.kind === "channel").map(opt).join("") +
         state.channels.filter((c) => c.kind === "dm").map(opt).join("");
     if (keep && state.channels.some((c) => c.id === keep)) $("library-channel").value = keep;
@@ -128,13 +128,13 @@ $("lib-tab-agent").onclick = () => setLibraryTab("agent");
 // (agentfiles.MaxRead on the server).
 const AGENT_FILE_MAX = 10 << 20;
 const IMAGE_NAME = /\.(png|jpe?g|gif|webp)$/i;
-const FOLDER_KIND = {workspace: "MCP folder", project: "Project", task: "Coding task"};
+const FOLDER_KIND = {workspace: "library.kind_mcp", project: "library.kind_project", task: "library.kind_task"};
 let afGroups = [], afSeq = 0, afTimer = 0;
 
 async function loadAgentFiles() {
     const seq = ++afSeq;
     $("agent-files-msg").textContent = "";
-    if (!afGroups.length) $("agent-files").innerHTML = `<p class="empty">Loading…</p>`;
+    if (!afGroups.length) $("agent-files").innerHTML = `<p class="empty">${esc(t("common.loading"))}</p>`;
     try {
         const groups = await go.listAgentFiles($("agent-files-search").value.trim());
         if (seq !== afSeq) return; // a newer search started
@@ -151,8 +151,7 @@ function drawAgentFiles() {
     const box = $("agent-files");
     const q = $("agent-files-search").value.trim();
     if (!afGroups.length) {
-        box.innerHTML = `<p class="empty">${q ? "No file names match."
-            : "No agent folders yet. Files show up here when an agent works in a project (Settings → Projects) or an MCP server works in a folder."}</p>`;
+        box.innerHTML = `<p class="empty">${esc(t(q ? "library.no_match" : "library.no_folders"))}</p>`;
         return;
     }
     box.innerHTML = afGroups.map((g, gi) => {
@@ -161,19 +160,19 @@ function drawAgentFiles() {
             const dir = f.path.includes("/") ? f.path.slice(0, f.path.lastIndexOf("/") + 1) : "";
             const name = big
                 ? `<span class="lib-name" title="${esc(f.path)}">${esc(f.name)}</span>`
-                : `<button type="button" class="lib-name" title="Open ${esc(f.path)}">${esc(f.name)}</button>`;
+                : `<button type="button" class="lib-name" title="${esc(t("library.open_file", {file: f.path}))}">${esc(f.name)}</button>`;
             return `<li data-g="${gi}" data-f="${fi}"><span class="lib-icon">${icon(IMAGE_NAME.test(f.name) ? "image" : "file")}</span>` +
                 `<span class="lib-main">${name}<span class="lib-meta">${dir ? `${esc(dir)} · ` : ""}${sizeText(f.size)}` +
-                `${big ? " · too big to open here" : ""} · ${esc(shortWhen(new Date(f.modified)))}</span></span>` +
-                (big ? "" : `<button type="button" class="icon-btn lib-save" title="Save ${esc(f.name)}" aria-label="Save">${icon("download")}</button>`) +
+                `${big ? esc(t("library.too_big")) : ""} · ${esc(shortWhen(new Date(f.modified)))}</span></span>` +
+                (big ? "" : `<button type="button" class="icon-btn lib-save" title="${esc(t("library.save_file", {file: f.name}))}" aria-label="${esc(t("common.save"))}">${icon("download")}</button>`) +
                 `</li>`;
         }).join("");
         const notes = [];
         if (g.error) notes.push(g.error);
-        else if (!g.files?.length) notes.push("No files yet.");
-        if (g.more) notes.push(`${g.more} older ${g.more === 1 ? "file is" : "files are"} not shown. Search to find ${g.more === 1 ? "it" : "them"}.`);
-        if (g.partial) notes.push("This folder is very big, so only part of it was looked at.");
-        return `<section class="af-group"><div class="af-head"><span class="af-kind">${FOLDER_KIND[g.kind] || "Folder"}</span>` +
+        else if (!g.files?.length) notes.push(t("agent.no_files"));
+        if (g.more) notes.push(t(g.more === 1 ? "library.more_one" : "library.more", {n: g.more}));
+        if (g.partial) notes.push(t("library.partial"));
+        return `<section class="af-group"><div class="af-head"><span class="af-kind">${esc(t(FOLDER_KIND[g.kind] || "library.kind_folder"))}</span>` +
             `<b>${esc(g.label || g.path)}</b></div><div class="af-path" title="${esc(g.path)}">${esc(g.path)}</div>` +
             (rows ? `<ul class="library-list">${rows}</ul>` : "") +
             notes.map((n) => `<p class="hint">${esc(n)}</p>`).join("") + `</section>`;
@@ -248,27 +247,27 @@ $("usage-close").onclick = () => $("usage-modal").classList.add("hidden");
 async function openUsage() {
     $("usage-modal").classList.remove("hidden");
     const body = $("usage-body");
-    body.textContent = "Loading…";
+    body.textContent = t("common.loading");
     try {
         const u = await go.usage();
         const money = (v) => `$${(v || 0).toFixed(4)}`;
-        const card = (label, t) => `<div><small>${label}</small><b>${money(t.costUsd)}</b><small>${t.runs} runs · ${t.tokens} tokens</small></div>`;
+        const card = (label, x) => `<div><small>${esc(label)}</small><b>${money(x.costUsd)}</b><small>${esc(t("usage.runs_tokens", {runs: x.runs, tokens: x.tokens}))}</small></div>`;
         const live = new Set(state.agents.map((a) => a.handle));
         const table = (title, rows, key, agentKey) => rows.length
-            ? `<table><tr><th>${title}</th><th class="num">Runs</th><th class="num">Tokens</th><th class="num">Cost</th></tr>` +
+            ? `<table><tr><th>${esc(title)}</th><th class="num">${esc(t("usage.runs"))}</th><th class="num">${esc(t("usage.tokens"))}</th><th class="num">${esc(t("usage.cost"))}</th></tr>` +
               rows.map((r) => `<tr><td>${agentKey && live.has(r.agent)
-                  ? `<a class="usage-agent" data-agent="${esc(r.agent)}" title="Activity of @${esc(r.agent)}">${esc(key(r))}</a>` : esc(key(r))}</td>` +
+                  ? `<a class="usage-agent" data-agent="${esc(r.agent)}" title="${esc(t("activity.title", {agent: r.agent}))}">${esc(key(r))}</a>` : esc(key(r))}</td>` +
                   `<td class="num">${r.runs}</td><td class="num">${r.tokens}</td><td class="num">${money(r.costUsd)}</td></tr>`).join("") +
               `</table>`
             : "";
         const ws = await go.webStatus().catch(() => null);
         const searches = ws && ws.hasKey
-            ? `<p class="hint">Web searches this month: <b>${ws.searches}</b> of ${ws.freeLimit.toLocaleString(locale())} free (Tavily).</p>` : "";
-        body.innerHTML = `<div class="usage-cards">${card("Today", u.today)}${card("Last 7 days", u.week)}${card("Last 30 days", u.month)}</div>` +
+            ? `<p class="hint">${t("usage.web_searches", {n: `<b>${ws.searches}</b>`, free: ws.freeLimit.toLocaleString(locale())})}</p>` : "";
+        body.innerHTML = `<div class="usage-cards">${card(t("activity.today"), u.today)}${card(t("activity.week"), u.week)}${card(t("usage.month"), u.month)}</div>` +
             searches +
-            table("Agent (30 days)", u.byAgent || [], (r) => `@${r.agent}`, true) +
-            table("Model (30 days)", u.byModel || [], (r) => r.model) +
-            `<small class="hint">Costs come from OpenRouter's usage data for each reply.</small>`;
+            table(t("usage.by_agent"), u.byAgent || [], (r) => `@${r.agent}`, true) +
+            table(t("usage.by_model"), u.byModel || [], (r) => r.model) +
+            `<small class="hint">${esc(t("usage.source"))}</small>`;
     } catch (err) {
         body.textContent = errText(err);
     }

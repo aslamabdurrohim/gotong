@@ -2,6 +2,7 @@
 // the Listen button on agents' replies (the server reads the reply aloud
 // with the chosen speech model; the audio plays here).
 
+import {t} from "./i18n.js";
 import {$, go, state} from "./core.js";
 import {esc} from "./markdown.js";
 import {errText, showBanner} from "./notices.js";
@@ -26,13 +27,13 @@ export async function loadSpeechSettings() {
     $("speech-ready").classList.toggle("hidden", s.ready);
     $("speech-telegram").checked = s.telegram;
     const sel = $("speech-model");
-    sel.innerHTML = `<option value="">Off</option>` + (s.model ? `<option value="${esc(s.model)}">${esc(s.model)}</option>` : "");
+    sel.innerHTML = `<option value="">${esc(t("routine.off_cap"))}</option>` + (s.model ? `<option value="${esc(s.model)}">${esc(s.model)}</option>` : "");
     sel.value = s.model;
     fillVoices(s.voice);
     try {
         models = (await go.speechModels()) || [];
         if (s.model && !models.some((m) => m.id === s.model)) models.unshift({id: s.model, name: s.model, voices: []});
-        sel.innerHTML = `<option value="">Off</option>` +
+        sel.innerHTML = `<option value="">${esc(t("routine.off_cap"))}</option>` +
             models.map((m) => `<option value="${esc(m.id)}">${esc(m.name)} (${esc(m.id)})</option>`).join("");
         sel.value = s.model;
         fillVoices(s.voice);
@@ -45,7 +46,7 @@ function fillVoices(current) {
     const m = models.find((x) => x.id === $("speech-model").value);
     const voices = [...(m?.voices || [])];
     if (current && !voices.includes(current)) voices.unshift(current);
-    $("speech-voice").innerHTML = `<option value="">The model's default</option>` +
+    $("speech-voice").innerHTML = `<option value="">${esc(t("speech.model_default"))}</option>` +
         voices.map((v) => `<option value="${esc(v)}">${esc(v)}</option>`).join("");
     $("speech-voice").value = current || "";
 }
@@ -58,7 +59,7 @@ $("speech-save").onclick = async () => {
         const s = await go.setSpeech($("speech-model").value, $("speech-voice").value, $("speech-telegram").checked);
         state.speechOn = !!s.model;
         $("speech-telegram").checked = s.telegram;
-        msg.textContent = s.model ? "Saved. Agents' replies have a Listen button now." : "Saved. Spoken replies are off.";
+        msg.textContent = t(s.model ? "speech.saved_on" : "speech.saved_off");
         msg.classList.add("ok");
     } catch (err) {
         msg.textContent = errText(err);
@@ -95,7 +96,7 @@ export async function listen(m, btn) {
         await player.play();
     } catch (err) {
         btn.classList.remove("playing");
-        showBanner("Can't read this reply aloud: " + errText(err));
+        showBanner(t("speech.failed", {error: errText(err)}));
     } finally {
         btn.classList.remove("busy");
         btn.disabled = false;

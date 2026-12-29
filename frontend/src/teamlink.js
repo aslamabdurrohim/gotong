@@ -5,6 +5,7 @@
 //
 // Format: #team=1.<base64url of the file, deflate-raw> ("0." = not packed,
 // for a browser without CompressionStream).
+import {t} from "./i18n.js";
 
 // MaxLinkLength: longer links break in chat apps; send the file instead.
 export const MaxLinkLength = 60000;
@@ -48,17 +49,17 @@ export function isTeamLink(text) {
 // readTeamLink unpacks the team file from a link (throws on a bad link).
 export async function readTeamLink(text) {
     const m = LINK_RE.exec(String(text || "").trim());
-    if (!m) throw new Error("This is not a team link.");
+    if (!m) throw new Error(t("teamlink.not_link"));
     let bytes;
     try {
         bytes = fromB64url(m[2]);
         if (m[1] === "1") {
-            if (typeof DecompressionStream !== "function") throw new Error("This browser can't open packed team links; ask for the team file.");
+            if (typeof DecompressionStream !== "function") throw Object.assign(new Error(t("teamlink.browser")), {keep: true});
             bytes = await through(bytes, new DecompressionStream("deflate-raw"));
         }
     } catch (err) {
-        if (/browser can't/.test(err.message)) throw err;
-        throw new Error("The team link is broken or cut off. Ask for the link again, or for the team file.");
+        if (err.keep) throw err;
+        throw new Error(t("teamlink.broken"));
     }
     return new TextDecoder().decode(bytes);
 }
