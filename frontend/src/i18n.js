@@ -13,6 +13,9 @@
 // code, text boxes and anything inside [data-no-i18n].
 // For text that never reaches the screen as written (window titles, notices
 // built from parts), call t("English {x}", {x}) directly.
+// UI tests can set window.__i18nMissing (a Set) before the page loads: then
+// text without a translation is collected there, also in English (where
+// nothing on the page is changed).
 
 import {ID} from "./i18n-id.js";
 
@@ -48,6 +51,7 @@ export function setLang(choice) {
 }
 
 const squeeze = (s) => s.replace(/\s+/g, " ").trim();
+let dry = false;      // only collect missing text, change nothing
 let dict = null;      // exact keys → text
 let patterns = [];    // keys with {name}: [regex, names, text]
 
@@ -120,7 +124,7 @@ function translateText(node) {
     if (!key || !hasWords(key)) return;
     const tr = lookup(key);
     if (!tr) return note(key);
-    if (tr === key) return;
+    if (tr === key || dry) return;
     const lead = raw.match(/^\s*/)[0];
     const trail = raw.match(/\s*$/)[0];
     node.nodeValue = lead + tr + trail;
@@ -134,7 +138,7 @@ function translateAttrs(el) {
         if (!v || !hasWords(v) || (mine && mine[a] === v)) continue;
         const tr = lookup(squeeze(v));
         if (tr) {
-            if (tr !== v) {
+            if (tr !== v && !dry) {
                 el.setAttribute(a, tr);
                 if (!mine) mineAttr.set(el, (mine = {}));
                 mine[a] = tr;
@@ -165,7 +169,7 @@ function skipped(el) {
 
 // translateTree translates an element and everything in it.
 export function translateTree(root) {
-    if (lang() !== "id" || !root) return;
+    if ((lang() !== "id" && !dry) || !root) return;
     if (root.nodeType === 3) {
         const p = root.parentElement;
         if (p && !skipped(p) && mineHTML.get(p) !== p.innerHTML) translateText(root);
@@ -183,7 +187,7 @@ function walk(el) {
         const key = squeeze(el.innerHTML);
         const tr = lookup(key);
         if (tr) {
-            if (tr !== key) el.innerHTML = tr;
+            if (tr !== key && !dry) el.innerHTML = tr;
             mineHTML.set(el, el.innerHTML);
             return;
         }
@@ -198,9 +202,12 @@ function walk(el) {
 // startI18n translates the page and keeps translating what changes.
 export function startI18n() {
     document.documentElement.lang = lang();
-    if (lang() !== "id") return;
+    if (lang() !== "id") {
+        if (!window.__i18nMissing) return;
+        dry = true;
+    }
     translateTree(document.body);
-    document.title = t(document.title);
+    if (!dry) document.title = t(document.title);
     new MutationObserver((records) => {
         for (const r of records) {
             if (r.type === "childList") {

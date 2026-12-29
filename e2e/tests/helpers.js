@@ -16,6 +16,12 @@ export const test = base.extend({
       // the health notice (the setup check tests remove this).
       if (!sessionStorage.getItem("e2e.firstRun")) localStorage.setItem("gotong.setupChecked", "1");
     }, token);
+    // I18N_COLLECT=<file>: write every English text the app shows that has no
+    // Bahasa Indonesia yet to the file (one per line; the app stays English).
+    if (process.env.I18N_COLLECT) {
+      await page.exposeFunction("__i18nAdd", (k) => fs.appendFileSync(process.env.I18N_COLLECT, JSON.stringify(k) + "\n"));
+      await page.addInitScript(() => { window.__i18nMissing = { add: (k) => window.__i18nAdd(k) }; });
+    }
     await use(page);
   },
 });
