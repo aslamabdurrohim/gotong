@@ -1,5 +1,6 @@
 // Opening channels and threads, unread counts, channel options (archive, delete).
 
+import {t} from "./i18n.js";
 import {$, go, on, state} from "./core.js";
 import {errText, hideBanner, showBanner} from "./notices.js";
 import {loadGroup} from "./tggroup.js";
@@ -38,12 +39,12 @@ export async function openChannel(id) {
     loadPins();
     reportViewing();
     $("chat-hint").textContent = c.kind === "dm"
-        ? "direct chat · @mentions here open that agent's DM"
-        : c.defaultAgent ? `@${c.defaultAgent} answers when nobody is mentioned` : "@mention an agent to get an answer";
+        ? t("channel.dm_hint")
+        : c.defaultAgent ? t("channel.default_hint", {agent: c.defaultAgent}) : t("channel.mention_hint");
     $("composer").querySelector("textarea").placeholder =
-        c.kind === "dm" ? `Message @${c.dmAgent}`
-            : matchMedia("(max-width: 760px)").matches ? `Message #${c.name}`
-            : `Message #${c.name} — use @handle to ask a specific agent`;
+        c.kind === "dm" ? t("channel.placeholder_dm", {agent: c.dmAgent})
+            : matchMedia("(max-width: 760px)").matches ? t("channel.placeholder_short", {channel: c.name})
+            : t("channel.placeholder", {channel: c.name});
 
     const list = $("messages");
     list.innerHTML = "";
@@ -58,10 +59,10 @@ export async function openChannel(id) {
     const done = () => { bar.remove(); };
 
     const emptyText = c.kind === "dm"
-        ? `No messages yet.\nSay hi to @${c.dmAgent}.`
+        ? t("channel.empty_dm", {agent: c.dmAgent})
         : c.defaultAgent
-            ? `No messages yet.\n@${c.defaultAgent} answers anything you write here. Type @ to ask another agent.`
-            : "No messages yet.\nType @ to pick an agent, then write your message.";
+            ? t("channel.empty_default", {agent: c.defaultAgent})
+            : t("channel.empty");
 
     let active = null;
     try {
@@ -86,7 +87,7 @@ export async function openChannel(id) {
         done();
         const div = document.createElement("div");
         div.className = "messages-error";
-        div.innerHTML = `<p>Could not load messages.</p><p><button>Try again</button></p>`;
+        div.innerHTML = `<p>${esc(t("channel.load_failed"))}</p><p><button>${esc(t("common.try_again"))}</button></p>`;
         div.querySelector("button").onclick = () => openChannel(id);
         list.appendChild(div);
     }
@@ -271,7 +272,7 @@ on("chat:channel-delete", (ev) => {
     if (coChannel?.id === id) closeChannelOpts();
     if (state.current === id) {
         openChannel("main");
-        showBanner(`#${name} was deleted.`, {info: true});
+        showBanner(t("channel.deleted", {channel: name}), {info: true});
     } else {
         renderSidebar();
     }
@@ -292,11 +293,11 @@ export function fillChannelOpts(c) {
     coChannel = c;
     $("co-title").textContent = c.kind === "dm" ? `@${c.name}` : `#${c.name}`;
     $("co-manage").classList.toggle("hidden", !canManage(c));
-    $("co-archive-title").textContent = c.archived ? "Unarchive channel" : "Archive channel";
+    $("co-archive-title").textContent = c.archived ? t("channel.unarchive_title") : t("channel_opts.archive_channel");
     $("co-archive-hint").textContent = c.archived
-        ? "Shows the channel in the list again, so you and agents can write in it."
-        : "Hides the channel from the list and makes it read-only. Messages stay and search still finds them. You can unarchive it any time.";
-    $("co-archive").textContent = c.archived ? "Unarchive" : "Archive";
+        ? t("channel.unarchive_hint")
+        : t("channel.archive_hint");
+    $("co-archive").textContent = c.archived ? t("archived_bar.unarchive") : t("channel_opts.archive");
     if (canManage(c)) fillProjectSelect(c);
     loadGroup(c);
     $("co-confirm").classList.add("hidden");
@@ -328,7 +329,7 @@ $("co-export").onclick = async () => {
     if (!c) return;
     const b = $("co-export");
     b.disabled = true;
-    b.textContent = "Exporting…";
+    b.textContent = t("channel.exporting");
     $("co-msg").textContent = "";
     $("co-msg").classList.remove("ok");
     try {
@@ -339,7 +340,7 @@ $("co-export").onclick = async () => {
     } catch (err) {
         $("co-msg").textContent = errText(err);
     }
-    b.textContent = "Export to Markdown";
+    b.textContent = t("channel_opts.export_to_markdown");
     b.disabled = false;
 };
 
@@ -368,7 +369,7 @@ $("co-delete").onclick = () => {
     if (!c) return;
     $("co-msg").textContent = "";
     $("co-msg").classList.remove("ok");
-    $("co-confirm-text").textContent = `Delete #${c.name} and everything in it? This can't be undone.`;
+    $("co-confirm-text").textContent = t("channel.confirm_delete", {channel: c.name});
     $("co-confirm").classList.remove("hidden");
 };
 $("co-confirm-cancel").onclick = () => $("co-confirm").classList.add("hidden");
@@ -413,7 +414,7 @@ on("chat:agents", async (ev) => {
         renderSidebar();
         const c = state.channels.find((x) => x.id === state.current);
         if (c && c.kind === "channel") {
-            $("chat-hint").textContent = c.defaultAgent ? `@${c.defaultAgent} answers when nobody is mentioned` : "@mention an agent to get an answer";
+            $("chat-hint").textContent = c.defaultAgent ? t("channel.default_hint", {agent: c.defaultAgent}) : t("channel.mention_hint");
         }
     } catch { /* the next reload will show it */ }
 });

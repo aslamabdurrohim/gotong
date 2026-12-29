@@ -1,5 +1,6 @@
 // The agent editor: settings, Telegram, notes, activity, knowledge files.
 
+import {locale} from "./i18n.js";
 import {groupTools, icon, toolName} from "./icons.js";
 import {attachModelPicker} from "./modelpicker.js";
 import {$, go, on, state} from "./core.js";
@@ -602,7 +603,7 @@ async function renderDocs(handle) {
         showMsg(errText(err));
     }
     $("af-docs").innerHTML = docs.length
-        ? docs.map((d) => `<li><span class="doc">${icon("file")}${esc(d.name)} <small class="hint">${d.size.toLocaleString()} characters</small></span>
+        ? docs.map((d) => `<li><span class="doc">${icon("file")}${esc(d.name)} <small class="hint">${d.size.toLocaleString(locale())} characters</small></span>
             <button type="button" data-id="${esc(d.id)}" title="Remove" aria-label="Remove">${icon("close")}</button></li>`).join("")
         : `<li><span class="hint">No files yet.</span></li>`;
     for (const b of $("af-docs").querySelectorAll("button")) {

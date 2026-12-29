@@ -31,7 +31,9 @@
     "download": "Unduh"
   },
   "search": {
-    "search_messages": "Cari pesan"
+    "search_messages": "Cari pesan",
+    "title": "Cari: {q}",
+    "none": "Tidak ada pesan yang ditemukan."
   },
   "common": {
     "agents": "Agen",
@@ -39,13 +41,20 @@
     "name": "Nama",
     "save": "Simpan",
     "delete": "Hapus",
-    "cancel": "Batal"
+    "cancel": "Batal",
+    "try_again": "Coba lagi",
+    "copy": "Salin",
+    "copied": "Tersalin",
+    "cant_copy": "Tidak bisa disalin",
+    "saving": "Menyimpan…"
   },
   "saved": {
     "saved": "Disimpan"
   },
   "timers": {
-    "reminders_and_later": "Pengingat dan nanti"
+    "reminders_and_later": "Pengingat dan nanti",
+    "send": "Kirim",
+    "remind": "Ingatkan"
   },
   "asks": {
     "needs_you": "Butuh kamu"
@@ -74,7 +83,28 @@
     "record_a_voice_note": "Rekam pesan suara",
     "send": "Kirim",
     "reply_in_thread": "Balas di utas",
-    "reply": "Balas"
+    "reply": "Balas",
+    "cant_read_file": "File tidak bisa dibaca",
+    "uploading": "Mengunggah…",
+    "cant_send": "Tidak bisa dikirim",
+    "pasted_image": "gambar yang ditempel",
+    "too_big": "Terlalu besar (maksimal {mb} MB)",
+    "cant_load_image": "Gambar tidak bisa dimuat",
+    "saved_to": "Tersimpan di {path}.",
+    "preview_cut": "… Hanya awal file ini yang ditampilkan. Simpan untuk melihat semuanya.",
+    "later_write_first": "Tulis pesannya dulu, lalu pilih kapan mengirimnya.",
+    "later_no_files": "Pesan dengan file belum bisa dikirim nanti: kirim file-nya sekarang.",
+    "will_send": "Akan dikirim {when}.",
+    "placeholder_research": "Apa yang harus diriset agen?",
+    "placeholder_goal": "Apa targetnya? Jelaskan seperti apa kalau sudah \"selesai\".",
+    "mode_research": "Mode: riset mendalam",
+    "mode_goal": "Mode: target",
+    "mode_text_only": "{mode} hanya menerima teks: hapus file-nya, atau kembalikan mode ke biasa.",
+    "rounds_range": "Putaran: pilih 2 sampai 20.",
+    "budget_range": "Maks $: pilih 0,05 sampai 20.",
+    "goal_mode": "Mode target",
+    "wait_upload": "Tunggu sampai file selesai diunggah.",
+    "no_prompts": "Belum ada prompt cepat. Tambahkan di Pengaturan → Prompt cepat."
   },
   "archived_bar": {
     "this_channel_is_archived_so": "Saluran ini diarsipkan, jadi hanya bisa dibaca.",
@@ -152,7 +182,11 @@
   },
   "pins": {
     "pinned": "Disematkan",
-    "agents_in_this_channel_see": "Agen di saluran ini menganggap pesan yang disematkan sebagai hal penting (10 terbaru)."
+    "agents_in_this_channel_see": "Agen di saluran ini menganggap pesan yang disematkan sebagai hal penting (10 terbaru).",
+    "pinned_in": "Disematkan di {channel}",
+    "pinned_here": "Disematkan di saluran ini",
+    "show": "Tampilkan",
+    "empty": "Belum ada yang disematkan di sini."
   },
   "channel_opts": {
     "channel": "Saluran",
@@ -171,7 +205,23 @@
     "delete_for_good": "Hapus permanen"
   },
   "channel": {
-    "new_channel": "Saluran baru"
+    "new_channel": "Saluran baru",
+    "dm_hint": "chat langsung · @mention di sini membuka DM agen itu",
+    "default_hint": "@{agent} menjawab kalau tidak ada yang di-mention",
+    "mention_hint": "@mention agen untuk mendapat jawaban",
+    "placeholder_dm": "Pesan ke @{agent}",
+    "placeholder_short": "Pesan di #{channel}",
+    "placeholder": "Pesan di #{channel} — pakai @handle untuk bertanya ke agen tertentu",
+    "empty_dm": "Belum ada pesan.\nSapa @{agent}.",
+    "empty_default": "Belum ada pesan.\n@{agent} menjawab apa pun yang kamu tulis di sini. Ketik @ untuk bertanya ke agen lain.",
+    "empty": "Belum ada pesan.\nKetik @ untuk memilih agen, lalu tulis pesanmu.",
+    "load_failed": "Pesan tidak bisa dimuat.",
+    "deleted": "#{channel} sudah dihapus.",
+    "unarchive_title": "Batal arsipkan saluran",
+    "unarchive_hint": "Menampilkan saluran di daftar lagi, jadi kamu dan agen bisa menulis di sana.",
+    "archive_hint": "Menyembunyikan saluran dari daftar dan membuatnya hanya bisa dibaca. Pesan tetap ada dan masih bisa dicari. Kamu bisa membatalkan arsip kapan saja.",
+    "exporting": "Mengekspor…",
+    "confirm_delete": "Hapus #{channel} beserta semua isinya? Ini tidak bisa dibatalkan."
   },
   "new_channel": {
     "lowercase_spaces_become": "(huruf kecil; spasi jadi -)",
@@ -327,7 +377,19 @@
     "when_an_agent_finishes_a": "Saat agen selesai membalas",
     "send_a_test": "Kirim tes",
     "turn_off": "Matikan",
-    "turn_on": "Nyalakan"
+    "turn_on": "Nyalakan",
+    "no_worker": "service worker aplikasi tidak berjalan di browser ini; buka Gotong dari aplikasi di Layar Utama atau di Safari/Chrome lewat HTTPS",
+    "unsupported": "Browser ini tidak bisa menerima notifikasi di sini. Di iPhone, tambahkan Gotong ke Layar Utama dan buka dari sana.",
+    "unsupported_https": "Browser ini tidak bisa menerima notifikasi di sini (perlu HTTPS). Di iPhone, tambahkan Gotong ke Layar Utama dan buka dari sana.",
+    "on_here": "Nyala di perangkat ini · {n} perangkat menerima notifikasi",
+    "blocked": "Notifikasi untuk Gotong diblokir di pengaturan browser ini.",
+    "off_here": "Mati di perangkat ini",
+    "cant_set_up": "Notifikasi tidak bisa diatur di sini: {error}.",
+    "turning_on": "Menyalakan…",
+    "not_allowed": "Notifikasi tidak diizinkan. Izinkan untuk Gotong di pengaturan browser ini.",
+    "now_on": "Notifikasi menyala. Coba Kirim tes.",
+    "now_off": "Notifikasi mati di perangkat ini.",
+    "test_sent": "Terkirim. Akan muncul dalam beberapa detik."
   },
   "openrouter": {
     "openrouter_key": "Kunci OpenRouter",
@@ -458,7 +520,10 @@
   },
   "catchup": {
     "what_did_i_miss": "Apa yang saya lewatkan?",
-    "mark_all_as_read": "Tandai semua sudah dibaca"
+    "mark_all_as_read": "Tandai semua sudah dibaca",
+    "reading": "Membaca balasan baru… (beberapa detik)",
+    "summary_by": "Ringkasan oleh {model}",
+    "marked_read": "Ditandai sudah dibaca."
   },
   "activity": {
     "activity": "Aktivitas"
@@ -481,6 +546,184 @@
   "retry": {
     "try_again_with_another_model": "Coba lagi dengan model lain",
     "only_this_time_the_agent": "Hanya kali ini: agen tetap memakai modelnya sendiri. Jawaban baru muncul di bawah, dan tidak melihat jawaban lama.",
-    "try_again": "Coba lagi"
+    "try_again": "Coba lagi",
+    "again": "@{agent} menjawab lagi.",
+    "again_model": "@{agent} menjawab lagi (memakai {model}).",
+    "pick_model": "Pilih model dulu."
+  },
+  "sidebar": {
+    "reminder": "Pengingat",
+    "read_only": "hanya baca",
+    "could_not_start": "{name} gagal dimulai: {error}",
+    "no_default_agent": "Tidak ada (hanya agen yang di-@mention yang menjawab)"
+  },
+  "notice": {
+    "updated": "Gotong sudah diperbarui. Ketuk di sini untuk memuat ulang.",
+    "restarting_one": "Server sedang dimulai ulang. Server menunggu balasan agen yang sedang berjalan dulu; pesan baru tidak dibalas sampai server kembali.",
+    "restarting_many": "Server sedang dimulai ulang. Server menunggu {n} balasan agen yang sedang berjalan dulu; pesan baru tidak dibalas sampai server kembali.",
+    "restarting": "Server sedang dimulai ulang. Pesan baru tidak dibalas sampai server kembali.",
+    "problem": "Ada yang salah: {title}. Ketuk untuk mendiagnosis.",
+    "problems": "Ada yang salah: {title} (dan {n} lagi). Ketuk untuk mendiagnosis.",
+    "no_diagnose": "Belum ada agen yang bisa mendiagnosis. Nyalakan “Bisa membuat agen” untuk salah satunya (misalnya @assistant).",
+    "new_version": "Gotong {version} sudah keluar. Pengaturan → Versi menjelaskan cara memperbarui."
+  },
+  "time": {
+    "today_at": "Hari ini {time}",
+    "tomorrow_at": "Besok {time}",
+    "yesterday_at": "Kemarin {time}"
+  },
+  "message": {
+    "you": "kamu",
+    "deleted": "Pesan ini sudah dihapus.",
+    "edited": "diedit",
+    "edited_at": "Diedit {when}",
+    "pinned": "disematkan",
+    "pinned_at": "Disematkan {when}",
+    "pin": "Sematkan di saluran ini",
+    "unpin": "Lepas sematan",
+    "save": "Simpan untuk nanti",
+    "unsave": "Hapus dari Disimpan",
+    "remind": "Ingatkan saya tentang ini",
+    "remind_me": "Ingatkan saya",
+    "translate": "Terjemahkan",
+    "translate_to": "Terjemahkan ke",
+    "translating": "Menerjemahkan ke {language}…",
+    "translated": "Diterjemahkan ke {language} (hanya kamu yang melihat ini)",
+    "hide": "Sembunyikan",
+    "edit": "Edit pesan",
+    "delete": "Hapus pesan",
+    "listen": "Dengarkan",
+    "react": "Tambah reaksi",
+    "reminder_set": "Pengingat diatur untuk {when}.",
+    "edit_hint": "Enter menyimpan · Esc membatalkan. Agen yang sudah menjawab tidak ditanya lagi.",
+    "confirm_delete": "Hapus pesan ini? Ini tidak bisa dibatalkan.",
+    "confirm_delete_files": "Hapus pesan ini beserta file-nya? Ini tidak bisa dibatalkan.",
+    "continue": "Lanjutkan",
+    "continue_title": "Minta @{agent} melanjutkan dari tempat berhenti",
+    "steer_note": "dikirim saat agen bekerja",
+    "one_reply": "1 balasan",
+    "replies": "{n} balasan",
+    "copy_code": "Salin kode"
+  },
+  "tool": {
+    "failed": "Gagal",
+    "done": "Selesai",
+    "input": "Input:",
+    "running": "Berjalan…"
+  },
+  "approval": {
+    "waiting_one": "{agent} menunggu persetujuan kamu untuk memakai {tool}",
+    "waiting_many": "{n} panggilan alat menunggu persetujuan kamu",
+    "other_channel": "@{agent} ingin menjalankan {tool} di saluran lain.",
+    "repair_head": "{agent} ingin memperbaiki Gotong",
+    "repair": "Perbaiki",
+    "repair_hint": "File yang diubah dibackup dulu. Kamu bisa membatalkannya: minta ke agen, atau jalankan <code>gotong-server doctor -undo</code>.",
+    "install_head": "{agent} ingin memasang skill",
+    "install": "Pasang",
+    "install_hint": "Skill adalah instruksi yang diikuti agen kamu. Pasang hanya dari sumber yang kamu percaya, dan baca peringatannya.",
+    "deny": "Tolak",
+    "about_head": "{agent} ingin mengubah Tentang saya",
+    "now": "Sekarang",
+    "new": "Baru",
+    "about_hint": "Setiap agen yang membaca Tentang saya memakai teks baru mulai balasan berikutnya. Kamu juga bisa mengeditnya di Pengaturan.",
+    "save_change": "Simpan perubahan",
+    "empty": "(kosong)",
+    "use_head": "{agent} ingin memakai {tool}",
+    "ask_first_note": "@{agent} diatur ke Tanya dulu, jadi setiap alat bertanya.",
+    "allow_once": "Izinkan sekali",
+    "always_allow": "Selalu izinkan",
+    "always_deny": "Selalu tolak",
+    "create_agent": "{agent} ingin membuat agen baru",
+    "change_agent": "{agent} ingin mengubah {target}",
+    "create_skill": "{agent} ingin membuat skill",
+    "create_task": "{agent} ingin membuat tugas terjadwal",
+    "change_skill": "{agent} ingin mengubah skill {target}",
+    "change_task": "{agent} ingin mengubah tugas terjadwal {target}",
+    "create": "Buat",
+    "save_changes": "Simpan perubahan",
+    "open_in_editor": "Buka di editor",
+    "result_opened": "Dibuka di editor agen",
+    "result_allowed": "Diizinkan",
+    "result_denied": "Ditolak",
+    "result_always_allowed": "Selalu diizinkan",
+    "result_always_denied": "Selalu ditolak",
+    "result_timeout": "Tidak dijawab tepat waktu: ditolak",
+    "result_cancelled": "Dibatalkan",
+    "result_answered": "Dijawab"
+  },
+  "preview": {
+    "agent": "Agen",
+    "model": "Model",
+    "backup_models": "Model cadangan",
+    "tools": "Alat",
+    "skills": "Skill",
+    "limits": "Batas per balasan",
+    "temperature": "Temperature",
+    "instructions": "Instruksi",
+    "name": "Nama",
+    "when_to_use": "Kapan dipakai",
+    "used_by": "Dipakai oleh",
+    "posts_in": "Kirim di",
+    "runs": "Jalan",
+    "on": "Aktif",
+    "prompt": "Prompt",
+    "local_model": "{id} (lokal)",
+    "model_price": "{id} · ${in} masuk / ${out} keluar per sejuta token",
+    "runs_without_asking": " (jalan tanpa bertanya)",
+    "none": "tidak ada",
+    "no_tools": "tanpa alat",
+    "tools_ask": "bawaan, {tools} (tanya kamu dulu)",
+    "builtin_only": "hanya bawaan",
+    "steps": "{n} langkah",
+    "minutes": "{n} menit",
+    "no_repeat_limit": "tanpa batas pengulangan",
+    "repeat_limit": "berhenti setelah {n} panggilan alat yang sama",
+    "stop_after": "Berhenti setelah {n}",
+    "no_changes": "Tidak ada perubahan.",
+    "no_agent": "tanpa agen",
+    "yes": "ya",
+    "paused": "tidak, dijeda"
+  },
+  "run": {
+    "steer_sent": "Dikirim ke @{agent} saat sedang bekerja; dibaca sebelum langkah berikutnya.",
+    "thinking": "Berpikir",
+    "writing": "Menulis {tool} · {size}",
+    "stop": "Berhenti",
+    "deep_research": "Riset mendalam",
+    "goal_round": "Target · putaran {n} dari {total}",
+    "diagnose": "Diagnosis",
+    "usage": "{steps} langkah · {tokens} token · ${cost}",
+    "session_cost": "sesi ${cost}"
+  },
+  "conn": {
+    "token_refused": "Server menolak token perangkat ini. Masukkan yang baru.",
+    "server_error_pair": "Server: {error}. Masukkan kode pasangan baru dari halaman setup server.",
+    "reconnecting": "Menyambung ulang ke server di {url}… ({error})",
+    "lost": "terputus",
+    "server_error_code": "Server: {error}. Masukkan kode pasangan baru.",
+    "not_ready": "Inti server belum siap: {error}",
+    "check_server": "periksa server",
+    "link_not_used": "Perangkat ini sudah tersambung, jadi tautan pasangan tidak dipakai.",
+    "token_not_accepted": "Server tidak menerima token perangkat ini. Masukkan kode pasangan baru dari halaman setup server.",
+    "is_running": "{error}. Apakah gotong-server berjalan, dan Tailscale menyala?",
+    "code_or_link": "{code}, atau tempel tautan pasangan",
+    "checking": "Memeriksa…",
+    "token_use_code": "Server tidak menerima token ini. Buat kode pasangan saja: di komputer server, jalankan gotong-server setup",
+    "link_note": "Tautan pasangan sudah mengisi kodenya. Ketuk <b>Hubungkan</b> hanya jika kamu percaya server ini: <code></code>",
+    "not_reachable": "Server tidak bisa dijangkau",
+    "needs_key": "Server menunggu key OpenRouter. Masukkan di sini; key disimpan di server.",
+    "needs_key_title": "Perlu key OpenRouter",
+    "enter_key": "Masukkan key dulu.",
+    "saved_not_started": "Tersimpan, tapi agen tidak mulai. Periksa server.",
+    "too_old_key": "Server ini terlalu lama untuk menerima key dari sini. Di komputer server, jalankan: gotong-server setup",
+    "enter_address": "Masukkan alamat dulu.",
+    "too_old_address": "Server ini terlalu lama untuk menerima alamat dari sini. Di komputer server, jalankan: gotong-server setup"
+  },
+  "timepick": {
+    "in_1h": "1 jam lagi",
+    "in_3h": "3 jam lagi",
+    "tomorrow": "Besok jam 9:00",
+    "pick": "Atau pilih waktu",
+    "set": "Atur"
   }
 }

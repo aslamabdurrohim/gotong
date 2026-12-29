@@ -1,5 +1,6 @@
 // Starting the app: pairing, connecting to the server, first load.
 
+import {t} from "./i18n.js";
 import {platform, pair as webPair, rpc as webRpc, token as webToken} from "gotong-runtime";
 import {$, conn, go, local, on, setConn, state} from "./core.js";
 import {errText, hideBanner, noteHealth, noteUpdate, showBanner} from "./notices.js";
@@ -40,12 +41,12 @@ async function initRemote() {
         $("conn-state").classList.toggle("down", !st.up);
         if (st.fatal && conn.mode === "web") {
             webToken.clear();
-            return showLogin(`The server refused this device's token. Enter a new one.`);
+            return showLogin(t("conn.token_refused"));
         }
-        if (st.fatal) return showLogin(`Server: ${st.error}. Enter a new pairing code from the server's setup page.`);
+        if (st.fatal) return showLogin(t("conn.server_error_pair", {error: st.error}));
         if (!st.up) {
             wasDown = true;
-            return showBanner(`Reconnecting to the server at ${conn.url}… (${st.error || "lost"})`);
+            return showBanner(t("conn.reconnecting", {url: conn.url, error: st.error || t("conn.lost")}));
         }
         hideBanner();
         reportViewing(true); // a restarted server has forgotten what's on screen
@@ -54,15 +55,15 @@ async function initRemote() {
             try { refreshAfterReconnect(await go.status()); } catch (err) { showBanner(errText(err)); }
         }
     });
-    if (conn.error && conn.mode === "remote") return showLogin(`Server: ${conn.error}. Enter a new pairing code.`);
+    if (conn.error && conn.mode === "remote") return showLogin(t("conn.server_error_code", {error: conn.error}));
     try {
         const st = await go.status();
         if (!st.ready) return st.needsKey
             ? showNeedsKey()
-            : showConnError(`The server's core is not ready: ${st.error || "check the server"}`);
+            : showConnError(t("conn.not_ready", {error: st.error || t("conn.check_server")}));
         showReady(st);
         // An already connected device never swaps its token for a link's.
-        if (linkCode) showBanner("This device is already connected, so the pairing link was not used.", {info: true});
+        if (linkCode) showBanner(t("conn.link_not_used"), {info: true});
         linkCode = "";
         openTeamLinkFromAddress(); // opened with a team link (#team=…)
         // Back from an MCP sign-in (/#tools=<server>): open Tools on it.
@@ -79,9 +80,9 @@ async function initRemote() {
         // the setup page, or from an older server): pair again.
         if (/wrong device token|refused this device|token/i.test(errText(err)) && !/cannot reach/i.test(errText(err))) {
             if (conn.mode === "web") webToken.clear();
-            return showLogin("The server did not accept this device's token. Enter a new pairing code from the server's setup page.");
+            return showLogin(t("conn.token_not_accepted"));
         }
-        showConnError(`${errText(err)}. Is gotong-server running, and is Tailscale on?`);
+        showConnError(t("conn.is_running", {error: errText(err)}));
     }
 }
 
@@ -94,7 +95,7 @@ function showLogin(message = "") {
     $("login-error").textContent = message;
     $("login-url").classList.toggle("hidden", !desktop);
     if (desktop && !$("login-url").value) $("login-url").value = conn.url || "";
-    $("login-token").placeholder = desktop ? "ABCD-EFGH, or paste a pairing link" : "ABCD-EFGH";
+    $("login-token").placeholder = desktop ? t("conn.code_or_link", {code: "ABCD-EFGH"}) : "ABCD-EFGH";
     showLinkNote(desktop);
     (desktop && !$("login-url").value ? $("login-url") : $("login-token")).focus();
     if (desktop) $("login-url").oninput = $("login-token").oninput = (e) => splitPastedLink(e.target);
@@ -102,7 +103,7 @@ function showLogin(message = "") {
         e.preventDefault();
         const input = $("login-token").value.trim();
         if (!input) return;
-        $("login-error").textContent = "Checking…";
+        $("login-error").textContent = t("conn.checking");
         if (desktop) {
             try {
                 await local("Pair", $("login-url").value, input);
@@ -120,7 +121,7 @@ function showLogin(message = "") {
             location.reload();
         } catch (err) {
             $("login-error").textContent = /refused|wrong device token/.test(errText(err))
-                ? "The server did not accept this token. Make a pairing code instead: on the server computer, run gotong-server setup"
+                ? t("conn.token_use_code")
                 : errText(err);
         }
     };
@@ -134,7 +135,7 @@ function showLinkNote(desktop) {
     if (!linkCode || desktop) return;
     $("login-token").value = linkCode;
     linkCode = ""; // used once: a failed try doesn't fill it in again
-    note.innerHTML = `A pairing link filled in the code. Tap <b>Connect</b> only if you trust this server: <code></code>`;
+    note.innerHTML = t("conn.link_note");
     note.querySelector("code").textContent = location.origin;
     note.classList.remove("hidden");
 }
@@ -194,7 +195,7 @@ $("refresh-btn").onclick = async () => {
     }
 };
 
-function showConnError(text, title = "Server not reachable") {
+function showConnError(text, title = t("conn.not_reachable")) {
     $("ce-title").textContent = title;
     $("conn-error-text").textContent = text;
     $("ce-key").classList.add("hidden");
@@ -203,8 +204,7 @@ function showConnError(text, title = "Server not reachable") {
 
 // The server runs but its agents wait for an OpenRouter key: take it here.
 function showNeedsKey() {
-    showConnError("The server is waiting for its OpenRouter key. Enter it here; it is kept on the server.",
-        "OpenRouter key needed");
+    showConnError(t("conn.needs_key"), t("conn.needs_key_title"));
     $("ce-key").classList.remove("hidden");
     $("ce-key-msg").textContent = "";
     $("ce-key-input").value = "";
@@ -216,31 +216,31 @@ export const oldServer = (err) => /no method/.test(errText(err));
 
 $("ce-key-save").onclick = async () => {
     const key = $("ce-key-input").value.trim();
-    if (!key) return void ($("ce-key-msg").textContent = "Enter the key first.");
-    $("ce-key-msg").textContent = "Saving…";
+    if (!key) return void ($("ce-key-msg").textContent = t("conn.enter_key"));
+    $("ce-key-msg").textContent = t("common.saving");
     try {
         const st = await go.saveOpenRouterKey(key);
         $("ce-key-input").value = "";
-        if (!st.ready) return void ($("ce-key-msg").textContent = st.error || "Saved, but the agents did not start. Check the server.");
+        if (!st.ready) return void ($("ce-key-msg").textContent = st.error || t("conn.saved_not_started"));
         location.reload();
     } catch (err) {
         $("ce-key-msg").textContent = oldServer(err)
-            ? "This server is too old to take the key from here. On the server computer, run: gotong-server setup"
+            ? t("conn.too_old_key")
             : errText(err);
     }
 };
 
 $("ce-local-save").onclick = async () => {
     const url = $("ce-local-input").value.trim();
-    if (!url) return void ($("ce-local-msg").textContent = "Enter the address first.");
-    $("ce-local-msg").textContent = "Saving…";
+    if (!url) return void ($("ce-local-msg").textContent = t("conn.enter_address"));
+    $("ce-local-msg").textContent = t("common.saving");
     try {
         const st = await go.saveLocalModelsURL(url);
-        if (!st.ready) return void ($("ce-local-msg").textContent = st.error || "Saved, but the agents did not start. Check the server.");
+        if (!st.ready) return void ($("ce-local-msg").textContent = st.error || t("conn.saved_not_started"));
         location.reload();
     } catch (err) {
         $("ce-local-msg").textContent = oldServer(err)
-            ? "This server is too old to take the address from here. On the server computer, run: gotong-server setup"
+            ? t("conn.too_old_address")
             : errText(err);
     }
 };

@@ -1,6 +1,6 @@
 // The message boxes (with @mention autocomplete) and files in messages.
 
-import {t} from "./i18n.js";
+import {locale, t} from "./i18n.js";
 import {platform} from "gotong-runtime";
 import {icon} from "./icons.js";
 import {$, go, local, state} from "./core.js";
@@ -53,7 +53,7 @@ function readBase64(file) {
     return new Promise((resolve, reject) => {
         const r = new FileReader();
         r.onload = () => resolve(String(r.result).replace(/^data:[^,]*,/, ""));
-        r.onerror = () => reject(r.error || new Error("Can't read the file"));
+        r.onerror = () => reject(r.error || new Error(t("composer.cant_read_file")));
         r.readAsDataURL(file);
     });
 }
@@ -70,7 +70,7 @@ function setupAttachments(form) {
         box.innerHTML = items.map((it) => `<span class="att-chip ${it.state}" data-key="${it.key}" title="${esc(it.error || it.name)}">` +
             (it.preview ? `<img src="${it.preview}" alt=""/>` : icon("file")) +
             `<span class="att-name">${esc(it.name)}</span><span class="att-size">${
-                it.state === "uploading" ? "Uploading…" : it.state === "error" ? "Can't send" : sizeText(it.size)}</span>` +
+                it.state === "uploading" ? t("composer.uploading") : it.state === "error" ? t("composer.cant_send") : sizeText(it.size)}</span>` +
             `<button type="button" class="att-remove" title="Remove ${esc(it.name)}" aria-label="Remove ${esc(it.name)}">${icon("close")}</button></span>`).join("");
         for (const b of box.querySelectorAll(".att-remove")) {
             b.onclick = () => {
@@ -81,11 +81,11 @@ function setupAttachments(form) {
         }
     };
     const add = async (file) => {
-        const it = {key: ++seq, name: file.name || "pasted image", size: file.size, type: file.type, state: "uploading"};
+        const it = {key: ++seq, name: file.name || t("composer.pasted_image"), size: file.size, type: file.type, state: "uploading"};
         items.push(it);
         draw();
         try {
-            if (file.size > MAX_FILE_MB << 20) throw new Error(`Too big (at most ${MAX_FILE_MB} MB)`);
+            if (file.size > MAX_FILE_MB << 20) throw new Error(t("composer.too_big", {mb: MAX_FILE_MB}));
             const data = await readBase64(file);
             if (IMAGE_TYPES.has(file.type)) it.preview = `data:${file.type};base64,${data}`;
             draw();
@@ -138,7 +138,7 @@ export function wireFiles(el) {
         getFileCached(b.dataset.file).then((f) => {
             if (!IMAGE_TYPES.has(f.type)) return;
             b.innerHTML = `<img src="data:${f.type};base64,${f.data}" alt="${esc(f.name)}"/>`;
-        }).catch(() => { b.querySelector(".att-loading").textContent = "Can't load the image"; });
+        }).catch(() => { b.querySelector(".att-loading").textContent = t("composer.cant_load_image"); });
         b.onclick = () => openViewer(b.dataset.file);
     }
     for (const b of el.querySelectorAll(".att-file")) b.onclick = () => saveFile(b.dataset.file);
@@ -181,7 +181,7 @@ export function textToB64(text) {
     return btoa(bin);
 }
 
-export const savedText = (path) => path ? `Saved to ${path}.` : "";
+export const savedText = (path) => path ? t("composer.saved_to", {path}) : "";
 
 export async function saveFile(id) {
     try {
@@ -219,7 +219,7 @@ export function showInViewer(f, save) {
         $("viewer-img").removeAttribute("src");
         let text = new TextDecoder().decode(b64ToBytes(f.data));
         if (text.length > TEXT_PREVIEW) {
-            text = text.slice(0, TEXT_PREVIEW) + "\n\n… Only the start of this file is shown. Save it to see all of it.";
+            text = text.slice(0, TEXT_PREVIEW) + "\n\n" + t("composer.preview_cut");
         }
         $("viewer-text").textContent = text;
         $("viewer-text").scrollTop = 0;
@@ -264,15 +264,15 @@ function setupComposer(form, send) {
     const later = form.querySelector(".later-btn");
     later.onclick = async () => {
         const text = input.value.trim();
-        if (!text) return showBanner("Write the message first, then pick when to send it.");
-        if (files.ready().length || files.uploading()) return showBanner("Messages with files can't be sent later yet: send the files now.");
-        const at = await pickTime(later, "Send later");
+        if (!text) return showBanner(t("composer.later_write_first"));
+        if (files.ready().length || files.uploading()) return showBanner(t("composer.later_no_files"));
+        const at = await pickTime(later, t("composer.send_later"));
         if (!at) return;
         try {
             await go.sendLater(state.current, form.id === "thread-composer" ? state.thread : "", text, at.toISOString());
             input.value = "";
             autoGrow();
-            showBanner(`Will send ${at.toLocaleString([], {weekday: "short", hour: "2-digit", minute: "2-digit"})}.`, {info: true});
+            showBanner(t("composer.will_send", {when: at.toLocaleString(locale(), {weekday: "short", hour: "2-digit", minute: "2-digit"})}), {info: true});
         } catch (err) {
             showBanner(errText(err));
         }
@@ -288,8 +288,8 @@ function setupComposer(form, send) {
     const modeIcons = [...form.querySelectorAll(".mode-icon")];
     const researchNote = form.querySelector(".research-note");
     const goalNote = form.querySelector(".goal-note");
-    const placeholders = {research: "What should the agent research?", goal: "What is the goal? Say what \"done\" looks like."};
-    const titles = {"": "Message mode: normal, deep research or goal", research: "Mode: deep research", goal: "Mode: goal"};
+    const placeholders = {research: t("composer.placeholder_research"), goal: t("composer.placeholder_goal")};
+    const titles = {"": t("composer.message_mode_normal_deep_research"), research: t("composer.mode_research"), goal: t("composer.mode_goal")};
     // Only these modes exist; anything else (a changed page) is normal.
     const setMode = (v) => {
         const m = Object.hasOwn(titles, v) ? v : "";
@@ -311,7 +311,7 @@ function setupComposer(form, send) {
     // works from the text).
     const sendMode = async (text, what, call) => {
         if (files.ready().length || files.uploading()) {
-            showBanner(`${what} takes written text only: remove the files, or set the mode back to normal.`);
+            showBanner(t("composer.mode_text_only", {mode: what}));
             return;
         }
         const thread = form.id === "thread-composer" ? state.thread : "";
@@ -328,15 +328,15 @@ function setupComposer(form, send) {
             showBanner(errText(err));
         }
     };
-    const research = (text) => sendMode(text, "Deep research", (thread) => go.research(state.current, thread, text));
+    const research = (text) => sendMode(text, t("composer.deep_research"), (thread) => go.research(state.current, thread, text));
     const goal = (text) => {
         // The forms have novalidate: these messages show instead of the
         // browser's own bubble, which blocks Send without saying why on phones.
         const rounds = Number(form.querySelector(".goal-rounds").value);
         const budget = Number(form.querySelector(".goal-budget").value);
-        if (!Number.isInteger(rounds) || rounds < 2 || rounds > 20) return showBanner("Rounds: pick 2 to 20.");
-        if (!(budget >= 0.05 && budget <= 20)) return showBanner("Max $: pick 0.05 to 20.");
-        return sendMode(text, "Goal mode", (thread) => go.goal(state.current, thread, text, rounds, budget));
+        if (!Number.isInteger(rounds) || rounds < 2 || rounds > 20) return showBanner(t("composer.rounds_range"));
+        if (!(budget >= 0.05 && budget <= 20)) return showBanner(t("composer.budget_range"));
+        return sendMode(text, t("composer.goal_mode"), (thread) => go.goal(state.current, thread, text, rounds, budget));
     };
 
     form.addEventListener("submit", async (e) => {
@@ -347,7 +347,7 @@ function setupComposer(form, send) {
             return;
         }
         if (files.uploading()) {
-            showBanner("Wait until the files are uploaded.");
+            showBanner(t("composer.wait_upload"));
             return;
         }
         const ids = files.ready();
@@ -417,7 +417,7 @@ function setupComposer(form, send) {
         const all = state.quickPrompts || [];
         const matches = all.filter((p) => p.name.startsWith(m[1].toLowerCase()));
         if (!all.length) {
-            menu.innerHTML = `<div class="prompt-empty">No quick prompts yet. Add them in Settings → Quick prompts.</div>`;
+            menu.innerHTML = `<div class="prompt-empty">${esc(t("composer.no_prompts"))}</div>`;
         } else if (!matches.length) {
             return false;
         } else {

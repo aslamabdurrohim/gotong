@@ -1,5 +1,6 @@
 // The web app: push notifications, log out, phone menu.
 
+import {t} from "./i18n.js";
 import {token as webToken} from "gotong-runtime";
 import {$, call} from "./core.js";
 import {errText} from "./notices.js";
@@ -24,7 +25,7 @@ function swReady() {
     return Promise.race([
         navigator.serviceWorker.ready,
         new Promise((_, reject) => setTimeout(() => reject(new Error(
-            "the app's service worker is not running in this browser; open Gotong from the Home Screen app or in Safari/Chrome over HTTPS")), 4000)),
+            t("notifications.no_worker"))), 4000)),
     ]);
 }
 
@@ -42,8 +43,7 @@ export async function loadPush() {
     npMessage("");
     const on = $("np-on"), off = $("np-off"), test = $("np-test");
     if (!pushSupported()) {
-        $("np-status").innerHTML = `<span class="hint">This browser can't get notifications here${window.isSecureContext ? "" : " (it needs HTTPS)"}.` +
-            ` On iPhone, add Gotong to the Home Screen and open it from there.</span>`;
+        $("np-status").innerHTML = `<span class="hint">${esc(t(window.isSecureContext ? "notifications.unsupported" : "notifications.unsupported_https"))}</span>`;
         for (const b of [on, off, test]) b.classList.add("hidden");
         return;
     }
@@ -56,16 +56,16 @@ export async function loadPush() {
             $("np-replies").checked = st.replies;
         }
         $("np-status").innerHTML = active
-            ? `<span><span class="dot on"></span>On for this device · ${st.devices} device(s) get notifications</span>`
+            ? `<span><span class="dot on"></span>${esc(t("notifications.on_here", {n: st.devices}))}</span>`
             : Notification.permission === "denied"
-                ? `<span class="key-error">Notifications are blocked for Gotong in this browser's settings.</span>`
-                : `<span><span class="dot off"></span>Off for this device</span>`;
-        on.textContent = active ? "Save" : "Turn on";
+                ? `<span class="key-error">${esc(t("notifications.blocked"))}</span>`
+                : `<span><span class="dot off"></span>${esc(t("notifications.off_here"))}</span>`;
+        on.textContent = t(active ? "common.save" : "notifications.turn_on");
         on.classList.remove("hidden");
         off.classList.toggle("hidden", !active);
         test.classList.toggle("hidden", !active);
     } catch (err) {
-        $("np-status").innerHTML = `<span class="hint">Notifications can't be set up here: ${esc(errText(err))}.</span>`;
+        $("np-status").innerHTML = `<span class="hint">${esc(t("notifications.cant_set_up", {error: errText(err)}))}</span>`;
         for (const b of [on, off, test]) b.classList.add("hidden");
     }
 }
@@ -82,12 +82,12 @@ function pushDeviceName() {
 }
 
 $("np-on").onclick = async () => {
-    npMessage("Turning on…");
+    npMessage(t("notifications.turning_on"));
     try {
         // Must come straight from the tap (iOS asks only then).
         const perm = await Notification.requestPermission();
         if (perm !== "granted") {
-            npMessage("Notifications were not allowed. Allow them for Gotong in this browser's settings.");
+            npMessage(t("notifications.not_allowed"));
             return;
         }
         let sub = await currentPushSub();
@@ -98,7 +98,7 @@ $("np-on").onclick = async () => {
         }
         await pushAPI.subscribe(sub.toJSON(), pushDeviceName(), $("np-asks").checked, $("np-replies").checked);
         await loadPush();
-        npMessage("Notifications are on. Try Send a test.", true);
+        npMessage(t("notifications.now_on"), true);
     } catch (err) {
         npMessage(errText(err));
     }
@@ -112,7 +112,7 @@ $("np-off").onclick = async () => {
             await sub.unsubscribe();
         }
         await loadPush();
-        npMessage("Notifications are off for this device.", true);
+        npMessage(t("notifications.now_off"), true);
     } catch (err) {
         npMessage(errText(err));
     }
@@ -122,7 +122,7 @@ $("np-test").onclick = async () => {
     try {
         const sub = await currentPushSub();
         await pushAPI.test(sub?.endpoint || "");
-        npMessage("Sent. It should appear in a few seconds.", true);
+        npMessage(t("notifications.test_sent"), true);
     } catch (err) {
         npMessage(errText(err));
     }

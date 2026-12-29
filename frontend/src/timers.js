@@ -2,6 +2,7 @@
 // scheduled messages ("Send later") that haven't happened yet, soonest
 // first, in the side menu. Cancel one with its ×.
 
+import {locale, t} from "./i18n.js";
 import {$, go, on, state} from "./core.js";
 import {esc} from "./markdown.js";
 import {icon} from "./icons.js";
@@ -22,18 +23,20 @@ export async function loadTimers() {
 }
 
 function when(t) {
-    return new Date(t).toLocaleString([], {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+    return new Date(t).toLocaleString(locale(), {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
 }
+
+const tr = t;
 
 function render() {
     $("timers-section").classList.toggle("hidden", timers.length === 0);
     $("timers-count").textContent = timers.length;
     $("timers-list").innerHTML = timers.map((t) => {
         const c = state.channels.find((x) => x.id === t.channelId);
-        const what = t.kind === "send" ? "Send" : "Remind";
+        const what = esc(tr(t.kind === "send" ? "timers.send" : "timers.remind"));
         return `<li data-timer="${esc(t.id)}" title="${esc(t.text)}"><span class="timer-text"><b>${what}</b> ` +
             `<span class="timer-when">${esc(when(t.dueAt))} · ${esc(c ? channelLabel(c) : "")}</span><br>${esc(plainText(t.text))}</span>` +
-            `<button type="button" class="icon-btn timer-cancel" title="Cancel" aria-label="Cancel">${icon("close")}</button></li>`;
+            `<button type="button" class="icon-btn timer-cancel" title="${esc(tr("common.cancel"))}" aria-label="${esc(tr("common.cancel"))}">${icon("close")}</button></li>`;
     }).join("");
 }
 

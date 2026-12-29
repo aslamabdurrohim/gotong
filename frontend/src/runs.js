@@ -1,5 +1,6 @@
 // Agent runs: the approval dock, approval cards and live replies.
 
+import {t} from "./i18n.js";
 import {icon, toolName, toolSource} from "./icons.js";
 import {$, go, on, state} from "./core.js";
 import {askDiagnose, errText, showBanner} from "./notices.js";
@@ -45,9 +46,9 @@ export function updateDock() {
     }
     const first = waiting[0];
     const what = waiting.length === 1
-        ? `<b>@${esc(first.dataset.agent || "?")}</b> is waiting for your OK to use <b>${esc(toolName(first.dataset.tool || ""))}</b>`
-        : `<b>${waiting.length}</b> tool calls are waiting for your OK`;
-    dock.innerHTML = `${icon("approval")}<span>${what}</span><button type="button" class="small">Show</button>`;
+        ? t("approval.waiting_one", {agent: `<b>@${esc(first.dataset.agent || "?")}</b>`, tool: `<b>${esc(toolName(first.dataset.tool || ""))}</b>`})
+        : t("approval.waiting_many", {n: `<b>${waiting.length}</b>`});
+    dock.innerHTML = `${icon("approval")}<span>${what}</span><button type="button" class="small">${esc(t("pins.show"))}</button>`;
     dock.querySelector("button").onclick = () => {
         first.scrollIntoView({block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
         first.classList.remove("flash");
@@ -63,7 +64,7 @@ on("run:approval", (ev) => {
     if (run) {
         addApprovalCard(run, a);
     } else {
-        showBanner(`@${a.agent} wants to run ${a.tool} in another channel.`);
+        showBanner(t("approval.other_channel", {agent: a.agent, tool: a.tool}));
     }
     if (!targetList(a.channelId, a.threadRootId || "")) markUnread(a.channelId);
 });
@@ -71,10 +72,10 @@ on("run:approval", (ev) => {
 // Tools whose card shows the server's description of the change (detail)
 // and asks every time, so there are no "Always" buttons.
 export const DETAIL_CARDS = {
-    "builtin__fix_issue": {cls: "fix-approval", head: "wants to repair Gotong", yes: "Repair", arg: "fix",
-        hint: `The files it changes are backed up first. You can undo it: ask the agent, or run <code>gotong-server doctor -undo</code>.`},
-    "builtin__install_skills": {cls: "install-approval", head: "wants to install skills", yes: "Install", arg: "source",
-        hint: "Skills are instructions your agents follow. Install only from sources you trust, and read the warnings."},
+    "builtin__fix_issue": {cls: "fix-approval", head: "approval.repair_head", yes: t("approval.repair"), arg: "fix",
+        hint: t("approval.repair_hint")},
+    "builtin__install_skills": {cls: "install-approval", head: "approval.install_head", yes: t("approval.install"), arg: "source",
+        hint: esc(t("approval.install_hint"))},
 };
 
 export function detailApprovalCard(a, kind) {
@@ -83,12 +84,12 @@ export function detailApprovalCard(a, kind) {
     const card = document.createElement("div");
     card.className = `approval ${kind.cls}`;
     card.id = `approval-${a.id}`;
-    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> ${esc(kind.head)}</span></div>
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span>${t(kind.head, {agent: `<b>@${esc(a.agent)}</b>`})}</span></div>
         <p class="fix-detail"></p>
         <p class="hint">${kind.hint}</p>
         <div class="buttons">
             <button class="allow" data-allow="1">${esc(kind.yes)}</button>
-            <button class="deny" data-allow="0">Deny</button>
+            <button class="deny" data-allow="0">${esc(t("approval.deny"))}</button>
         </div>`;
     card.querySelector(".fix-detail").textContent = a.detail || `${kind.yes}: ${what || a.args}`;
     for (const b of card.querySelectorAll("button")) {
@@ -112,17 +113,17 @@ export function aboutMeApprovalCard(a) {
     const card = document.createElement("div");
     card.className = "approval about-approval";
     card.id = `approval-${a.id}`;
-    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to change About me</span></div>
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span>${t("approval.about_head", {agent: `<b>@${esc(a.agent)}</b>`})}</span></div>
         <div class="about-diff">
-            <div><small class="hint">Now</small><p class="about-old"></p></div>
-            <div><small class="hint">New</small><p class="about-new"></p></div>
+            <div><small class="hint">${esc(t("approval.now"))}</small><p class="about-old"></p></div>
+            <div><small class="hint">${esc(t("approval.new"))}</small><p class="about-new"></p></div>
         </div>
-        <p class="hint">Every agent that reads About me uses the new text from its next reply. You can also edit it in Settings.</p>
+        <p class="hint">${esc(t("approval.about_hint"))}</p>
         <div class="buttons">
-            <button class="allow" data-allow="1">Save change</button>
-            <button class="deny" data-allow="0">Deny</button>
+            <button class="allow" data-allow="1">${esc(t("approval.save_change"))}</button>
+            <button class="deny" data-allow="0">${esc(t("approval.deny"))}</button>
         </div>`;
-    card.querySelector(".about-old").textContent = a.detail || "(empty)";
+    card.querySelector(".about-old").textContent = a.detail || t("approval.empty");
     card.querySelector(".about-new").textContent = text;
     for (const b of card.querySelectorAll("button")) {
         b.onclick = async () => {
@@ -142,14 +143,13 @@ export function toolApprovalCard(a) {
     card.className = "approval";
     card.id = `approval-${a.id}`;
     const src = toolSource(a.tool);
-    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to use
-        <b title="${esc(a.tool)}">${esc(toolName(a.tool))}</b>${src ? ` <span class="hint">(${esc(src)})</span>` : ""}</span></div>
-        <pre>${esc(a.args || "{}")}</pre>${a.askFirst ? `<div class="hint">@${esc(a.agent)} is set to Ask first, so every tool asks.</div>` : ""}
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span>${t("approval.use_head", {agent: `<b>@${esc(a.agent)}</b>`, tool: `<b title="${esc(a.tool)}">${esc(toolName(a.tool))}</b>`})}${src ? ` <span class="hint">(${esc(src)})</span>` : ""}</span></div>
+        <pre>${esc(a.args || "{}")}</pre>${a.askFirst ? `<div class="hint">${esc(t("approval.ask_first_note", {agent: a.agent}))}</div>` : ""}
         <div class="buttons">
-            <button class="allow" data-allow="1">Allow once</button>
-            ${a.askFirst ? "" : `<button data-allow="1" data-always="1">Always allow</button>`}
-            <button class="deny" data-allow="0">Deny</button>
-            <button data-allow="0" data-always="1">Always deny</button>
+            <button class="allow" data-allow="1">${esc(t("approval.allow_once"))}</button>
+            ${a.askFirst ? "" : `<button data-allow="1" data-always="1">${esc(t("approval.always_allow"))}</button>`}
+            <button class="deny" data-allow="0">${esc(t("approval.deny"))}</button>
+            <button data-allow="0" data-always="1">${esc(t("approval.always_deny"))}</button>
         </div>`;
     for (const b of card.querySelectorAll("button")) {
         b.onclick = async () => {
@@ -204,35 +204,41 @@ function agentFromSpec(spec, base, isNew) {
     return ag;
 }
 
+// tr is t inside functions that name a tool t.
+const tr = t;
+// rowLabel shows a preview row's label (the rows are keyed in English).
+const ROW_KEYS = {"Agent": "agent", "Model": "model", "Backup models": "backup_models", "Tools": "tools", "Skills": "skills", "Limits per reply": "limits", "Temperature": "temperature", "Instructions": "instructions", "Name": "name", "When to use": "when_to_use", "Used by": "used_by", "Posts in": "posts_in", "Runs": "runs", "On": "on", "Prompt": "prompt"};
+const rowLabel = (label) => (ROW_KEYS[label] ? tr(`preview.${ROW_KEYS[label]}`) : label);
+
 function modelText(id) {
     const m = (state.models || []).find((x) => x.id === id);
     if (!id) return "";
     if (!m) return id;
-    return isLocalID(id) ? `${id} (local)` : `${id} · $${m.promptPerM.toFixed(2)} in / $${m.completionPerM.toFixed(2)} out per million tokens`;
+    return isLocalID(id) ? tr("preview.local_model", {id}) : tr("preview.model_price", {id, in: m.promptPerM.toFixed(2), out: m.completionPerM.toFixed(2)});
 }
 
 function agentRows(ag) {
     const mcp = Object.entries(ag.toolPolicy || {}).filter(([t, p]) => !t.startsWith("builtin__") && !t.endsWith("__*") && p !== "deny")
-        .map(([t, p]) => toolName(t) + (p === "auto" ? " (runs without asking)" : ""));
+        .map(([t, p]) => toolName(t) + (p === "auto" ? tr("preview.runs_without_asking") : ""));
     return [
         ["Agent", `@${ag.handle || "?"}${ag.name ? " · " + ag.name : ""}`],
         ["Model", modelText(ag.model)],
-        ["Backup models", (ag.fallbacks || []).join(", ") || "none"],
-        ["Tools", !ag.useTools ? "no tools" : mcp.length ? "built-in, " + mcp.join(", ") + " (ask you first)" : "built-in only"],
-        ["Skills", (ag.skills || []).join(", ") || "none"],
+        ["Backup models", (ag.fallbacks || []).join(", ") || tr("preview.none")],
+        ["Tools", !ag.useTools ? tr("preview.no_tools") : mcp.length ? tr("preview.tools_ask", {tools: mcp.join(", ")}) : tr("preview.builtin_only")],
+        ["Skills", (ag.skills || []).join(", ") || tr("preview.none")],
         ["Limits per reply", limitsText(ag)],
-        ["Temperature", ag.temperature ?? "model default"],
+        ["Temperature", ag.temperature ?? tr("agent.model_default")],
         ["Instructions", ag.systemPrompt || ""],
     ];
 }
 
 // limitsText describes an agent's limits for one reply in a line.
 function limitsText(ag) {
-    const parts = [`${ag.maxSteps || 8} steps`];
+    const parts = [tr("preview.steps", {n: ag.maxSteps || 8})];
     if (ag.maxCostUsd > 0) parts.push(`$${ag.maxCostUsd}`);
-    if (ag.maxMinutes > 0) parts.push(`${ag.maxMinutes} min`);
+    if (ag.maxMinutes > 0) parts.push(tr("preview.minutes", {n: ag.maxMinutes}));
     const r = ag.repeatLimit || 0;
-    parts.push(r < 0 ? "no repeat limit" : `stops after ${(r || 3) + 2} same tool calls`);
+    parts.push(r < 0 ? tr("preview.no_repeat_limit") : tr("preview.repeat_limit", {n: (r || 3) + 2}));
     return parts.join(", ");
 }
 
@@ -242,7 +248,7 @@ export function setLimitFields(ag) {
     $("af-minutes").value = ag.maxMinutes || "";
     const r = String(ag.repeatLimit || 0);
     const sel = $("af-repeat");
-    if (![...sel.options].some((o) => o.value === r)) sel.add(new Option(`Stop after ${Number(r) + 2}`, r));
+    if (![...sel.options].some((o) => o.value === r)) sel.add(new Option(tr("preview.stop_after", {n: Number(r) + 2}), r));
     sel.value = r;
 }
 
@@ -267,18 +273,18 @@ export function agentApprovalCard(a) {
             if (before && String(old) === String(val) && label !== "Agent") return "";
             const v = label === "Instructions" ? `<pre>${esc(String(val))}</pre>` : esc(String(val));
             const o = before && label !== "Agent" ? (label === "Instructions" ? `<pre class="old">${esc(String(old))}</pre>` : `<span class="old">${esc(String(old))}</span> → `) : "";
-            return `<dt>${esc(label)}</dt><dd>${o}${v}</dd>`;
+            return `<dt>${esc(rowLabel(label))}</dt><dd>${o}${v}</dd>`;
         }).join("");
-        card.querySelector(".agent-preview").innerHTML = rows || `<dt></dt><dd>No changes.</dd>`;
+        card.querySelector(".agent-preview").innerHTML = rows || `<dt></dt><dd>${esc(tr("preview.no_changes"))}</dd>`;
     };
-    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to
-        ${isNew ? "create a new agent" : `change <b>@${esc(handle)}</b>`}</span></div>
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span>${isNew ? tr("approval.create_agent", {agent: `<b>@${esc(a.agent)}</b>`})
+            : tr("approval.change_agent", {agent: `<b>@${esc(a.agent)}</b>`, target: `<b>@${esc(handle)}</b>`})}</span></div>
         <dl class="agent-preview"></dl>
         ${a.args && !Object.keys(spec).length ? `<pre>${esc(a.args)}</pre>` : ""}
         <div class="buttons">
-            <button class="allow" data-act="allow">${isNew ? "Create" : "Save changes"}</button>
-            <button data-act="edit">Open in editor</button>
-            <button class="deny" data-act="deny">Deny</button>
+            <button class="allow" data-act="allow">${esc(tr(isNew ? "approval.create" : "approval.save_changes"))}</button>
+            <button data-act="edit">${esc(tr("approval.open_in_editor"))}</button>
+            <button class="deny" data-act="deny">${esc(tr("approval.deny"))}</button>
         </div>`;
     render();
     loadModels().then(render).catch(() => {}); // prices, when the list arrives
@@ -305,9 +311,9 @@ export function specApprovalCard(a) {
     try { spec = JSON.parse(a.args || "{}"); } catch { /* raw text below */ }
     const isSkill = a.tool.includes("_skill");
     const isNew = a.tool.includes("__create_");
-    const what = isSkill ? "skill" : "scheduled task";
+
     const target = isSkill ? spec.name : spec.routine;
-    const handles = (xs) => (xs || []).map((h) => "@" + String(h).replace(/^@/, "")).join(", ") || "no agent";
+    const handles = (xs) => (xs || []).map((h) => "@" + String(h).replace(/^@/, "")).join(", ") || tr("preview.no_agent");
     const rows = isSkill ? [
         ["Name", spec.new_name ?? (isNew ? spec.name : undefined)],
         ["When to use", spec.description],
@@ -318,7 +324,7 @@ export function specApprovalCard(a) {
         ["Agent", spec.agent === undefined ? undefined : "@" + String(spec.agent).replace(/^@/, "")],
         ["Posts in", spec.channel === undefined ? (isNew ? "#main" : undefined) : "#" + String(spec.channel).replace(/^#/, "")],
         ["Runs", spec.schedule],
-        ["On", spec.enabled === undefined ? (isNew ? "yes" : undefined) : spec.enabled ? "yes" : "no, paused"],
+        ["On", spec.enabled === undefined ? (isNew ? tr("preview.yes") : undefined) : spec.enabled ? tr("preview.yes") : tr("preview.paused")],
         ["Prompt", spec.prompt],
     ];
     const long = ["Instructions", "Prompt"];
@@ -327,22 +333,24 @@ export function specApprovalCard(a) {
     const cur = isNew ? null : isSkill ? skills.find((k) => k.name === String(target || "").toLowerCase())
         : routines.find((r) => r.id === target || r.name.toLowerCase() === String(target || "").toLowerCase());
     const before = !cur ? {} : isSkill ? {"Name": cur.name, "When to use": cur.description, "Used by": handles(cur.agents), "Instructions": cur.instructions}
-        : {"Name": cur.name, "Agent": "@" + cur.agent, "Runs": cur.schedule, "On": cur.enabled ? "yes" : "no, paused", "Prompt": cur.prompt,
+        : {"Name": cur.name, "Agent": "@" + cur.agent, "Runs": cur.schedule, "On": cur.enabled ? tr("preview.yes") : tr("preview.paused"), "Prompt": cur.prompt,
             "Posts in": channelLabel(state.channels.find((c) => c.id === cur.channelId) || {kind: "channel", name: cur.channelId}).replace("# ", "#")};
     const oldOf = (k, v) => before[k] === undefined || String(before[k]) === String(v) ? ""
         : long.includes(k) ? `<pre class="old">${esc(String(before[k]))}</pre>` : `<span class="old">${esc(String(before[k]))}</span> → `;
     const card = document.createElement("div");
     card.className = "approval";
     card.id = `approval-${a.id}`;
-    const head = isNew ? `create a ${what}` : `change the ${what} <b>${esc(target || "?")}</b>`;
-    card.innerHTML = `<div class="approval-head">${icon("approval")}<span><b>@${esc(a.agent)}</b> wants to ${head}</span></div>
+    const who = `<b>@${esc(a.agent)}</b>`;
+    const head = isNew ? tr(isSkill ? "approval.create_skill" : "approval.create_task", {agent: who})
+        : tr(isSkill ? "approval.change_skill" : "approval.change_task", {agent: who, target: `<b>${esc(target || "?")}</b>`});
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span>${head}</span></div>
         <dl class="agent-preview">${shown.map(([k, v]) =>
-            `<dt>${esc(k)}</dt><dd>${oldOf(k, v)}${long.includes(k) ? `<pre>${esc(String(v))}</pre>` : esc(String(v))}</dd>`).join("") ||
-            "<dt></dt><dd>No changes.</dd>"}</dl>
+            `<dt>${esc(rowLabel(k))}</dt><dd>${oldOf(k, v)}${long.includes(k) ? `<pre>${esc(String(v))}</pre>` : esc(String(v))}</dd>`).join("") ||
+            `<dt></dt><dd>${esc(tr("preview.no_changes"))}</dd>`}</dl>
         ${a.args && !Object.keys(spec).length ? `<pre>${esc(a.args)}</pre>` : ""}
         <div class="buttons">
-            <button class="allow" data-act="allow">${isNew ? "Create" : "Save changes"}</button>
-            <button class="deny" data-act="deny">Deny</button>
+            <button class="allow" data-act="allow">${esc(tr(isNew ? "approval.create" : "approval.save_changes"))}</button>
+            <button class="deny" data-act="deny">${esc(tr("approval.deny"))}</button>
         </div>`;
     for (const b of card.querySelectorAll("button")) {
         b.onclick = async () => {
@@ -363,9 +371,9 @@ on("run:approval-done", (ev) => {
     const card = $(`approval-${d.id}`);
     if (!card) return;
     card.classList.add("done");
-    const label = card.dataset.edited && !d.allowed ? "Opened in the agent editor" : {user: d.allowed ? "Allowed" : "Denied", always: d.allowed ? "Always allowed" : "Always denied",
-        timeout: "No answer in time: denied", cancelled: "Cancelled"}[d.reason] || "Answered";
-    card.querySelector(".buttons").outerHTML = `<div>${label}</div>`;
+    const key = card.dataset.edited && !d.allowed ? "opened" : {user: d.allowed ? "allowed" : "denied", always: d.allowed ? "always_allowed" : "always_denied",
+        timeout: "timeout", cancelled: "cancelled"}[d.reason] || "answered";
+    card.querySelector(".buttons").outerHTML = `<div>${esc(tr(`approval.result_${key}`))}</div>`;
     updateDock();
 });
 
@@ -398,7 +406,7 @@ function noteSteer(ev, tries) {
         if (el.querySelector(".steer-note")) continue;
         const note = document.createElement("div");
         note.className = "steer-note";
-        note.textContent = `Sent to @${ev.agent} while it was working; it reads this before its next step.`;
+        note.textContent = t("run.steer_sent", {agent: ev.agent});
         el.querySelector(".body")?.after(note);
     }
     if (!found && tries > 0) setTimeout(() => noteSteer(ev, tries - 1), 200);
@@ -408,7 +416,7 @@ function noteSteer(ev, tries) {
 // (before its first words, and after a tool, until it writes again).
 // Under it, the model's thinking streams in when it sends it (agent setting
 // Thinking), and "Writing <tool>… 3.2 KB" while it writes a big tool call.
-const THINKING = '<div class="thinking-box"><span class="thinking" role="status"><span class="think-label">Thinking</span>' +
+const THINKING = '<div class="thinking-box"><span class="thinking" role="status"><span class="think-label" data-i18n="run.thinking">Thinking</span>' +
     '<span class="dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span></span>' +
     '<div class="reasoning hidden"></div></div>';
 
@@ -432,7 +440,7 @@ function showWorking(run, d) {
         r.scrollTop = r.scrollHeight;
     }
     if (d.writing) {
-        box.querySelector(".think-label").textContent = `Writing ${toolName(d.writing)} · ${kb(d.writingBytes || 0)}`;
+        box.querySelector(".think-label").textContent = t("run.writing", {tool: toolName(d.writing), size: kb(d.writingBytes || 0)});
     }
 }
 
@@ -442,18 +450,18 @@ function startRun(r) {
     const el = messageEl({authorType: "agent", author: r.agent, text: "", status: "running"}, false);
     const stop = document.createElement("button");
     stop.className = "stop";
-    stop.textContent = "Stop";
+    stop.textContent = t("run.stop");
     stop.onclick = () => go.cancel(r.runId);
     if (r.research) {
         const tag = document.createElement("span");
         tag.className = "research-tag";
-        tag.textContent = "Deep research";
+        tag.textContent = t("run.deep_research");
         el.querySelector(".meta").appendChild(tag);
     }
     if (r.goalRound) {
         const tag = document.createElement("span");
         tag.className = "goal-tag";
-        tag.textContent = `Goal · round ${r.goalRound} of ${r.goalRounds}`;
+        tag.textContent = t("run.goal_round", {n: r.goalRound, total: r.goalRounds});
         el.querySelector(".meta").appendChild(tag);
     }
     el.querySelector(".meta").appendChild(stop);
@@ -554,7 +562,7 @@ function drawTool(run, t) {
         placeStep(run, card);
         run.tools.set(t.callId, card);
     }
-    const label = t.phase === "start" ? "Running…" : (t.isError ? "Failed" : "Done");
+    const label = tr(t.phase === "start" ? "tool.running" : t.isError ? "tool.failed" : "tool.done");
     card.className = `tool ${t.phase === "end" ? (t.isError ? "err" : "ok") : ""}`;
     card.innerHTML = `<summary title="${esc(t.tool)}">${icon("tool")}<span>${esc(toolName(t.tool))}</span><span class="tool-state">${label}</span></summary>
         <pre>Input: ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}`;
@@ -590,7 +598,7 @@ on("run:end", (ev) => {
             const btn = document.createElement("button");
             btn.type = "button";
             btn.className = "diagnose-btn";
-            btn.textContent = "Diagnose";
+            btn.textContent = t("run.diagnose");
             btn.onclick = () => askDiagnose(`@${run.agent} stopped with this error:\n${e.error}\nFind the cause and tell me how to fix it.`, run.agent);
             run.body.appendChild(btn);
         }
@@ -598,8 +606,8 @@ on("run:end", (ev) => {
     const u = e.usage || {};
     state.cost += u.cost || 0;
     run.el.querySelector(".meta").insertAdjacentHTML("beforeend",
-        `<span class="usage">${e.steps} step(s) · ${u.total_tokens || 0} tok · $${(u.cost || 0).toFixed(5)}</span>`);
-    $("cost").textContent = `session $${state.cost.toFixed(4)}`;
+        `<span class="usage">${esc(t("run.usage", {steps: e.steps, tokens: u.total_tokens || 0, cost: (u.cost || 0).toFixed(5)}))}</span>`);
+    $("cost").textContent = t("run.session_cost", {cost: state.cost.toFixed(4)});
 
     if (run.threadRootId) {
         if (e.message) bumpReplies(run.threadRootId);

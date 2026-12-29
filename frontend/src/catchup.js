@@ -2,6 +2,7 @@
 // channels, written by the helper model. Nothing is marked read until you
 // open a channel or press Mark all as read.
 
+import {t} from "./i18n.js";
 import {$, go, state} from "./core.js";
 import {errText} from "./notices.js";
 import {esc} from "./markdown.js";
@@ -19,7 +20,7 @@ $("catchup-btn").onclick = async () => {
     $("catchup-channels").innerHTML = "";
     $("catchup-read").disabled = true;
     sum.classList.add("busy");
-    sum.textContent = "Reading the new replies… (a few seconds)";
+    sum.textContent = t("catchup.reading");
     $("catchup-modal").classList.remove("hidden");
     try {
         const c = await go.catchUp();
@@ -34,7 +35,7 @@ $("catchup-btn").onclick = async () => {
                 openChannel(b.dataset.id);
             };
         }
-        $("catchup-msg").textContent = c.model ? `Summary by ${c.model}` : "";
+        $("catchup-msg").textContent = c.model ? t("catchup.summary_by", {model: c.model}) : "";
         $("catchup-read").disabled = shown.length === 0;
     } catch (err) {
         sum.classList.remove("busy");
@@ -48,7 +49,7 @@ $("catchup-read").onclick = async () => {
         await Promise.all(ids.map((id) => go.markRead(id)));
         for (const id of ids) state.unread.delete(id);
         renderSidebar();
-        $("catchup-msg").textContent = "Marked as read.";
+        $("catchup-msg").textContent = t("catchup.marked_read");
         $("catchup-read").disabled = true;
     } catch (err) {
         $("catchup-msg").textContent = errText(err);

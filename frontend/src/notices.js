@@ -1,5 +1,6 @@
 // The notice above the messages (errors, updates, problems the server found).
 
+import {t} from "./i18n.js";
 import {icon} from "./icons.js";
 import {$, go, on, state} from "./core.js";
 import {openChannel} from "./channels.js";
@@ -31,7 +32,7 @@ export function showBanner(text, {info = false} = {}) {
 // reconnect or when the app is ready) brings it back.
 let updateWaiting = false;
 function showUpdate() {
-    showBanner("Gotong was updated. Tap here to reload.");
+    showBanner(t("notice.updated"));
     const b = $("banner");
     b.classList.add("clickable");
     b.onclick = () => location.reload();
@@ -46,8 +47,8 @@ on("app:update", () => {
 on("server:stopping", (ev) => {
     const n = ev.data?.working || 0;
     showBanner(n
-        ? `The server is restarting. It waits for ${n === 1 ? "the agent reply" : `${n} agent replies`} in progress first; new messages get no reply until it is back.`
-        : "The server is restarting. New messages get no reply until it is back.", {info: !n});
+        ? (n === 1 ? t("notice.restarting_one") : t("notice.restarting_many", {n}))
+        : t("notice.restarting"), {info: !n});
 });
 
 export function hideBanner() {
@@ -78,8 +79,8 @@ export async function noteHealth() {
 function showHealth() {
     const problems = healthWaiting;
     const first = problems[0];
-    const more = problems.length > 1 ? ` (and ${problems.length - 1} more)` : "";
-    showBanner(`Something is wrong: ${first.title}${more}. Tap to diagnose.`);
+    showBanner(problems.length > 1 ? t("notice.problems", {title: first.title, n: problems.length - 1})
+        : t("notice.problem", {title: first.title}));
     const b = $("banner");
     b.classList.add("clickable");
     b.onclick = () => {
@@ -97,7 +98,7 @@ export async function askDiagnose(text, avoid = "") {
     const can = state.agents.filter((x) => x.canBuildAgents);
     const doctor = can.find((x) => x.handle !== avoid) || can[0];
     if (!doctor) {
-        showBanner("No agent can diagnose yet. Turn on \u201cCan build agents\u201d for one (for example @assistant).");
+        showBanner(t("notice.no_diagnose"));
         return;
     }
     await openChannel(`dm-${doctor.handle}`);
@@ -111,6 +112,6 @@ export async function askDiagnose(text, avoid = "") {
 export async function noteUpdate() {
     try {
         const v = await go.updateInfo();
-        if (v.newer) showBanner(`Gotong ${v.latest} is out. Settings → Version says how to update.`, {info: true});
+        if (v.newer) showBanner(t("notice.new_version", {version: v.latest}), {info: true});
     } catch { /* an older server: nothing to say */ }
 }

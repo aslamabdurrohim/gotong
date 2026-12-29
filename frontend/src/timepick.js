@@ -1,6 +1,9 @@
 // A small menu to pick when: in 1 hour, in 3 hours, tomorrow at 9:00, or a
 // time you choose. Used by "Remind me" and "Send later".
 
+import {t} from "./i18n.js";
+import {esc} from "./markdown.js";
+
 let open = null;
 
 function close(result) {
@@ -34,11 +37,11 @@ export function pickTime(anchor, title) {
         el.setAttribute("role", "menu");
         const soon = new Date(Date.now() + 60 * 60 * 1000);
         el.innerHTML = `<b>${title}</b>` +
-            `<button type="button" role="menuitem" data-in="60">In 1 hour</button>` +
-            `<button type="button" role="menuitem" data-in="180">In 3 hours</button>` +
-            `<button type="button" role="menuitem" data-tomorrow="1">Tomorrow at 9:00</button>` +
-            `<label>Or pick a time <input type="datetime-local" class="time-pick-input" value="${localValue(soon)}"/></label>` +
-            `<button type="button" class="small time-pick-ok">Set</button>`;
+            `<button type="button" role="menuitem" data-in="60">${esc(t("timepick.in_1h"))}</button>` +
+            `<button type="button" role="menuitem" data-in="180">${esc(t("timepick.in_3h"))}</button>` +
+            `<button type="button" role="menuitem" data-tomorrow="1">${esc(t("timepick.tomorrow"))}</button>` +
+            `<label>${esc(t("timepick.pick"))} <input type="datetime-local" class="time-pick-input" value="${localValue(soon)}"/></label>` +
+            `<button type="button" class="small time-pick-ok">${esc(t("timepick.set"))}</button>`;
         el.onclick = (e) => {
             const b = e.target.closest("button");
             if (!b) return;

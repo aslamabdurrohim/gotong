@@ -1,5 +1,6 @@
 // Messages: dates, message elements, reactions, pins, editing.
 
+import {locale, t} from "./i18n.js";
 import {openURL, platform} from "gotong-runtime";
 import {icon, toolName} from "./icons.js";
 import {$, go, on, state} from "./core.js";
@@ -16,7 +17,7 @@ import {listen} from "./speech.js";
 
 // ---------- dates ----------
 
-const hm = (d) => d.toLocaleTimeString([], {hour: "2-digit", minute: "2-digit"});
+const hm = (d) => d.toLocaleTimeString(locale(), {hour: "2-digit", minute: "2-digit"});
 const dayDiff = (d) => {
     const a = new Date(d), b = new Date();
     a.setHours(0, 0, 0, 0);
@@ -24,31 +25,34 @@ const dayDiff = (d) => {
     return Math.round((a - b) / 86400000);
 };
 
+// tr is t for functions whose tool step is named t.
+const tr = t;
+
 // shortWhen is a message time: "14:05", "Yesterday 14:05", "10 Dec, 14:05",
 // or "10 Dec 2025" for an older year.
 export function shortWhen(d) {
     const diff = dayDiff(d);
     if (diff === 0) return hm(d);
-    if (diff === -1) return `Yesterday ${hm(d)}`;
-    if (d.getFullYear() === new Date().getFullYear()) return `${d.toLocaleDateString([], {day: "numeric", month: "short"})}, ${hm(d)}`;
-    return d.toLocaleDateString([], {day: "numeric", month: "short", year: "numeric"});
+    if (diff === -1) return t("time.yesterday_at", {time: hm(d)});
+    if (d.getFullYear() === new Date().getFullYear()) return `${d.toLocaleDateString(locale(), {day: "numeric", month: "short"})}, ${hm(d)}`;
+    return d.toLocaleDateString(locale(), {day: "numeric", month: "short", year: "numeric"});
 }
 
 // friendlyWhen is a time near now, past or future: "Today 07:23",
 // "Tomorrow 07:23", "Yesterday 07:23", "Fri 12 Dec, 07:23".
 export function friendlyWhen(d) {
     const diff = dayDiff(d);
-    const day = {0: "Today", 1: "Tomorrow", [-1]: "Yesterday"}[diff];
-    if (day) return `${day} ${hm(d)}`;
+    const day = {0: "time.today_at", 1: "time.tomorrow_at", [-1]: "time.yesterday_at"}[diff];
+    if (day) return t(day, {time: hm(d)});
     const opts = {weekday: "short", day: "numeric", month: "short"};
     if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
-    return `${d.toLocaleDateString([], opts)}, ${hm(d)}`;
+    return `${d.toLocaleDateString(locale(), opts)}, ${hm(d)}`;
 }
 
 export function timeHTML(t) {
     if (!t || String(t).startsWith("0001")) return "";
     const at = new Date(t);
-    return `<time class="msg-time" datetime="${esc(at.toISOString())}" title="${esc(at.toLocaleString())}">${esc(shortWhen(at))}</time>`;
+    return `<time class="msg-time" datetime="${esc(at.toISOString())}" title="${esc(at.toLocaleString(locale()))}">${esc(shortWhen(at))}</time>`;
 }
 
 // ---------- message elements ----------
@@ -64,25 +68,25 @@ export function messageEl(m, topLevel) {
     }
     if (m.id) el.dataset.id = m.id;
     const who = {
-        user: esc("you"), system: esc("Gotong"),
+        user: esc(t("message.you")), system: esc("Gotong"),
         routine: `${icon("routine")}${esc(m.author)}`, webhook: `${icon("webhook")}${esc(m.author)}`,
     }[m.authorType] ?? esc(`@${m.author}`);
     const bot = m.authorType === "agent" ? botIcon(m.author) : m.authorType === "user" ? youIcon() : "";
     if (m.authorType === "agent" && YOU_RE.test(m.text || "")) el.classList.add("asks-you");
     el.innerHTML = `<div class="meta">${bot}<b class="who">${who}</b>${timeHTML(m.createdAt)}</div>` +
         (m.tools || []).map((t) => (t.kind === "steer" ? steerStepHTML(t) : toolLogCard(t))).join("") +
-        (m.status === "deleted" ? `<div class="body">This message was deleted.</div>`
+        (m.status === "deleted" ? `<div class="body">${esc(t("message.deleted"))}</div>`
             : `<div class="body">${render(m.text || "")}</div>` + filesHTML(m.files));
     wireFiles(el);
     if (m.editedAt && m.status !== "deleted") {
         el.querySelector(".meta").insertAdjacentHTML("beforeend",
-            `<span class="edited" title="Edited ${esc(new Date(m.editedAt).toLocaleString())}">edited</span>`);
+            `<span class="edited" title="${esc(t("message.edited_at", {when: new Date(m.editedAt).toLocaleString(locale())}))}">${esc(t("message.edited"))}</span>`);
     }
     const live = m.id && m.status !== "deleted" && m.authorType !== "system" && !isArchived(m.channelId);
     if (m.pinnedAt && m.status !== "deleted") {
         el.classList.add("pinned");
         el.querySelector(".meta").insertAdjacentHTML("beforeend",
-            `<span class="pinned-mark" title="Pinned ${esc(new Date(m.pinnedAt).toLocaleString())}">${icon("pin")}pinned</span>`);
+            `<span class="pinned-mark" title="${esc(t("message.pinned_at", {when: new Date(m.pinnedAt).toLocaleString(locale())}))}">${icon("pin")}${esc(t("message.pinned"))}</span>`);
     }
     if (m.reactions?.length && m.status !== "deleted") addReactions(el, m, live);
     if (live) addMsgActions(el, m);
@@ -98,13 +102,13 @@ export function addMsgActions(el, m) {
     const meta = el.querySelector(".meta");
     const btn = (act, ic, label) => `<button type="button" class="icon-btn" data-act="${act}" title="${label}" aria-label="${label}">${icon(ic)}</button>`;
     meta.insertAdjacentHTML("beforeend", `<span class="msg-actions">` +
-        btn("pin", "pin", m.pinnedAt ? "Unpin" : "Pin to this channel") +
-        btn("save", "bookmark", m.savedAt ? "Remove from Saved" : "Save for later") +
-        btn("remind", "routine", "Remind me about this") +
-        (m.text ? btn("translate", "translate", "Translate") : "") +
-        (m.authorType === "user" ? btn("edit", "edit", "Edit message") + btn("delete", "trash", "Delete message") : "") +
-        (m.authorType === "agent" && state.speechOn ? btn("listen", "speaker", "Listen") : "") +
-        (m.authorType === "agent" ? btn("retry", "refresh", "Try again with another model") : "") +
+        btn("pin", "pin", t(m.pinnedAt ? "message.unpin" : "message.pin")) +
+        btn("save", "bookmark", t(m.savedAt ? "message.unsave" : "message.save")) +
+        btn("remind", "routine", t("message.remind")) +
+        (m.text ? btn("translate", "translate", t("message.translate")) : "") +
+        (m.authorType === "user" ? btn("edit", "edit", t("message.edit")) + btn("delete", "trash", t("message.delete")) : "") +
+        (m.authorType === "agent" && state.speechOn ? btn("listen", "speaker", t("message.listen")) : "") +
+        (m.authorType === "agent" ? btn("retry", "refresh", t("retry.try_again_with_another_model")) : "") +
         `</span>`);
     meta.querySelector('[data-act="pin"]').onclick = () => setPin(m, !m.pinnedAt);
     const sb = meta.querySelector('[data-act="save"]');
@@ -138,8 +142,8 @@ export function addEndReact(el, m) {
     b.type = "button";
     b.className = "icon-btn react-end";
     b.dataset.act = "react";
-    b.title = "Add a reaction";
-    b.setAttribute("aria-label", "Add a reaction");
+    b.title = t("message.react");
+    b.setAttribute("aria-label", t("message.react"));
     b.innerHTML = icon("smile");
     b.onclick = (e) => openReactPicker(e.currentTarget, m);
     const reactions = el.querySelector(".reactions");
@@ -217,7 +221,7 @@ function openTranslate(el, m, anchor) {
     const p = document.createElement("div");
     p.className = "time-picker lang-picker";
     p.setAttribute("role", "menu");
-    p.innerHTML = `<b>Translate to</b><button type="button" role="menuitem" data-lang="en">English</button>` +
+    p.innerHTML = `<b>${esc(t("message.translate_to"))}</b><button type="button" role="menuitem" data-lang="en">English</button>` +
         `<button type="button" role="menuitem" data-lang="id">Bahasa Indonesia</button>`;
     p.onclick = (e) => {
         const b = e.target.closest("button[data-lang]");
@@ -239,12 +243,12 @@ async function showTranslation(el, m, lang, name) {
     el.querySelector(".translation")?.remove();
     const box = document.createElement("div");
     box.className = "translation";
-    box.innerHTML = `<div class="translation-head"><span>Translating to ${esc(name)}…</span></div>`;
+    box.innerHTML = `<div class="translation-head"><span>${esc(t("message.translating", {language: name}))}</span></div>`;
     (el.querySelector(".files") || el.querySelector(".body")).after(box);
     try {
         const text = await go.translateMessage(m.id, lang);
-        box.innerHTML = `<div class="translation-head"><span>${icon("translate")}Translated to ${esc(name)} (only you see this)</span>` +
-            `<button type="button" class="link-btn translation-hide">Hide</button></div><div class="body">${render(text)}</div>`;
+        box.innerHTML = `<div class="translation-head"><span>${icon("translate")}${esc(t("message.translated", {language: name}))}</span>` +
+            `<button type="button" class="link-btn translation-hide">${esc(t("message.hide"))}</button></div><div class="body">${render(text)}</div>`;
         box.querySelector(".translation-hide").onclick = () => box.remove();
     } catch (err) {
         box.remove();
@@ -253,11 +257,11 @@ async function showTranslation(el, m, lang, name) {
 }
 
 async function remindMe(m, anchor) {
-    const at = await pickTime(anchor, "Remind me");
+    const at = await pickTime(anchor, t("message.remind_me"));
     if (!at) return;
     try {
         await go.remindMe(m.id, at.toISOString());
-        showBanner(`Reminder set for ${at.toLocaleString([], {weekday: "short", hour: "2-digit", minute: "2-digit"})}.`, {info: true});
+        showBanner(t("message.reminder_set", {when: at.toLocaleString(locale(), {weekday: "short", hour: "2-digit", minute: "2-digit"})}), {info: true});
     } catch (err) {
         showBanner(errText(err));
     }
@@ -301,14 +305,14 @@ export async function loadPins() {
 
 function renderPins() {
     const c = state.channels.find((x) => x.id === state.current);
-    $("pins-title").textContent = `Pinned in ${c ? channelLabel(c) : "this channel"}`;
+    $("pins-title").textContent = c ? t("pins.pinned_in", {channel: channelLabel(c)}) : t("pins.pinned_here");
     $("pins-list").innerHTML = pins.length ? pins.map((m) => {
-        const who = m.authorType === "agent" ? `@${m.author}` : m.authorType === "user" ? "you" : m.author;
+        const who = m.authorType === "agent" ? `@${m.author}` : m.authorType === "user" ? t("message.you") : m.author;
         return `<li data-id="${esc(m.id)}"><div class="pin-meta"><b>${esc(who)}</b>${timeHTML(m.createdAt)}</div>` +
             `<div class="pin-text">${esc(plainText(m.text).slice(0, 300))}</div>` +
-            `<div class="row"><button type="button" class="small" data-act="show">Show</button>` +
-            (isArchived(m.channelId) ? "" : `<button type="button" class="small secondary-btn" data-act="unpin">Unpin</button>`) + `</div></li>`;
-    }).join("") : `<li class="empty">Nothing is pinned here.</li>`;
+            `<div class="row"><button type="button" class="small" data-act="show">${esc(t("pins.show"))}</button>` +
+            (isArchived(m.channelId) ? "" : `<button type="button" class="small secondary-btn" data-act="unpin">${esc(t("message.unpin"))}</button>`) + `</div></li>`;
+    }).join("") : `<li class="empty">${esc(t("pins.empty"))}</li>`;
 }
 
 $("pins-btn").onclick = () => {
@@ -340,9 +344,9 @@ function startEdit(el, m) {
     const body = el.querySelector(".body");
     const box = document.createElement("div");
     box.className = "edit-box";
-    box.innerHTML = `<textarea rows="2" aria-label="Edit message"></textarea>` +
-        `<div class="row"><span class="hint">Enter saves · Esc cancels. Agents that already answered are not asked again.</span>` +
-        `<button type="button" class="small secondary-btn" data-cancel>Cancel</button><button type="button" class="small" data-save>Save</button></div>`;
+    box.innerHTML = `<textarea rows="2" aria-label="${esc(t("message.edit"))}"></textarea>` +
+        `<div class="row"><span class="hint">${esc(t("message.edit_hint"))}</span>` +
+        `<button type="button" class="small secondary-btn" data-cancel>${esc(t("common.cancel"))}</button><button type="button" class="small" data-save>${esc(t("common.save"))}</button></div>`;
     const input = box.querySelector("textarea");
     input.value = m.text || "";
     body.classList.add("hidden");
@@ -376,8 +380,8 @@ function confirmDelete(el, m) {
     if (el.querySelector(".confirm-delete")) return;
     const box = document.createElement("div");
     box.className = "confirm-delete";
-    box.innerHTML = `<span>Delete this message${m.files?.length ? " and its files" : ""}? This can't be undone.</span>` +
-        `<button type="button" class="small secondary-btn" data-cancel>Cancel</button><button type="button" class="small danger" data-delete>Delete</button>`;
+    box.innerHTML = `<span>${esc(t(m.files?.length ? "message.confirm_delete_files" : "message.confirm_delete"))}</span>` +
+        `<button type="button" class="small secondary-btn" data-cancel>${esc(t("common.cancel"))}</button><button type="button" class="small danger" data-delete>${esc(t("common.delete"))}</button>`;
     (el.querySelector(".msg-files") || el.querySelector(".body")).after(box);
     box.querySelector("[data-cancel]").onclick = () => box.remove();
     box.querySelector("[data-delete]").onclick = async () => {
@@ -423,8 +427,8 @@ export function addContinue(el, m) {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "continue small";
-    b.textContent = "Continue";
-    b.title = `Ask @${m.author} to continue where it stopped`;
+    b.textContent = t("message.continue");
+    b.title = t("message.continue_title", {agent: m.author});
     b.onclick = async () => {
         b.disabled = true;
         try {
@@ -444,8 +448,8 @@ export function addContinue(el, m) {
 // steerStepHTML is your message that a working agent read at this point of
 // its work (a "steer" step): shown in its reply, in the order of the work.
 export function steerStepHTML(t) {
-    return `<div class="steer-step" data-mid="${esc(t.messageId || "")}">${youIcon()}<div><b class="who">you</b>` +
-        `<small>sent while it worked</small><div class="steer-text">${render(t.result || "")}</div></div></div>`;
+    return `<div class="steer-step" data-mid="${esc(t.messageId || "")}">${youIcon()}<div><b class="who">${esc(tr("message.you"))}</b>` +
+        `<small>${esc(tr("message.steer_note"))}</small><div class="steer-text">${render(t.result || "")}</div></div></div>`;
 }
 
 // foldSteered hides your messages that appear inside an agent's reply (as
@@ -459,8 +463,8 @@ export function foldSteered(list) {
 
 function toolLogCard(t) {
     return `<details class="tool ${t.failed ? "err" : "ok"}"><summary title="${esc(t.tool)}">${icon("tool")}` +
-        `<span>${esc(toolName(t.tool))}</span><span class="tool-state">${t.failed ? "Failed" : "Done"}</span></summary>` +
-        `<pre>Input: ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}</details>` +
+        `<span>${esc(toolName(t.tool))}</span><span class="tool-state">${esc(tr(t.failed ? "tool.failed" : "tool.done"))}</span></summary>` +
+        `<pre>${esc(tr("tool.input"))} ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}</details>` +
         // A made picture is sent with the reply; don't show it twice.
         (/(^|__)make_picture$/.test(t.tool) ? "" : toolPicsHTML(t.files));
 }
@@ -476,8 +480,8 @@ export function addThreadLinks(el, m) {
     const n = m.replyCount || 0;
     el.dataset.replies = n;
     el.insertAdjacentHTML("beforeend", `<div class="thread-links">
-        <a class="replies ${n ? "" : "hidden"}">${n === 1 ? "1 reply" : `${n} replies`}</a>
-        <a class="reply">Reply in thread</a></div>`);
+        <a class="replies ${n ? "" : "hidden"}">${esc(n === 1 ? t("message.one_reply") : t("message.replies", {n}))}</a>
+        <a class="reply">${esc(t("composer.reply_in_thread"))}</a></div>`);
     for (const a of el.querySelectorAll(".thread-links a")) a.onclick = () => openThread(m.id);
 }
 
@@ -492,8 +496,8 @@ export function scrollDown(list) {
 export function render(text) {
     return String(text ?? "").split("```").map((p, i) => {
         if (i % 2 === 1) {
-            return `<div class="code-block"><button type="button" class="code-copy" aria-label="Copy code" title="Copy">` +
-                `${icon("copy")}<span>Copy</span></button>` +
+            return `<div class="code-block"><button type="button" class="code-copy" aria-label="${esc(t("message.copy_code"))}" title="${esc(t("common.copy"))}">` +
+                `${icon("copy")}<span>${esc(t("common.copy"))}</span></button>` +
                 `<pre><code>${esc(p.replace(/^[a-zA-Z0-9_+-]*\n/, ""))}</code></pre></div>`;
         }
         return mdBlocks(p);
@@ -534,14 +538,14 @@ document.addEventListener("click", async (e) => {
     try {
         await copyText(code.textContent);
         b.classList.add("done");
-        b.innerHTML = `${icon("check")}<span>Copied</span>`;
+        b.innerHTML = `${icon("check")}<span>${esc(t("common.copied"))}</span>`;
     } catch {
-        label.textContent = "Can't copy";
+        label.textContent = t("common.cant_copy");
     }
     clearTimeout(b._t);
     b._t = setTimeout(() => {
         b.classList.remove("done");
-        b.innerHTML = `${icon("copy")}<span>Copy</span>`;
+        b.innerHTML = `${icon("copy")}<span>${esc(t("common.copy"))}</span>`;
     }, 1600);
 });
 
