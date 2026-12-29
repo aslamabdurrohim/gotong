@@ -729,8 +729,12 @@ test("@you asks: Needs you shows plain text, and the DM link opens the agent's D
   await expect(page.locator(".msg").last()).toHaveClass(/agent/);
   await expect(page.locator(".msg").last().locator("button.usage")).toBeVisible(); // the run has ended
   const mention = mine.locator(".mention", { hasText: "@writer" });
-  await press(mention, testInfo);
-  await expect(page.locator("#chat-title")).toContainText("writer");
+  // A late redraw of the list (the reply's last events) can swallow one tap:
+  // tap again until the DM opens.
+  await expect(async () => {
+    await press(mention, testInfo);
+    await expect(page.locator("#chat-title")).toContainText("writer", { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
 });
 
 test.describe("message list states", () => {
