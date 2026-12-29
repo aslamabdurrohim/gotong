@@ -4264,6 +4264,7 @@ test("settings groups: the phone shows the list first; a computer shows the list
 test("language: Bahasa Indonesia from Settings; messages stay as written; back to English", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
   await openSettings(page, testInfo, "general");
   await press(page.locator('input[name="app-lang"][value="id"]'), testInfo);
   // The page reloads in Indonesian.
