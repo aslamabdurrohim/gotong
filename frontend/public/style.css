@@ -396,7 +396,7 @@ button.small:hover { background: var(--hover-2); }
 .ub-bar span { display: block; height: 100%; background: var(--accent); border-radius: 4px; min-width: 2px; transition: width .3s; }
 .ub-bar.high span { background: var(--warn); }
 .ub-bar.full span { background: var(--err); }
-.ub-pct { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ub-pct { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; min-width: 7em; text-align: right; }
 .ub-detail { grid-column: 2 / 4; font-variant-numeric: tabular-nums; }
 .ub-nolimit { grid-template-columns: minmax(120px, 34%) 1fr; }
 .ub-free { font-size: 13px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
