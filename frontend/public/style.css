@@ -831,13 +831,10 @@ p.hint { margin: 0; }
 .agent-form .row.seg { flex-wrap: wrap; gap: 8px 20px; }
 .agent-form .row.seg > label { flex: 0 1 auto; }
 
-/* A message's header row: time never breaks; the buttons stay last and the
-   reply's usage line moves to its own line when there is no room. */
+/* A message's header row: time and cost never break; the buttons stay last. */
 .msg .meta { flex-wrap: wrap; row-gap: 2px; }
 .msg .meta .msg-time { white-space: nowrap; }
 .msg .meta .msg-actions { order: 9; }
-.msg .meta .usage { order: 10; }
-@media (max-width: 600px) { .msg .meta .usage { flex-basis: 100%; } }
 .activity-list .act-open { font-size: 12px; color: var(--accent); cursor: pointer; background: none; border: 0; padding: 0; margin-left: 8px; }
 
 /* ---- projects (Settings) ---- */
