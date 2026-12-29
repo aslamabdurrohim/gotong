@@ -1,5 +1,6 @@
 // The message boxes (with @mention autocomplete) and files in messages.
 
+import {t} from "./i18n.js";
 import {platform} from "gotong-runtime";
 import {icon} from "./icons.js";
 import {$, go, local, state} from "./core.js";
@@ -287,7 +288,6 @@ function setupComposer(form, send) {
     const modeIcons = [...form.querySelectorAll(".mode-icon")];
     const researchNote = form.querySelector(".research-note");
     const goalNote = form.querySelector(".goal-note");
-    const placeholder = input.placeholder;
     const placeholders = {research: "What should the agent research?", goal: "What is the goal? Say what \"done\" looks like."};
     const titles = {"": "Message mode: normal, deep research or goal", research: "Mode: deep research", goal: "Mode: goal"};
     // Only these modes exist; anything else (a changed page) is normal.
@@ -301,7 +301,7 @@ function setupComposer(form, send) {
         modePick.classList.toggle("on", m !== "");
         modePick.title = titles[m];
         for (const el of modeIcons) el.classList.toggle("hidden", el.dataset.mode !== m);
-        input.placeholder = placeholders[m] || placeholder;
+        input.placeholder = placeholders[m] || t("composer.message");
     };
     modeSel.onchange = () => { setMode(modeSel.value); input.focus(); };
     form.querySelector(".research-off").onclick = () => { setMode(""); input.focus(); };

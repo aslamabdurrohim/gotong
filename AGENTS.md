@@ -110,6 +110,13 @@ Say which checks you could not run.
 
 - **Simple English** everywhere a person reads it: UI text, errors, docs, PR bodies,
   comments. Short sentences, common words. The owner's English is intermediate.
+- **Two languages (i18n):** UI words live in translation files, one per language:
+  `frontend/src/locales/en.json` (every key) and `id.json` (Bahasa Indonesia). Keys are grouped by the part
+  of the screen, like `settings.general`. In `index.html` use `data-i18n="key"` (text),
+  `data-i18n-html="key"` (text with `<b>`/`<code>`/`<a>`), `data-i18n-title`, `data-i18n-placeholder`,
+  `data-i18n-aria-label`; in JS use `t("key", {name})` from `i18n.js` (`{name}` parts are filled in).
+  Add every new key to both files; the UI test "i18n files" checks that. Examples and names
+  (`ABCD-EFGH`, URLs, model IDs) stay as plain text in the HTML.
 - Errors are sentences for the user and say what to do, often starting with the
   field: `"folder: give the full path, like /Users/you/code/my-app"`.
 - Comments explain *why*, not *what*.

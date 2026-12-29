@@ -1,6 +1,7 @@
-// Light, dark or system theme, and what the Enter key does.
+// Light, dark or system theme, the app's language, and what the Enter key does.
 
 import {enterChoice, setEnterChoice} from "./keys.js";
+import {langChoice, setLang} from "./i18n.js";
 
 // The theme is a choice on this device: "system" (follow the computer or
 // phone), "light" or "dark". theme.js sets it before the page is drawn; this
@@ -43,10 +44,15 @@ for (const r of document.querySelectorAll('input[name="theme"]')) {
     r.onchange = () => r.checked && setTheme(r.value);
 }
 export function showThemeChoice() {
+    const l = langChoice();
+    for (const r of document.querySelectorAll('input[name="app-lang"]')) r.checked = r.value === l;
     const c = themeChoice();
     for (const r of document.querySelectorAll('input[name="theme"]')) r.checked = r.value === c;
     const k = enterChoice();
     for (const r of document.querySelectorAll('input[name="enter-key"]')) r.checked = r.value === k;
+}
+for (const r of document.querySelectorAll('input[name="app-lang"]')) {
+    r.onchange = () => r.checked && setLang(r.value);
 }
 for (const r of document.querySelectorAll('input[name="enter-key"]')) {
     r.onchange = () => r.checked && setEnterChoice(r.value);

@@ -1,0 +1,486 @@
+{
+  "app": {
+    "connected_to_your_gotong_server": "Connected to your Gotong server",
+    "files": "Files",
+    "usage_and_cost": "Usage and cost",
+    "settings": "Settings",
+    "a_short_summary_of_the": "A short summary of the agents' replies you haven't read",
+    "what_did_i_miss": "What did I miss?",
+    "channels": "Channels",
+    "new_channel": "New channel",
+    "create_and_edit_agents": "Create and edit agents",
+    "chat_with_an_agent": "Chat with an agent",
+    "scheduled": "Scheduled",
+    "scheduled_tasks": "Scheduled tasks",
+    "skills": "Skills",
+    "tools": "Tools",
+    "tools_and_mcp_servers": "Tools and MCP servers",
+    "open_menu": "Open menu",
+    "pinned_messages": "Pinned messages",
+    "channel_options_export_archive_or": "Channel options: export, archive or delete",
+    "channel_options": "Channel options",
+    "refresh_messages": "Refresh messages",
+    "server_not_reachable": "Server not reachable",
+    "openrouter_key": "OpenRouter key",
+    "get_a_key_at_openrouter": "Get a key at <code>openrouter.ai/keys</code>.",
+    "save_key": "Save key",
+    "or_only_local_models_ollama": "Or only local models (Ollama, LM Studio)",
+    "the_address_of_a_model": "The address of a model server, as the server computer reaches it. Give the agents models named <code>local/…</code>. You can add an OpenRouter key later in Settings.",
+    "use_local_models": "Use local models",
+    "retry": "Retry",
+    "download": "Download"
+  },
+  "search": {
+    "search_messages": "Search messages"
+  },
+  "common": {
+    "agents": "Agents",
+    "close": "Close",
+    "name": "Name",
+    "save": "Save",
+    "delete": "Delete",
+    "cancel": "Cancel"
+  },
+  "saved": {
+    "saved": "Saved"
+  },
+  "timers": {
+    "reminders_and_later": "Reminders and later"
+  },
+  "asks": {
+    "needs_you": "Needs you"
+  },
+  "login": {
+    "connect_this_device": "Connect this device",
+    "enter_a_pairing_code_from": "Enter a pairing code from your Gotong server. Make one on the server's setup page (on the server computer: <code>gotong-server setup</code>), or with <code>gotong-server pair</code>. A pairing link fills it in for you.",
+    "connect": "Connect"
+  },
+  "composer": {
+    "deep_research": "Deep research",
+    "the_agent_searches_the_web": "The agent searches the web, reads the best pages and writes a report with sources. It takes a few minutes.",
+    "turn_off_deep_research": "Turn off deep research",
+    "goal": "Goal",
+    "the_agent_works_in_rounds": "The agent works in rounds. After each round, a check says if the goal is done.",
+    "rounds": "Rounds",
+    "max": "Max $",
+    "turn_off_goal_mode": "Turn off goal mode",
+    "attach_images_pdfs_or_text": "Attach images, PDFs or text files",
+    "message": "Message",
+    "message_mode_normal_deep_research": "Message mode: normal, deep research or goal",
+    "message_mode": "Message mode",
+    "normal_message": "Normal message",
+    "goal_work_until_done": "Goal: work until done",
+    "send_later": "Send later",
+    "record_a_voice_note": "Record a voice note",
+    "send": "Send",
+    "reply_in_thread": "Reply in thread",
+    "reply": "Reply"
+  },
+  "archived_bar": {
+    "this_channel_is_archived_so": "This channel is archived, so it is read-only.",
+    "unarchive": "Unarchive"
+  },
+  "thread": {
+    "thread": "Thread",
+    "close_thread": "Close thread"
+  },
+  "task_card": {
+    "task_changes": "Task changes"
+  },
+  "agent": {
+    "agents_skills_channels_and_scheduled": "Agents, skills, channels and scheduled tasks as one file",
+    "export_team": "Export team",
+    "import_team": "Import team",
+    "used_in_mentions_can_t": "(used in @mentions, can't change later)",
+    "icon_color": "Icon color",
+    "search_models_or_type_an": "Search models, or type an ID like openai/gpt-4o-mini",
+    "instructions_system_prompt": "Instructions (system prompt)",
+    "what_is_this_agent_s": "What is this agent's job? Give it one clear job.",
+    "help_me_write_this": "Help me write this",
+    "not_sure_what_to_write": "Not sure what to write or which model to pick? An agent that can build agents asks you a few questions.",
+    "model_default": "model default",
+    "low_0_0_3_focused": "Low (0–0.3): focused and repeatable, good for code and tools. About 0.7: more varied, good for writing. Empty: the model's default.",
+    "thinking": "Thinking",
+    "off_the_model_s_default": "Off (the model's default)",
+    "low": "Low",
+    "medium": "Medium",
+    "high": "High",
+    "models_that_can_think_the": "Models that can think (the model list says \"thinks\": Claude, Gemini 2.5, GPT-5, DeepSeek R1 …) think before each answer: better plans and code, but slower, and the thinking is paid as output tokens. Low costs least. You see the thinking live while the agent works; it is not kept.",
+    "when_done_hand_off_to": "When done, hand off to",
+    "in_a_channel_when_this": "In a channel, when this agent finishes a reply that mentions no agent and doesn't ask you, the chosen agent continues in the same thread (like writer → reviewer). The hop and cost limits in Settings → Agent teams still apply.",
+    "limits_for_one_reply": "Limits for one reply",
+    "steps": "Steps",
+    "cost_usd": "Cost (USD)",
+    "no_limit": "no limit",
+    "time_minutes": "Time (minutes)",
+    "same_tool_call": "Same tool call",
+    "stop_after_5_default": "Stop after 5 (default)",
+    "stop_after_4": "Stop after 4",
+    "stop_after_7": "Stop after 7",
+    "stop_after_12": "Stop after 12",
+    "no_limit_2": "No limit",
+    "a_step_is_one_model": "A step is one model call. The agent is told its limits. At a limit it stops, says what is done and what is left, and you can tap Continue. \"Same tool call\" counts calls with the same input that give the same result.",
+    "fallback_models": "Fallback models",
+    "comma_separated_openrouter_tries_them": "(comma separated; OpenRouter tries them if the main model fails)",
+    "can_use_tools": "Can use tools",
+    "permission_level": "Permission level",
+    "ask_first": "Ask first",
+    "every_tool_asks_you_before": "Every tool asks you before it runs.",
+    "standard": "Standard",
+    "safe_tools_run_tools_that": "Safe tools run. Tools that change files, run code or use your apps ask first. You can change single tools below.",
+    "full_access": "Full access",
+    "every_tool_runs_without_asking": "Every tool runs without asking. Only for agents you trust. Changes to agents, skills and scheduled tasks still ask.",
+    "can_build_agents": "Can build agents",
+    "it_can_create_and_change": "(it can create and change other agents; you approve every change)",
+    "reads_about_me": "Reads About me",
+    "what_you_wrote_about_yourself": "(what you wrote about yourself in Settings; it can also suggest changes, which you approve)",
+    "send_all_tools_on_every": "Send all tools on every step",
+    "costs_more_off_big_tool": "(costs more; off: big tool groups, like an MCP server's tools, are loaded only when the agent needs them)",
+    "notes_this_agent_remembers_added": "Notes this agent remembers <small>(added to its instructions)</small>",
+    "add_a_note_e_g": "Add a note, e.g. The user prefers short answers",
+    "add": "Add",
+    "history_every_note_added_or": "History <small>(every note added or removed; undo any change)</small>",
+    "telegram_chat_with_this_agent": "Telegram <small>(chat with this agent from Telegram)</small>",
+    "make_a_bot_in_telegram": "Make a bot in Telegram with <b>@BotFather</b> (send <code>/newbot</code>), then paste its token here. Your chat with the bot is this agent's direct message. Use a new bot for each agent. Telegram can read bot chats (they are not end-to-end encrypted).",
+    "bot_token_from_botfather": "Bot token from BotFather",
+    "telegram_bot_token": "Telegram bot token",
+    "save_token": "Save token",
+    "link_another_account": "Link another account",
+    "remove_bot": "Remove bot",
+    "knowledge_files_text_markdown_csv": "Knowledge files <small>(text, markdown, CSV or JSON; searched with the search_knowledge tool)</small>",
+    "activity": "Activity"
+  },
+  "pins": {
+    "pinned": "Pinned",
+    "agents_in_this_channel_see": "Agents in this channel see pinned messages as important (the newest 10)."
+  },
+  "channel_opts": {
+    "channel": "Channel",
+    "export": "Export",
+    "saves_all_messages_and_threads": "Saves all messages and threads as a Markdown (.md) file on this device. Files are listed by name, without their contents.",
+    "export_to_markdown": "Export to Markdown",
+    "telegram_group": "Telegram group",
+    "unlink": "Unlink",
+    "get_a_code": "Get a code",
+    "archive_channel": "Archive channel",
+    "archive": "Archive",
+    "project": "Project",
+    "agents_here_work_on_this": "Agents here work on this project's code. Each message you send starts a task: a thread with its own branch and folder, where you keep, undo, merge or push the changes.",
+    "delete_channel": "Delete channel",
+    "deletes_the_channel_with_all": "Deletes the channel with all its messages, threads and files. This can't be undone. Backups made before keep them.",
+    "delete_for_good": "Delete for good"
+  },
+  "channel": {
+    "new_channel": "New channel"
+  },
+  "new_channel": {
+    "lowercase_spaces_become": "(lowercase; spaces become -)",
+    "e_g_marketing": "e.g. marketing",
+    "default_agent": "Default agent",
+    "answers_messages_that_don_t": "(answers messages that don't @mention anyone)",
+    "create_channel": "Create channel"
+  },
+  "team_file": {
+    "agents_json": "Agents JSON",
+    "team_name": "Team name",
+    "my_team": "My team",
+    "start_from_a_ready_made": "Start from a ready-made team",
+    "ready_made_team": "Ready-made team…",
+    "open_file": "Open file…",
+    "copy": "Copy",
+    "download": "Download",
+    "copy_link": "Copy link",
+    "check": "Check",
+    "import": "Import"
+  },
+  "routine": {
+    "scheduled": "Scheduled",
+    "tasks_for_agents_run_on": "Tasks for agents, run on the Gotong server at set times (also while this app is closed).",
+    "morning_brief": "Morning brief",
+    "agent": "Agent",
+    "post_in": "Post in",
+    "when": "When",
+    "runs": "Runs",
+    "on_a_schedule": "On a schedule",
+    "when_something_new_appears": "When something new appears",
+    "watch": "Watch",
+    "at_each_run_when_says": "At each run (When says how often, like every 15m) the server calls this tool of a connected app, without a model, so a check costs nothing. The agent wakes only when the answer has something new, and gets just the new items. The first check only remembers what is there.",
+    "check": "Check",
+    "a_tool_of_a_connected": "a tool of a connected app",
+    "an_rss_or_atom_feed": "an RSS or Atom feed",
+    "new_mail_in_a_mailbox": "new mail in a mailbox (IMAP)",
+    "a_command_on_the_server": "a command on the server",
+    "tool": "Tool",
+    "arguments": "Arguments",
+    "json_sent_every_time": "(JSON, sent every time)",
+    "feed_address": "Feed address",
+    "reads_only_the_sender_subject": "Reads only the sender, subject and date of the newest mail (last 14 days), over TLS, without marking anything as read. For Gmail, use imap.gmail.com and an app password (Google account → Security → App passwords).",
+    "mail_server": "Mail server",
+    "user_name": "User name",
+    "password": "Password",
+    "kept_on_the_server_never": "kept on the server, never shown again",
+    "runs_on_the_server_at": "Runs on the server at each check, with no shell and without Gotong's keys. Its output, line by line (or a JSON list), is what is watched. Only you can set this up; agents can't.",
+    "one_per_line": "(one per line)",
+    "wake_the_agent": "Wake the agent",
+    "for_new_items": "for new items",
+    "when_the_answer_changes": "when the answer changes",
+    "only_items_with": "Only items with",
+    "not_with": "Not with",
+    "then": "Then",
+    "wake_the_agent_with_the": "wake the agent with the new items",
+    "just_tell_me_post_them": "just tell me (post them and notify; no agent, no cost)",
+    "ask_a_cheap_model_first": "Ask a cheap model first",
+    "optional_costs_a_little_when": "(optional; costs a little when there are new items)",
+    "is_any_of_these_a": "Is any of these a real bug report?",
+    "check_now": "Check now",
+    "what_should_the_agent_do": "What should the agent do each time?",
+    "enabled": "Enabled",
+    "trigger_link": "Trigger link",
+    "another_program_a_script_a": "Another program (a script, a cron job, a phone shortcut) can start this task by sending a POST to its link. What it sends is added to the prompt as data. The link works even while the task is paused, and starts only this task.",
+    "make_link": "Make link",
+    "remove_link": "Remove link",
+    "run_now": "Run now"
+  },
+  "mcp": {
+    "tools": "Tools",
+    "mcp_servers_give_your_agents": "MCP servers give your agents more tools. Their tools ask you first until you change that per agent.",
+    "built_in_tools_come_with": "<b>Built-in tools</b> come with Gotong and can't be removed. Turn them on or off per agent in the agent editor.",
+    "connect_an_app_pick_one": "<b>Connect an app</b>: pick one, then sign in on the app's own page. Gotong never sees your password; it keeps a sign-in token on the server, and you can sign out any time. The web browser needs no sign-in.",
+    "another_app_with_its_own": "Another app with its own MCP server? Use <b>+ Add MCP server</b> with its URL and turn on \"Sign in with OAuth\". Gmail and Google Calendar need a Google Cloud setup first, so they aren't here yet.",
+    "lowercase_shown_as_the_tools": "(lowercase; shown as the tools' source)",
+    "everything": "everything",
+    "program_on_this_computer": "Program on this computer",
+    "remote_server_url": "Remote server (URL)",
+    "command": "Command",
+    "arguments": "Arguments",
+    "one_per_line": "one per line",
+    "environment_variables": "Environment variables",
+    "key_value_one_per_line": "KEY=value, one per line. Values named like a token, key or password are kept in the keychain and show as ••••••••.",
+    "sign_in_with_oauth": "Sign in with OAuth",
+    "you_sign_in_on_the": "(you sign in on the app's own page; no token to copy)",
+    "headers": "Headers",
+    "name_value_one_per_line": "Name: value, one per line (for example Authorization: Bearer …). Tokens are kept in the server's keychain and show as ••••••••; type a new value to change one.",
+    "turned_on": "Turned on",
+    "only_add_servers_you_trust": "Only add servers you trust. A program runs with your account's permissions; a remote server sees what your agents send it.",
+    "sign_in": "Sign in",
+    "sign_out": "Sign out",
+    "save_and_connect": "Save and connect",
+    "restart": "Restart",
+    "remove": "Remove"
+  },
+  "skill": {
+    "skills": "Skills",
+    "reusable_instructions_agents_see_a": "Reusable instructions. Agents see a skill's description and load the rest when a task matches.",
+    "lowercase_with_dashes": "(lowercase-with-dashes)",
+    "when_to_use_it": "When to use it",
+    "agents_decide_from_this_so": "agents decide from this, so be specific",
+    "use_when_the_user_shares": "Use when the user shares a meeting transcript and wants notes.",
+    "instructions": "Instructions",
+    "markdown_what_the_agent_should": "Markdown; what the agent should do, step by step",
+    "agents_that_can_use_it": "Agents that can use it",
+    "import_skill_md": "Import SKILL.md",
+    "copy_as_skill_md": "Copy as SKILL.md"
+  },
+  "settings": {
+    "all_settings": "All settings",
+    "settings": "Settings",
+    "settings_groups": "Settings groups",
+    "general": "General",
+    "theme_about_me_quick_prompts": "Theme, About me, Quick prompts, Notifications",
+    "models": "Models",
+    "openrouter_key_claude_code_codex": "OpenRouter key, Claude Code, Codex and other coding agents, Local models",
+    "usage": "Usage",
+    "monthly_limit_cost_and_hand": "Monthly limit, cost and hand-off limits",
+    "projects_web_search_pdf_reader": "Projects, Web search, PDF reader, Voice notes, Spoken replies, Pictures, Weekly review",
+    "setup_check_server_devices_webhook": "Setup check, Server, Devices, Webhook, Backups, Archived channels, Version"
+  },
+  "theme": {
+    "appearance": "Appearance",
+    "saved_on_this_device_only": "Saved on this device only. System follows your computer's or phone's light or dark mode.",
+    "theme": "Theme",
+    "system": "System",
+    "light": "Light",
+    "dark": "Dark",
+    "language_of_the_app_on": "Language of the app on this device:",
+    "language": "Language",
+    "same_as_this_device": "Same as this device",
+    "enter_key_when_you_write": "Enter key, when you write a message:",
+    "enter_key": "Enter key",
+    "sends": "Sends",
+    "new_line": "New line",
+    "sends_shift_enter_is_a": "Sends: Shift+Enter is a new line. New line: tap Send, or press Ctrl+Enter (⌘+Enter on a Mac)."
+  },
+  "about": {
+    "about_me": "About me",
+    "what_every_agent_should_know": "What every agent should know about you: your name, work, family, what you like, the language you want. Agents read it with each reply, so you don't tell each one the same things (turn it off for an agent in the agent editor). It is sent to the model like your messages. Agents can suggest changes; you approve each one.",
+    "for_example_my_name_is": "For example: My name is Sam. I'm a teacher in Bandung, married, two kids. I like short answers. Answer in the language I write in."
+  },
+  "prompts": {
+    "quick_prompts": "Quick prompts",
+    "your_own_saved_prompts_type": "Your own saved prompts. Type <code>/</code> in the message box and pick one: its text goes into the box, and you can change it before you send. The name is one short word, like <code>summary</code>.",
+    "add_a_prompt": "Add a prompt"
+  },
+  "notifications": {
+    "notifications": "Notifications",
+    "get_a_notification_on_this": "Get a notification on this device when an agent needs you (@you), and if you like, when an agent finishes a reply. On iPhone this works only in the app added to the Home Screen (Share → Add to Home Screen), opened over HTTPS. No notification comes for the conversation you have open on screen, on any of your devices.",
+    "when_an_agent_needs_me": "When an agent needs me (@you, and tool approvals with Allow / Deny)",
+    "when_an_agent_finishes_a": "When an agent finishes a reply",
+    "send_a_test": "Send a test",
+    "turn_off": "Turn off",
+    "turn_on": "Turn on"
+  },
+  "openrouter": {
+    "openrouter_key": "OpenRouter key",
+    "agents_use_openrouter_models_with": "Agents use OpenRouter models with this key. It is sent to your server and kept there; Gotong never shows it again.",
+    "new_key": "New key",
+    "get_a_key_at_openrouter": "Get a key at <code>openrouter.ai/keys</code>.",
+    "save_key": "Save key"
+  },
+  "claude_code": {
+    "agents_in_coding_tasks_can": "Agents in coding tasks can hand a job to Claude Code (<code>claude -p</code>) with the <code>claude_code</code> tool. It runs on the server, on the Claude subscription you signed in to there with <code>claude</code>, works in the task's own folder, and its changes join the task's diff.",
+    "let_agents_use_claude_code": "Let agents use Claude Code",
+    "claude_or_its_full_path": "claude (or its full path, from: which claude)",
+    "empty_claude_code_s_default": "empty: Claude Code's default (e.g. opus, sonnet)",
+    "also_let_it_run_commands": "Also let it run commands (builds, tests, git) in the task's folder",
+    "time_limit_per_job_minutes": "Time limit per job (minutes)"
+  },
+  "local_models": {
+    "local_models": "Local models",
+    "use_models_running_on_this": "Use models running on this computer or your network for free, with an OpenAI-compatible server such as Ollama (<code>http://127.0.0.1:11434/v1</code>) or LM Studio (<code>http://127.0.0.1:1234/v1</code>). The main server's models appear in the model list as <code>local/…</code>; add more servers (another computer on your network) with a short name, and their models appear as <code>local@name/…</code>. Pick one that supports tools for agents that use tools.",
+    "add_a_server": "Add a server",
+    "save_and_check": "Save and check"
+  },
+  "limits": {
+    "agent_teams": "Agent teams",
+    "when_an_agent_mentions_another": "When an agent @mentions another agent, that agent answers next. These limits stop a chain of hand-offs that one message of yours started.",
+    "hand_offs_per_message": "Hand-offs per message",
+    "cost_limit_per_message": "Cost limit per message ($)",
+    "monthly_limit_0_none": "Monthly limit ($, 0 = none)",
+    "the_monthly_limit_stops_all": "The monthly limit stops all agent replies (your messages, scheduled tasks, webhooks) for the rest of the calendar month once they cost that much. Raise it or set 0 to go on. You get a notice (and a push notification) when the month reaches 50%, 80% and 100% of it."
+  },
+  "proj": {
+    "projects": "Projects",
+    "git_folders_on_the_server": "Git folders on the server that agents can work on. Link a channel to a project in the channel's menu: each message there becomes a task with its own branch and folder (a git worktree), and you keep, undo, merge or push its changes.",
+    "folder_on_the_server": "Folder on the server",
+    "base_branch": "Base branch",
+    "empty_the_folder_s_current": "empty: the folder's current branch",
+    "preview_command": "Preview command",
+    "optional_starts_the_web_page": "(optional: starts the web page, so agents can test it in the web browser)",
+    "preview_setup": "Preview setup",
+    "optional_runs_once_in_a": "(optional: runs once in a new task's folder first)",
+    "port_is_a_free_port": "{port} is a free port Gotong picks (also in $PORT). One program and its arguments: Gotong runs it without a shell. Agents start it with start_preview, after you allow it.",
+    "add_a_project": "Add a project"
+  },
+  "web_search": {
+    "web_search": "Web search",
+    "agents_can_read_public_web": "Agents can read public web pages with <code>read_page</code>. With a Tavily key they can also search the web with <code>web_search</code> (Tavily's free plan: 1,000 searches a month, no card).",
+    "tavily_key": "Tavily key",
+    "tvly_leave_empty_to_keep": "tvly-… (leave empty to keep the saved one)",
+    "get_a_free_key_at": "Get a free key at <code>app.tavily.com</code>.",
+    "to_set_the_search_key": "To set the search key here, update the server. Until then, set it on the server with <code>gotong-server setup</code>.",
+    "helper_model": "Helper model",
+    "reads_long_web_pages_and": "(reads long web pages, and sums up the older part of long chats for the agents)",
+    "remove_key": "Remove key",
+    "test_search": "Test search"
+  },
+  "pdf": {
+    "pdf_reader": "PDF reader",
+    "agents_whose_model_reads_pdfs": "Agents whose model reads PDFs itself (Claude, Gemini, GPT-4o …) always get the PDF as it is. This setting is for the other agents.",
+    "free_text_reader_free_finds": "Free text reader <small class=\"hint\">Free. Finds no text in a PDF made of pictures (a scan, some resumes).</small>",
+    "ocr_also_reads_pictures_of": "OCR <small class=\"hint\">Also reads pictures of text. $2 per 1,000 pages (OpenRouter).</small>",
+    "a_model_that_reads_pdfs": "A model that reads PDFs <small class=\"hint\">It writes out the PDF's text once; the agent reads that text. Costs that model's tokens.</small>",
+    "reader_model": "Reader model",
+    "only_models_that_read_pdfs": "(only models that read PDFs)"
+  },
+  "voice": {
+    "voice_notes": "Voice notes",
+    "the_mic_button_next_to": "The mic button next to Send records you. The server turns the recording into text with this model, and the text goes into the message box, so you can fix a word before you send it. Speech-to-text models are paid per minute of audio (OpenRouter).",
+    "voice_notes_need_an_openrouter": "Voice notes need an OpenRouter key on the server.",
+    "speech_to_text_model": "Speech-to-text model",
+    "language_you_speak": "Language you speak",
+    "any_the_model_guesses": "Any (the model guesses)"
+  },
+  "speech": {
+    "spoken_replies": "Spoken replies",
+    "agents_replies_read_aloud_by": "Agents' replies read aloud by an OpenRouter speech model: a Listen button on each reply, and, if you want, a voice message after each reply in Telegram. Speech models are paid per character read (OpenRouter); this cost is not in Gotong's Usage.",
+    "spoken_replies_need_an_openrouter": "Spoken replies need an OpenRouter key on the server.",
+    "speech_model": "Speech model",
+    "off": "Off",
+    "voice": "Voice",
+    "the_model_s_default": "The model's default",
+    "also_send_each_reply_in": "Also send each reply in Telegram as a voice message"
+  },
+  "picture": {
+    "pictures": "Pictures",
+    "with_a_model_picked_agents": "With a model picked, agents can make pictures (make_picture): drawings, photo-like images, logos. The picture is sent with the agent's reply, and its cost is in Usage. Image models are paid per picture (OpenRouter).",
+    "pictures_need_an_openrouter_key": "Pictures need an OpenRouter key on the server.",
+    "image_model": "Image model"
+  },
+  "review": {
+    "weekly_review": "Weekly review",
+    "every_monday_at_09_00": "Every Monday at 09:00, a cheap model looks at each agent's week (failed replies, limits hit, tools that failed, cost) and posts a few suggestions in #main. It only suggests: nothing is changed. It uses the reading model from Web search (",
+    "its_cost_is_in_usage": "); its cost is in Usage.",
+    "post_a_review_every_monday": "Post a review every Monday",
+    "review_the_last_7_days": "Review the last 7 days now"
+  },
+  "setup": {
+    "setup_check": "Setup check",
+    "checks_the_openrouter_key_and": "Checks the OpenRouter key and credit, the agents' models, local model servers, MCP servers, Telegram bots and backups, and says how to fix what is wrong.",
+    "check_now": "Check now"
+  },
+  "server": {
+    "this_app_shows_the_agents": "This app shows the agents, chats and scheduled tasks of your gotong-server (for example over Tailscale). To connect to another server, enter its address and a pairing code from its setup page.",
+    "server_address": "Server address",
+    "pairing_code": "Pairing code",
+    "abcd_efgh_leave_empty_to": "ABCD-EFGH (leave empty to keep this device's token)",
+    "disconnect": "Disconnect",
+    "test": "Test",
+    "connect": "Connect"
+  },
+  "devices": {
+    "devices": "Devices",
+    "phones_browsers_and_computers_paired": "Phones, browsers and computers paired with this server. To add one, make a pairing code here and enter it on the new device. A code works once, for 10 minutes.",
+    "this_device_is_connected_to": "This device is connected to",
+    "log_out_removes_its_access": ". Log out removes its access from this browser.",
+    "pair_a_new_device": "Pair a new device"
+  },
+  "backup": {
+    "backups": "Backups",
+    "back_up_now": "Back up now"
+  },
+  "archived": {
+    "archived_channels": "Archived channels",
+    "archived_channels_are_read_only": "Archived channels are read-only and hidden from the menu. Open one to read it."
+  },
+  "version": {
+    "version": "Version",
+    "checking": "Checking…"
+  },
+  "catchup": {
+    "what_did_i_miss": "What did I miss?",
+    "mark_all_as_read": "Mark all as read"
+  },
+  "activity": {
+    "activity": "Activity"
+  },
+  "library": {
+    "files": "Files",
+    "which_files": "Which files",
+    "chat_files": "Chat files",
+    "agent_files": "Agent files",
+    "every_file_sent_in_your": "Every file sent in your channels and DMs, newest first.",
+    "search_file_names": "Search file names",
+    "channel": "Channel",
+    "show_more": "Show more",
+    "files_your_agents_wrote_in": "Files your agents wrote in their work folders and coding tasks, newest first. You can open or save them here, but not change them.",
+    "search_agent_file_names": "Search agent file names"
+  },
+  "usage": {
+    "usage": "Usage"
+  },
+  "retry": {
+    "try_again_with_another_model": "Try again with another model",
+    "only_this_time_the_agent": "Only this time: the agent keeps its own model. The new answer comes below, and doesn't see the old one.",
+    "try_again": "Try again"
+  }
+}

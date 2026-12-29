@@ -1,0 +1,486 @@
+{
+  "app": {
+    "connected_to_your_gotong_server": "Terhubung ke server Gotong kamu",
+    "files": "File",
+    "usage_and_cost": "Pemakaian dan biaya",
+    "settings": "Pengaturan",
+    "a_short_summary_of_the": "Ringkasan singkat balasan agen yang belum kamu baca",
+    "what_did_i_miss": "Apa yang saya lewatkan?",
+    "channels": "Saluran",
+    "new_channel": "Saluran baru",
+    "create_and_edit_agents": "Buat dan ubah agen",
+    "chat_with_an_agent": "Chat dengan agen",
+    "scheduled": "Terjadwal",
+    "scheduled_tasks": "Tugas terjadwal",
+    "skills": "Skill",
+    "tools": "Alat",
+    "tools_and_mcp_servers": "Alat dan server MCP",
+    "open_menu": "Buka menu",
+    "pinned_messages": "Pesan yang disematkan",
+    "channel_options_export_archive_or": "Opsi saluran: ekspor, arsipkan atau hapus",
+    "channel_options": "Opsi saluran",
+    "refresh_messages": "Muat ulang pesan",
+    "server_not_reachable": "Server tidak bisa dijangkau",
+    "openrouter_key": "Kunci OpenRouter",
+    "get_a_key_at_openrouter": "Dapatkan kunci di <code>openrouter.ai/keys</code>.",
+    "save_key": "Simpan kunci",
+    "or_only_local_models_ollama": "Atau hanya model lokal (Ollama, LM Studio)",
+    "the_address_of_a_model": "Alamat server model, seperti yang dijangkau komputer server. Beri agen model bernama <code>local/…</code>. Kamu bisa menambah kunci OpenRouter nanti di Pengaturan.",
+    "use_local_models": "Pakai model lokal",
+    "retry": "Coba lagi",
+    "download": "Unduh"
+  },
+  "search": {
+    "search_messages": "Cari pesan"
+  },
+  "common": {
+    "agents": "Agen",
+    "close": "Tutup",
+    "name": "Nama",
+    "save": "Simpan",
+    "delete": "Hapus",
+    "cancel": "Batal"
+  },
+  "saved": {
+    "saved": "Disimpan"
+  },
+  "timers": {
+    "reminders_and_later": "Pengingat dan nanti"
+  },
+  "asks": {
+    "needs_you": "Butuh kamu"
+  },
+  "login": {
+    "connect_this_device": "Hubungkan perangkat ini",
+    "enter_a_pairing_code_from": "Masukkan kode pairing dari server Gotong kamu. Buat kode di halaman setup server (di komputer server: <code>gotong-server setup</code>), atau dengan <code>gotong-server pair</code>. Link pairing mengisinya otomatis.",
+    "connect": "Hubungkan"
+  },
+  "composer": {
+    "deep_research": "Riset mendalam",
+    "the_agent_searches_the_web": "Agen mencari di web, membaca halaman terbaik, lalu menulis laporan dengan sumbernya. Butuh beberapa menit.",
+    "turn_off_deep_research": "Matikan riset mendalam",
+    "goal": "Target",
+    "the_agent_works_in_rounds": "Agen bekerja dalam beberapa putaran. Setelah tiap putaran, ada pengecekan apakah target sudah tercapai.",
+    "rounds": "Putaran",
+    "max": "Maks $",
+    "turn_off_goal_mode": "Matikan mode target",
+    "attach_images_pdfs_or_text": "Lampirkan gambar, PDF atau file teks",
+    "message": "Pesan",
+    "message_mode_normal_deep_research": "Mode pesan: biasa, riset mendalam atau target",
+    "message_mode": "Mode pesan",
+    "normal_message": "Pesan biasa",
+    "goal_work_until_done": "Target: kerjakan sampai selesai",
+    "send_later": "Kirim nanti",
+    "record_a_voice_note": "Rekam pesan suara",
+    "send": "Kirim",
+    "reply_in_thread": "Balas di utas",
+    "reply": "Balas"
+  },
+  "archived_bar": {
+    "this_channel_is_archived_so": "Saluran ini diarsipkan, jadi hanya bisa dibaca.",
+    "unarchive": "Batal arsipkan"
+  },
+  "thread": {
+    "thread": "Utas",
+    "close_thread": "Tutup utas"
+  },
+  "task_card": {
+    "task_changes": "Perubahan tugas"
+  },
+  "agent": {
+    "agents_skills_channels_and_scheduled": "Agen, skill, saluran dan tugas terjadwal dalam satu file",
+    "export_team": "Ekspor tim",
+    "import_team": "Impor tim",
+    "used_in_mentions_can_t": "(dipakai di @mention, tidak bisa diubah nanti)",
+    "icon_color": "Warna ikon",
+    "search_models_or_type_an": "Cari model, atau ketik ID seperti openai/gpt-4o-mini",
+    "instructions_system_prompt": "Instruksi (system prompt)",
+    "what_is_this_agent_s": "Apa tugas agen ini? Beri satu tugas yang jelas.",
+    "help_me_write_this": "Bantu saya menulis ini",
+    "not_sure_what_to_write": "Bingung mau menulis apa atau memilih model apa? Agen yang bisa membuat agen akan menanyakan beberapa hal ke kamu.",
+    "model_default": "bawaan model",
+    "low_0_0_3_focused": "Rendah (0–0,3): fokus dan konsisten, cocok untuk kode dan alat. Sekitar 0,7: lebih bervariasi, cocok untuk menulis. Kosong: bawaan model.",
+    "thinking": "Berpikir",
+    "off_the_model_s_default": "Mati (bawaan model)",
+    "low": "Rendah",
+    "medium": "Sedang",
+    "high": "Tinggi",
+    "models_that_can_think_the": "Model yang bisa berpikir (di daftar model tertulis \"thinks\": Claude, Gemini 2.5, GPT-5, DeepSeek R1 …) berpikir dulu sebelum menjawab: rencana dan kode lebih baik, tapi lebih lambat, dan proses berpikirnya dibayar sebagai token output. Rendah paling murah. Kamu bisa melihat proses berpikirnya langsung saat agen bekerja; tidak disimpan.",
+    "when_done_hand_off_to": "Kalau selesai, serahkan ke",
+    "in_a_channel_when_this": "Di saluran, kalau agen ini selesai menulis balasan yang tidak menyebut agen lain dan tidak bertanya ke kamu, agen yang dipilih melanjutkan di utas yang sama (seperti writer → reviewer). Batas hop dan biaya di Pengaturan → Tim agen tetap berlaku.",
+    "limits_for_one_reply": "Batas untuk satu balasan",
+    "steps": "Langkah",
+    "cost_usd": "Biaya (USD)",
+    "no_limit": "tanpa batas",
+    "time_minutes": "Waktu (menit)",
+    "same_tool_call": "Panggilan alat yang sama",
+    "stop_after_5_default": "Berhenti setelah 5 (bawaan)",
+    "stop_after_4": "Berhenti setelah 4",
+    "stop_after_7": "Berhenti setelah 7",
+    "stop_after_12": "Berhenti setelah 12",
+    "no_limit_2": "Tanpa batas",
+    "a_step_is_one_model": "Satu langkah adalah satu panggilan model. Agen diberi tahu batasnya. Saat kena batas, agen berhenti, menyebutkan apa yang sudah selesai dan apa yang tersisa, lalu kamu bisa ketuk Lanjutkan. \"Panggilan alat yang sama\" menghitung panggilan dengan input sama yang memberi hasil sama.",
+    "fallback_models": "Model cadangan",
+    "comma_separated_openrouter_tries_them": "(pisahkan dengan koma; OpenRouter mencobanya kalau model utama gagal)",
+    "can_use_tools": "Bisa memakai alat",
+    "permission_level": "Tingkat izin",
+    "ask_first": "Tanya dulu",
+    "every_tool_asks_you_before": "Setiap alat bertanya ke kamu sebelum jalan.",
+    "standard": "Standar",
+    "safe_tools_run_tools_that": "Alat yang aman langsung jalan. Alat yang mengubah file, menjalankan kode atau memakai aplikasi kamu akan bertanya dulu. Kamu bisa mengubah alat satu per satu di bawah.",
+    "full_access": "Akses penuh",
+    "every_tool_runs_without_asking": "Setiap alat jalan tanpa bertanya. Hanya untuk agen yang kamu percaya. Perubahan pada agen, skill dan tugas terjadwal tetap bertanya.",
+    "can_build_agents": "Bisa membuat agen",
+    "it_can_create_and_change": "(bisa membuat dan mengubah agen lain; kamu menyetujui setiap perubahan)",
+    "reads_about_me": "Membaca Tentang saya",
+    "what_you_wrote_about_yourself": "(yang kamu tulis tentang dirimu di Pengaturan; agen juga bisa menyarankan perubahan, yang kamu setujui)",
+    "send_all_tools_on_every": "Kirim semua alat di setiap langkah",
+    "costs_more_off_big_tool": "(lebih mahal; kalau mati: kelompok alat besar, seperti alat server MCP, baru dimuat saat agen membutuhkannya)",
+    "notes_this_agent_remembers_added": "Catatan yang diingat agen ini <small>(ditambahkan ke instruksinya)</small>",
+    "add_a_note_e_g": "Tambah catatan, mis. Pengguna suka jawaban singkat",
+    "add": "Tambah",
+    "history_every_note_added_or": "Riwayat <small>(setiap catatan yang ditambah atau dihapus; batalkan perubahan apa pun)</small>",
+    "telegram_chat_with_this_agent": "Telegram <small>(chat dengan agen ini dari Telegram)</small>",
+    "make_a_bot_in_telegram": "Buat bot di Telegram dengan <b>@BotFather</b> (kirim <code>/newbot</code>), lalu tempel tokennya di sini. Chat kamu dengan bot itu adalah pesan langsung agen ini. Pakai bot baru untuk setiap agen. Telegram bisa membaca chat bot (tidak terenkripsi end-to-end).",
+    "bot_token_from_botfather": "Token bot dari BotFather",
+    "telegram_bot_token": "Token bot Telegram",
+    "save_token": "Simpan token",
+    "link_another_account": "Tautkan akun lain",
+    "remove_bot": "Hapus bot",
+    "knowledge_files_text_markdown_csv": "File pengetahuan <small>(teks, markdown, CSV atau JSON; dicari dengan alat search_knowledge)</small>",
+    "activity": "Aktivitas"
+  },
+  "pins": {
+    "pinned": "Disematkan",
+    "agents_in_this_channel_see": "Agen di saluran ini menganggap pesan yang disematkan sebagai hal penting (10 terbaru)."
+  },
+  "channel_opts": {
+    "channel": "Saluran",
+    "export": "Ekspor",
+    "saves_all_messages_and_threads": "Menyimpan semua pesan dan utas sebagai file Markdown (.md) di perangkat ini. File hanya dicantumkan namanya, tanpa isinya.",
+    "export_to_markdown": "Ekspor ke Markdown",
+    "telegram_group": "Grup Telegram",
+    "unlink": "Lepas tautan",
+    "get_a_code": "Minta kode",
+    "archive_channel": "Arsipkan saluran",
+    "archive": "Arsipkan",
+    "project": "Proyek",
+    "agents_here_work_on_this": "Agen di sini mengerjakan kode proyek ini. Setiap pesan yang kamu kirim memulai tugas: utas dengan branch dan folder sendiri, tempat kamu menyimpan, membatalkan, menggabungkan atau mem-push perubahannya.",
+    "delete_channel": "Hapus saluran",
+    "deletes_the_channel_with_all": "Menghapus saluran beserta semua pesan, utas dan file-nya. Ini tidak bisa dibatalkan. Backup yang dibuat sebelumnya tetap menyimpannya.",
+    "delete_for_good": "Hapus permanen"
+  },
+  "channel": {
+    "new_channel": "Saluran baru"
+  },
+  "new_channel": {
+    "lowercase_spaces_become": "(huruf kecil; spasi jadi -)",
+    "e_g_marketing": "mis. marketing",
+    "default_agent": "Agen bawaan",
+    "answers_messages_that_don_t": "(menjawab pesan yang tidak @mention siapa pun)",
+    "create_channel": "Buat saluran"
+  },
+  "team_file": {
+    "agents_json": "JSON agen",
+    "team_name": "Nama tim",
+    "my_team": "Tim saya",
+    "start_from_a_ready_made": "Mulai dari tim siap pakai",
+    "ready_made_team": "Tim siap pakai…",
+    "open_file": "Buka file…",
+    "copy": "Salin",
+    "download": "Unduh",
+    "copy_link": "Salin link",
+    "check": "Periksa",
+    "import": "Impor"
+  },
+  "routine": {
+    "scheduled": "Terjadwal",
+    "tasks_for_agents_run_on": "Tugas untuk agen, dijalankan di server Gotong pada waktu tertentu (juga saat aplikasi ini tertutup).",
+    "morning_brief": "Ringkasan pagi",
+    "agent": "Agen",
+    "post_in": "Kirim di",
+    "when": "Kapan",
+    "runs": "Jalan",
+    "on_a_schedule": "Sesuai jadwal",
+    "when_something_new_appears": "Saat ada yang baru",
+    "watch": "Pantau",
+    "at_each_run_when_says": "Di setiap jalan (Kapan menentukan seberapa sering, seperti every 15m) server memanggil alat ini dari aplikasi yang terhubung, tanpa model, jadi pengecekan tidak ada biayanya. Agen baru bangun kalau jawabannya berisi hal baru, dan hanya menerima item yang baru. Pengecekan pertama hanya mengingat apa yang sudah ada.",
+    "check": "Periksa",
+    "a_tool_of_a_connected": "alat dari aplikasi yang terhubung",
+    "an_rss_or_atom_feed": "feed RSS atau Atom",
+    "new_mail_in_a_mailbox": "email baru di kotak masuk (IMAP)",
+    "a_command_on_the_server": "perintah di server",
+    "tool": "Alat",
+    "arguments": "Argumen",
+    "json_sent_every_time": "(JSON, dikirim setiap kali)",
+    "feed_address": "Alamat feed",
+    "reads_only_the_sender_subject": "Hanya membaca pengirim, subjek dan tanggal email terbaru (14 hari terakhir), lewat TLS, tanpa menandai apa pun sebagai sudah dibaca. Untuk Gmail, pakai imap.gmail.com dan sandi aplikasi (Akun Google → Keamanan → Sandi aplikasi).",
+    "mail_server": "Server email",
+    "user_name": "Nama pengguna",
+    "password": "Kata sandi",
+    "kept_on_the_server_never": "disimpan di server, tidak pernah ditampilkan lagi",
+    "runs_on_the_server_at": "Dijalankan di server setiap pengecekan, tanpa shell dan tanpa kunci Gotong. Output-nya, baris per baris (atau daftar JSON), adalah yang dipantau. Hanya kamu yang bisa mengatur ini; agen tidak bisa.",
+    "one_per_line": "(satu per baris)",
+    "wake_the_agent": "Bangunkan agen",
+    "for_new_items": "untuk item baru",
+    "when_the_answer_changes": "saat jawabannya berubah",
+    "only_items_with": "Hanya item dengan",
+    "not_with": "Tanpa",
+    "then": "Lalu",
+    "wake_the_agent_with_the": "bangunkan agen dengan item baru",
+    "just_tell_me_post_them": "cukup beri tahu saya (kirim dan beri notifikasi; tanpa agen, tanpa biaya)",
+    "ask_a_cheap_model_first": "Tanya model murah dulu",
+    "optional_costs_a_little_when": "(opsional; ada sedikit biaya kalau ada item baru)",
+    "is_any_of_these_a": "Apakah salah satunya laporan bug sungguhan?",
+    "check_now": "Cek sekarang",
+    "what_should_the_agent_do": "Apa yang harus dikerjakan agen setiap kali?",
+    "enabled": "Aktif",
+    "trigger_link": "Link pemicu",
+    "another_program_a_script_a": "Program lain (skrip, cron job, shortcut di HP) bisa memulai tugas ini dengan mengirim POST ke link-nya. Yang dikirim ditambahkan ke prompt sebagai data. Link tetap berfungsi saat tugas dijeda, dan hanya memulai tugas ini.",
+    "make_link": "Buat link",
+    "remove_link": "Hapus link",
+    "run_now": "Jalankan sekarang"
+  },
+  "mcp": {
+    "tools": "Alat",
+    "mcp_servers_give_your_agents": "Server MCP memberi agen kamu lebih banyak alat. Alatnya bertanya ke kamu dulu sampai kamu mengubahnya per agen.",
+    "built_in_tools_come_with": "<b>Alat bawaan</b> ikut dengan Gotong dan tidak bisa dihapus. Nyalakan atau matikan per agen di editor agen.",
+    "connect_an_app_pick_one": "<b>Hubungkan aplikasi</b>: pilih satu, lalu masuk di halaman aplikasi itu sendiri. Gotong tidak pernah melihat kata sandi kamu; Gotong menyimpan token masuk di server, dan kamu bisa keluar kapan saja. Browser web tidak perlu masuk.",
+    "another_app_with_its_own": "Aplikasi lain dengan server MCP sendiri? Pakai <b>+ Add MCP server</b> dengan URL-nya dan nyalakan \"Masuk dengan OAuth\". Gmail dan Google Calendar butuh pengaturan Google Cloud dulu, jadi belum ada di sini.",
+    "lowercase_shown_as_the_tools": "(huruf kecil; ditampilkan sebagai sumber alat)",
+    "everything": "semua",
+    "program_on_this_computer": "Program di komputer ini",
+    "remote_server_url": "Server jarak jauh (URL)",
+    "command": "Perintah",
+    "arguments": "Argumen",
+    "one_per_line": "satu per baris",
+    "environment_variables": "Variabel lingkungan",
+    "key_value_one_per_line": "KEY=value, satu per baris. Nilai yang namanya seperti token, key atau password disimpan di keychain dan tampil sebagai ••••••••.",
+    "sign_in_with_oauth": "Masuk dengan OAuth",
+    "you_sign_in_on_the": "(kamu masuk di halaman aplikasi itu sendiri; tidak ada token yang perlu disalin)",
+    "headers": "Header",
+    "name_value_one_per_line": "Nama: nilai, satu per baris (misalnya Authorization: Bearer …). Token disimpan di keychain server dan tampil sebagai ••••••••; ketik nilai baru untuk mengubahnya.",
+    "turned_on": "Dinyalakan",
+    "only_add_servers_you_trust": "Hanya tambahkan server yang kamu percaya. Program berjalan dengan izin akun kamu; server jarak jauh melihat apa yang dikirim agen kamu.",
+    "sign_in": "Masuk",
+    "sign_out": "Keluar",
+    "save_and_connect": "Simpan dan hubungkan",
+    "restart": "Mulai ulang",
+    "remove": "Hapus"
+  },
+  "skill": {
+    "skills": "Skill",
+    "reusable_instructions_agents_see_a": "Instruksi yang bisa dipakai ulang. Agen melihat deskripsi skill dan memuat sisanya saat tugasnya cocok.",
+    "lowercase_with_dashes": "(huruf-kecil-dengan-tanda-hubung)",
+    "when_to_use_it": "Kapan dipakai",
+    "agents_decide_from_this_so": "agen memutuskan dari sini, jadi tulis dengan jelas",
+    "use_when_the_user_shares": "Pakai saat pengguna membagikan transkrip rapat dan minta catatan.",
+    "instructions": "Instruksi",
+    "markdown_what_the_agent_should": "Markdown; apa yang harus dilakukan agen, langkah demi langkah",
+    "agents_that_can_use_it": "Agen yang boleh memakainya",
+    "import_skill_md": "Impor SKILL.md",
+    "copy_as_skill_md": "Salin sebagai SKILL.md"
+  },
+  "settings": {
+    "all_settings": "Semua pengaturan",
+    "settings": "Pengaturan",
+    "settings_groups": "Grup pengaturan",
+    "general": "Umum",
+    "theme_about_me_quick_prompts": "Tema, Tentang saya, Prompt cepat, Notifikasi",
+    "models": "Model",
+    "openrouter_key_claude_code_codex": "Kunci OpenRouter, Claude Code, Codex dan agen coding lain, Model lokal",
+    "usage": "Pemakaian",
+    "monthly_limit_cost_and_hand": "Batas bulanan, batas biaya dan serah terima",
+    "projects_web_search_pdf_reader": "Proyek, Pencarian web, Pembaca PDF, Pesan suara, Balasan suara, Gambar, Tinjauan mingguan",
+    "setup_check_server_devices_webhook": "Cek pengaturan, Server, Perangkat, Webhook, Backup, Saluran arsip, Versi"
+  },
+  "theme": {
+    "appearance": "Tampilan",
+    "saved_on_this_device_only": "Hanya tersimpan di perangkat ini. Sistem mengikuti mode terang atau gelap komputer atau HP kamu.",
+    "theme": "Tema",
+    "system": "Sistem",
+    "light": "Terang",
+    "dark": "Gelap",
+    "language_of_the_app_on": "Bahasa aplikasi di perangkat ini:",
+    "language": "Bahasa",
+    "same_as_this_device": "Sama dengan perangkat ini",
+    "enter_key_when_you_write": "Tombol Enter, saat kamu menulis pesan:",
+    "enter_key": "Tombol Enter",
+    "sends": "Mengirim",
+    "new_line": "Baris baru",
+    "sends_shift_enter_is_a": "Mengirim: Shift+Enter untuk baris baru. Baris baru: ketuk Kirim, atau tekan Ctrl+Enter (⌘+Enter di Mac)."
+  },
+  "about": {
+    "about_me": "Tentang saya",
+    "what_every_agent_should_know": "Hal yang perlu diketahui setiap agen tentang kamu: nama, pekerjaan, keluarga, kesukaan, bahasa yang kamu mau. Agen membacanya di setiap balasan, jadi kamu tidak perlu menjelaskan hal yang sama ke tiap agen (matikan untuk agen tertentu di editor agen). Ini dikirim ke model seperti pesan kamu. Agen bisa menyarankan perubahan; kamu menyetujui masing-masing.",
+    "for_example_my_name_is": "Contoh: Nama saya Sam. Saya guru di Bandung, sudah menikah, dua anak. Saya suka jawaban singkat. Jawab dalam bahasa yang saya pakai."
+  },
+  "prompts": {
+    "quick_prompts": "Prompt cepat",
+    "your_own_saved_prompts_type": "Prompt simpanan kamu sendiri. Ketik <code>/</code> di kotak pesan lalu pilih satu: teksnya masuk ke kotak, dan kamu bisa mengubahnya sebelum mengirim. Namanya satu kata pendek, seperti <code>summary</code>.",
+    "add_a_prompt": "Tambah prompt"
+  },
+  "notifications": {
+    "notifications": "Notifikasi",
+    "get_a_notification_on_this": "Dapatkan notifikasi di perangkat ini saat agen butuh kamu (@you), dan kalau mau, saat agen selesai membalas. Di iPhone ini hanya bekerja di aplikasi yang ditambahkan ke Layar Utama (Bagikan → Tambahkan ke Layar Utama), dibuka lewat HTTPS. Tidak ada notifikasi untuk percakapan yang sedang terbuka di layar, di perangkat mana pun.",
+    "when_an_agent_needs_me": "Saat agen butuh saya (@you, dan persetujuan alat dengan Izinkan / Tolak)",
+    "when_an_agent_finishes_a": "Saat agen selesai membalas",
+    "send_a_test": "Kirim tes",
+    "turn_off": "Matikan",
+    "turn_on": "Nyalakan"
+  },
+  "openrouter": {
+    "openrouter_key": "Kunci OpenRouter",
+    "agents_use_openrouter_models_with": "Agen memakai model OpenRouter dengan kunci ini. Kunci dikirim ke server kamu dan disimpan di sana; Gotong tidak pernah menampilkannya lagi.",
+    "new_key": "Kunci baru",
+    "get_a_key_at_openrouter": "Dapatkan kunci di <code>openrouter.ai/keys</code>.",
+    "save_key": "Simpan kunci"
+  },
+  "claude_code": {
+    "agents_in_coding_tasks_can": "Agen di tugas coding bisa menyerahkan pekerjaan ke Claude Code (<code>claude -p</code>) dengan alat <code>claude_code</code>. Claude Code berjalan di server, memakai langganan Claude yang kamu masuki di sana dengan <code>claude</code>, bekerja di folder tugas itu sendiri, dan perubahannya masuk ke diff tugas.",
+    "let_agents_use_claude_code": "Izinkan agen memakai Claude Code",
+    "claude_or_its_full_path": "claude (atau path lengkapnya, dari: which claude)",
+    "empty_claude_code_s_default": "kosong: bawaan Claude Code (mis. opus, sonnet)",
+    "also_let_it_run_commands": "Izinkan juga menjalankan perintah (build, tes, git) di folder tugas",
+    "time_limit_per_job_minutes": "Batas waktu per pekerjaan (menit)"
+  },
+  "local_models": {
+    "local_models": "Model lokal",
+    "use_models_running_on_this": "Pakai model yang berjalan di komputer ini atau jaringan kamu secara gratis, dengan server yang kompatibel dengan OpenAI seperti Ollama (<code>http://127.0.0.1:11434/v1</code>) atau LM Studio (<code>http://127.0.0.1:1234/v1</code>). Model server utama muncul di daftar model sebagai <code>local/…</code>; tambahkan server lain (komputer lain di jaringan kamu) dengan nama pendek, dan modelnya muncul sebagai <code>local@name/…</code>. Pilih yang mendukung alat untuk agen yang memakai alat.",
+    "add_a_server": "Tambah server",
+    "save_and_check": "Simpan dan cek"
+  },
+  "limits": {
+    "agent_teams": "Tim agen",
+    "when_an_agent_mentions_another": "Saat agen @mention agen lain, agen itu menjawab berikutnya. Batas ini menghentikan rantai serah terima yang dimulai oleh satu pesan kamu.",
+    "hand_offs_per_message": "Serah terima per pesan",
+    "cost_limit_per_message": "Batas biaya per pesan ($)",
+    "monthly_limit_0_none": "Batas bulanan ($, 0 = tidak ada)",
+    "the_monthly_limit_stops_all": "Batas bulanan menghentikan semua balasan agen (pesan kamu, tugas terjadwal, webhook) sampai akhir bulan kalender setelah biayanya mencapai angka itu. Naikkan atau isi 0 untuk lanjut. Kamu dapat pemberitahuan (dan notifikasi push) saat pemakaian bulan ini mencapai 50%, 80% dan 100%."
+  },
+  "proj": {
+    "projects": "Proyek",
+    "git_folders_on_the_server": "Folder git di server yang bisa dikerjakan agen. Tautkan saluran ke proyek di menu saluran: setiap pesan di sana menjadi tugas dengan branch dan folder sendiri (git worktree), dan kamu menyimpan, membatalkan, menggabungkan atau mem-push perubahannya.",
+    "folder_on_the_server": "Folder di server",
+    "base_branch": "Branch dasar",
+    "empty_the_folder_s_current": "kosong: branch folder saat ini",
+    "preview_command": "Perintah pratinjau",
+    "optional_starts_the_web_page": "(opsional: menjalankan halaman web, supaya agen bisa mengujinya di browser web)",
+    "preview_setup": "Persiapan pratinjau",
+    "optional_runs_once_in_a": "(opsional: dijalankan sekali dulu di folder tugas baru)",
+    "port_is_a_free_port": "{port} adalah port kosong yang dipilih Gotong (juga di $PORT). Satu program dan argumennya: Gotong menjalankannya tanpa shell. Agen memulainya dengan start_preview, setelah kamu izinkan.",
+    "add_a_project": "Tambah proyek"
+  },
+  "web_search": {
+    "web_search": "Pencarian web",
+    "agents_can_read_public_web": "Agen bisa membaca halaman web publik dengan <code>read_page</code>. Dengan kunci Tavily, agen juga bisa mencari di web dengan <code>web_search</code> (paket gratis Tavily: 1.000 pencarian sebulan, tanpa kartu).",
+    "tavily_key": "Kunci Tavily",
+    "tvly_leave_empty_to_keep": "tvly-… (kosongkan untuk tetap memakai yang tersimpan)",
+    "get_a_free_key_at": "Dapatkan kunci gratis di <code>app.tavily.com</code>.",
+    "to_set_the_search_key": "Untuk mengatur kunci pencarian di sini, perbarui server. Sampai saat itu, atur di server dengan <code>gotong-server setup</code>.",
+    "helper_model": "Model pembantu",
+    "reads_long_web_pages_and": "(membaca halaman web yang panjang, dan meringkas bagian lama dari chat panjang untuk agen)",
+    "remove_key": "Hapus kunci",
+    "test_search": "Tes pencarian"
+  },
+  "pdf": {
+    "pdf_reader": "Pembaca PDF",
+    "agents_whose_model_reads_pdfs": "Agen yang modelnya bisa membaca PDF sendiri (Claude, Gemini, GPT-4o …) selalu mendapat PDF apa adanya. Pengaturan ini untuk agen lainnya.",
+    "free_text_reader_free_finds": "Pembaca teks gratis <small class=\"hint\">Gratis. Tidak menemukan teks di PDF yang berupa gambar (hasil scan, sebagian CV).</small>",
+    "ocr_also_reads_pictures_of": "OCR <small class=\"hint\">Juga membaca gambar berisi teks. $2 per 1.000 halaman (OpenRouter).</small>",
+    "a_model_that_reads_pdfs": "Model yang membaca PDF <small class=\"hint\">Model ini menulis ulang teks PDF sekali; agen membaca teks itu. Biayanya token model tersebut.</small>",
+    "reader_model": "Model pembaca",
+    "only_models_that_read_pdfs": "(hanya model yang membaca PDF)"
+  },
+  "voice": {
+    "voice_notes": "Pesan suara",
+    "the_mic_button_next_to": "Tombol mikrofon di sebelah Kirim merekam suara kamu. Server mengubah rekaman menjadi teks dengan model ini, dan teksnya masuk ke kotak pesan, jadi kamu bisa memperbaiki kata sebelum mengirim. Model speech-to-text dibayar per menit audio (OpenRouter).",
+    "voice_notes_need_an_openrouter": "Pesan suara butuh kunci OpenRouter di server.",
+    "speech_to_text_model": "Model speech-to-text",
+    "language_you_speak": "Bahasa yang kamu ucapkan",
+    "any_the_model_guesses": "Apa saja (model menebak)"
+  },
+  "speech": {
+    "spoken_replies": "Balasan suara",
+    "agents_replies_read_aloud_by": "Balasan agen dibacakan oleh model suara OpenRouter: tombol Dengarkan di setiap balasan, dan kalau mau, pesan suara setelah setiap balasan di Telegram. Model suara dibayar per karakter yang dibaca (OpenRouter); biaya ini tidak masuk Pemakaian Gotong.",
+    "spoken_replies_need_an_openrouter": "Balasan suara butuh kunci OpenRouter di server.",
+    "speech_model": "Model suara",
+    "off": "Mati",
+    "voice": "Suara",
+    "the_model_s_default": "Bawaan model",
+    "also_send_each_reply_in": "Kirim juga setiap balasan di Telegram sebagai pesan suara"
+  },
+  "picture": {
+    "pictures": "Gambar",
+    "with_a_model_picked_agents": "Kalau model sudah dipilih, agen bisa membuat gambar (make_picture): ilustrasi, gambar mirip foto, logo. Gambar dikirim bersama balasan agen, dan biayanya masuk Pemakaian. Model gambar dibayar per gambar (OpenRouter).",
+    "pictures_need_an_openrouter_key": "Gambar butuh kunci OpenRouter di server.",
+    "image_model": "Model gambar"
+  },
+  "review": {
+    "weekly_review": "Tinjauan mingguan",
+    "every_monday_at_09_00": "Setiap Senin pukul 09:00, model murah melihat minggu setiap agen (balasan gagal, batas yang tercapai, alat yang gagal, biaya) dan mengirim beberapa saran di #main. Hanya saran: tidak ada yang diubah. Memakai model pembaca dari Pencarian web (",
+    "its_cost_is_in_usage": "); biayanya masuk Pemakaian.",
+    "post_a_review_every_monday": "Kirim tinjauan setiap Senin",
+    "review_the_last_7_days": "Tinjau 7 hari terakhir sekarang"
+  },
+  "setup": {
+    "setup_check": "Cek pengaturan",
+    "checks_the_openrouter_key_and": "Memeriksa kunci dan saldo OpenRouter, model agen, server model lokal, server MCP, bot Telegram dan backup, lalu memberi tahu cara memperbaiki yang salah.",
+    "check_now": "Cek sekarang"
+  },
+  "server": {
+    "this_app_shows_the_agents": "Aplikasi ini menampilkan agen, chat dan tugas terjadwal dari gotong-server kamu (misalnya lewat Tailscale). Untuk terhubung ke server lain, masukkan alamatnya dan kode pairing dari halaman setup-nya.",
+    "server_address": "Alamat server",
+    "pairing_code": "Kode pairing",
+    "abcd_efgh_leave_empty_to": "ABCD-EFGH (kosongkan untuk tetap memakai token perangkat ini)",
+    "disconnect": "Putuskan",
+    "test": "Tes",
+    "connect": "Hubungkan"
+  },
+  "devices": {
+    "devices": "Perangkat",
+    "phones_browsers_and_computers_paired": "HP, browser dan komputer yang dipasangkan dengan server ini. Untuk menambah, buat kode pairing di sini lalu masukkan di perangkat baru. Satu kode hanya bisa dipakai sekali, selama 10 menit.",
+    "this_device_is_connected_to": "Perangkat ini terhubung ke",
+    "log_out_removes_its_access": ". Keluar menghapus aksesnya dari browser ini.",
+    "pair_a_new_device": "Pasangkan perangkat baru"
+  },
+  "backup": {
+    "backups": "Backup",
+    "back_up_now": "Backup sekarang"
+  },
+  "archived": {
+    "archived_channels": "Saluran arsip",
+    "archived_channels_are_read_only": "Saluran arsip hanya bisa dibaca dan disembunyikan dari menu. Buka salah satu untuk membacanya."
+  },
+  "version": {
+    "version": "Versi",
+    "checking": "Memeriksa…"
+  },
+  "catchup": {
+    "what_did_i_miss": "Apa yang saya lewatkan?",
+    "mark_all_as_read": "Tandai semua sudah dibaca"
+  },
+  "activity": {
+    "activity": "Aktivitas"
+  },
+  "library": {
+    "files": "File",
+    "which_files": "File mana",
+    "chat_files": "File chat",
+    "agent_files": "File agen",
+    "every_file_sent_in_your": "Setiap file yang dikirim di saluran dan DM kamu, terbaru di atas.",
+    "search_file_names": "Cari nama file",
+    "channel": "Saluran",
+    "show_more": "Tampilkan lagi",
+    "files_your_agents_wrote_in": "File yang ditulis agen kamu di folder kerja dan tugas coding, terbaru di atas. Kamu bisa membuka atau menyimpannya di sini, tapi tidak bisa mengubahnya.",
+    "search_agent_file_names": "Cari nama file agen"
+  },
+  "usage": {
+    "usage": "Pemakaian"
+  },
+  "retry": {
+    "try_again_with_another_model": "Coba lagi dengan model lain",
+    "only_this_time_the_agent": "Hanya kali ini: agen tetap memakai modelnya sendiri. Jawaban baru muncul di bawah, dan tidak melihat jawaban lama.",
+    "try_again": "Coba lagi"
+  }
+}
