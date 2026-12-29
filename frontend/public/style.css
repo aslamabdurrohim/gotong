@@ -168,7 +168,10 @@ html, body { margin: 0; height: 100%; }
 .msg .body { line-height: 1.5; word-wrap: break-word; }
 .msg.failed .body, .msg.cancelled .body { color: var(--muted); }
 .msg .error { color: var(--err); margin-top: 4px; font-size: 12px; }
-.usage { color: var(--muted); font-size: 11px; }
+.usage { color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+button.usage { background: none; border: 0; padding: 2px 4px; margin: -2px 0; border-radius: 4px; cursor: pointer; font-family: inherit; }
+button.usage:hover, button.usage[aria-expanded="true"] { background: var(--hover); color: var(--text); }
+.live-cost:empty { display: none; }
 .mention { color: var(--accent); background: var(--mention-bg); border-radius: 4px; padding: 0 3px; }
 .cursor { animation: blink 1s steps(2) infinite; color: var(--accent); }
 /* An agent that is working but has written nothing yet. */
@@ -550,6 +553,15 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 
 .swatches { border: 0; padding: 0; margin: 0; }
 .msg .continue { margin-top: 6px; }
+/* "Paused by": which limit stopped the work, its numbers, the next step. */
+.pause-card { margin-top: 8px; padding: 8px 10px; border: 1px solid var(--warn-line); border-left: 3px solid var(--warn);
+    border-radius: 8px; background: var(--warn-bg); font-style: normal; font-size: 13px; color: var(--text); max-width: 560px; }
+.pause-head { display: flex; align-items: center; gap: 6px; }
+.pause-head .icon { width: 14px; height: 14px; color: var(--warn); flex: none; }
+.pause-nums { color: var(--muted); font-size: 12px; margin-top: 2px; font-variant-numeric: tabular-nums; }
+.pause-btns { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pause-btns .continue { margin-top: 0; background: var(--accent); color: var(--on-accent); }
+.msg.limited:not(:last-child) .pause-btns { display: none; }
 .msg .body.step-text { color: var(--muted); margin: 4px 0; }
 .msg.limited:not(:last-child) .continue { display: none; }
 .limits { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px 10px; margin: 0; }

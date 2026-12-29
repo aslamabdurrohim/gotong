@@ -14,6 +14,7 @@ import {openRetry} from "./retry.js";
 import {loadSaved} from "./saved.js";
 import {pickTime} from "./timepick.js";
 import {listen} from "./speech.js";
+import {addPause, NOTICE_IN_CARD, usageChip, wireUsage} from "./pause.js";
 
 // ---------- dates ----------
 
@@ -90,7 +91,15 @@ export function messageEl(m, topLevel) {
     }
     if (m.reactions?.length && m.status !== "deleted") addReactions(el, m, live);
     if (live) addMsgActions(el, m);
-    if (m.authorType === "agent" && m.limit) addContinue(el, m);
+    if (m.authorType === "agent" && m.status !== "deleted") {
+        const chip = usageChip(m);
+        if (chip) {
+            el.querySelector(".meta").insertAdjacentHTML("beforeend", chip);
+            wireUsage(el);
+        }
+    }
+    if (m.pause && m.authorType === "system" && NOTICE_IN_CARD.includes(m.pause.by)) el.querySelector(".body")?.remove();
+    if (m.authorType === "agent" || m.pause) addPause(el, m);
     if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
     if (live) addEndReact(el, m);
     return el;
@@ -417,31 +426,6 @@ on("chat:message-update", (ev) => {
     replaceMessage(ev.data);
     if (ev.data.channelId === state.current) loadPins();
 });
-
-// addContinue puts a Continue button under a reply that stopped at a
-// limit. One tap asks the same agent to go on, with a fresh budget. CSS
-// shows it only while that reply is the last message.
-export function addContinue(el, m) {
-    if (el.querySelector(".continue")) return;
-    el.classList.add("limited");
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "continue small";
-    b.textContent = t("message.continue");
-    b.title = t("message.continue_title", {agent: m.author});
-    b.onclick = async () => {
-        b.disabled = true;
-        try {
-            await go.send(m.channelId, m.threadRootId || "", `@${m.author} Continue where you stopped.`);
-            b.remove();
-        } catch (err) {
-            b.disabled = false;
-            showBanner(errText(err));
-        }
-    };
-    const links = el.querySelector(".thread-links");
-    if (links) el.insertBefore(b, links); else el.appendChild(b);
-}
 
 // A tool call saved with an agent's reply (shown after a reload; inputs and
 // results are shortened by the server).

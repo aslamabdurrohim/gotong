@@ -929,7 +929,6 @@
     "deep_research": "Riset mendalam",
     "goal_round": "Target · putaran {n} dari {total}",
     "diagnose": "Diagnosis",
-    "usage": "{steps} langkah · {tokens} token · ${cost}",
     "session_cost": "sesi ${cost}"
   },
   "conn": {
@@ -1125,5 +1124,35 @@
   },
   "viewer": {
     "file": "File"
+  },
+  "cost": {
+    "local": "$0 · lokal",
+    "step": "{n} langkah",
+    "steps": "{n} langkah",
+    "so_far": "Biaya sejauh ini"
+  },
+  "pause": {
+    "paused_by": "Dijeda oleh: {limit}",
+    "by_steps": "Batas langkah",
+    "by_cost": "Batas biaya per balasan",
+    "by_time": "Batas waktu",
+    "by_repeat": "Panggilan alat yang sama berulang-ulang",
+    "by_chain_cost": "Batas biaya per pesan",
+    "by_hops": "Batas oper tugas",
+    "by_monthly": "Batas bulanan",
+    "by_goal_budget": "Anggaran target",
+    "by_goal_rounds": "Putaran target",
+    "n_steps": "{n} dari {cap} langkah",
+    "n_minutes": "{n} dari {cap} menit",
+    "n_repeats": "Panggilan alat yang sama {n} kali",
+    "n_dollars": "{n} dari {cap}",
+    "n_month": "{n} dari {cap} bulan ini",
+    "n_hops": "{cap} oper tugas per pesan",
+    "n_rounds": "{n} dari {cap} putaran",
+    "did_not_answer": "@{agent} tidak menjawab",
+    "did_not_start": "@{agent} tidak mulai",
+    "ask_agent": "Minta @{agent} lanjut",
+    "change_limits": "Ubah batas",
+    "change_limit": "Ubah batas"
   }
 }

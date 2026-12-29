@@ -208,6 +208,19 @@ var migrations = []string{
 		data       TEXT NOT NULL
 	 );
 	 CREATE INDEX timers_due ON timers(due_at);`,
+
+	// 23: what an agent reply cost (filled from its run for older replies)
+	// and which limit paused the work ("Paused by" cards)
+	`ALTER TABLE messages ADD COLUMN cost_usd REAL NOT NULL DEFAULT 0;
+	 ALTER TABLE messages ADD COLUMN model TEXT NOT NULL DEFAULT '';
+	 ALTER TABLE messages ADD COLUMN steps INTEGER NOT NULL DEFAULT 0;
+	 ALTER TABLE messages ADD COLUMN pause TEXT NOT NULL DEFAULT '';
+	 CREATE INDEX IF NOT EXISTS runs_message ON runs(message_id) WHERE message_id != '';
+	 UPDATE messages SET
+		cost_usd = (SELECT r.cost_usd FROM runs r WHERE r.message_id = messages.id),
+		model = (SELECT r.model FROM runs r WHERE r.message_id = messages.id),
+		steps = (SELECT r.steps FROM runs r WHERE r.message_id = messages.id)
+	 WHERE author_type = 'agent' AND EXISTS (SELECT 1 FROM runs r WHERE r.message_id = messages.id);`,
 }
 
 func (s *DB) migrate(ctx context.Context) error {
