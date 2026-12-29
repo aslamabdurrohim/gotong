@@ -2,6 +2,7 @@
 // importing a file wires up its buttons and events.
 
 import {fillIcons} from "./icons.js";
+import {startI18n} from "./i18n.js";
 import {errText, showBanner} from "./notices.js";
 import {init} from "./startup.js";
 import "./core.js";
@@ -29,4 +30,5 @@ import "./saved.js";
 import "./timers.js";
 
 fillIcons();
+startI18n();
 init().catch((err) => showBanner(errText(err)));

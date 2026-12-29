@@ -94,7 +94,11 @@ Settings opens on the list (tap a group, ‹ to go back). Where each section is:
 | Agents | Projects, Web search, PDF reader, Voice notes, Spoken replies, Pictures, Weekly review |
 | Server | Setup check, Server, Devices, Webhook, Backups, Archived channels, Version |
 
-So "Settings → Web search" is in Agents. Links in the app (like the Setup check's Open) go to the right group.
+So "Settings → Web search" is in Agents.
+
+**Language:** Settings → General → Appearance: Same as this device, English or Bahasa Indonesia. It is saved
+on each device, so your phone and computer can differ. It changes the app's own words (buttons, labels,
+hints); messages, agent replies and errors from the server stay as they were written. Links in the app (like the Setup check's Open) go to the right group.
 
 **Files** (the folder button at the top): every file sent in your channels and DMs, newest
 first, by you or by agents. Search by file name, pick one channel, open a picture, save any

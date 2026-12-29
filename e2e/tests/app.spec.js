@@ -4260,3 +4260,38 @@ test("settings groups: the phone shows the list first; a computer shows the list
   }
   await press(page.locator("#settings-close"), testInfo);
 });
+
+test("language: Bahasa Indonesia from Settings; messages stay as written; back to English", async ({ page }, testInfo) => {
+  // Collect English text that has no translation yet (printed for the
+  // translators; not a failure while the app's screens are translated in parts).
+  await page.addInitScript(() => { window.__i18nMissing = new Set(); });
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openSettings(page, testInfo, "general");
+  await press(page.locator('input[name="app-lang"][value="id"]'), testInfo);
+  // The page reloads in Indonesian.
+  await expect(page.locator("html")).toHaveAttribute("lang", "id");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await expect(page.locator("#composer button[type=submit]")).toHaveText("Kirim");
+  // A message's own words are never translated.
+  await send(page, "Settings");
+  await expect(page.locator(".msg.user .body").last()).toHaveText("Settings");
+  await openMenu(page, testInfo);
+  await press(page.locator("#settings-btn"), testInfo);
+  await expect(page.locator('.set-nav-item[data-group="general"] b')).toHaveText("Umum");
+  if (isPhone(testInfo)) await press(page.locator('.set-nav-item[data-group="general"]'), testInfo);
+  await expect(page.locator("#settings-title")).toHaveText(isPhone(testInfo) ? "Umum" : "Pengaturan");
+  // A sentence with inline code is translated whole, the code kept.
+  const hint = page.locator("#prompts-section p.hint").first();
+  await expect(hint).toContainText("Ketik");
+  await expect(hint.locator("code").first()).toHaveText("/");
+  await expect(page.locator('input[name="app-lang"][value="id"]')).toBeChecked();
+  await page.screenshot({ path: testInfo.outputPath("lang-id-settings.png") });
+  for (const g of ["models", "spending", "skills", "server"]) await settingsGroup(page, testInfo, g);
+  console.log("I18N-MISSING " + JSON.stringify(await page.evaluate(() => [...window.__i18nMissing])));
+  await settingsGroup(page, testInfo, "general");
+  // Back to English.
+  await press(page.locator('input[name="app-lang"][value="en"]'), testInfo);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.locator("#composer button[type=submit]")).toHaveText("Send");
+});
