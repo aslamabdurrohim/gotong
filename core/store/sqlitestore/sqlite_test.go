@@ -751,8 +751,15 @@ func TestReactionsAndPins(t *testing.T) {
 	}
 }
 
-// undoLast undoes the last migration (22), so a test can run it again.
-var undoLast = []string{"DROP TABLE timers"}
+// undoLast undoes the last migration (23), so a test can run it again.
+var undoLast = []string{
+	"DROP INDEX runs_message",
+	"ALTER TABLE messages DROP COLUMN cost_usd", "ALTER TABLE messages DROP COLUMN model",
+	"ALTER TABLE messages DROP COLUMN steps", "ALTER TABLE messages DROP COLUMN pause",
+}
+
+// undo22 undoes migration 22.
+var undo22 = []string{"DROP TABLE timers"}
 
 // undo21 undoes migration 21.
 var undo21 = []string{"DROP INDEX messages_saved", "ALTER TABLE messages DROP COLUMN saved_at"}
@@ -774,7 +781,7 @@ var undo17 = []string{
 }
 
 // undoAfter14 undoes migrations 15 to 22.
-var undoAfter14 = append(append(append(append(append(append(append([]string(nil), undoLast...), undo21...), undo20...), undo19...), undo18...), undo17...),
+var undoAfter14 = append(append(append(append(append(append(append(append([]string(nil), undoLast...), undo22...), undo21...), undo20...), undo19...), undo18...), undo17...),
 	"DROP INDEX messages_pinned", "ALTER TABLE messages DROP COLUMN pinned_at", "ALTER TABLE messages DROP COLUMN reactions")
 
 func TestFileInChannel(t *testing.T) {
@@ -1058,5 +1065,49 @@ func TestTimers(t *testing.T) {
 	}
 	if l, _ := db.ListTimers(ctx); len(l) != 0 {
 		t.Errorf("timers after the channel = %+v", l)
+	}
+}
+
+// Migration 23: agent replies keep their cost, model and steps (older ones
+// get them from their run), and a message can carry a Pause.
+func TestMessageCostAndPause(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "gotong.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	db.CreateChannel(ctx, store.Channel{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: now})
+	pause := &store.Pause{By: store.PauseSteps, Spent: 8, Cap: 8, Cost: 0.04, Agent: "a"}
+	if err := db.AddMessage(ctx, store.Message{ID: "new", ChannelID: "c", AuthorType: "agent", Author: "a", Text: "x", Status: "done",
+		CreatedAt: now, CostUSD: 0.04, Model: "m/x", Steps: 8, Limit: "steps", Pause: pause}); err != nil {
+		t.Fatal(err)
+	}
+	m, err := db.GetMessage(ctx, "new")
+	if err != nil || m.CostUSD != 0.04 || m.Model != "m/x" || m.Steps != 8 || m.Pause == nil || *m.Pause != *pause {
+		t.Fatalf("read back = %+v (%v)", m, err)
+	}
+
+	// An older reply, written before migration 23, gets its run's numbers.
+	db.AddMessage(ctx, store.Message{ID: "old", ChannelID: "c", AuthorType: "agent", Author: "a", Text: "y", Status: "done", CreatedAt: now})
+	db.AddRun(ctx, store.Run{ID: "r", Agent: "a", ChannelID: "c", Model: "m/y", Status: "done", CostUSD: 0.5, Steps: 3,
+		StartedAt: now, FinishedAt: now, MessageID: "old"})
+	for _, q := range undoLast {
+		if _, err := db.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(migrations)-1)); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if db, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	m, err = db.GetMessage(ctx, "old")
+	if err != nil || m.CostUSD != 0.5 || m.Model != "m/y" || m.Steps != 3 || m.Pause != nil {
+		t.Errorf("old reply after the upgrade = %+v (%v)", m, err)
 	}
 }

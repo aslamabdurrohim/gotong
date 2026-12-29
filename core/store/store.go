@@ -73,6 +73,15 @@ type Message struct {
 	// Limit is set when an agent reply stopped at one of its limits
 	// ("steps", "cost", "time" or "repeat"); the app then offers Continue.
 	Limit string `json:"limit,omitempty"`
+	// CostUSD, Model and Steps describe the run that wrote an agent reply
+	// (since migration 23; older replies were filled from their run).
+	CostUSD float64 `json:"costUsd,omitempty"`
+	Model   string  `json:"model,omitempty"`
+	Steps   int     `json:"steps,omitempty"`
+	// Pause says which limit stopped the work, with its numbers: on an
+	// agent reply that stopped at a limit, or on Gotong's notice when a
+	// limit kept an agent from answering. The app shows a "Paused by" card.
+	Pause *Pause `json:"pause,omitempty"`
 	// Files sent with the message (images, PDFs, text files); the data is
 	// in the files table (GetFile).
 	Files []FileRef `json:"files,omitempty"`
@@ -85,6 +94,31 @@ type Message struct {
 	// SavedAt is set while you keep the message in your Saved list.
 	SavedAt *time.Time `json:"savedAt,omitempty"`
 }
+
+// Pause says which limit stopped the work. Spent and Cap are in the
+// limit's own unit: dollars for the money limits, steps, minutes, calls
+// or hand-offs for the others.
+type Pause struct {
+	By    string  `json:"by"`              // one of the Pause* names
+	Spent float64 `json:"spent,omitempty"` // how much was used
+	Cap   float64 `json:"cap,omitempty"`   // the limit
+	Cost  float64 `json:"cost,omitempty"`  // dollars so far (for limits that are not dollars)
+	Agent string  `json:"agent,omitempty"` // the agent that stopped, or that did not get to answer
+}
+
+// What a Pause can be "by". The first four are an agent's limits for one
+// reply (the same names as the reply's Limit).
+const (
+	PauseSteps      = "steps"       // the agent's step limit for one reply
+	PauseCost       = "cost"        // the agent's cost limit for one reply
+	PauseTime       = "time"        // the agent's time limit for one reply
+	PauseRepeat     = "repeat"      // the same tool call again and again
+	PauseChainCost  = "chain_cost"  // the cost limit for one message (all replies to it)
+	PauseHops       = "hops"        // how often agents may pass work on per message
+	PauseMonthly    = "monthly"     // the monthly limit
+	PauseGoalBudget = "goal_budget" // a goal's own budget
+	PauseGoalRounds = "goal_rounds" // a goal's rounds
+)
 
 // StatusDeleted marks a message you deleted: its text and files are gone;
 // it stays only so a thread it started keeps its root.

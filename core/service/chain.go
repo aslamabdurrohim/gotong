@@ -55,9 +55,10 @@ func (s *Service) runChainWith(ch Channel, threadRootID string, first []string, 
 
 		if lim.MonthlyCapUSD > 0 {
 			if month, err := s.MonthSpent(); err == nil && month >= lim.MonthlyCapUSD {
-				s.notice(ch, threadRootID, fmt.Sprintf(
-					"Stopped before @%s answered: this month's agent replies already cost $%.2f (monthly limit $%.2f, set in Settings → Agent teams).",
-					j.handle, month, lim.MonthlyCapUSD))
+				s.noticePause(ch, threadRootID, fmt.Sprintf(
+					"Stopped before @%s answered: this month's agent replies already cost $%.2f (monthly limit $%.2f, set in Settings → Usage).",
+					j.handle, month, lim.MonthlyCapUSD),
+					store.Pause{By: store.PauseMonthly, Spent: month, Cap: lim.MonthlyCapUSD, Agent: j.handle})
 				return
 			}
 		}
@@ -70,9 +71,10 @@ func (s *Service) runChainWith(ch Channel, threadRootID string, first []string, 
 		}
 		// A goal has its own budget, which the user set for it.
 		if j.goal == nil && lim.CostCapUSD > 0 && spent >= lim.CostCapUSD {
-			s.notice(ch, threadRootID, fmt.Sprintf(
-				"Stopped before @%s answered: replies to this message already cost $%.4f (limit $%.2f, set in Settings → Agent teams).",
-				j.handle, spent, lim.CostCapUSD))
+			s.noticePause(ch, threadRootID, fmt.Sprintf(
+				"Stopped before @%s answered: replies to this message already cost $%.4f (limit $%.2f, set in Settings → Usage).",
+				j.handle, spent, lim.CostCapUSD),
+				store.Pause{By: store.PauseChainCost, Spent: spent, Cap: lim.CostCapUSD, Agent: j.handle})
 			return
 		}
 		end := s.runAgentWith(ch, threadRootID, j.handle, j.hop, runOpts{research: j.research, goal: j.goal})
@@ -136,9 +138,10 @@ func (s *Service) runChainWith(ch Channel, threadRootID string, first []string, 
 				continue
 			}
 			if j.hop+1 > lim.MaxHops {
-				s.notice(ch, threadRootID, fmt.Sprintf(
-					"@%s asked @%s, but agents can only pass work to each other %d time(s) per message. Mention @%s yourself to continue (or raise the limit in Settings → Agent teams).",
-					j.handle, h, lim.MaxHops, h))
+				s.noticePause(ch, threadRootID, fmt.Sprintf(
+					"@%s asked @%s, but agents can only pass work to each other %d time(s) per message. Mention @%s yourself to continue (or raise the limit in Settings → Usage).",
+					j.handle, h, lim.MaxHops, h),
+					store.Pause{By: store.PauseHops, Spent: float64(j.hop + 1), Cap: float64(lim.MaxHops), Agent: h})
 				break
 			}
 			queue = append(queue, chainJob{handle: h, hop: j.hop + 1})
@@ -168,9 +171,10 @@ func (s *Service) handOff(ch Channel, threadRootID string, j chainJob, end RunEn
 		s.notice(ch, threadRootID, fmt.Sprintf("@%s hands off to @%s, but there is no such agent any more. Change it in @%s's settings.", j.handle, next, j.handle))
 		return queue
 	case j.hop+1 > lim.MaxHops:
-		s.notice(ch, threadRootID, fmt.Sprintf(
-			"@%s hands off to @%s, but agents can only pass work to each other %d time(s) per message. Mention @%s yourself to continue (or raise the limit in Settings → Agent teams).",
-			j.handle, next, lim.MaxHops, next))
+		s.noticePause(ch, threadRootID, fmt.Sprintf(
+			"@%s hands off to @%s, but agents can only pass work to each other %d time(s) per message. Mention @%s yourself to continue (or raise the limit in Settings → Usage).",
+			j.handle, next, lim.MaxHops, next),
+			store.Pause{By: store.PauseHops, Spent: float64(j.hop + 1), Cap: float64(lim.MaxHops), Agent: next})
 		return queue
 	}
 	s.notice(ch, threadRootID, fmt.Sprintf("@%s hands off to @%s.", j.handle, next))

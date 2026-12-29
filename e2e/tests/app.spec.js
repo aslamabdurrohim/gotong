@@ -153,6 +153,55 @@ test("hand-off: an agent set to hand off passes its finished reply to the next a
   await page.screenshot({ path: testInfo.outputPath("handoff-chat.png") });
 });
 
+test("hand-off limit: a card says which limit stopped the chain and offers the next step", async ({ page }, testInfo) => {
+  const tag = `${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  const first = `hl1${tag}`, second = `hl2${tag}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const save = async (handle, handOff, isNew) => {
+    await openMenu(page, testInfo);
+    await press(page.locator("#agents-btn"), testInfo);
+    await page.locator(`#agent-list li[data-h="${isNew ? "" : handle}"]`).click();
+    if (isNew) {
+      await page.locator("#af-handle").fill(handle);
+      await page.locator("#af-model").fill("local/fake");
+      await page.locator("#af-prompt").fill("You are a test agent.");
+    }
+    if (handOff) await page.locator("#af-handoff").selectOption(handOff);
+    await page.locator("#agent-modal button[type=submit]").click();
+    await expect(page.locator("#af-error")).toHaveText("Saved.");
+    await press(page.locator("#agent-close"), testInfo);
+  };
+  // Each hands off to the other: the chain stops after 3 hand-offs.
+  await save(second, "", true);
+  await save(first, second, true);
+  await save(second, first, false);
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  await page.locator("#new-channel-name").fill(`hl-${tag}`);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(`hl-${tag}`);
+  await send(page, `@${first} E2E echo loop${tag}`);
+  const card = page.locator(".msg.system .pause-card");
+  await expect(card).toBeVisible({ timeout: 20_000 });
+  await expect(card).toContainText("Paused by: Hand-off limit");
+  await expect(card.locator(".pause-nums")).toContainText(`3 hand-offs per message · @${first} did not start`);
+  await expect(page.locator(".msg.system", { has: card }).locator(".body")).toHaveCount(0); // the card says it all
+  await expect(page.locator(`.msg.agent[data-author="${first}"] .usage`).first()).toBeVisible();
+  await card.screenshot({ path: testInfo.outputPath("pause-hops.png") });
+  await page.screenshot({ path: testInfo.outputPath("pause-hops-chat.png") });
+  // Change limit opens Settings at the team limits.
+  await press(card.locator(".pause-change"), testInfo);
+  await expect(page.locator("#tl-hops")).toBeVisible();
+  await press(page.locator("#settings-close"), testInfo);
+  // Ask the agent to go on: it answers again.
+  const replies = page.locator(`.msg.agent[data-author="${first}"]`);
+  const before = await replies.count();
+  await press(card.locator("button.continue"), testInfo);
+  await expect(page.locator(".msg.user").last()).toContainText(`@${first} Please go on`);
+  await expect.poll(() => replies.count(), { timeout: 15_000 }).toBeGreaterThan(before);
+});
+
 test("a working agent shows text and tools in order, one step after the other", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
@@ -249,10 +298,22 @@ test("agent limits: set in the editor; a reply that stops at a limit offers Cont
   await expect(reply).toContainText("(Stopped at the step limit of 1.)", { timeout: 10_000 });
   const cont = reply.locator("button.continue");
   await expect(cont).toBeVisible();
+  // The card says which limit stopped it, with its numbers.
+  await expect(reply.locator(".pause-card")).toContainText("Paused by: Step limit");
+  await expect(reply.locator(".pause-nums")).toContainText("1 of 1 steps");
+  await expect(reply.locator(".pause-change")).toHaveText("Change limits");
+  // The reply's cost: tap it for the steps and the model.
+  const usage = reply.locator("button.usage");
+  await expect(usage).toBeVisible();
+  await press(usage, testInfo);
+  await expect(usage).toContainText("1 step");
+  await expect(usage).toContainText("local/fake");
   await page.screenshot({ path: testInfo.outputPath("continue.png") });
+  await reply.screenshot({ path: testInfo.outputPath("pause-steps.png") });
   // After a reload it is still offered.
   await page.reload();
   await expect(page.locator(`.msg.agent[data-author="${handle}"]`).last().locator("button.continue")).toBeVisible();
+  await expect(page.locator(`.msg.agent[data-author="${handle}"]`).last().locator(".pause-card")).toContainText("1 of 1 steps");
 
   await press(page.locator(`.msg.agent[data-author="${handle}"]`).last().locator("button.continue"), testInfo);
   await expect(page.locator(".msg.user").last()).toContainText("Continue where you stopped.");
@@ -666,10 +727,14 @@ test("@you asks: Needs you shows plain text, and the DM link opens the agent's D
   const mine = page.locator(".msg.user", { hasText: text.slice(-6) });
   await expect(mine).toHaveCount(1);
   await expect(page.locator(".msg").last()).toHaveClass(/agent/);
-  await expect(page.locator(".msg").last()).toContainText("step(s)"); // the run has ended
+  await expect(page.locator(".msg").last().locator("button.usage")).toBeVisible(); // the run has ended
   const mention = mine.locator(".mention", { hasText: "@writer" });
-  await press(mention, testInfo);
-  await expect(page.locator("#chat-title")).toContainText("writer");
+  // A late redraw of the list (the reply's last events) can swallow one tap:
+  // tap again until the DM opens.
+  await expect(async () => {
+    await press(mention, testInfo);
+    await expect(page.locator("#chat-title")).toContainText("writer", { timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
 });
 
 test.describe("message list states", () => {

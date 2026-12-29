@@ -30,7 +30,14 @@ const (
 	EvRunDelta = "run:delta"    // streamed text from an agent
 	EvRunTool  = "run:tool"     // a tool call started or finished
 	EvRunEnd   = "run:end"      // an agent finished (ok, error or cancelled)
+	EvRunCost  = "run:cost"     // what a working reply has cost so far
 )
+
+// RunCost is the payload of EvRunCost.
+type RunCost struct {
+	RunID   string  `json:"runId"`
+	CostUSD float64 `json:"costUsd"`
+}
 
 // MainChannelID is the channel created on first start.
 const MainChannelID = "main"
@@ -734,7 +741,7 @@ func (s *Service) runAgentWith(ch Channel, threadRootID, handle string, hop int,
 		CostUSD: out.Usage.Cost, StartedAt: started, FinishedAt: time.Now(),
 		Error: end.Error, Limit: out.Limit, Steps: out.Steps, ThreadRootID: threadRootID,
 	}
-	s.saveReply(&end, &run, ch, threadRootID, a.Handle, replyText(out.Final, end.Status), steps, out.Limit)
+	s.saveReply(&end, &run, ch, threadRootID, a.Handle, replyText(out.Final, end.Status), steps, replyPause(a, out, time.Since(started)))
 	// After the reply (the run names it) and before EvRunEnd, so whoever
 	// reacts to the end (the Activity view) finds the run.
 	_ = s.st.AddRun(context.Background(), run)
@@ -791,6 +798,10 @@ func (s *Service) runHooks(a agent.Agent, runID string, ch Channel, threadRootID
 				Phase: "end", Result: truncate(r.Text, 4000), IsError: r.IsError, Files: files})
 		},
 		SeesImages: s.seesImages(a.Model),
+		OnCost: func(usd float64) {
+			batch.flush() // the cost comes after the text it paid for
+			s.emit.Emit(EvRunCost, RunCost{RunID: runID, CostUSD: usd})
+		},
 		Approve: func(ctx context.Context, c llm.ToolCall) (bool, error) {
 			batch.flush()
 			return s.approve(ctx, a, runID, ch, threadRootID, c)
@@ -829,11 +840,15 @@ func replyText(final, status string) string {
 
 // saveReply stores the agent's reply, notes it in end and run, and adds a
 // Needs-you item when it mentions @you.
-func (s *Service) saveReply(end *RunEnd, run *store.Run, ch Channel, threadRootID, handle, text string, steps []store.ToolStep, limit string) {
+func (s *Service) saveReply(end *RunEnd, run *store.Run, ch Channel, threadRootID, handle, text string, steps []store.ToolStep, pause *store.Pause) {
 	reply := Message{
 		ID: s.newID("msg"), ChannelID: ch.ID, ThreadRootID: threadRootID,
 		AuthorType: "agent", Author: handle, Text: text, Status: end.Status, CreatedAt: time.Now(),
-		Tools: steps, Limit: limit, Files: pictureFiles(steps),
+		Tools: steps, Files: pictureFiles(steps),
+		CostUSD: run.CostUSD, Model: run.Model, Steps: run.Steps, Pause: pause,
+	}
+	if pause != nil {
+		reply.Limit = pause.By
 	}
 	if err := s.st.AddMessage(context.Background(), reply); err != nil {
 		end.Error = strings.TrimSpace(end.Error + " (reply not saved: " + err.Error() + ")")

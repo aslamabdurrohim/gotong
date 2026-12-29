@@ -929,7 +929,6 @@
     "deep_research": "Deep research",
     "goal_round": "Goal · round {n} of {total}",
     "diagnose": "Diagnose",
-    "usage": "{steps} step(s) · {tokens} tok · ${cost}",
     "session_cost": "session ${cost}"
   },
   "conn": {
@@ -1142,5 +1141,35 @@
     "left": "{left} left",
     "failed": "Could not get OpenRouter's numbers: {error}",
     "no_key": "Add an OpenRouter key to see your credits."
+  },
+  "cost": {
+    "local": "$0 · local",
+    "step": "{n} step",
+    "steps": "{n} steps",
+    "so_far": "Cost so far"
+  },
+  "pause": {
+    "paused_by": "Paused by: {limit}",
+    "by_steps": "Step limit",
+    "by_cost": "Cost limit for one reply",
+    "by_time": "Time limit",
+    "by_repeat": "The same tool call again and again",
+    "by_chain_cost": "Cost limit for one message",
+    "by_hops": "Hand-off limit",
+    "by_monthly": "Monthly limit",
+    "by_goal_budget": "Goal budget",
+    "by_goal_rounds": "Goal rounds",
+    "n_steps": "{n} of {cap} steps",
+    "n_minutes": "{n} of {cap} min",
+    "n_repeats": "The same tool call {n} times",
+    "n_dollars": "{n} of {cap}",
+    "n_month": "{n} of {cap} this month",
+    "n_hops": "{cap} hand-offs per message",
+    "n_rounds": "{n} of {cap} rounds",
+    "did_not_answer": "@{agent} did not answer",
+    "did_not_start": "@{agent} did not start",
+    "ask_agent": "Ask @{agent} to go on",
+    "change_limits": "Change limits",
+    "change_limit": "Change limit"
   }
 }

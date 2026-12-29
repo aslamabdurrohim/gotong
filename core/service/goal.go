@@ -210,10 +210,12 @@ func (s *Service) goalAfter(ch Channel, threadRootID string, j chainJob, end Run
 		say("Goal paused after round %d: %s Answer or fix that, then send the goal again to keep going.", g.round, withPeriod(v.Reason))
 		return nil
 	case g.round >= g.rounds:
-		say("Goal stopped: all %d rounds are used (%s). Still to do: %s", g.rounds, spent(), orUnknown(v.Next))
+		s.noticePause(ch, threadRootID, fmt.Sprintf("Goal stopped: all %d rounds are used (%s). Still to do: %s", g.rounds, spent(), orUnknown(v.Next)),
+			store.Pause{By: store.PauseGoalRounds, Spent: float64(g.round), Cap: float64(g.rounds), Cost: g.spent, Agent: j.handle})
 		return nil
 	case g.spent >= g.budget:
-		say("Goal stopped after round %d: its budget is used (%s). Still to do: %s", g.round, spent(), orUnknown(v.Next))
+		s.noticePause(ch, threadRootID, fmt.Sprintf("Goal stopped after round %d: its budget is used (%s). Still to do: %s", g.round, spent(), orUnknown(v.Next)),
+			store.Pause{By: store.PauseGoalBudget, Spent: g.spent, Cap: g.budget, Agent: j.handle})
 		return nil
 	}
 	g.round++

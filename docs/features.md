@@ -18,7 +18,7 @@ Everything Gotong does, in more detail than the [README](../README.md).
   that continues. In a channel, when the agent finishes a reply that mentions no agent and
   doesn't ask you, the next agent goes on in the same thread, after a note ("@writer hands
   off to @reviewer."). Chains like writer → reviewer → assistant run by themselves; the
-  hop and cost limits (Settings → Agent teams) still apply, so a loop stops. Not in direct
+  hop and cost limits (Settings → Usage) still apply, so a loop stops. Not in direct
   messages. Team files (version 4) keep it.
 - **Formatted replies:** agents' Markdown shows as links, headings, numbered and bullet
   lists, tables, quotes, bold, italics and code. Long bare links are shortened; on the
@@ -46,7 +46,7 @@ Everything Gotong does, in more detail than the [README](../README.md).
   agent's reply at that point of the work (after the tool it was running), so the chat shows
   the work in order; it stays there after a reload.
 - **Agents working together:** in a channel, an agent that mentions another hands over the
-  work, with limits (3 hand-offs, $0.25 per chain; Settings → Agent teams). A DM stays
+  work, with limits (3 hand-offs, $0.25 per chain; Settings → Usage). A DM stays
   one-to-one: an @mention there is a link to that agent's DM, not a call.
 - **Long chats stay cheap:** agents get the newest messages in full (about 6k tokens) and a
   short summary of everything before, written by the helper model (Settings → Web) and
@@ -79,6 +79,13 @@ Everything Gotong does, in more detail than the [README](../README.md).
 - **Usage bars** (Settings → Models, under OpenRouter): this month in Gotong against the
   monthly limit ("23% used", "Resets in 12 days"), the OpenRouter account's credits, and the
   key's own limit when it has one. The bar turns yellow at 80% and red at 100%.
+- **Cost of each reply:** a working agent shows what its reply has cost so far, and every
+  finished reply shows its cost (tap it for the steps and the model; a local model shows
+  "$0 · local").
+- **Paused by:** when a limit stops the work, a card says which one (step, cost or time
+  limit of one reply, the same tool call again and again, the cost limit of one message,
+  the hand-off limit, the monthly limit, a goal's budget or rounds) with its numbers, and
+  offers the next step: **Continue** (or ask the next agent to go on) and **Change limits**.
 
 ## The side menu
 
@@ -275,7 +282,7 @@ phone clears the number on the desktop too. After an upgrade every channel start
   and its text goes into the box to change or send.
 - **Ask about Gotong:** agents have a `gotong_help` tool that searches these docs (built into
   the server). Ask `@assistant` "how do I …?" about Gotong and it answers from them.
-- **Spending alerts:** with a monthly limit set (Settings → Agent teams), Gotong tells you
+- **Spending alerts:** with a monthly limit set (Settings → Usage), Gotong tells you
   once each when the month's cost reaches 50%, 80% and 100% of it: a notice in the app and
   a push notification (with "When an agent needs me" on). It starts again each month.
 - **Translate:** the translate button on a message shows it in English or Bahasa Indonesia

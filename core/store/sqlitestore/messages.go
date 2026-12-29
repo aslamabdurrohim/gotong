@@ -11,14 +11,16 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/store"
 )
 
-const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit, files, edited_at, reactions, pinned_at, saved_at`
+const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit, files, edited_at, reactions, pinned_at, saved_at, cost_usd, model, steps, pause`
 
 func scanMessage(row interface{ Scan(...any) error }, extra ...any) (store.Message, error) {
 	var m store.Message
 	var created int64
 	var tools, files, reactions string
 	var edited, pinned, saved int64
-	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools, &m.Limit, &files, &edited, &reactions, &pinned, &saved}, extra...)
+	var pause string
+	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools, &m.Limit, &files, &edited, &reactions, &pinned, &saved,
+		&m.CostUSD, &m.Model, &m.Steps, &pause}, extra...)
 	err := row.Scan(dest...)
 	m.CreatedAt = fromMS(created)
 	if edited > 0 {
@@ -41,6 +43,12 @@ func scanMessage(row interface{ Scan(...any) error }, extra ...any) (store.Messa
 	}
 	if err == nil && files != "" {
 		_ = json.Unmarshal([]byte(files), &m.Files)
+	}
+	if err == nil && pause != "" {
+		var p store.Pause
+		if json.Unmarshal([]byte(pause), &p) == nil {
+			m.Pause = &p
+		}
 	}
 	return m, err
 }
@@ -70,10 +78,18 @@ func (s *DB) AddMessage(ctx context.Context, m store.Message) error {
 		}
 		reactions = string(b)
 	}
+	pause := ""
+	if m.Pause != nil {
+		b, err := json.Marshal(m.Pause)
+		if err != nil {
+			return err
+		}
+		pause = string(b)
+	}
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt), tools, m.Limit, files, editedMS(m.EditedAt),
-		reactions, editedMS(m.PinnedAt), editedMS(m.SavedAt))
+		reactions, editedMS(m.PinnedAt), editedMS(m.SavedAt), m.CostUSD, m.Model, m.Steps, pause)
 	return err
 }
 
