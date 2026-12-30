@@ -1,5 +1,7 @@
 // Web runtime (phone / browser): the same API as the Wails bridge, backed by
 // gotong-server's HTTP API (POST /v1/rpc/<Method>, GET /v1/events).
+import {t} from "./i18n.js";
+
 export const platform = "web";
 export const openURL = (url) => window.open(url, "_blank", "noopener");
 
@@ -12,12 +14,19 @@ export const token = {
 
 // Desktop-only methods; on the web they are answered here or refused.
 const LOCAL = {
-    Connection: () => ({mode: "web", url: location.origin, error: token.get() ? "" : "no device token saved"}),
+    Connection: () => ({mode: "web", url: location.origin, error: token.get() ? "" : t("conn.no_token")}),
     RemoteState: () => ({up: streamUp}),
     DefaultModel: undefined, // goes to the server
 };
 const NOT_HERE = new Set(["SetAPIKey", "SetTavilyKey",
     "SetConnection", "TestConnection", "RemoteCall"]);
+
+// unreachable is the error when the server can't be reached at all. Its
+// code lets callers tell it apart without reading the (translated) words.
+const unreachable = () => Object.assign(new Error(t("conn.unreachable")), {code: "unreachable"});
+// serverError is a failed call: the server's own words (English) when it
+// sent some, else the HTTP status.
+const serverError = (body, res) => new Error(body.error || t("conn.server_status", {status: res.status}));
 
 export async function rpc(method, args, tok = token.get()) {
     let res;
@@ -28,14 +37,14 @@ export async function rpc(method, args, tok = token.get()) {
             body: JSON.stringify(args),
         });
     } catch {
-        throw new Error("Cannot reach the Gotong server. Check your connection (and Tailscale).");
+        throw unreachable();
     }
     let body = {};
     try { body = await res.json(); } catch { /* not JSON */ }
     if (res.status === 401) {
-        emit("conn:state", {up: false, fatal: true, error: "the server refused this device's token"});
+        emit("conn:state", {up: false, fatal: true, error: t("conn.token_refused_short")});
     }
-    if (!res.ok) throw new Error(body.error || `Server error ${res.status}`);
+    if (!res.ok) throw serverError(body, res);
     return body.result;
 }
 
@@ -50,11 +59,11 @@ export async function pair(code, device) {
             body: JSON.stringify({code, device}),
         });
     } catch {
-        throw new Error("Cannot reach the Gotong server. Check your connection (and Tailscale).");
+        throw unreachable();
     }
     let body = {};
     try { body = await res.json(); } catch { /* not JSON */ }
-    if (!res.ok) throw new Error(body.error || `Server error ${res.status}`);
+    if (!res.ok) throw serverError(body, res);
     return body.token;
 }
 
@@ -62,7 +71,7 @@ export const Call = {
     ByName(fqn, ...args) {
         const method = fqn.split(".").pop();
         if (LOCAL[method]) return Promise.resolve(LOCAL[method]());
-        if (NOT_HERE.has(method)) return Promise.reject(new Error("Not available in the web app."));
+        if (NOT_HERE.has(method)) return Promise.reject(new Error(t("conn.not_in_web")));
         return rpc(method, args);
     },
 };
@@ -103,11 +112,11 @@ async function startStream() {
             const res = await fetch("/v1/events", {headers: {"Authorization": `Bearer ${token.get()}`}, signal: abort.signal});
             if (res.status === 401) {
                 streamUp = false;
-                emit("conn:state", {up: false, fatal: true, error: "the server refused this device's token"});
+                emit("conn:state", {up: false, fatal: true, error: t("conn.token_refused_short")});
                 streaming = false;
                 return;
             }
-            if (!res.ok || !res.body) throw new Error(`status ${res.status}`);
+            if (!res.ok || !res.body) throw new Error(t("conn.server_status", {status: res.status}));
             const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
             let buf = "";
             for (;;) {
@@ -135,7 +144,7 @@ async function startStream() {
                     try { emit(name, JSON.parse(data)); } catch (err) { console.error(err); }
                 }
             }
-            throw new Error("connection lost");
+            throw new Error(t("conn.lost"));
         } catch (err) {
             streamUp = false;
             emit("conn:state", {up: false, error: String(err.message || err)});

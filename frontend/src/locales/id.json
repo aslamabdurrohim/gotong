@@ -953,7 +953,12 @@
     "saved_not_started": "Tersimpan, tapi agen tidak mulai. Periksa server.",
     "too_old_key": "Server ini terlalu lama untuk menerima key dari sini. Di komputer server, jalankan: gotong-server setup",
     "enter_address": "Masukkan alamat dulu.",
-    "too_old_address": "Server ini terlalu lama untuk menerima alamat dari sini. Di komputer server, jalankan: gotong-server setup"
+    "too_old_address": "Server ini terlalu lama untuk menerima alamat dari sini. Di komputer server, jalankan: gotong-server setup",
+    "unreachable": "Tidak bisa menjangkau server Gotong. Periksa koneksi kamu (dan Tailscale).",
+    "server_status": "Galat server {status}",
+    "token_refused_short": "server menolak token perangkat ini",
+    "not_in_web": "Tidak tersedia di aplikasi web.",
+    "no_token": "belum ada token perangkat yang tersimpan"
   },
   "timepick": {
     "in_1h": "1 jam lagi",
