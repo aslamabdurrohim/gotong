@@ -953,7 +953,12 @@
     "saved_not_started": "Saved, but the agents did not start. Check the server.",
     "too_old_key": "This server is too old to take the key from here. On the server computer, run: gotong-server setup",
     "enter_address": "Enter the address first.",
-    "too_old_address": "This server is too old to take the address from here. On the server computer, run: gotong-server setup"
+    "too_old_address": "This server is too old to take the address from here. On the server computer, run: gotong-server setup",
+    "unreachable": "Cannot reach the Gotong server. Check your connection (and Tailscale).",
+    "server_status": "Server error {status}",
+    "token_refused_short": "the server refused this device's token",
+    "not_in_web": "Not available in the web app.",
+    "no_token": "no device token saved"
   },
   "timepick": {
     "in_1h": "In 1 hour",

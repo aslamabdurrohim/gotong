@@ -4434,3 +4434,18 @@ test.describe("usage bars", () => {
   await expect(page.locator("#tl-month")).toBeVisible();
 });
 });
+
+test.describe("server not reachable", () => {
+  test.use({ serviceWorkers: "block" }); // page.route must see every RPC
+  test("in Bahasa Indonesia the whole message is Indonesian", async ({ page }, testInfo) => {
+    await page.addInitScript(() => localStorage.setItem("gotong.lang", "id"));
+    await page.route("**/v1/rpc/**", (route) => route.abort("internetdisconnected"));
+    await page.goto("/");
+    await expect(page.locator("#ce-title")).toHaveText("Server tidak bisa dijangkau");
+    const text = page.locator("#conn-error-text");
+    await expect(text).toContainText("Tidak bisa menjangkau server Gotong. Periksa koneksi kamu (dan Tailscale). Apakah gotong-server berjalan");
+    await expect(text).not.toContainText("Cannot");
+    await expect(text).not.toContainText("..");
+    await page.screenshot({ path: testInfo.outputPath("lang-id-unreachable.png") });
+  });
+});
