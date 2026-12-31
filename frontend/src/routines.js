@@ -24,6 +24,7 @@ export async function loadRoutineCount() {
 
 // The sidebar lists routines; tap one to open it.
 function renderRoutinesSide(list) {
+    $("fold-scheduled-count").textContent = list.length || "";
     $("routines-side").innerHTML = list.length
         ? list.map((r) => `<li data-id="${esc(r.id)}" title="${esc(r.name)}">${icon(r.enabled ? "routine" : "pause")}<span>${esc(r.name)}</span>` +
             `${routineState(r)}</li>`).join("")

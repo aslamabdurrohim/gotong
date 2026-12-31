@@ -6,6 +6,8 @@ import {t} from "./i18n.js";
 import {$, state} from "./core.js";
 import {agentColor, youIcon} from "./sidebar.js";
 
+const LISTS = ["messages", "thread-messages"];
+
 // mentionsIn lists the handles an element mentions (not inside code or quotes).
 function mentionsIn(el) {
     return [...el.querySelectorAll(".body .mention")].filter((x) => !x.closest("blockquote"))
@@ -52,7 +54,14 @@ export function linkHands(list) {
 
 // markAsks shows which replies still wait for your answer: only those are
 // yellow and have an Answer button. An answered one looks like any reply.
-export function markAsks(root = document) {
+export function markAsks() {
+    for (const id of LISTS) markAsksIn($(id));
+}
+
+function markAsksIn(root) {
+    // The Answer button makes a message taller: a list that shows its newest
+    // message keeps showing all of it.
+    const atEnd = root.scrollHeight - root.scrollTop - root.clientHeight < 4;
     const open = new Set(state.asks.map((a) => a.id));
     for (const el of root.querySelectorAll(".msg.asks-you")) {
         const waits = open.has(el.dataset.id);
@@ -70,16 +79,17 @@ export function markAsks(root = document) {
             el.append(line("none", "to-you"));
         }
     }
+    if (atEnd) root.scrollTop = root.scrollHeight;
 }
 
 // Messages come, go and are redrawn in many places: watch the two lists
 // instead of calling linkHands from each of them.
 export function watchHands() {
-    for (const id of ["messages", "thread-messages"]) {
+    for (const id of LISTS) {
         const list = $(id);
         new MutationObserver(() => {
             linkHands(list);
-            markAsks(list);
+            markAsksIn(list);
         }).observe(list, {childList: true});
     }
 }

@@ -1129,12 +1129,6 @@ p.hint { margin: 0; }
 .composer .later-btn:hover, .composer .mode-pick:hover { color: var(--text); background: var(--hover); }
 .composer .later-btn .icon, .composer .mode-pick .icon { width: 20px; height: 20px; }
 .composer .mode-pick.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 18%, transparent); }
-@media (max-width: 760px) {
-    /* five buttons next to the box: keep the box wide enough to write in */
-    .composer { gap: 4px; }
-    .composer .attach-btn, .composer .later-btn, .composer .mode-pick, .composer .mic-btn { padding: 4px; }
-    .composer button[type=submit] { padding: 0 12px; }
-}
 .composer .research-note { flex-basis: 100%; display: flex; align-items: flex-start; gap: 6px; font-size: 12px; line-height: 1.4; color: var(--muted); padding: 6px 8px; border: 1px solid var(--accent); border-radius: 8px; }
 .composer .research-note b { color: var(--accent); white-space: nowrap; }
 .composer .research-note span { flex: 1; min-width: 0; }
@@ -1242,4 +1236,53 @@ p.hint { margin: 0; }
     .msg .msg-actions.open .icon-btn::after { content: attr(aria-label); }
     .msg .msg-actions.open .icon-btn.on .icon { color: var(--accent); }
     .msg .msg-actions.open .icon-btn[data-act="delete"] { color: var(--err); }
+}
+
+/* ---- side menu ---- */
+.nav li { display: flex; align-items: center; }
+.nav li .nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nav li .unread-count { flex: none; float: none; margin-left: auto; }
+.nav li.needs-you::after { margin-left: 5px; }
+.nav li .working { flex: none; margin-left: auto; padding-left: 8px; font-size: 11.5px; font-weight: 500; color: var(--ok-text); }
+.nav li .working + .unread-count { margin-left: 8px; }
+/* Needs you: first in the menu, and the only yellow thing in it. */
+.asks { padding: 10px 10px 6px; border: 1px solid color-mix(in srgb, var(--you) 55%, transparent); border-radius: 12px;
+    background: color-mix(in srgb, var(--you) 7%, transparent); }
+.asks .nav li { padding: 6px 0; }
+.asks .nav li:hover { background: none; }
+.asks .nav li:hover .ask-text { text-decoration: underline; text-underline-offset: 2px; }
+.asks .nav li + li { border-top: 1px solid var(--line); border-radius: 0; }
+/* Scheduled, Skills and Tools: one line each at the bottom, open on a tap. */
+.side-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
+.sidebar .fold h2 { margin: 0; }
+.fold-btn { flex: 1; display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0; background: none; border: 0; border-radius: 6px;
+    color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
+.fold-btn::before { content: "›"; width: 8px; transition: transform .15s; }
+.fold-btn[aria-expanded="true"]::before { transform: rotate(90deg); }
+.fold-btn:hover { color: var(--text); }
+.fold-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.fold-count { font-weight: 400; font-variant-numeric: tabular-nums; }
+.fold-body { padding: 2px 0 8px 6px; }
+@media (prefers-reduced-motion: reduce) { .fold-btn::before { transition: none; } }
+
+/* ---- message box: the text over the whole width, the tools below it ---- */
+.composer { gap: 6px 4px; margin: 0 20px 16px; padding: 4px 8px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
+.composer:focus-within { border-color: var(--accent); }
+.composer.drop { outline-offset: 2px; }
+.composer .attachments, .composer .research-note, .composer .goal-note { margin-top: 6px; }
+.composer .input-wrap { flex: 1 0 100%; order: 1; }
+.composer .input-wrap textarea, .composer .input-wrap textarea:focus, .composer .input-mirror { border-color: transparent; background: transparent; padding: 8px 6px; }
+.composer > button, .composer > .mode-pick { order: 2; }
+.composer > button[type=submit] { margin-left: auto; min-height: 34px; padding: 0 18px; border-radius: 9px; }
+.composer .attach-btn, .composer .later-btn, .composer .mode-pick, .composer .mic-btn { min-width: 34px; min-height: 34px; border-radius: 8px; }
+.composer .mention-menu { left: 0; margin-bottom: 6px; }
+.thread .composer { margin: 0 12px 12px; }
+@media (max-width: 760px) {
+    .sidebar .nav li { min-height: 40px; }
+    .asks .nav li { min-height: 0; }
+    .fold-btn { min-height: 40px; font-size: 13px; }
+    .side-foot { padding-bottom: 12px; }
+    .composer, .thread .composer { margin: 0 8px calc(8px + env(safe-area-inset-bottom)); padding: 4px 6px 6px; }
+    .composer .attach-btn, .composer .later-btn, .composer .mode-pick, .composer .mic-btn { min-width: 40px; min-height: 38px; }
+    .composer > button[type=submit] { min-height: 38px; padding: 0 18px; }
 }

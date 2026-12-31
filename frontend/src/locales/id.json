@@ -803,6 +803,7 @@
     "pick_model": "Pilih model dulu."
   },
   "sidebar": {
+    "working": "Bekerja",
     "reminder": "Pengingat",
     "read_only": "hanya baca",
     "could_not_start": "{name} gagal dimulai: {error}",
