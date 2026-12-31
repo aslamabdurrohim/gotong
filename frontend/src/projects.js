@@ -84,7 +84,7 @@ function renderProjects() {
         `<li data-name="${esc(p.name)}"><div class="proj-main"><b>${esc(p.name)}</b>` +
         `<code>${esc(p.dir)}</code><span class="hint">${esc(tr("project.base", {base: p.base}))}</span>` +
         (p.preview ? `<span class="hint">${tr("project.preview", {preview: `<code>${esc(p.preview)}</code>`})}</span>` : "") + `</div>` +
-        `<button type="button" class="small" data-act="edit">${esc(tr("message.edit"))}</button>` +
+        `<button type="button" class="small" data-act="edit">${esc(tr("common.edit"))}</button>` +
         `<button type="button" class="small danger" data-act="delete">${esc(tr("common.remove"))}</button></li>`).join("")
         : `<li class="hint">${esc(tr("project.none"))}</li>`;
 }

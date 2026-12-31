@@ -52,7 +52,8 @@
     "remove": "Remove",
     "none_yet": "None yet",
     "click_again_delete": "Click again to delete",
-    "click_again_remove": "Click again to remove"
+    "click_again_remove": "Click again to remove",
+    "edit": "Edit"
   },
   "saved": {
     "saved": "Saved"

@@ -52,7 +52,8 @@
     "remove": "Hapus",
     "none_yet": "Belum ada",
     "click_again_delete": "Klik lagi untuk menghapus",
-    "click_again_remove": "Klik lagi untuk menghapus"
+    "click_again_remove": "Klik lagi untuk menghapus",
+    "edit": "Ubah"
   },
   "saved": {
     "saved": "Disimpan"
