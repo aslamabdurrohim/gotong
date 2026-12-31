@@ -334,6 +334,10 @@ type ProviderConn struct {
 	Provider string `json:"provider"`
 	Name     string `json:"name"`
 	URL      string `json:"url,omitempty"` // only for providers where the user gives the address
+	// MonthlyCapUSD stops agents on this provider once it spent this much
+	// in the calendar month (0 = no own limit; the team's monthly limit
+	// still counts).
+	MonthlyCapUSD float64 `json:"monthlyCapUsd,omitempty"`
 }
 
 // ProviderKeySecret is the name of a connection's key in the secrets

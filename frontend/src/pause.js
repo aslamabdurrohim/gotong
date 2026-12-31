@@ -64,6 +64,7 @@ function pauseNumbers(p) {
     case "cost": case "goal_budget": return t("pause.n_dollars", {n: usd(p.spent), cap: usd(p.cap)});
     case "chain_cost": return t("pause.n_dollars", {n: usd(p.spent), cap: usd(p.cap)}) + " · " + t("pause.did_not_answer", {agent: p.agent});
     case "monthly": return t("pause.n_month", {n: usd(p.spent), cap: usd(p.cap)}) + " · " + t("pause.did_not_answer", {agent: p.agent});
+    case "provider_monthly": return `${p.provider} · ` + t("pause.n_month", {n: usd(p.spent), cap: usd(p.cap)}) + " · " + t("pause.did_not_answer", {agent: p.agent});
     case "hops": return t("pause.n_hops", {cap: n(p.cap)}) + " · " + t("pause.did_not_start", {agent: p.agent});
     case "goal_rounds": return t("pause.n_rounds", {n: n(p.spent), cap: n(p.cap)}) + cost;
     }
@@ -103,6 +104,11 @@ export function addPause(el, m) {
             const ed = await import("./agenteditor.js");
             ed.openAgentEditorAt(agent);
             document.getElementById("af-limits")?.scrollIntoView({block: "center"});
+        }));
+    } else if (p.by === "provider_monthly") {
+        btns.appendChild(button("small secondary-btn pause-change", t("pause.change_limit"), async () => {
+            const s = await import("./settings.js");
+            s.openSettings("pv-section");
         }));
     } else if (TEAM_LIMITS.includes(p.by)) {
         btns.appendChild(button("small secondary-btn pause-change", t("pause.change_limit"), async () => {

@@ -91,3 +91,12 @@ func (c *Backend) ProviderUsage(id string) (app.OpenRouterUsage, error) {
 	defer cancel()
 	return a.ProviderUsage(ctx, id)
 }
+
+// SetProviderLimit sets a provider's own monthly limit in USD (0 = none).
+func (c *Backend) SetProviderLimit(id string, usd float64) error {
+	a, err := c.appCore()
+	if err != nil {
+		return err
+	}
+	return a.SetProviderLimit(id, usd)
+}

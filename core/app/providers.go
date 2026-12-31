@@ -42,6 +42,8 @@ type ProviderView struct {
 	Error  string `json:"error,omitempty"`
 	// MonthSpentUSD is what agents spent on it this month.
 	MonthSpentUSD float64 `json:"monthSpentUsd"`
+	// MonthlyCapUSD is its own monthly limit (0 = none).
+	MonthlyCapUSD float64 `json:"monthlyCapUsd,omitempty"`
 	// Agents are the agents whose model is on it.
 	Agents []string `json:"agents"`
 }
@@ -158,7 +160,7 @@ func (a *App) Providers(ctx context.Context) []ProviderView {
 	for i, c := range conns {
 		info, _ := llm.ProviderByID(c.Provider)
 		v := ProviderView{ID: c.ID, Provider: c.Provider, ProviderName: info.Name, Name: c.Name, URL: c.URL,
-			MonthSpentUSD: spent[c.ID], Agents: agents[c.ID]}
+			MonthSpentUSD: spent[c.ID], MonthlyCapUSD: c.MonthlyCapUSD, Agents: agents[c.ID]}
 		if v.Agents == nil {
 			v.Agents = []string{}
 		}
@@ -512,4 +514,38 @@ func checkProviderAddress(info llm.ProviderInfo, raw string) (string, error) {
 		return "", errors.New("address: give the API's address, like https://api.example.com/v1")
 	}
 	return strings.TrimRight(raw, "/"), nil
+}
+
+// SetProviderLimit sets a provider's own monthly limit in USD (0 = none).
+func (a *App) SetProviderLimit(id string, usd float64) error {
+	if usd < 0 || usd > 100000 {
+		return errors.New("limit: give an amount from 0 (no limit) to 100000 dollars")
+	}
+	a.settingsMu.Lock()
+	defer a.settingsMu.Unlock()
+	conns := providerConns(a.dir)
+	i := connIndex(conns, id)
+	if i < 0 {
+		return fmt.Errorf("no provider %q", id)
+	}
+	conns[i].MonthlyCapUSD = usd
+	return saveConns(a.dir, conns)
+}
+
+// providerLimit is Service.SetProviderLimit's reader: the agent's
+// provider, its spending this month and its own limit.
+func (a *App) providerLimit(handle string) (string, float64, float64) {
+	if a.Service == nil {
+		return "", 0, 0
+	}
+	ag, ok := a.Service.Agent(handle)
+	if !ok {
+		return "", 0, 0
+	}
+	conns := providerConns(a.dir)
+	i := connIndex(conns, a.connOfModel(conns, ag.Model))
+	if i < 0 || conns[i].MonthlyCapUSD <= 0 {
+		return "", 0, 0
+	}
+	return conns[i].Name, a.monthSpentByConn(conns)[conns[i].ID], conns[i].MonthlyCapUSD
 }

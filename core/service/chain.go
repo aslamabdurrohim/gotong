@@ -62,6 +62,12 @@ func (s *Service) runChainWith(ch Channel, threadRootID string, first []string, 
 				return
 			}
 		}
+		if p, over := s.providerOver(j.handle); over {
+			s.noticePause(ch, threadRootID, fmt.Sprintf(
+				"Stopped before @%s answered: %s already spent $%.2f this month (its own limit $%.2f, set in Settings → Models → Providers).",
+				j.handle, p.Provider, p.Spent, p.Cap), p)
+			return
+		}
 		s.mu.Lock()
 		halted := s.halted
 		s.mu.Unlock()
@@ -245,4 +251,30 @@ func friendlyError(e string) string {
 		return e + ". Your OpenRouter credit is used up; add credit on openrouter.ai."
 	}
 	return e
+}
+
+// ProviderLimit says how much the provider an agent's model is on spent
+// this month and its own monthly limit (cap 0 = none).
+type ProviderLimit func(handle string) (provider string, spent, cap float64)
+
+// SetProviderLimit sets how providers' own monthly limits are read.
+func (s *Service) SetProviderLimit(f ProviderLimit) {
+	s.mu.Lock()
+	s.providerLimit = f
+	s.mu.Unlock()
+}
+
+// providerOver reports whether an agent's provider reached its own limit.
+func (s *Service) providerOver(handle string) (store.Pause, bool) {
+	s.mu.Lock()
+	f := s.providerLimit
+	s.mu.Unlock()
+	if f == nil {
+		return store.Pause{}, false
+	}
+	name, spent, cap := f(handle)
+	if cap <= 0 || spent < cap {
+		return store.Pause{}, false
+	}
+	return store.Pause{By: store.PauseProviderMonthly, Spent: spent, Cap: cap, Agent: handle, Provider: name}, true
 }

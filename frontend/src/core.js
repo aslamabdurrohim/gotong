@@ -154,6 +154,7 @@ export const go = {
     setProviderKey: (id, key) => call("SetProviderKey", id, key),
     removeProvider: (id) => call("RemoveProvider", id),
     providerUsage: (id) => call("ProviderUsage", id),
+    setProviderLimit: (id, usd) => call("SetProviderLimit", id, usd),
     saveLocalModelsURL: (url) => call("SaveLocalModelsURL", url),
     aboutMe: () => call("AboutMe"),
     setAboutMe: (text) => call("SetAboutMe", text),

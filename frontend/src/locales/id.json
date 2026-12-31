@@ -551,7 +551,10 @@
     "renamed": "Tersimpan.",
     "key_replaced": "Tersimpan. Key baru sudah dipakai.",
     "removed": "Dihapus.",
-    "update_server": "Untuk menambah provider, perbarui server."
+    "update_server": "Untuk menambah provider, perbarui server.",
+    "spent_of": "{amount} dari {cap} bulan ini",
+    "limit": "Batas bulanan",
+    "limit_label": "Batas bulanan sendiri dalam dolar (0 = tanpa batas)"
   },
   "claude": {
     "claude_api_key": "Claude (API key Anthropic)",
@@ -1228,6 +1231,7 @@
     "by_chain_cost": "Batas biaya per pesan",
     "by_hops": "Batas oper tugas",
     "by_monthly": "Batas bulanan",
+    "by_provider_monthly": "Batas bulanan provider",
     "by_goal_budget": "Anggaran target",
     "by_goal_rounds": "Putaran target",
     "n_steps": "{n} dari {cap} langkah",

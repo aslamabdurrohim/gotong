@@ -1,6 +1,7 @@
 package service
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -82,5 +83,23 @@ func TestReplyKeepsItsCost(t *testing.T) {
 	}
 	if !ev.sent(EvRunCost) {
 		t.Error("no run:cost event while it worked")
+	}
+}
+
+func TestProviderMonthlyLimit(t *testing.T) {
+	svc, ev := newPingPong(t, pingPong(0.2), Limits{MaxHops: 10, CostCapUSD: 10})
+	// pong's provider is over its own limit; ping's has none.
+	svc.SetProviderLimit(func(handle string) (string, float64, float64) {
+		if handle == "pong" {
+			return "OpenRouter Work", 3, 2.5
+		}
+		return "OpenRouter Private", 9, 0
+	})
+	svc.Send(MainChannelID, "", "@ping start")
+	ev.waitIdle(t)
+	m, p := lastPause(t, svc)
+	if *p != (store.Pause{By: store.PauseProviderMonthly, Spent: 3, Cap: 2.5, Agent: "pong", Provider: "OpenRouter Work"}) ||
+		!strings.Contains(m.Text, "OpenRouter Work already spent $3.00 this month") {
+		t.Errorf("pause %+v text %q", p, m.Text)
 	}
 }

@@ -178,9 +178,10 @@ type Service struct {
 	// filesCleaned is when unsent files were last removed (files.go).
 	filesCleaned time.Time
 
-	summarize   Summarizer      // long conversations (summary.go)
-	summarizing map[string]bool // conversation key -> a summary is being made
-	bg          sync.WaitGroup  // background work (summaries)
+	summarize     Summarizer      // long conversations (summary.go)
+	summarizing   map[string]bool // conversation key -> a summary is being made
+	providerLimit ProviderLimit   // providers' own monthly limits (nil = none)
+	bg            sync.WaitGroup  // background work (summaries)
 
 	now       func() time.Time // for tests; nil means time.Now
 	schedOnce sync.Once
