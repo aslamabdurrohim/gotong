@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	neturl "net/url"
 	"os"
 	"strings"
 	"sync"
@@ -192,6 +193,9 @@ func (a *App) AddProvider(ctx context.Context, provider, name, key, url string) 
 	conns := providerConns(a.dir)
 	name, err := checkConnName(conns, "", name)
 	if err != nil {
+		return ProviderView{}, err
+	}
+	if url, err = checkProviderAddress(info, url); err != nil {
 		return ProviderView{}, err
 	}
 	if key, err = a.checkProviderKey(ctx, info, key, url); err != nil {
@@ -494,4 +498,18 @@ func (a *App) ProviderUsage(ctx context.Context, id string) (OpenRouterUsage, er
 	}
 	fillCredits(&u, k)
 	return u, nil
+}
+
+// checkProviderAddress: only "Other" takes an address, and it must be a
+// web address of an OpenAI-compatible API.
+func checkProviderAddress(info llm.ProviderInfo, raw string) (string, error) {
+	raw = strings.TrimSpace(raw)
+	if !info.NeedsURL {
+		return "", nil
+	}
+	u, err := neturl.Parse(raw)
+	if raw == "" || err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil {
+		return "", errors.New("address: give the API's address, like https://api.example.com/v1")
+	}
+	return strings.TrimRight(raw, "/"), nil
 }

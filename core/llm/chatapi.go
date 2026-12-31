@@ -35,11 +35,14 @@ func (c *Client) streamChat(ctx context.Context, info ProviderInfo, conn Conn, p
 	req.Model = model
 	req.Models, req.Plugins, req.CacheControl = nil, nil, nil
 	req.Messages = chatMessages(withoutClaudeThinking(req.Messages), info)
-	if req.Reasoning != nil && req.Reasoning.Effort != "" {
+	if req.Reasoning != nil && req.Reasoning.Effort != "" && info.Effort {
 		req.ReasoningEffort = req.Reasoning.Effort
 	}
 	req.Reasoning = nil
 	req.StreamOptions = &StreamOptions{IncludeUsage: true}
+	if info.NoStreamOptions {
+		req.StreamOptions = nil
+	}
 	res, err := c.streamBody(ctx, endpoint{base: chatBase(info, conn), key: conn.Key, local: true}, req, onDelta)
 	if res != nil {
 		res.Model = prefix + model // what we asked for: the reply names its provider

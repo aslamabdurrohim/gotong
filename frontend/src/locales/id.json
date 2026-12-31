@@ -1155,7 +1155,8 @@
     "one_model": "1 model",
     "all_providers": "Provider",
     "no_price": "Tanpa harga",
-    "price_unknown": "harga tidak diketahui: biayanya tidak dihitung"
+    "price_unknown": "harga tidak diketahui: biayanya tidak dihitung",
+    "n_unpriced": "{n} model tanpa harga"
   },
   "ca": {
     "no_shell": "Hanya membaca dan mengedit file di folder tugas dan tidak menjalankan perintah, jadi agen menjalankan pengecekan sendiri setelahnya. Gotong memeriksa pengaturan {name} sebelum setiap pekerjaan.",

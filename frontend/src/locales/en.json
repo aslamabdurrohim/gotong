@@ -1155,7 +1155,8 @@
     "one_model": "1 model",
     "all_providers": "Providers",
     "no_price": "No price",
-    "price_unknown": "price unknown: its cost is not counted"
+    "price_unknown": "price unknown: its cost is not counted",
+    "n_unpriced": "{n} models without a price"
   },
   "ca": {
     "no_shell": "It only reads and edits files in the task's folder and runs no commands, so the agent runs the checks itself afterwards. Gotong checks {name}'s own settings before each job.",

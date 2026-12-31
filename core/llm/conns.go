@@ -23,6 +23,11 @@ const (
 	ProviderOpenAI     = "openai"
 	ProviderGemini     = "gemini"
 	ProviderXAI        = "xai"
+	ProviderDeepSeek   = "deepseek"
+	ProviderMistral    = "mistral"
+	ProviderKimi       = "kimi"
+	ProviderQwen       = "qwen"
+	ProviderOther      = "other"
 )
 
 // API kinds: how Gotong talks to a provider.
@@ -47,6 +52,11 @@ type ProviderInfo struct {
 	ModelsDev string `json:"-"`
 	// ReadsFiles: the API takes PDFs as "file" parts.
 	ReadsFiles bool `json:"-"`
+	// Effort: the API takes reasoning_effort (the agent's Thinking).
+	Effort bool `json:"-"`
+	// NoStreamOptions: the API refuses stream_options (it sends the token
+	// counts anyway).
+	NoStreamOptions bool `json:"-"`
 }
 
 // Providers is the list the user picks from (Settings → Models → Add
@@ -55,11 +65,20 @@ var Providers = []ProviderInfo{
 	{ID: ProviderOpenRouter, Name: "OpenRouter", API: APIOpenRouter, KeyHint: "sk-or-v1-…", KeyURL: "https://openrouter.ai/settings/keys"},
 	{ID: ProviderAnthropic, Name: "Anthropic (Claude)", API: APIAnthropic, KeyHint: "sk-ant-…", KeyPrefix: "sk-ant-", KeyURL: "https://platform.claude.com/settings/keys"},
 	{ID: ProviderOpenAI, Name: "OpenAI", API: APIChat, BaseURL: "https://api.openai.com/v1", KeyHint: "sk-…", KeyPrefix: "sk-",
-		KeyURL: "https://platform.openai.com/api-keys", ModelsDev: "openai", ReadsFiles: true},
+		KeyURL: "https://platform.openai.com/api-keys", ModelsDev: "openai", ReadsFiles: true, Effort: true},
 	{ID: ProviderGemini, Name: "Google Gemini", API: APIChat, BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai", KeyHint: "AIza…",
-		KeyURL: "https://aistudio.google.com/app/apikey", ModelsDev: "google"},
+		KeyURL: "https://aistudio.google.com/app/apikey", ModelsDev: "google", Effort: true},
 	{ID: ProviderXAI, Name: "xAI (Grok)", API: APIChat, BaseURL: "https://api.x.ai/v1", KeyHint: "xai-…", KeyPrefix: "xai-",
-		KeyURL: "https://console.x.ai", ModelsDev: "xai"},
+		KeyURL: "https://console.x.ai", ModelsDev: "xai", Effort: true},
+	{ID: ProviderDeepSeek, Name: "DeepSeek", API: APIChat, BaseURL: "https://api.deepseek.com", KeyHint: "sk-…", KeyPrefix: "sk-",
+		KeyURL: "https://platform.deepseek.com", ModelsDev: "deepseek"},
+	{ID: ProviderMistral, Name: "Mistral", API: APIChat, BaseURL: "https://api.mistral.ai/v1",
+		KeyURL: "https://console.mistral.ai", ModelsDev: "mistral", NoStreamOptions: true},
+	{ID: ProviderKimi, Name: "Kimi (Moonshot AI)", API: APIChat, BaseURL: "https://api.moonshot.ai/v1", KeyHint: "sk-…", KeyPrefix: "sk-",
+		KeyURL: "https://platform.moonshot.ai", ModelsDev: "moonshotai"},
+	{ID: ProviderQwen, Name: "Qwen (Alibaba Cloud)", API: APIChat, BaseURL: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1", KeyHint: "sk-…", KeyPrefix: "sk-",
+		KeyURL: "https://www.alibabacloud.com/en/product/modelstudio", ModelsDev: "alibaba"},
+	{ID: ProviderOther, Name: "Other (OpenAI-compatible)", API: APIChat, NeedsURL: true},
 }
 
 // ProviderByID finds a supported provider.
