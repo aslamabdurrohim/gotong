@@ -193,6 +193,17 @@ phone clears the number on the desktop too. After an upgrade every channel start
 ## Models
 
 - Any [OpenRouter](https://openrouter.ai) model that supports tools.
+- **Claude models with your own Anthropic API key** (Settings → Models → Claude).
+  Paste a key from the Claude Console (`sk-ant-…`); Gotong checks it with Anthropic
+  and keeps it on the server. Your agents can then pick Claude models by name in the
+  model list, under "claude" (IDs like `claude/claude-opus-5-6`). Gotong talks to
+  Anthropic directly: streaming, tools, pictures, PDFs, thinking (the agent's
+  Thinking setting) and prompt caching. The cost is counted from the token counts
+  with Gotong's own price list, in the cost limits and the monthly limit. Only
+  models with a known price are listed. If a Claude model fails before it writes
+  anything, the agent's backup models are tried. A Claude subscription (Pro, Max)
+  can't be used: Anthropic allows it only in its own apps and Claude Code (the
+  agents can still hand coding jobs to Claude Code, Settings → Agents).
 - **Local models** from an OpenAI-compatible server such as Ollama or LM Studio
   (Settings → Local models; listed as `local/<model>`, no API cost). Add more servers,
   for example another computer on your network, with a short name: their models are

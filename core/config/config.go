@@ -303,6 +303,10 @@ const DefaultWebReadModel = "openai/gpt-4o-mini"
 // keychain. TAVILY_API_KEY overrides it.
 const TavilyKeySecret = "tavily-api-key"
 
+// AnthropicKeySecret is the name of the Anthropic API key (for claude/…
+// models) in the keychain.
+const AnthropicKeySecret = "anthropic-api-key"
+
 // Remote reports whether the app should use a gotong-server.
 func (s Settings) Remote() bool { return s.Mode == ModeRemote && s.RemoteURL != "" }
 

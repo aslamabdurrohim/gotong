@@ -185,7 +185,9 @@ func (a *App) checkAgentModels(remote []llm.Model, remoteErr error, toolModels m
 	for _, ag := range a.Service.Agents() {
 		c := SetupCheck{ID: "agent:" + ag.Handle, Title: "@" + ag.Handle + "'s model", Where: "agent:" + ag.Handle}
 		model := ag.Model
-		if server, _, isLocal := llm.SplitLocal(model); isLocal {
+		if llm.IsClaude(model) {
+			c.Status, c.Detail = a.claudeModelProblem(model)
+		} else if server, _, isLocal := llm.SplitLocal(model); isLocal {
 			switch {
 			case localDown[server]:
 				continue // the local server's own line says so
@@ -201,7 +203,7 @@ func (a *App) checkAgentModels(remote []llm.Model, remoteErr error, toolModels m
 			}
 		}
 		for _, fb := range ag.Fallbacks {
-			if remoteErr == nil && !llm.IsLocal(fb) && !known[fb] && c.Status == "" {
+			if remoteErr == nil && !llm.IsLocal(fb) && !llm.IsClaude(fb) && !known[fb] && c.Status == "" {
 				c.Status, c.Detail = doctor.Warn, "Its fallback model "+fb+" is not on OpenRouter (any more). Remove it in the agent editor."
 			}
 		}
@@ -247,4 +249,22 @@ func worse(a, b doctor.Status) doctor.Status {
 		return b
 	}
 	return a
+}
+
+// claudeModelProblem says what is wrong with an agent's claude/… model
+// ("" when nothing is, or when the model list can't be read now).
+func (a *App) claudeModelProblem(model string) (doctor.Status, string) {
+	if !a.LLM.HasAnthropicKey() {
+		return doctor.Problem, model + " needs an Anthropic API key. Add one in Settings → Models → Claude, or pick another model in the agent editor."
+	}
+	ms, err := a.claudeOptions(context.Background())
+	if err != nil {
+		return doctor.Problem, "Anthropic did not list the Claude models: " + err.Error() + ". Check the key in Settings → Models → Claude."
+	}
+	for _, m := range ms {
+		if m.ID == model {
+			return "", ""
+		}
+	}
+	return doctor.Problem, model + " is not in the list of Claude models your key can use. Pick another model in the agent editor."
 }

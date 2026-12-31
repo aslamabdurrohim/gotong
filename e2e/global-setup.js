@@ -53,6 +53,7 @@ async function start() {
     GOTONG_TELEGRAM_API: `http://127.0.0.1:${TELEGRAM_PORT}`, // bots talk to fake-telegram.mjs
     GOTONG_GITHUB_API: `http://127.0.0.1:${FAKE_PORT}`, // install_skills downloads from fake-llm.mjs
     GOTONG_TAVILY_URL: `http://127.0.0.1:${FAKE_PORT}/tavily`, // web_search uses fake-llm.mjs's fake Tavily
+    GOTONG_ANTHROPIC_URL: `http://127.0.0.1:${FAKE_PORT}/anthropic`, // claude/… models use fake-llm.mjs's fake Anthropic
     CODEX_HOME: codexHome }; // Gotong writes its Codex profile here, never in the real ~/.codex
   execFileSync(bin, ["set-key"], { env, input: "sk-or-v1-dummy-e2e-key\n" });
   const tokenOut = execFileSync(bin, ["token", "add", "e2e"], { env }).toString();

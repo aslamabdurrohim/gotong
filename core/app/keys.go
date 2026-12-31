@@ -14,6 +14,7 @@ type KeyStatus struct {
 	OpenRouterFromEnv bool `json:"openRouterFromEnv"` // OPENROUTER_API_KEY is set
 	Tavily            bool `json:"tavily"`
 	TavilyFromEnv     bool `json:"tavilyFromEnv"` // TAVILY_API_KEY is set
+	Claude            bool `json:"claude"`        // an Anthropic API key is saved (claude/… models)
 }
 
 // Keys reports which keys are set. dir is the data folder.
@@ -25,6 +26,7 @@ func Keys(dir string) KeyStatus {
 	}
 	k, fromEnv, _ := tavilyKey()
 	st.Tavily, st.TavilyFromEnv = k != "", fromEnv
+	st.Claude = HasAnthropicKey()
 	return st
 }
 

@@ -605,6 +605,19 @@
                 <div id="or-usage" class="usage-bars hidden" aria-live="polite"></div>
                 <hr/>
                 </div>
+                <div id="cl-section">
+                <b data-i18n="claude.claude_api_key"></b>
+                <p class="hint" data-i18n-html="claude.use_claude_models_with"></p>
+                <div id="cl-status" class="wh-info"></div>
+                <div id="cl-keyrow" class="hidden">
+                    <label><span data-i18n="openrouter.new_key"></span> <input id="cl-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"/></label>
+                    <small class="hint" data-i18n-html="claude.get_a_key"></small>
+                </div>
+                <div class="row"><span id="cl-msg" class="key-error"></span>
+                    <button type="button" id="cl-remove" class="small hidden" data-i18n="claude.remove_key"></button>
+                    <button type="button" id="cl-save" class="small hidden" data-i18n="claude.check_and_save"></button></div>
+                <hr/>
+                </div>
                 <div id="lm-section">
                 <b data-i18n="local_models.local_models"></b>
                 <p class="hint" data-i18n-html="local_models.use_models_running_on_this"></p>

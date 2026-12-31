@@ -27,7 +27,7 @@ import (
 )
 
 // Hidden methods of the backend are not callable over the network:
-// lifecycle and plumbing. Apps set keys with SaveOpenRouterKey and SaveTavilyKey,
+// lifecycle and plumbing. Apps set keys with SaveOpenRouterKey, SaveTavilyKey and SaveAnthropicKey,
 // which refuse keys that come from the environment and are logged; the
 // older key methods stay hidden.
 var Hidden = map[string]bool{
@@ -40,7 +40,7 @@ var Hidden = map[string]bool{
 
 // Logged methods are written to the server log with the device that called
 // them (never their arguments): changes to the server's keys and bots.
-var Logged = map[string]bool{"SaveOpenRouterKey": true, "SaveTavilyKey": true, "SaveLocalModelsURL": true,
+var Logged = map[string]bool{"SaveOpenRouterKey": true, "SaveTavilyKey": true, "SaveLocalModelsURL": true, "SaveAnthropicKey": true,
 	"SetTelegramBot": true, "RemoveTelegramBot": true, "UnlinkTelegram": true,
 	"LinkTelegramGroup": true, "UnlinkTelegramGroup": true,
 	"StartMCPSignIn": true, "SignOutMCP": true, "SetWatchMailPassword": true}

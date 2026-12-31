@@ -652,8 +652,9 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
     font-size: 11px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mp-note { padding: 12px; color: var(--muted); font-size: 12px; }
 @media (max-width: 760px) {
-    .mp-row { padding: 9px 12px; }
-    .mp-meta { font-size: 11px; }
+    /* On a phone the price line goes under the name, so a long one never hides it. */
+    .mp-row { padding: 9px 12px; grid-template-columns: 1fr; }
+    .mp-meta { font-size: 11px; white-space: normal; text-align: left; }
 }
 
 /* a message given to an agent that was already working (run:steer) */

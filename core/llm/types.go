@@ -277,6 +277,7 @@ type Result struct {
 // APIError is an error returned by OpenRouter, either as an HTTP error
 // status or as an error payload inside a 200 stream.
 type APIError struct {
+	Provider   string        // "anthropic" for Claude models; "" = OpenRouter (or a local server)
 	Status     int           // HTTP status; 0 if the error came mid-stream
 	Code       any           // provider/OpenRouter error code (number or string)
 	Message    string        // human-readable message
@@ -284,10 +285,14 @@ type APIError struct {
 }
 
 func (e *APIError) Error() string {
-	if e.Status != 0 {
-		return fmt.Sprintf("openrouter: HTTP %d: %s", e.Status, e.Message)
+	who := e.Provider
+	if who == "" {
+		who = "openrouter"
 	}
-	return fmt.Sprintf("openrouter: stream error (%v): %s", e.Code, e.Message)
+	if e.Status != 0 {
+		return fmt.Sprintf("%s: HTTP %d: %s", who, e.Status, e.Message)
+	}
+	return fmt.Sprintf("%s: stream error (%v): %s", who, e.Code, e.Message)
 }
 
 // Retryable reports whether the request may succeed if sent again later.
@@ -295,10 +300,12 @@ func (e *APIError) Error() string {
 // "in-flight budget" limit that comes with a Retry-After header.
 func (e *APIError) Retryable() bool {
 	switch e.Status {
-	case 429, 502, 503, 504:
+	case 429, 502, 503, 504, 529: // 529: Anthropic is overloaded
 		return true
 	case 402:
 		return e.RetryAfter > 0
+	case 0:
+		return e.Provider == "anthropic" && e.Code == "overloaded_error"
 	}
 	return false
 }
