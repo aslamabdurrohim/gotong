@@ -121,7 +121,7 @@ func (a *App) applyProviders() {
 	conns := providerConns(a.dir)
 	var lc []llm.Conn
 	for _, c := range conns {
-		lc = append(lc, llm.Conn{ID: c.ID, Provider: c.Provider, Key: providerKey(a.dir, c.ID), BaseURL: c.URL})
+		lc = append(lc, llm.Conn{ID: c.ID, Provider: c.Provider, Key: providerKey(a.dir, c.ID), BaseURL: providerURL(c.Provider, c.URL)})
 	}
 	a.LLM.SetConns(lc)
 	orKey, anKey := "", ""
@@ -134,7 +134,7 @@ func (a *App) applyProviders() {
 	a.LLM.SetAPIKey(orKey)
 	a.LLM.SetAnthropicKey(anKey)
 	a.modelsMu.Lock()
-	a.models, a.claudeModels = nil, nil
+	a.models, a.connModels = nil, nil
 	a.modelsMu.Unlock()
 }
 
@@ -194,7 +194,7 @@ func (a *App) AddProvider(ctx context.Context, provider, name, key, url string) 
 	if err != nil {
 		return ProviderView{}, err
 	}
-	if key, err = a.checkProviderKey(ctx, info, key); err != nil {
+	if key, err = a.checkProviderKey(ctx, info, key, url); err != nil {
 		return ProviderView{}, err
 	}
 	id := newConnID(conns, provider, name)
@@ -238,7 +238,7 @@ func (a *App) SetProviderKey(ctx context.Context, id, key string) error {
 		return errOpenRouterEnv
 	}
 	info, _ := llm.ProviderByID(conns[i].Provider)
-	key, err := a.checkProviderKey(ctx, info, key)
+	key, err := a.checkProviderKey(ctx, info, key, conns[i].URL)
 	if err != nil {
 		return err
 	}
@@ -280,7 +280,7 @@ var errOpenRouterEnv = errors.New("the server gets this OpenRouter key from the 
 func openRouterKeyFromEnv() bool { return strings.TrimSpace(os.Getenv("OPENROUTER_API_KEY")) != "" }
 
 // checkProviderKey checks the key's form, then asks the provider.
-func (a *App) checkProviderKey(ctx context.Context, info llm.ProviderInfo, key string) (string, error) {
+func (a *App) checkProviderKey(ctx context.Context, info llm.ProviderInfo, key, url string) (string, error) {
 	key, err := CheckKey(key)
 	if err != nil {
 		return "", fmt.Errorf("key: %w", err)
@@ -299,8 +299,21 @@ func (a *App) checkProviderKey(ctx context.Context, info llm.ProviderInfo, key s
 		if err := a.LLM.CheckAnthropicKey(ctx, key); err != nil {
 			return "", fmt.Errorf("Anthropic did not accept the key: %w", err)
 		}
+	case llm.APIChat:
+		if err := a.LLM.CheckChatKey(ctx, info.ID, providerURL(info.ID, url), key); err != nil {
+			return "", fmt.Errorf("%s did not accept the key: %w", info.Name, err)
+		}
 	}
 	return key, nil
+}
+
+// providerURL is the address of a provider's API: the user's (Other), a
+// test server's (GOTONG_PROVIDER_URL_<ID>), or "" for the provider's own.
+func providerURL(provider, url string) string {
+	if url = strings.TrimSpace(url); url != "" {
+		return url
+	}
+	return strings.TrimSpace(os.Getenv("GOTONG_PROVIDER_URL_" + strings.ToUpper(provider)))
 }
 
 func saveProviderKey(dir, id, key string) error {
@@ -427,6 +440,8 @@ func (a *App) connOptions(ctx context.Context, c config.ProviderConn) ([]ModelOp
 		}
 	case llm.ProviderAnthropic:
 		ms, err = a.claudeOptionsOn(ctx, c.ID)
+	default:
+		ms, err = a.cachedConnOptions(c.ID, func() ([]ModelOption, error) { return a.chatOptions(ctx, c) })
 	}
 	for i := range ms {
 		ms[i].Conn, ms[i].ConnName = c.ID, c.Name

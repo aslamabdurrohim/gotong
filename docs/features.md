@@ -203,7 +203,8 @@ phone clears the number on the desktop too. After an upgrade every channel start
 - Any [OpenRouter](https://openrouter.ai) model that supports tools.
 - **Providers** (Settings → Models → Providers): the places your agents get models
   from, each with your own name and API key. **+ Add provider** lists the providers
-  Gotong supports: OpenRouter and Anthropic (Claude) for now. Pick one, give it a name
+  Gotong supports: OpenRouter, Anthropic (Claude), OpenAI, Google Gemini and xAI (Grok).
+  Pick one, give it a name
   (for example "OpenRouter Work") and paste its key; Gotong checks the key with the
   provider and keeps it on the server, never showing it again. **You can add the same
   provider more than once** ("OpenRouter Work" and "OpenRouter Private"), and the
@@ -217,6 +218,15 @@ phone clears the number on the desktop too. After an upgrade every channel start
   OpenRouter and Anthropic keep the older IDs (`openai/gpt-5.6`, `claude/…`), so a
   server set up before providers existed keeps working without changes. If you
   remove the first one, those IDs use the next one of the same provider.
+- **Prices for OpenAI, Gemini and xAI** come from [models.dev](https://models.dev), an
+  open database of models (OpenCode uses it too): these providers list their models
+  but not their prices. The server asks models.dev at most once a day and keeps the
+  last copy (`models-dev.json` in its data folder). Which models exist comes from the
+  provider itself; models models.dev knows can't chat or use tools (pictures, speech,
+  embeddings) are left out. **A model without a known price is hidden** in the model
+  list, because its cost can't be counted; the **No price** chip shows them (their
+  replies then show no cost). PDFs go to OpenAI models that read them; Gemini and xAI
+  models get a note instead.
 - **Claude models with your own Anthropic API key:** add Anthropic (Claude) as a
   provider with a key from the Claude Console (`sk-ant-…`). Gotong talks to Anthropic
   directly: streaming, tools, pictures, PDFs, thinking (the agent's Thinking setting)

@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -217,5 +219,69 @@ func TestNewConnID(t *testing.T) {
 	}
 	if got := newConnID(nil, "anthropic", "My Claude"); got != "anthropic" {
 		t.Errorf("first Anthropic: %q", got)
+	}
+}
+
+func TestProviders_ChatProviderWithModelsDev(t *testing.T) {
+	a := providerApp(t)
+	oai := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer sk-good" {
+			w.WriteHeader(401)
+			fmt.Fprint(w, `{"error":{"message":"Incorrect API key provided"}}`)
+			return
+		}
+		fmt.Fprint(w, `{"data":[{"id":"gpt-5.6"},{"id":"gpt-image-2"},{"id":"gpt-new"},{"id":"text-embedding-3"}]}`)
+	}))
+	t.Cleanup(oai.Close)
+	dev := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"openai":{"models":{
+			"gpt-5.6":{"name":"GPT-5.6","tool_call":true,"reasoning":true,"attachment":true,"cost":{"input":2,"output":10,"cache_read":0.2},
+				"limit":{"context":400000},"modalities":{"input":["text","image","pdf"],"output":["text"]}},
+			"gpt-image-2":{"name":"GPT Image 2","tool_call":false,"modalities":{"input":["text"],"output":["image"]}},
+			"text-embedding-3":{"name":"Embedding","tool_call":false,"modalities":{"input":["text"],"output":["text"]}}}}}`)
+	}))
+	t.Cleanup(dev.Close)
+	t.Setenv("GOTONG_PROVIDER_URL_OPENAI", oai.URL)
+	t.Setenv("GOTONG_MODELSDEV_URL", dev.URL)
+	ctx := context.Background()
+
+	if _, err := a.AddProvider(ctx, "openai", "OpenAI", "sk-bad", ""); err == nil || !strings.Contains(err.Error(), "OpenAI did not accept the key") {
+		t.Errorf("refused key: %v", err)
+	}
+	if _, err := a.AddProvider(ctx, "openai", "OpenAI", "xai-wrong", ""); err == nil || !strings.Contains(err.Error(), "starts with sk-") {
+		t.Errorf("wrong form: %v", err)
+	}
+	if _, err := a.AddProvider(ctx, "openai", "OpenAI Work", "sk-good", ""); err != nil {
+		t.Fatal(err)
+	}
+	ms, err := a.Models(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	byID := map[string]ModelOption{}
+	for _, m := range ms {
+		byID[m.ID] = m
+	}
+	if m := byID["openai@openai/gpt-5.6"]; m.Name != "GPT-5.6" || m.PromptPerM != 2 || m.ContextLength != 400000 || !m.Images || !m.PDFs || !m.Thinks || m.PriceUnknown || m.ConnName != "OpenAI Work" {
+		t.Errorf("gpt-5.6 = %+v", m)
+	}
+	if _, ok := byID["openai@openai/gpt-image-2"]; ok {
+		t.Error("a model that can't chat or use tools must be left out")
+	}
+	if m := byID["openai@openai/gpt-new"]; !m.PriceUnknown {
+		t.Errorf("a model models.dev doesn't know has no price: %+v", m)
+	}
+	if p, ok := a.chatPrice("openai", "gpt-5.6"); !ok || p.Output != 10 {
+		t.Errorf("price %+v %v", p, ok)
+	}
+	if !a.readsPDFs("openai@openai/gpt-5.6") || !a.seesImages("openai@openai/gpt-5.6") || a.seesImages("openai@openai/gpt-new") {
+		t.Error("abilities come from models.dev")
+	}
+	// models.dev is kept in the data folder and read from there next time.
+	if _, err := os.Stat(filepath.Join(a.dir, "models-dev.json")); err != nil {
+		t.Errorf("not kept: %v", err)
+	}
+	if st, d := a.connModelProblem("openai", "openai", "gpt-gone", "openai@openai/gpt-gone", nil, nil); st == "" || !strings.Contains(d, "not in the list") {
+		t.Errorf("gone model: %q", d)
 	}
 }

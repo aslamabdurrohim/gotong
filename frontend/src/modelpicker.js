@@ -22,9 +22,13 @@ const FILTERS = [
     ["all", "picker.all", () => true],
     ["free", "picker.free", isFree],
     ["cheap", "picker.cheap", (m) => isFree(m) || m.promptPerM < CHEAP],
+    // Models without a known price are hidden unless this chip is on.
+    ["unpriced", "picker.no_price", (m) => !!m.priceUnknown],
 ];
+const shownByDefault = (m) => !m.priceUnknown;
 
 function price(m) {
+    if (m.priceUnknown) return t("picker.price_unknown");
     if (isLocal(m)) return t("picker.local_free");
     if (isFree(m)) return t("picker.free_lower");
     const f = (v) => (v < 0.1 ? v.toFixed(3) : v.toFixed(2)).replace(/\.?0+$/, "") || "0";
@@ -103,7 +107,7 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
     function providers() {
         const out = [];
         for (const m of models || []) {
-            if (only && !only(m)) continue;
+            if ((only && !only(m)) || !shownByDefault(m)) continue;
             const c = connOf(m);
             let p = out.find((x) => x.conn === c);
             if (!p) out.push(p = {conn: c, name: m.connName || c || t("picker.other"), n: 0});
@@ -131,12 +135,14 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
         if (!searching && step === "providers") {
             shown = ps;
         } else {
-            shown = (models || []).filter((m) => pass(m) && (!only || only(m)) && (!inConn || connOf(m) === step) &&
+            shown = (models || []).filter((m) => pass(m) && (filter === "unpriced" || shownByDefault(m)) && (!only || only(m)) && (!inConn || connOf(m) === step) &&
                 words.every((w) => m.id.toLowerCase().includes(w) || (m.name || "").toLowerCase().includes(w)));
         }
         if (active >= shown.length) active = Math.max(0, shown.length - 1);
 
-        const chips = FILTERS.map(([key, label]) =>
+        // The "no price" chip only shows where such models are.
+        const hasUnpriced = (models || []).some((m) => m.priceUnknown && (!only || only(m)) && (!inConn || connOf(m) === step));
+        const chips = FILTERS.filter(([key]) => key !== "unpriced" || hasUnpriced).map(([key, label]) =>
             `<button type="button" class="mp-chip${key === filter ? " on" : ""}" data-filter="${key}">${esc(t(label, {cheap: CHEAP}))}</button>`).join("");
         let rows = "";
         let head = "";
@@ -163,7 +169,8 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
             });
         }
         if ((models && step !== "providers") || searching) {
-            const total = (models || []).filter((m) => (!only || only(m)) && (!inConn || connOf(m) === step)).length;
+            const total = (models || []).filter((m) => (!only || only(m)) && (!inConn || connOf(m) === step) &&
+                (filter === "unpriced" || shownByDefault(m))).length;
             const count = models ? `<span class="mp-count">${esc(t("picker.count", {n: shown.length, total}))}</span>` : "";
             const back = inConn ? `<button type="button" class="mp-back" aria-label="${esc(t("picker.all_providers"))}">‹ ${esc(t("picker.all_providers"))}</button>` +
                 `<span class="mp-title">${esc(ps.find((p) => p.conn === step)?.name || "")}</span>` : "";

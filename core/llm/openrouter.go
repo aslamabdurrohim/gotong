@@ -49,6 +49,10 @@ type Client struct {
 	// tests use a fake server).
 	AnthropicURL string
 
+	// PriceOf gives a Chat Completions provider's price for a model (the
+	// provider sends no cost). nil or not found: the cost counts as 0.
+	PriceOf func(provider, model string) (ChatPrice, bool)
+
 	keyMu     sync.RWMutex
 	newKey    string          // set by SetAPIKey while requests may be running
 	keySet    bool            // SetAPIKey was called (newKey wins, also when empty)
@@ -302,6 +306,12 @@ func (c *Client) streamOne(ctx context.Context, req Request, onDelta func(Delta)
 				res.Model = prefix + strings.TrimPrefix(res.Model, ClaudePrefix)
 			}
 			return res, nil, err
+		case APIChat:
+			if conn.Key == "" {
+				return nil, nil, fmt.Errorf("the %s connection %q has no key: add one in Settings → Models → Providers", provider, id)
+			}
+			res, err = c.streamChat(ctx, info, conn, prefix, rest, req, onDelta)
+			return res, nil, err
 		case APIOpenRouter:
 			if conn.Key == "" {
 				return nil, nil, fmt.Errorf("the %s connection %q has no key: add one in Settings → Models → Providers", provider, id)
@@ -553,13 +563,16 @@ type streamChunk struct {
 			Reasoning        string          `json:"reasoning"`
 			ReasoningDetails json.RawMessage `json:"reasoning_details"`
 			ToolCalls        []struct {
-				Index    int    `json:"index"`
+				Index    *int   `json:"index"`
 				ID       string `json:"id"`
 				Type     string `json:"type"`
 				Function struct {
 					Name      string `json:"name"`
 					Arguments string `json:"arguments"`
 				} `json:"function"`
+				// ExtraContent carries Gemini's thought signature; it must
+				// go back with the tool call.
+				ExtraContent json.RawMessage `json:"extra_content"`
 			} `json:"tool_calls"`
 		} `json:"delta"`
 		FinishReason *string `json:"finish_reason"`
@@ -571,12 +584,34 @@ type streamChunk struct {
 	} `json:"error"`
 }
 
+// callIndex finds which tool call a streamed piece belongs to. Some
+// providers leave "index" out (each piece then is a whole call, often with
+// its own ID): an ID seen before wins; a new ID on a taken index starts a
+// new call; no index at all counts by position in the chunk.
+func callIndex(calls map[int]*ToolCall, byID map[string]int, index *int, id string, pos int) int {
+	if id != "" {
+		if j, ok := byID[id]; ok {
+			return j
+		}
+	}
+	idx := pos
+	if index != nil {
+		idx = *index
+	}
+	if c, taken := calls[idx]; taken && id != "" && c.ID != "" && c.ID != id {
+		for idx = 0; calls[idx] != nil; idx++ {
+		}
+	}
+	return idx
+}
+
 // parseStream reads an SSE body until [DONE] or EOF and assembles the result.
 func parseStream(r io.Reader, onDelta func(Delta)) (*Result, error) {
 	res := &Result{}
 	var content, reasoning strings.Builder
 	var details detailsAcc
 	calls := map[int]*ToolCall{} // tool calls arrive in pieces, keyed by index
+	byID := map[string]int{}     // and by their ID, for providers that leave the index out
 
 	handle := func(data string) (done bool, err error) {
 		if data == "[DONE]" {
@@ -613,14 +648,19 @@ func parseStream(r io.Reader, onDelta func(Delta)) (*Result, error) {
 					onDelta(Delta{Content: d.Content, Reasoning: d.Reasoning})
 				}
 			}
-			for _, tc := range d.ToolCalls {
-				call, ok := calls[tc.Index]
+			for i, tc := range d.ToolCalls {
+				idx := callIndex(calls, byID, tc.Index, tc.ID, i)
+				call, ok := calls[idx]
 				if !ok {
 					call = &ToolCall{Type: "function"}
-					calls[tc.Index] = call
+					calls[idx] = call
 				}
 				if tc.ID != "" {
 					call.ID = tc.ID
+					byID[tc.ID] = idx
+				}
+				if len(tc.ExtraContent) > 0 && string(tc.ExtraContent) != "null" {
+					call.ExtraContent = tc.ExtraContent
 				}
 				if tc.Function.Name != "" {
 					call.Function.Name = tc.Function.Name
