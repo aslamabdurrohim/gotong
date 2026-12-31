@@ -1,6 +1,7 @@
 package webui
 
 import (
+	"io/fs"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -34,9 +35,14 @@ func TestHandler(t *testing.T) {
 	if w := get("/sw.js"); w.Code != 200 {
 		t.Fatalf("sw.js: %d", w.Code)
 	}
-	font := get("/fonts/plus-jakarta-sans-6.0.2-latin.woff2")
-	if font.Code != 200 || font.Header().Get("Content-Type") != "font/woff2" || !strings.Contains(font.Header().Get("Cache-Control"), "immutable") {
-		t.Fatalf("font: %d %q %q", font.Code, font.Header().Get("Content-Type"), font.Header().Get("Cache-Control"))
+	// The fonts in this build (none in one made before the app had its own font;
+	// the UI test "font" checks a fresh build).
+	fonts, _ := fs.Glob(files, "ui/dist/fonts/*.woff2")
+	for _, f := range fonts {
+		w := get(strings.TrimPrefix(f, "ui/dist"))
+		if w.Code != 200 || w.Header().Get("Content-Type") != "font/woff2" || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+			t.Fatalf("%s: %d %q %q", f, w.Code, w.Header().Get("Content-Type"), w.Header().Get("Cache-Control"))
+		}
 	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("POST", "/", nil))

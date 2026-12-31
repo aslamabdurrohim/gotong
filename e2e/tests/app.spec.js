@@ -1009,6 +1009,25 @@ test("font: the app loads its own font, and screens fit with it", async ({ page 
     await page.screenshot({ path: testInfo.outputPath(`font-settings-${group}.png`) });
   }
   expect(outside).toEqual([]);
+  // The server lets the browser keep the font (the version is in its name).
+  const file = await page.request.get("/fonts/plus-jakarta-sans-6.0.2-latin.woff2");
+  expect(file.headers()["content-type"]).toBe("font/woff2");
+  expect(file.headers()["cache-control"]).toContain("immutable");
+});
+
+test("scheduled task form: the schedule / watcher switch keeps its height on a small phone", async ({ page }, testInfo) => {
+  if (isPhone(testInfo)) await page.setViewportSize({ width: 375, height: 600 });
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await press(page.locator("#routines-btn"), testInfo);
+  await press(page.locator("#routine-list li.new:not([data-template])"), testInfo);
+  const watch = page.locator('#routine-form label:has(input[value="watch"])');
+  await expect(watch).toBeVisible();
+  expect((await watch.boundingBox()).height).toBeGreaterThanOrEqual(28);
+  await press(watch, testInfo);
+  await expect(page.locator("#rf-watch")).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("scheduled-switch.png") });
 });
 
 test("enter key: Settings picks Send or New line for this device", async ({ page }, testInfo) => {
