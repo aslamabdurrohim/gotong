@@ -1752,12 +1752,12 @@ test("providers: OpenAI with prices from models.dev; a model without a price is 
 
   await openMenu(page, testInfo);
   await openSettings(page, testInfo, "models");
-  await expect(row.locator(".pv-status")).toContainText("$0.00 this month · 1 agent uses it");
+  await expect(row.locator(".pv-status")).toContainText(/\$0\.0\d this month · 1 agent uses it/); // (the other size may have used this ID this month)
   // Its own monthly limit: once reached, its agents stop with a "Paused by" card.
   await press(row.locator(".pv-limit"), testInfo);
   await row.locator(".pv-edit-limit").fill("0.001");
   await press(row.locator(".pv-edit-save"), testInfo);
-  await expect(row.locator(".pv-status")).toContainText("$0.00 of $0.00 this month");
+  await expect(row.locator(".pv-status")).toContainText(/\$0\.0\d of \$0\.00 this month/);
   await press(page.locator("#settings-close"), testInfo);
   await send(page, `@${handle} again ${handle}`);
   const card = page.locator("#messages .msg", { hasText: `Stopped before @${handle} answered` }).locator(".pause-card");
