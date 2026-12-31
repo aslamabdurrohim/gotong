@@ -269,6 +269,14 @@ Before a release, run `go run golang.org/x/vuln/cmd/govulncheck@latest ./...`
 and `npm audit --omit=dev` in `frontend`. The v1.0 review (December 2026)
 found no known vulnerabilities in either.
 
+## Claude models (Anthropic API key)
+
+The Anthropic API key is checked with Anthropic before it is saved, kept in the
+server's secrets store (`anthropic-api-key`) and never sent back to an app.
+It goes only to `api.anthropic.com` (`x-api-key` header), never in the
+environment of programs Gotong starts. Gotong never signs in to a Claude account
+and never reads Claude Code's login.
+
 ## Local models
 
 Models named `local/…` go to the main address set in Settings → Local models,

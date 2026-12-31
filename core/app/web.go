@@ -302,10 +302,10 @@ func (a *App) webReadModel() string {
 // agent's own model is used when it is local.
 func (a *App) helperModel(ctx context.Context) string {
 	m := a.webReadModel()
-	if llm.IsLocal(m) || a.LLM == nil || a.LLM.HasKey() || a.Service == nil {
+	if llm.IsLocal(m) || llm.IsClaude(m) || a.LLM == nil || a.LLM.HasKey() || a.Service == nil {
 		return m
 	}
-	if ag, ok := a.Service.Agent(agent.AgentFrom(ctx)); ok && llm.IsLocal(ag.Model) {
+	if ag, ok := a.Service.Agent(agent.AgentFrom(ctx)); ok && (llm.IsLocal(ag.Model) || llm.IsClaude(ag.Model)) {
 		return ag.Model
 	}
 	return m

@@ -1371,6 +1371,64 @@ test("model picker: tapping a filter keeps the list open", async ({ page }, test
   await press(page.locator("#agent-close"), testInfo);
 });
 
+test("Claude models: add an Anthropic key in Settings → Models, pick a Claude model, the agent replies", async ({ page }, testInfo) => {
+  const handle = `cl${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await openSettings(page, testInfo, "models");
+  const field = page.locator("#cl-key"), msg = page.locator("#cl-msg");
+  await field.scrollIntoViewIfNeeded();
+  await expect(field).toHaveAttribute("type", "password");
+  // Not an Anthropic key, then a key Anthropic refuses: nothing is saved.
+  await field.fill("sk-or-v1-wrong-place");
+  await press(page.locator("#cl-save"), testInfo);
+  await expect(msg).toContainText("starts with sk-ant-");
+  await field.fill("sk-ant-e2e-wrong");
+  await press(page.locator("#cl-save"), testInfo);
+  await expect(msg).toContainText("Anthropic did not accept the key");
+  // Both sizes run at once on one server and save the same good key.
+  await field.fill("sk-ant-e2e-good");
+  await press(page.locator("#cl-save"), testInfo);
+  await expect(msg).toHaveText("Saved. Claude models are now in the model list.");
+  await expect(field).toHaveValue(""); // the saved key never comes back
+  await expect(page.locator("#cl-status")).toContainText("A key is set: 2 Claude models");
+  await expect(page.locator("#cl-remove")).toBeVisible();
+  const box = await page.locator("#settings-modal .json-body").boundingBox();
+  const f = await page.locator("#cl-section").boundingBox();
+  expect(f.x + f.width).toBeLessThanOrEqual(box.x + box.width + 1);
+  await page.locator("#cl-section").screenshot({ path: testInfo.outputPath("claude-key.png") });
+  await press(page.locator("#settings-close"), testInfo);
+
+  // A new agent picks a Claude model by its name, like any other model.
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator('#agent-list li[data-h=""]').click();
+  await page.locator("#af-handle").fill(handle);
+  await page.locator("#af-name").fill("Claude Test");
+  await page.locator("#af-prompt").fill("You are a test agent.");
+  await page.locator("#af-model").fill("");
+  await press(page.locator("#af-model"), testInfo);
+  const panel = page.locator(".mp-panel:not(.hidden)");
+  await press(panel.locator(".mp-chip", { hasText: "Claude" }), testInfo);
+  const rows = panel.locator(".mp-row");
+  await expect(rows).toHaveCount(2); // the model without a known price is left out
+  const opus = rows.filter({ hasText: "claude/claude-opus-5-6" });
+  await expect(opus.locator(".mp-name")).toHaveText("Claude Opus 5.6");
+  await expect(opus.locator(".mp-meta")).toContainText("your Anthropic key · $4 in · $20 out /M");
+  await expect(panel.locator(".mp-group").first()).toHaveText("claude");
+  await page.screenshot({ path: testInfo.outputPath("claude-picker.png") });
+  await press(opus, testInfo);
+  await expect(page.locator("#af-model")).toHaveValue("claude/claude-opus-5-6");
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator("#af-error")).toHaveText("Saved.");
+  await press(page.locator("#agent-close"), testInfo);
+
+  await send(page, `@${handle} hello ${handle}`);
+  await expect(page.locator("#messages .msg.agent", { hasText: `Claude here:` }).last()).toContainText(handle);
+  await page.screenshot({ path: testInfo.outputPath("claude-reply.png") });
+});
+
 // mine finds your message with this text in #main and shows its buttons.
 async function mine(page, testInfo, text) {
   const el = page.locator("#messages .msg.user", { hasText: text }).last();

@@ -45,9 +45,14 @@ type Client struct {
 	// PDFEngine is the reader for the other models (default FreePDFEngine).
 	PDFEngine func() string
 
-	keyMu  sync.RWMutex
-	newKey string        // set by SetAPIKey while requests may be running
-	locals []LocalServer // set by SetLocalServers; none = local models are off
+	// AnthropicURL is the Anthropic API root (default DefaultAnthropicURL;
+	// tests use a fake server).
+	AnthropicURL string
+
+	keyMu     sync.RWMutex
+	newKey    string        // set by SetAPIKey while requests may be running
+	claudeKey string        // the Anthropic API key, for claude/… models
+	locals    []LocalServer // set by SetLocalServers; none = local models are off
 }
 
 // ErrNoKey: an OpenRouter model was asked for while the server runs with
@@ -241,7 +246,11 @@ func (c *Client) newRequest(ctx context.Context, method string, ep endpoint, pat
 // output was streamed, so the caller never sees duplicated text.
 func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta)) (*Result, error) {
 	req.Stream = true
+	if IsClaude(req.Model) {
+		return c.claudeWithBackups(ctx, req, onDelta)
+	}
 	ep := c.openRouter()
+	req.Messages = withoutClaudeThinking(req.Messages)
 	server, localName, local := SplitLocal(req.Model)
 	if local {
 		base, err := c.localBase(server)
@@ -271,12 +280,15 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 			}
 			req.Plugins = []Plugin{{ID: "file-parser", PDF: &PDFPlugin{Engine: engine}}}
 		}
-		// OpenRouter can't serve local fallbacks; keep the others.
+		// OpenRouter can't serve local or Claude-key fallbacks; keep the others.
 		var keep []string
 		for _, m := range req.Models {
-			if !IsLocal(m) {
+			if !IsLocal(m) && !IsClaude(m) {
 				keep = append(keep, m)
 			}
+		}
+		if len(keep) < 2 {
+			keep = nil // only the model itself is left
 		}
 		req.Models = keep
 		if req.CacheControl == nil && UsesPromptCache(req.Model) {

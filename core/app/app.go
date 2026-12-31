@@ -57,9 +57,12 @@ type App struct {
 
 	vision visionCache // which local models can see images
 
-	modelsMu sync.Mutex
-	models   []ModelOption
-	modelsAt time.Time
+	modelsMu     sync.Mutex // guards the model lists below
+	models       []ModelOption
+	modelsAt     time.Time
+	claudeModels []ModelOption // models the Anthropic key can use
+	claudeAt     time.Time
+	claudeErr    error
 
 	settingsMu sync.Mutex // guards settings
 	settings   config.Settings
@@ -90,14 +93,17 @@ type ModelOption struct {
 }
 
 // Models lists OpenRouter models that support tool calling (cached for an
-// hour), then the local server's models, if one is set.
+// hour), then the Claude models of the Anthropic key, then the local
+// servers' models.
 func (a *App) Models(ctx context.Context) ([]ModelOption, error) {
 	remote, err := a.remoteModels(ctx)
+	claude, _ := a.claudeOptions(ctx) // its error shows in Settings → Models → Claude
 	local := a.localOptions(ctx)
-	if err != nil && len(local) == 0 {
+	if err != nil && len(claude) == 0 && len(local) == 0 {
 		return nil, err
 	}
-	return append(append([]ModelOption{}, remote...), local...), nil
+	out := append(append([]ModelOption{}, remote...), claude...)
+	return append(out, local...), nil
 }
 
 func (a *App) remoteModels(ctx context.Context) ([]ModelOption, error) {
@@ -163,10 +169,11 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	}
 
 	// OPENROUTER_BASE_URL is optional (tests, or another OpenAI-compatible gateway).
-	client := &llm.Client{APIKey: key, BaseURL: os.Getenv("OPENROUTER_BASE_URL"), AppTitle: "Gotong"}
+	client := &llm.Client{APIKey: key, BaseURL: os.Getenv("OPENROUTER_BASE_URL"), AppTitle: "Gotong", AnthropicURL: anthropicURL()}
 	host := tools.NewMulti()
 	a := &App{LLM: client, dir: dir, host: host, emit: emit, builtin: tools.Builtins(), web: newWebState(dir), push: newPushState(dir), view: newViewers()}
 	a.tg = newTelegram(a)
+	a.useAnthropicKey()
 	var svc *service.Service // set below; the built-in tools run only after that
 	a.addBuiltinTools(func() *service.Service { return svc })
 	host.Add("builtin", a.builtin)
@@ -204,7 +211,7 @@ func loadKey(dir string) (string, error) {
 	key, err := config.LoadAPIKey(dir, Keychain)
 	if err != nil {
 		s, _ := config.LoadSettings(dir)
-		if !errors.Is(err, config.ErrNoAPIKey) || !s.AnyLocal() {
+		if !errors.Is(err, config.ErrNoAPIKey) || !(s.AnyLocal() || HasAnthropicKey()) {
 			return "", err
 		}
 		return "", nil
@@ -334,6 +341,9 @@ func (a *App) readsPDFs(model string) bool {
 	if llm.IsLocal(model) {
 		return false
 	}
+	if llm.IsClaude(model) {
+		return true // every Claude model reads PDFs
+	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	ms, err := a.remoteModels(ctx)
@@ -354,6 +364,9 @@ func (a *App) readsPDFs(model string) bool {
 func (a *App) seesImages(model string) bool {
 	if llm.IsLocal(model) {
 		return a.localSeesImages(context.Background(), model)
+	}
+	if llm.IsClaude(model) {
+		return true // every Claude model sees images
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

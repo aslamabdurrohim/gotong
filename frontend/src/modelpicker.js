@@ -13,6 +13,7 @@ import {t} from "./i18n.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
 const isLocal = (m) => /^local(\/|@[^/]+\/)./.test(m.id);
+const isClaude = (m) => /^claude\/./.test(m.id); // the user's own Anthropic key
 const isFree = (m) => isLocal(m) || (m.promptPerM === 0 && m.completionPerM === 0);
 const CHEAP = 1; // USD per million input tokens
 
@@ -20,6 +21,7 @@ const FILTERS = [
     ["all", "picker.all", () => true],
     ["free", "picker.free", isFree],
     ["cheap", "picker.cheap", (m) => isFree(m) || m.promptPerM < CHEAP],
+    ["claude", "picker.claude", isClaude],
     ["local", "picker.local", isLocal],
 ];
 
@@ -27,7 +29,8 @@ function price(m) {
     if (isLocal(m)) return t("picker.local_free");
     if (isFree(m)) return t("picker.free_lower");
     const f = (v) => (v < 0.1 ? v.toFixed(3) : v.toFixed(2)).replace(/\.?0+$/, "") || "0";
-    return t("picker.price", {in: f(m.promptPerM), out: f(m.completionPerM)});
+    const p = t("picker.price", {in: f(m.promptPerM), out: f(m.completionPerM)});
+    return isClaude(m) ? `${t("claude.picker_note")} · ${p}` : p;
 }
 
 function context(m) {
@@ -101,7 +104,9 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
             words.every((w) => m.id.toLowerCase().includes(w) || (m.name || "").toLowerCase().includes(w)));
         if (active >= shown.length) active = Math.max(0, shown.length - 1);
 
-        const chips = FILTERS.map(([key, label]) =>
+        // The Claude chip only shows when the server has an Anthropic key.
+        const hasClaude = (models || []).some(isClaude);
+        const chips = FILTERS.filter(([key]) => key !== "claude" || hasClaude).map(([key, label]) =>
             `<button type="button" class="mp-chip${key === filter ? " on" : ""}" data-filter="${key}">${esc(t(label, {cheap: CHEAP}))}</button>`).join("");
         let rows = "";
         if (!models) rows = `<div class="mp-note">${esc(error ? t("picker.load_failed", {error}) : t("picker.loading"))}</div>`;

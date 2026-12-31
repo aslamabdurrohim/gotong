@@ -35,7 +35,42 @@ const send = (res, model, delta, finish, cost = 0.0001) => {
   res.end(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`);
 };
 
+// Fake Anthropic API (GOTONG_ANTHROPIC_URL = /anthropic): the key
+// sk-ant-e2e-good works; Claude answers "Claude here: <your words>".
+const claudeEvents = (events) => events.map((e) => `event: ${e.type}\ndata: ${JSON.stringify(e)}\n\n`).join("");
+function fakeAnthropic(req, res, body) {
+  if (req.headers["x-api-key"] !== "sk-ant-e2e-good" || req.headers["anthropic-version"] !== "2023-06-01") {
+    res.writeHead(401, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }));
+  }
+  if (req.method === "GET" && req.url.startsWith("/anthropic/models")) {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ data: [
+      { id: "claude-opus-5-6", display_name: "Claude Opus 5.6", max_input_tokens: 1000000 },
+      { id: "claude-haiku-5-5", display_name: "Claude Haiku 5.5", max_input_tokens: 200000 },
+      { id: "claude-new-model-9", display_name: "Claude New 9" }, // no price known: left out
+    ], has_more: false }));
+  }
+  const r = JSON.parse(body || "{}");
+  const last = r.messages?.at(-1)?.content || [];
+  const words = last.filter((b) => b.type === "text").map((b) => b.text).join(" ").replace(/^.*?:\s*/, "").trim();
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  res.end(claudeEvents([
+    { type: "message_start", message: { id: "msg_e2e", model: r.model, usage: { input_tokens: 1000, output_tokens: 1 } } },
+    { type: "content_block_start", index: 0, content_block: { type: "text", text: "" } },
+    { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: `Claude here: ${words}` } },
+    { type: "content_block_stop", index: 0 },
+    { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 100 } },
+    { type: "message_stop" },
+  ]));
+}
+
 http.createServer((req, res) => {
+  if (req.url.startsWith("/anthropic/")) {
+    let body = "";
+    req.on("data", (d) => (body += d));
+    return req.on("end", () => fakeAnthropic(req, res, body));
+  }
   // Fake GitHub (GOTONG_GITHUB_API): repo e2e/<name> holds one skill named <name>.
   const gh = req.method === "GET" && req.url.match(/^\/repos\/e2e\/([a-z0-9-]+)\/tarball$/);
   if (gh) {

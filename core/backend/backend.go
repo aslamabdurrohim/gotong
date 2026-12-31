@@ -709,6 +709,35 @@ func (c *Backend) SaveOpenRouterKey(key string) (Status, error) {
 	return c.SetOpenRouterKey(key)
 }
 
+// ClaudeStatus says whether Claude models (with the user's Anthropic API
+// key) are on, and how many models the key can use. Never the key.
+func (c *Backend) ClaudeStatus() app.ClaudeStatus {
+	if a, err := c.appCore(); err == nil {
+		return a.ClaudeStatus(context.Background())
+	}
+	return app.ClaudeStatus{HasKey: app.HasAnthropicKey()}
+}
+
+// SaveAnthropicKey checks the Anthropic API key with Anthropic and saves
+// it; an empty key removes it. Like the OpenRouter key, a paired device
+// may set it but never read it back. On a new server that waits for its
+// OpenRouter key, this starts the agents (they can use Claude models).
+func (c *Backend) SaveAnthropicKey(key string) (app.ClaudeStatus, error) {
+	if a, err := c.appCore(); err == nil {
+		return a.SetAnthropicKey(context.Background(), key)
+	}
+	if err := app.SaveAnthropicKey(context.Background(), key); err != nil {
+		return c.ClaudeStatus(), err
+	}
+	if app.HasAnthropicKey() {
+		c.mu.Lock()
+		emit := c.emit
+		c.mu.Unlock()
+		c.Start(context.Background(), emit)
+	}
+	return c.ClaudeStatus(), nil
+}
+
 // SaveLocalModelsURL sets the local model server's address from an app.
 // It is for a new server that waits for its OpenRouter key: with only
 // local models (local/…), the agents start without one. On a running
