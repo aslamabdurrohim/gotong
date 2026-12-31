@@ -2182,7 +2182,13 @@ test("an agent can create a skill and a routine, after you approve a readable ca
   await openMenu(page, testInfo);
   await openFold(page, "skills", testInfo);
   await expect(page.locator("#skills-side li", { hasText: `notes-${tag}` })).toBeVisible();
-  if (testInfo.project.name === "iphone") await page.locator("#nav-scrim").click({ force: true });
+  if (isPhone(testInfo)) {
+    // Close the menu with a tap beside it (the middle of the screen is a channel in the menu).
+    const vp = page.viewportSize();
+    await page.touchscreen.tap(vp.width - 8, vp.height / 2);
+    await expect(page.locator("body")).not.toHaveClass(/nav-open/);
+    await expect(page.locator("#chat-title")).toContainText("main");
+  }
 
   await send(page, `@assistant E2E routine standup-${tag}`);
   const rcard = page.locator(".approval", { hasText: "wants to create a scheduled task" }).last();
