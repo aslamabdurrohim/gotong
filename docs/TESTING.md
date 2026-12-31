@@ -106,7 +106,7 @@ PowerShell has no `*.go` glob in gofmt. Use `gofmt -l core cmd main.go chatservi
 | Package | Covers |
 |---|---|
 | `core/llm` | OpenRouter SSE parsing, tool-call assembly, retries, fallbacks, files in messages, local model servers (`local/…`, `local@name/…`, Ollama context) |
-| `core/agent` | Agent loop, limits per reply (steps, cost, time, repeats), tool policies (auto/ask/deny), tools that always ask |
+| `core/agent` | Agent loop, limits per reply (steps, cost, time, repeats), tool policies (auto/ask/deny), tools that always ask, which links open without asking |
 | `core/config` | Config folder, API key loading (Keychain → file fallback), settings |
 | `core/schedule` | Routine schedule parsing and next-run times |
 | `core/service` | Mentions, threads, agent chains, hop limit, cost cap, approvals, routines, knowledge files, files, editing and deleting messages, archiving and deleting channels, unsent files |

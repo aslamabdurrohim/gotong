@@ -629,6 +629,11 @@ func (s *chatState) show(ev api.RemoteEvent) {
 		var e service.ApprovalRequest
 		if json.Unmarshal(ev.Data, &e) == nil && s.runs[e.RunID] != "" {
 			s.approval = &e
+			if e.MadeUpLink != "" {
+				// The whole link: you can't approve what you can't see.
+				fmt.Printf("\n  @%s wants to open a link it wrote itself (%s): %q\n  /allow or /deny\n", e.Agent, e.Tool, e.MadeUpLink)
+				return
+			}
 			fmt.Printf("\n  @%s wants to use %s %s\n  /allow, /always or /deny\n", e.Agent, e.Tool, oneLine(e.Args, 200))
 		}
 	case service.EvRunEnd:

@@ -41,6 +41,7 @@ func addKnowledgeTool(h *tools.FuncHost, svc func() *service.Service) {
 			}
 			var b strings.Builder
 			for i, h := range hits {
+				agent.LinksFrom(ctx).AddFrom(h.Text) // the user's own file
 				fmt.Fprintf(&b, "[%d] from %s:\n%s\n\n", i+1, h.Name, h.Text)
 			}
 			return strings.TrimSpace(b.String()), nil

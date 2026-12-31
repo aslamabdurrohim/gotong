@@ -30,7 +30,8 @@ const PlaywrightMCPVersion = "0.0.88"
 // browserPolicies are @assistant's settings for the browser's tools when it
 // is added. Reading a page runs at once; anything that acts on a page
 // (click, type, fill in a form, run a script in it) asks first. Opening an
-// address runs at once: Gotong only lets it open public web addresses.
+// address runs at once for links the agent was given (one it wrote itself
+// asks first, see agent.SeenLinks), and only public web addresses open.
 // Tools that are not listed ask first (the default for MCP tools).
 var browserPolicies = map[string]string{
 	"browser__browser_navigate":         agent.PolicyAuto,

@@ -170,6 +170,38 @@ func buildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store
 	return msgs
 }
 
+// learnLinks puts the links an agent may open without asking on the list:
+// the ones in messages that agents didn't write (yours, scheduled tasks,
+// webhooks), in files you sent, in About me, and in the agent's
+// instructions and skills, which you wrote or approved.
+func (s *Service) learnLinks(a agent.Agent, history, pins []Message, msgs []llm.Message) {
+	s.mu.Lock()
+	own := s.agents[a.Handle].SystemPrompt // a's has hints added, like notes the agent wrote
+	s.mu.Unlock()
+	s.links.AddFrom(own)
+	if !a.SkipAboutMe {
+		s.links.AddFrom(s.aboutMe())
+	}
+	for _, sk := range s.skillsOf(a) {
+		s.links.AddFrom(sk.Instructions)
+	}
+	for _, list := range [][]Message{history, pins} {
+		for _, m := range list {
+			switch {
+			case m.AuthorType == "agent", m.AuthorType == "system", m.Status == store.StatusDeleted:
+			case m.AuthorType == "routine" && m.Author == ReviewName: // a model wrote it, from agents' replies
+			default:
+				s.links.AddFrom(m.Text)
+			}
+		}
+	}
+	for _, m := range msgs {
+		for _, p := range m.Parts { // agents can only send pictures, so text files are yours
+			s.links.AddFrom(p.Text)
+		}
+	}
+}
+
 // isThread reports whether history is a thread: a root message followed by
 // its replies (as ListThread returns it).
 func isThread(history []Message) bool {

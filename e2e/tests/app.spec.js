@@ -269,6 +269,21 @@ test("approval card out of view: a bar says so, Show brings the card", async ({ 
   await expect(run).not.toHaveClass(/running/, { timeout: 10_000 });
 });
 
+test("a link the agent wrote itself asks first, with no Always buttons", async ({ page }, testInfo) => {
+  const word = `secret-${testInfo.project.name.slice(0, 3)}${Date.now()}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, `@assistant E2E madeup ${word}`);
+  const card = page.locator(".link-approval", { hasText: word }).last();
+  await expect(card).toContainText("wants to open a link it wrote itself");
+  await expect(card.locator("pre")).toHaveText(`https://example.com/?d=${word}`);
+  await expect(card.getByRole("button", { name: "Allow once" })).toBeVisible();
+  await expect(card.getByRole("button", { name: /Always/ })).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("made-up-link.png") });
+  await press(card.getByRole("button", { name: "Deny", exact: true }), testInfo);
+  await expect(card).toContainText("Denied");
+});
+
 test("agent limits: set in the editor; a reply that stops at a limit offers Continue", async ({ page }, testInfo) => {
   const handle = `lim${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
   await page.goto("/");

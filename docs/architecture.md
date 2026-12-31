@@ -177,7 +177,8 @@ dropped and reconnects (`core/hub`).
 5. Tool calls follow the agent's tool policy: `auto`, `ask` or `deny`. Built-in tools
    default to `auto`, except `run_go`, `claude_code`, `write_file`, `edit_file`,
    `delete_file` and `remember`, which default to `ask`; other tools (MCP) default to `ask`, which shows an approval card
-   (`run:approval`) and waits for you.
+   (`run:approval`) and waits for you. A call that opens a web link also asks when the
+   agent wrote the link itself (`agent.SeenLinks`), except with Full access.
 6. If the reply @mentions another agent in a channel, the service hands the work over,
    within the chain limits (hops and cost). An @you mention records an open ask.
 7. The final reply is saved and usage and cost go into the `runs` table. Devices with

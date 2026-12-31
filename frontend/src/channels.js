@@ -9,7 +9,7 @@ import {
 } from "./sidebar.js";
 import {
     aboutMeApprovalCard, AGENT_CHANGE_TOOLS, agentApprovalCard, DETAIL_CARDS, detailApprovalCard, SKILL_ROUTINE_TOOLS,
-    specApprovalCard, syncRuns, toolApprovalCard, updateDock, watchApproval,
+    linkApprovalCard, specApprovalCard, syncRuns, toolApprovalCard, updateDock, watchApproval,
 } from "./runs.js";
 import {foldSteered, loadPins, messageEl, scrollDown} from "./messages.js";
 import {esc} from "./markdown.js";
@@ -438,7 +438,8 @@ export function addApprovalCard(run, a) {
     const card = a.tool === "builtin__update_about_me" ? aboutMeApprovalCard(a)
         : DETAIL_CARDS[a.tool] ? detailApprovalCard(a, DETAIL_CARDS[a.tool])
         : AGENT_CHANGE_TOOLS.includes(a.tool) ? agentApprovalCard(a)
-        : SKILL_ROUTINE_TOOLS.includes(a.tool) ? specApprovalCard(a) : toolApprovalCard(a);
+        : SKILL_ROUTINE_TOOLS.includes(a.tool) ? specApprovalCard(a)
+        : a.madeUpLink ? linkApprovalCard(a) : toolApprovalCard(a);
     card.dataset.agent = a.agent;
     card.dataset.tool = a.tool;
     run.el.insertBefore(card, run.body);

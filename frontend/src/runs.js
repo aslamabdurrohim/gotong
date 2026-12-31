@@ -140,6 +140,32 @@ export function aboutMeApprovalCard(a) {
     return card;
 }
 
+// A link the agent wrote itself: opening it sends the address out, so the
+// card shows all of it. It asks per link, so there are no "Always" buttons.
+export function linkApprovalCard(a) {
+    const card = document.createElement("div");
+    card.className = "approval link-approval";
+    card.id = `approval-${a.id}`;
+    card.innerHTML = `<div class="approval-head">${icon("approval")}<span>${t("approval.link_head", {agent: `<b>@${esc(a.agent)}</b>`})}</span></div>
+        <pre>${esc(a.madeUpLink)}</pre>
+        <p class="hint">${esc(t("approval.link_hint"))}</p>
+        <div class="buttons">
+            <button class="allow" data-allow="1">${esc(t("approval.allow_once"))}</button>
+            <button class="deny" data-allow="0">${esc(t("approval.deny"))}</button>
+        </div>`;
+    for (const b of card.querySelectorAll("button")) {
+        b.onclick = async () => {
+            card.querySelectorAll("button").forEach((x) => (x.disabled = true));
+            try {
+                await go.resolveApproval(a.id, b.dataset.allow === "1", false);
+            } catch (err) {
+                showBanner(errText(err));
+            }
+        };
+    }
+    return card;
+}
+
 export function toolApprovalCard(a) {
     const card = document.createElement("div");
     card.className = "approval";

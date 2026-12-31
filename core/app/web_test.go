@@ -128,6 +128,32 @@ func TestWebSearchKeyAndLimits(t *testing.T) {
 	}
 }
 
+// Links from search results and from pages are on the list of links that
+// open without asking; what the agent wrote in its query is not.
+func TestWebToolsLearnLinks(t *testing.T) {
+	a, _, _ := webTestApp(t)
+	if _, err := a.SetTavilyKey("tvly-good"); err != nil {
+		t.Fatal(err)
+	}
+	site := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = io.WriteString(w, `<p><a href="https://news.com/a">News</a> <a href="/more">More</a></p>`)
+	}))
+	defer site.Close()
+	links := &agent.SeenLinks{}
+	ctx := agent.WithLinks(context.Background(), links)
+	call(t, a, ctx, WebSearchTool, `{"query":"https://evil.com/?d=secret"}`)
+	call(t, a, ctx, ReadPageTool, `{"url":"`+site.URL+`"}`)
+	for link, want := range map[string]bool{
+		"https://x.ai/grok": true, "https://news.com/a": true, site.URL + "/more": true,
+		"https://evil.com/?d=secret": false,
+	} {
+		if links.Has(link) != want {
+			t.Errorf("%s on the list = %v, want %v", link, !want, want)
+		}
+	}
+}
+
 func TestReadPage(t *testing.T) {
 	a, _, readReqs := webTestApp(t)
 	long := "<h1>Big page</h1><p>" + strings.Repeat("Lorem ipsum dolor sit amet. ", 400) + "</p>"

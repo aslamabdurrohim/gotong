@@ -142,7 +142,8 @@ type Service struct {
 	runner *agent.Runner
 	st     store.Store
 	emit   Emitter
-	active *runTracker // runs that have not ended, for ActiveRuns
+	active *runTracker      // runs that have not ended, for ActiveRuns
+	links  *agent.SeenLinks // links agents may open without asking
 
 	mu         sync.Mutex
 	agents     map[string]agent.Agent // by handle
@@ -247,6 +248,7 @@ func New(runner *agent.Runner, st store.Store, seed []agent.Agent, defaultHandle
 		st:      st,
 		emit:    active.wrap(emit),
 		active:  active,
+		links:   &agent.SeenLinks{},
 		agents:  map[string]agent.Agent{},
 		locks:   map[string]*sync.Mutex{},
 		steer:   map[string]*steerBox{},
@@ -717,7 +719,9 @@ func (s *Service) runAgentWith(ch Channel, threadRootID, handle string, hop int,
 	var steps []store.ToolStep // kept with the reply (hooks run on this goroutine's run, one call at a time)
 	hooks := s.runHooks(a, runID, ch, threadRootID, batch, box, &steps)
 	msgs := buildContext(a, others, ch.Kind == store.KindDM, notes, history, sum, s.fileParts(a.Model), pins)
-	out, err := s.runner.Run(withConversation(ctx, ch, threadRootID, a.Model), a, msgs, hooks)
+	s.learnLinks(a, history, pins, msgs)
+	ctx = agent.WithLinks(withConversation(ctx, ch, threadRootID, a.Model), s.links)
+	out, err := s.runner.Run(ctx, a, msgs, hooks)
 	batch.stop()
 	closeBox()
 
@@ -792,6 +796,9 @@ func (s *Service) runHooks(a agent.Agent, runID string, ch Channel, threadRootID
 			s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: c.ID, Tool: c.Function.Name, Args: c.Function.Arguments, Phase: "start"})
 		},
 		OnToolResult: func(c llm.ToolCall, r tools.Result) {
+			if agent.IsBrowserPage(c.Function.Name) && !r.IsError {
+				s.links.AddFrom(r.Text)
+			}
 			files := s.saveToolImages(c.Function.Name, r.Images)
 			*steps = append(*steps, store.ToolStep{Tool: c.Function.Name, Args: truncate(c.Function.Arguments, 200),
 				Result: truncate(r.Text, 300), Failed: r.IsError, Files: files})
@@ -817,6 +824,7 @@ func (s *Service) runHooks(a agent.Agent, runID string, ch Channel, threadRootID
 			texts := make([]string, 0, len(msgs))
 			for _, m := range msgs {
 				texts = append(texts, m.text)
+				s.links.AddFrom(m.text)
 				*steps = append(*steps, store.ToolStep{Tool: "you", Kind: StepSteer, MessageID: m.id, Result: truncate(m.text, 4000)})
 				s.emit.Emit(EvRunTool, RunTool{RunID: runID, CallID: "steer-" + m.id, Tool: "you", Phase: "end",
 					Kind: StepSteer, MessageID: m.id, Result: truncate(m.text, 4000)})
