@@ -157,6 +157,10 @@ func SaveAPIKey(dir string, sec secrets.Store, key string) error {
 	return os.WriteFile(filepath.Join(dir, keyFileName), []byte(key+"\n"), 0o600)
 }
 
+// RemoveAPIKeyFile deletes the OpenRouter key file kept on machines
+// without a working keychain (when the key is removed).
+func RemoveAPIKeyFile(dir string) { _ = os.Remove(filepath.Join(dir, keyFileName)) }
+
 // DBPath is where the chat database lives.
 func DBPath(dir string) string { return filepath.Join(dir, "gotong.db") }
 
@@ -221,6 +225,12 @@ type Settings struct {
 	// have a short name; their models are local@<name>/<model>. Empty =
 	// only LocalModelsURL.
 	LocalServers []LocalServer `json:"localServers,omitempty"`
+
+	// Providers are the connections added in Settings → Models →
+	// Providers (keys in the secrets store, see ProviderKeySecret). nil =
+	// not set up yet: they come from the older OpenRouter and Anthropic
+	// keys.
+	Providers []ProviderConn `json:"providers,omitempty"`
 
 	// Projects are git folders agents work on in coding tasks (see
 	// core/project). A channel links to one by name.
@@ -315,6 +325,29 @@ const (
 	ModeLocal  = "local"
 	ModeRemote = "remote"
 )
+
+// ProviderConn is one connection: a provider with the user's name for it.
+// ID is short and never changes (model IDs use it); the first connection
+// of a provider has the provider's own ID ("openrouter", "anthropic").
+type ProviderConn struct {
+	ID       string `json:"id"`
+	Provider string `json:"provider"`
+	Name     string `json:"name"`
+	URL      string `json:"url,omitempty"` // only for providers where the user gives the address
+}
+
+// ProviderKeySecret is the name of a connection's key in the secrets
+// store. The first OpenRouter and Anthropic connections keep the older
+// names, so their keys need no moving.
+func ProviderKeySecret(id string) string {
+	switch id {
+	case "openrouter":
+		return APIKeySecret
+	case "anthropic":
+		return AnthropicKeySecret
+	}
+	return "provider-key-" + id
+}
 
 // ServerTokenSecret is the name of this device's gotong-server token in the keychain.
 const ServerTokenSecret = "server-token"

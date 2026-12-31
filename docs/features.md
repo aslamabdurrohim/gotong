@@ -201,17 +201,31 @@ phone clears the number on the desktop too. After an upgrade every channel start
 ## Models
 
 - Any [OpenRouter](https://openrouter.ai) model that supports tools.
-- **Claude models with your own Anthropic API key** (Settings → Models → Claude).
-  Paste a key from the Claude Console (`sk-ant-…`); Gotong checks it with Anthropic
-  and keeps it on the server. Your agents can then pick Claude models by name in the
-  model list, under "claude" (IDs like `claude/claude-opus-5-6`). Gotong talks to
-  Anthropic directly: streaming, tools, pictures, PDFs, thinking (the agent's
-  Thinking setting) and prompt caching. The cost is counted from the token counts
-  with Gotong's own price list, in the cost limits and the monthly limit. Only
-  models with a known price are listed. If a Claude model fails before it writes
-  anything, the agent's backup models are tried. A Claude subscription (Pro, Max)
-  can't be used: Anthropic allows it only in its own apps and Claude Code (the
-  agents can still hand coding jobs to Claude Code, Settings → Agents).
+- **Providers** (Settings → Models → Providers): the places your agents get models
+  from, each with your own name and API key. **+ Add provider** lists the providers
+  Gotong supports: OpenRouter and Anthropic (Claude) for now. Pick one, give it a name
+  (for example "OpenRouter Work") and paste its key; Gotong checks the key with the
+  provider and keeps it on the server, never showing it again. **You can add the same
+  provider more than once** ("OpenRouter Work" and "OpenRouter Private"), and the
+  spending of each is counted apart: each row shows its models, what it spent this
+  month and which agents use it. Rename, Replace key and Remove are on each row.
+  Removing one asks first and names the agents that use it.
+- **Picking a model:** in the agent editor (and every other model field) you pick the
+  provider first, then its model, so the list stays short. Typing searches every
+  provider. A model ID names its provider when it is not the first of its kind:
+  `openrouter@<name>/openai/gpt-5.6`, `anthropic@<name>/claude-opus-5-6`. The first
+  OpenRouter and Anthropic keep the older IDs (`openai/gpt-5.6`, `claude/…`), so a
+  server set up before providers existed keeps working without changes. If you
+  remove the first one, those IDs use the next one of the same provider.
+- **Claude models with your own Anthropic API key:** add Anthropic (Claude) as a
+  provider with a key from the Claude Console (`sk-ant-…`). Gotong talks to Anthropic
+  directly: streaming, tools, pictures, PDFs, thinking (the agent's Thinking setting)
+  and prompt caching. The cost is counted from the token counts with Gotong's own
+  price list, in the cost limits and the monthly limit. Only models with a known price
+  are listed. If a model fails before it writes anything, the agent's backup models
+  are tried (for every provider). A Claude subscription (Pro, Max) can't be used:
+  Anthropic allows it only in its own apps and Claude Code (the agents can still hand
+  coding jobs to Claude Code, Settings → Agents).
 - **Local models** from an OpenAI-compatible server such as Ollama or LM Studio
   (Settings → Local models; listed as `local/<model>`, no API cost). Add more servers,
   for example another computer on your network, with a short name: their models are

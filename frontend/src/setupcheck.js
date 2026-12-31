@@ -78,7 +78,7 @@ async function openWhere(where) {
         openToolsAt(undefined);
         return;
     }
-    const section = {keys: "or-section", local: "lm-section", backup: "backup-section"}[where];
+    const section = {keys: "pv-section", local: "lm-section", backup: "backup-section"}[where];
     if (section) showSection(section, true);
 }
 

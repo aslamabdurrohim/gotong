@@ -101,9 +101,9 @@ func (a *App) checkKey(ctx context.Context) SetupCheck {
 	c := SetupCheck{ID: "openrouter-key", Title: "OpenRouter key", Where: "keys"}
 	if a.LLM.APIKey == "" {
 		if len(a.LLM.LocalServers()) > 0 {
-			c.Status, c.Detail = doctor.Warn, "No key: only local models work. Add a key from openrouter.ai/keys in Settings → OpenRouter key to use other models."
+			c.Status, c.Detail = doctor.Warn, "No key: only local models work. Add a key from openrouter.ai/keys in Settings → Models → Providers to use other models."
 		} else {
-			c.Status, c.Detail = doctor.Problem, "No key, so agents can't answer. Get one at openrouter.ai/keys and add it in Settings → OpenRouter key."
+			c.Status, c.Detail = doctor.Problem, "No key, so agents can't answer. Get one at openrouter.ai/keys and add it in Settings → Models → Providers."
 		}
 		return c
 	}
@@ -111,7 +111,7 @@ func (a *App) checkKey(ctx context.Context) SetupCheck {
 	var api *llm.APIError
 	switch {
 	case errors.As(err, &api) && (api.Status == 401 || api.Status == 403):
-		c.Status, c.Detail = doctor.Problem, "OpenRouter refused the key (it is wrong, or was deleted). Make a new one at openrouter.ai/keys and add it in Settings → OpenRouter key."
+		c.Status, c.Detail = doctor.Problem, "OpenRouter refused the key (it is wrong, or was deleted). Make a new one at openrouter.ai/keys and add it in Settings → Models → Providers."
 		return c
 	case err != nil:
 		c.Status, c.Detail = doctor.Warn, "Could not ask OpenRouter about the key: "+err.Error()+". Is this server online?"
@@ -185,7 +185,9 @@ func (a *App) checkAgentModels(remote []llm.Model, remoteErr error, toolModels m
 	for _, ag := range a.Service.Agents() {
 		c := SetupCheck{ID: "agent:" + ag.Handle, Title: "@" + ag.Handle + "'s model", Where: "agent:" + ag.Handle}
 		model := ag.Model
-		if llm.IsClaude(model) {
+		if p, id, rest, ok := llm.SplitConn(model); ok {
+			c.Status, c.Detail = a.connModelProblem(p, id, rest, model, known, remoteErr)
+		} else if llm.IsClaude(model) {
 			c.Status, c.Detail = a.claudeModelProblem(model)
 		} else if server, _, isLocal := llm.SplitLocal(model); isLocal {
 			switch {
@@ -203,7 +205,7 @@ func (a *App) checkAgentModels(remote []llm.Model, remoteErr error, toolModels m
 			}
 		}
 		for _, fb := range ag.Fallbacks {
-			if remoteErr == nil && !llm.IsLocal(fb) && !llm.IsClaude(fb) && !known[fb] && c.Status == "" {
+			if remoteErr == nil && !llm.IsLocal(fb) && !isClaudeModel(fb) && !known[openRouterOwn(fb)] && c.Status == "" {
 				c.Status, c.Detail = doctor.Warn, "Its fallback model "+fb+" is not on OpenRouter (any more). Remove it in the agent editor."
 			}
 		}
@@ -255,11 +257,11 @@ func worse(a, b doctor.Status) doctor.Status {
 // ("" when nothing is, or when the model list can't be read now).
 func (a *App) claudeModelProblem(model string) (doctor.Status, string) {
 	if !a.LLM.HasAnthropicKey() {
-		return doctor.Problem, model + " needs an Anthropic API key. Add one in Settings → Models → Claude, or pick another model in the agent editor."
+		return doctor.Problem, model + " needs an Anthropic API key. Add one in Settings → Models → Providers, or pick another model in the agent editor."
 	}
 	ms, err := a.claudeOptions(context.Background())
 	if err != nil {
-		return doctor.Problem, "Anthropic did not list the Claude models: " + err.Error() + ". Check the key in Settings → Models → Claude."
+		return doctor.Problem, "Anthropic did not list the Claude models: " + err.Error() + ". Check the key in Settings → Models → Providers."
 	}
 	for _, m := range ms {
 		if m.ID == model {
@@ -267,4 +269,35 @@ func (a *App) claudeModelProblem(model string) (doctor.Status, string) {
 		}
 	}
 	return doctor.Problem, model + " is not in the list of Claude models your key can use. Pick another model in the agent editor."
+}
+
+// connModelProblem says what is wrong with a model on a provider
+// connection ("" when nothing is, or when it can't be checked now).
+func (a *App) connModelProblem(provider, id, rest, model string, known map[string]bool, remoteErr error) (doctor.Status, string) {
+	conns := providerConns(a.dir)
+	i := connIndex(conns, id)
+	switch {
+	case i < 0 || conns[i].Provider != provider:
+		return doctor.Problem, model + " is on a provider that is not added here (" + id + "). Add it in Settings → Models → Providers, or pick another model in the agent editor."
+	case providerKey(a.dir, id) == "":
+		return doctor.Problem, conns[i].Name + " has no key. Add one in Settings → Models → Providers."
+	}
+	switch provider {
+	case llm.ProviderOpenRouter:
+		if remoteErr == nil && !known[rest] {
+			return doctor.Problem, rest + " is not on OpenRouter (any more). Pick another model in the agent editor."
+		}
+	case llm.ProviderAnthropic:
+		ms, err := a.claudeOptionsOn(context.Background(), id)
+		if err != nil {
+			return doctor.Problem, conns[i].Name + " did not list its models: " + err.Error() + ". Check the key in Settings → Models → Providers."
+		}
+		for _, m := range ms {
+			if m.ID == model {
+				return "", ""
+			}
+		}
+		return doctor.Problem, model + " is not in the list of models " + conns[i].Name + " can use. Pick another model in the agent editor."
+	}
+	return "", ""
 }

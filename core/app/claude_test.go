@@ -32,7 +32,7 @@ func fakeAnthropic(t *testing.T) *httptest.Server {
 
 func TestAnthropicKey_SaveListRemove(t *testing.T) {
 	srv := fakeAnthropic(t)
-	a := &App{LLM: &llm.Client{AnthropicURL: srv.URL}}
+	a := &App{dir: t.TempDir(), LLM: &llm.Client{AnthropicURL: srv.URL}}
 	ctx := context.Background()
 
 	if st := a.ClaudeStatus(ctx); st.HasKey {
@@ -81,11 +81,13 @@ func TestAnthropicKey_SaveListRemove(t *testing.T) {
 
 func TestClaudeModelProblem(t *testing.T) {
 	srv := fakeAnthropic(t)
-	a := &App{LLM: &llm.Client{AnthropicURL: srv.URL}}
+	a := &App{dir: t.TempDir(), LLM: &llm.Client{AnthropicURL: srv.URL}}
 	if st, _ := a.claudeModelProblem("claude/claude-sonnet-5-6"); st == "" {
 		t.Error("no key: want a problem")
 	}
-	a.LLM.SetAnthropicKey("sk-ant-good")
+	if _, err := a.SetAnthropicKey(context.Background(), "sk-ant-good"); err != nil {
+		t.Fatal(err)
+	}
 	if st, d := a.claudeModelProblem("claude/claude-sonnet-5-6"); st != "" {
 		t.Errorf("listed model: %s %s", st, d)
 	}

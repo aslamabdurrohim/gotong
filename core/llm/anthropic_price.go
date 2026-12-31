@@ -1,9 +1,7 @@
 package llm
 
 import (
-	"context"
 	"encoding/json"
-	"errors"
 	"sort"
 	"strings"
 )
@@ -109,35 +107,6 @@ func ClaudeCost(model string, u Usage) float64 {
 	}
 	return (float64(fresh)*p.Input + float64(write)*p.CacheWrite + float64(read)*p.CacheRead +
 		float64(u.CompletionTokens)*p.Output) / 1e6
-}
-
-// claudeWithBackups runs a claude/… model and, when it fails before
-// writing anything, the agent's backup models in order (OpenRouter's
-// fallbacks only work inside OpenRouter).
-func (c *Client) claudeWithBackups(ctx context.Context, req Request, onDelta func(Delta)) (*Result, error) {
-	res, err := c.streamClaude(ctx, req, onDelta)
-	if err == nil || ctx.Err() != nil || (res != nil && (res.Content != "" || len(res.ToolCalls) > 0)) {
-		return res, err
-	}
-	var backups []string
-	for _, m := range req.Models {
-		if m != req.Model && m != "" {
-			backups = append(backups, m)
-		}
-	}
-	if len(backups) == 0 {
-		return res, err
-	}
-	next := req
-	next.Model, next.Models = backups[0], backups
-	if len(backups) == 1 {
-		next.Models = nil
-	}
-	res2, err2 := c.StreamChat(ctx, next, onDelta)
-	if err2 != nil {
-		return res2, errors.Join(err, err2)
-	}
-	return res2, nil
 }
 
 // withoutClaudeThinking drops native Claude thinking blocks from the

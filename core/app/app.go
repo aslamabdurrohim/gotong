@@ -60,9 +60,7 @@ type App struct {
 	modelsMu     sync.Mutex // guards the model lists below
 	models       []ModelOption
 	modelsAt     time.Time
-	claudeModels []ModelOption // models the Anthropic key can use
-	claudeAt     time.Time
-	claudeErr    error
+	claudeModels map[string]claudeList // models each Anthropic connection can use
 
 	settingsMu sync.Mutex // guards settings
 	settings   config.Settings
@@ -90,20 +88,22 @@ type ModelOption struct {
 	PDFs bool `json:"pdfs,omitempty"`
 	// Thinks: the model can think first (agent setting Thinking).
 	Thinks bool `json:"thinks,omitempty"`
+	// Conn is who serves it: a provider connection's ID, or "local…" for
+	// a local server; ConnName is its name, for the picker's first step.
+	Conn     string `json:"conn,omitempty"`
+	ConnName string `json:"connName,omitempty"`
 }
 
 // Models lists OpenRouter models that support tool calling (cached for an
 // hour), then the Claude models of the Anthropic key, then the local
 // servers' models.
 func (a *App) Models(ctx context.Context) ([]ModelOption, error) {
-	remote, err := a.remoteModels(ctx)
-	claude, _ := a.claudeOptions(ctx) // its error shows in Settings → Models → Claude
+	conns, err := a.providerOptions(ctx) // errors also show in Settings → Models → Providers
 	local := a.localOptions(ctx)
-	if err != nil && len(claude) == 0 && len(local) == 0 {
+	if err != nil && len(conns) == 0 && len(local) == 0 {
 		return nil, err
 	}
-	out := append(append([]ModelOption{}, remote...), claude...)
-	return append(out, local...), nil
+	return append(conns, local...), nil
 }
 
 func (a *App) remoteModels(ctx context.Context) ([]ModelOption, error) {
@@ -173,7 +173,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	host := tools.NewMulti()
 	a := &App{LLM: client, dir: dir, host: host, emit: emit, builtin: tools.Builtins(), web: newWebState(dir), push: newPushState(dir), view: newViewers()}
 	a.tg = newTelegram(a)
-	a.useAnthropicKey()
+	a.applyProviders()
 	var svc *service.Service // set below; the built-in tools run only after that
 	a.addBuiltinTools(func() *service.Service { return svc })
 	host.Add("builtin", a.builtin)
@@ -211,7 +211,7 @@ func loadKey(dir string) (string, error) {
 	key, err := config.LoadAPIKey(dir, Keychain)
 	if err != nil {
 		s, _ := config.LoadSettings(dir)
-		if !errors.Is(err, config.ErrNoAPIKey) || !(s.AnyLocal() || HasAnthropicKey()) {
+		if !errors.Is(err, config.ErrNoAPIKey) || !(s.AnyLocal() || AnyProviderKey(dir)) {
 			return "", err
 		}
 		return "", nil
@@ -338,10 +338,11 @@ func (a *App) Close() {
 // readsPDFs reports whether an OpenRouter model reads PDFs itself (from the
 // cached model list).
 func (a *App) readsPDFs(model string) bool {
+	model = openRouterOwn(model)
 	if llm.IsLocal(model) {
 		return false
 	}
-	if llm.IsClaude(model) {
+	if isClaudeModel(model) {
 		return true // every Claude model reads PDFs
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -362,10 +363,11 @@ func (a *App) readsPDFs(model string) bool {
 // cached model list). Local models are not sent images: most can't see
 // them, and the local server doesn't say which can.
 func (a *App) seesImages(model string) bool {
+	model = openRouterOwn(model)
 	if llm.IsLocal(model) {
 		return a.localSeesImages(context.Background(), model)
 	}
-	if llm.IsClaude(model) {
+	if isClaudeModel(model) {
 		return true // every Claude model sees images
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -380,4 +382,22 @@ func (a *App) seesImages(model string) bool {
 		}
 	}
 	return false
+}
+
+// openRouterOwn turns "openrouter@<conn>/<model>" into OpenRouter's own
+// model ID (what its model list has); other IDs stay.
+func openRouterOwn(model string) string {
+	if p, _, rest, ok := llm.SplitConn(model); ok && p == llm.ProviderOpenRouter {
+		return rest
+	}
+	return model
+}
+
+// isClaudeModel: claude/… or a model on an Anthropic connection.
+func isClaudeModel(model string) bool {
+	if llm.IsClaude(model) {
+		return true
+	}
+	p, _, _, ok := llm.SplitConn(model)
+	return ok && p == llm.ProviderAnthropic
 }

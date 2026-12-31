@@ -50,9 +50,11 @@ type Client struct {
 	AnthropicURL string
 
 	keyMu     sync.RWMutex
-	newKey    string        // set by SetAPIKey while requests may be running
-	claudeKey string        // the Anthropic API key, for claude/… models
-	locals    []LocalServer // set by SetLocalServers; none = local models are off
+	newKey    string          // set by SetAPIKey while requests may be running
+	keySet    bool            // SetAPIKey was called (newKey wins, also when empty)
+	claudeKey string          // the Anthropic API key, for claude/… models
+	conns     map[string]Conn // set by SetConns: connections by ID
+	locals    []LocalServer   // set by SetLocalServers; none = local models are off
 }
 
 // ErrNoKey: an OpenRouter model was asked for while the server runs with
@@ -166,7 +168,7 @@ func (c *Client) localBase(name string) (string, error) {
 // SetAPIKey replaces the key for the next requests. Safe while requests run.
 func (c *Client) SetAPIKey(key string) {
 	c.keyMu.Lock()
-	c.newKey = key
+	c.newKey, c.keySet = key, true
 	c.keyMu.Unlock()
 }
 
@@ -177,7 +179,7 @@ func (c *Client) HasKey() bool { return c.apiKey() != "" }
 func (c *Client) apiKey() string {
 	c.keyMu.RLock()
 	defer c.keyMu.RUnlock()
-	if c.newKey != "" {
+	if c.keySet {
 		return c.newKey
 	}
 	return c.APIKey
@@ -243,63 +245,151 @@ func (c *Client) newRequest(ctx context.Context, method string, ep endpoint, pat
 // Result holds the full content, assembled tool calls and usage.
 //
 // Retries (for 429/5xx and 402 with Retry-After) only happen before any
-// output was streamed, so the caller never sees duplicated text.
+// output was streamed, so the caller never sees duplicated text. When the
+// model fails before writing anything, the backup models in req.Models are
+// tried in order (OpenRouter tries the ones on the same OpenRouter key
+// itself).
 func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta)) (*Result, error) {
 	req.Stream = true
-	if IsClaude(req.Model) {
-		return c.claudeWithBackups(ctx, req, onDelta)
+	res, native, err := c.streamOne(ctx, req, onDelta)
+	if err == nil || ctx.Err() != nil || wrote(res) {
+		return res, err
 	}
-	ep := c.openRouter()
-	req.Messages = withoutClaudeThinking(req.Messages)
-	server, localName, local := SplitLocal(req.Model)
-	if local {
+	tried := map[string]bool{req.Model: true}
+	for _, m := range native {
+		tried[m] = true
+	}
+	for _, m := range req.Models {
+		if m == "" || tried[m] {
+			continue
+		}
+		tried[m] = true
+		next := req
+		next.Model, next.Models = m, nil
+		res2, _, err2 := c.streamOne(ctx, next, onDelta)
+		if err2 == nil || ctx.Err() != nil || wrote(res2) {
+			return res2, err2
+		}
+		err = errors.Join(err, err2)
+	}
+	return res, err
+}
+
+// wrote reports whether a failed request already streamed output (then no
+// backup may take over).
+func wrote(res *Result) bool {
+	return res != nil && (res.Content != "" || len(res.ToolCalls) > 0)
+}
+
+// streamOne runs req.Model on whoever serves it. native lists the backup
+// models the provider tried itself (OpenRouter's fallbacks).
+func (c *Client) streamOne(ctx context.Context, req Request, onDelta func(Delta)) (res *Result, native []string, err error) {
+	if IsClaude(req.Model) {
+		res, err = c.streamClaude(ctx, c.anthropicKey(), strings.TrimPrefix(req.Model, ClaudePrefix), req, onDelta)
+		return res, nil, err
+	}
+	if provider, id, rest, ok := SplitConn(req.Model); ok {
+		conn, found := c.conn(id)
+		if !found || conn.Provider != provider {
+			return nil, nil, errNoConn(provider, id)
+		}
+		info, _ := ProviderByID(provider)
+		prefix := provider + "@" + id + "/"
+		switch info.API {
+		case APIAnthropic:
+			res, err = c.streamClaude(ctx, conn.Key, rest, req, onDelta)
+			if res != nil {
+				res.Model = prefix + strings.TrimPrefix(res.Model, ClaudePrefix)
+			}
+			return res, nil, err
+		case APIOpenRouter:
+			if conn.Key == "" {
+				return nil, nil, fmt.Errorf("the %s connection %q has no key: add one in Settings → Models → Providers", provider, id)
+			}
+			return c.streamOpenRouter(ctx, endpoint{base: c.baseURL(), key: conn.Key}, prefix, req, onDelta)
+		}
+		return nil, nil, fmt.Errorf("%s models can't be used yet", info.Name)
+	}
+	if server, name, local := SplitLocal(req.Model); local {
 		base, err := c.localBase(server)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		ep = endpoint{base: base, local: true}
-		req.Model = localName
+		req.Messages = withoutClaudeThinking(req.Messages)
+		req.Model = name
 		req.Models = nil    // fallbacks are an OpenRouter feature
 		req.Reasoning = nil // an OpenRouter parameter; local servers may refuse it
 		req.StreamOptions = &StreamOptions{IncludeUsage: true}
-	} else {
-		if c.apiKey() == "" {
-			return nil, ErrNoKey
+		res, err := c.streamBody(ctx, endpoint{base: base, local: true}, req, onDelta)
+		if res != nil && res.Model != "" && !IsLocal(res.Model) {
+			res.Model = LocalModelPrefix(server) + res.Model // so usage shows it was local
 		}
-		if HasFileParts(req.Messages) && len(req.Plugins) == 0 {
-			engine := FreePDFEngine
-			if c.PDFEngine != nil {
-				if e := c.PDFEngine(); e != "" {
-					engine = e
-				}
-			}
-			// The agent's own model decides (a backup model is only used
-			// when it fails).
-			if c.ReadsPDFs != nil && c.ReadsPDFs(req.Model) {
-				engine = NativePDFEngine
-			}
-			req.Plugins = []Plugin{{ID: "file-parser", PDF: &PDFPlugin{Engine: engine}}}
-		}
-		// OpenRouter can't serve local or Claude-key fallbacks; keep the others.
-		var keep []string
-		for _, m := range req.Models {
-			if !IsLocal(m) && !IsClaude(m) {
-				keep = append(keep, m)
-			}
-		}
-		if len(keep) < 2 {
-			keep = nil // only the model itself is left
-		}
-		req.Models = keep
-		if req.CacheControl == nil && UsesPromptCache(req.Model) {
-			req.CacheControl = &CacheControl{Type: "ephemeral"}
-		}
+		return res, nil, err
 	}
+	if c.apiKey() == "" {
+		return nil, nil, ErrNoKey
+	}
+	return c.streamOpenRouter(ctx, c.openRouter(), "", req, onDelta)
+}
+
+// streamOpenRouter sends req to OpenRouter with ep's key. prefix is the
+// connection's part of the model IDs ("" for the default key): backup
+// models on the same key go to OpenRouter as its own fallbacks.
+func (c *Client) streamOpenRouter(ctx context.Context, ep endpoint, prefix string, req Request, onDelta func(Delta)) (*Result, []string, error) {
+	req.Messages = withoutClaudeThinking(req.Messages)
+	req.Model = strings.TrimPrefix(req.Model, prefix)
+	if HasFileParts(req.Messages) && len(req.Plugins) == 0 {
+		engine := FreePDFEngine
+		if c.PDFEngine != nil {
+			if e := c.PDFEngine(); e != "" {
+				engine = e
+			}
+		}
+		// The agent's own model decides (a backup model is only used
+		// when it fails).
+		if c.ReadsPDFs != nil && c.ReadsPDFs(req.Model) {
+			engine = NativePDFEngine
+		}
+		req.Plugins = []Plugin{{ID: "file-parser", PDF: &PDFPlugin{Engine: engine}}}
+	}
+	// OpenRouter can only fall back to models on the same key.
+	var keep, native []string
+	for _, m := range req.Models {
+		own := m
+		if prefix != "" {
+			var ok bool
+			if own, ok = strings.CutPrefix(m, prefix); !ok {
+				continue
+			}
+		} else if IsLocal(m) || IsClaude(m) {
+			continue
+		} else if _, _, _, conn := SplitConn(m); conn {
+			continue
+		}
+		keep = append(keep, own)
+		native = append(native, m)
+	}
+	if len(keep) < 2 {
+		keep, native = nil, nil // only the model itself is left
+	}
+	req.Models = keep
+	if req.CacheControl == nil && UsesPromptCache(req.Model) {
+		req.CacheControl = &CacheControl{Type: "ephemeral"}
+	}
+	res, err := c.streamBody(ctx, ep, req, onDelta)
+	if res != nil && prefix != "" && res.Model != "" {
+		res.Model = prefix + res.Model // so usage shows which key paid
+	}
+	return res, native, err
+}
+
+// streamBody sends a Chat Completions request to ep, retrying before any
+// output.
+func (c *Client) streamBody(ctx context.Context, ep endpoint, req Request, onDelta func(Delta)) (*Result, error) {
 	body, err := json.Marshal(req)
 	if err != nil {
 		return nil, fmt.Errorf("encode request: %w", err)
 	}
-
 	maxRetries := c.MaxRetries
 	if maxRetries == 0 {
 		maxRetries = 2
@@ -308,15 +398,12 @@ func (c *Client) StreamChat(ctx context.Context, req Request, onDelta func(Delta
 	if idle <= 0 {
 		idle = DefaultIdleTimeout
 	}
-	if local && idle < LocalIdleTimeout {
+	if ep.local && idle < LocalIdleTimeout {
 		idle = LocalIdleTimeout
 	}
 	for attempt := 0; ; attempt++ {
 		res, retry, err := c.streamOnce(ctx, ep, body, idle, onDelta)
 		if !retry {
-			if local && res != nil && res.Model != "" && !IsLocal(res.Model) {
-				res.Model = LocalModelPrefix(server) + res.Model // so usage shows it was local
-			}
 			return res, err
 		}
 		var apiErr *APIError

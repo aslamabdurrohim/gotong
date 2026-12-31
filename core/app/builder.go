@@ -506,8 +506,8 @@ func formatModels(ms []ModelOption, limit int) string {
 		price := fmt.Sprintf("$%.2f / $%.2f", m.PromptPerM, m.CompletionPerM)
 		if llm.IsLocal(m.ID) {
 			price = "local (no API cost)"
-		} else if llm.IsClaude(m.ID) {
-			price += " (the user's Anthropic key)"
+		} else if m.ConnName != "" {
+			price += " (" + m.ConnName + ")"
 		} else if isFree(m) {
 			price = "free (often rate-limited: HTTP 429; avoid unless the user asks)"
 		}

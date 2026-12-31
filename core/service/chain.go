@@ -214,11 +214,17 @@ func (s *Service) notice(ch Channel, threadRootID, text string) {
 	s.emit.Emit(EvNotice, m)
 }
 
-// MonthSpent is what agent runs cost this calendar month (local time).
-func (s *Service) MonthSpent() (float64, error) {
+// MonthUsage is this calendar month's runs (local time), per agent and
+// model.
+func (s *Service) MonthUsage() ([]store.UsageRow, error) {
 	now := s.clock()
 	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
-	rows, err := s.st.UsageSince(context.Background(), start)
+	return s.st.UsageSince(context.Background(), start)
+}
+
+// MonthSpent is what agent runs cost this calendar month (local time).
+func (s *Service) MonthSpent() (float64, error) {
+	rows, err := s.MonthUsage()
 	if err != nil {
 		return 0, err
 	}

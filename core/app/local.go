@@ -203,7 +203,7 @@ func (a *App) localOptions(ctx context.Context) []ModelOption {
 			go func(i int, m llm.Model) { // ask about each model at the same time
 				defer wg.Done()
 				_, name, _ := llm.SplitLocal(m.ID)
-				o := ModelOption{ID: m.ID, ContextLength: m.ContextLength, Images: a.localSeesImages(ctx, m.ID)}
+				o := ModelOption{ID: m.ID, ContextLength: m.ContextLength, Images: a.localSeesImages(ctx, m.ID), Conn: llm.ConnOf(m.ID), ConnName: localConnName(st.Name)}
 				label := where
 				if o.Images {
 					label += ", sees images"
@@ -249,4 +249,12 @@ func SaveLocalURL(dir, raw string) (string, error) {
 	ss[0].URL = raw
 	s.SetLocals(ss)
 	return raw, config.SaveSettings(dir, s)
+}
+
+// localConnName names a local server in the model picker's first step.
+func localConnName(server string) string {
+	if server == "" {
+		return "Local models"
+	}
+	return "Local: " + server
 }

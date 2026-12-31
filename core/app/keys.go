@@ -54,9 +54,6 @@ func (a *App) SetOpenRouterKey(key string) error {
 	if err := config.SaveAPIKey(a.dir, Keychain, key); err != nil {
 		return err
 	}
-	a.LLM.SetAPIKey(key)
-	a.modelsMu.Lock()
-	a.models = nil // the model list may differ per account
-	a.modelsMu.Unlock()
+	a.applyProviders() // the first OpenRouter connection has the new key
 	return nil
 }

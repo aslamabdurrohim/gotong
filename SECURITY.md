@@ -269,6 +269,14 @@ Before a release, run `go run golang.org/x/vuln/cmd/govulncheck@latest ./...`
 and `npm audit --omit=dev` in `frontend`. The v1.0 review (December 2026)
 found no known vulnerabilities in either.
 
+## Providers and their keys
+
+Every provider key (Settings → Models → Providers) is checked with its provider
+before it is saved, kept in the server's secrets store (`provider-key-<id>`; the
+first OpenRouter and Anthropic keep `openrouter-api-key` and `anthropic-api-key`)
+and never sent back to an app. `settings.json` holds only the names. Removing a
+provider deletes its key. Each key goes only to its own provider.
+
 ## Claude models (Anthropic API key)
 
 The Anthropic API key is checked with Anthropic before it is saved, kept in the

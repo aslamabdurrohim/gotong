@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/llm"
 )
 
 // OpenRouterUsage is what Settings → Models → OpenRouter shows as bars,
@@ -41,6 +43,12 @@ func (a *App) OpenRouterUsage(ctx context.Context) OpenRouterUsage {
 		u.Error = err.Error()
 		return u
 	}
+	fillCredits(&u, k)
+	return u
+}
+
+// fillCredits copies OpenRouter's credits and the key's limit.
+func fillCredits(u *OpenRouterUsage, k llm.KeyInfo) {
 	if k.CreditsLeft != nil && k.CreditsTotal > 0 {
 		u.CreditsTotal, u.CreditsUsed = &k.CreditsTotal, &k.CreditsUsed
 	}
@@ -48,5 +56,4 @@ func (a *App) OpenRouterUsage(ctx context.Context) OpenRouterUsage {
 		used := k.Usage
 		u.KeyLimit, u.KeyUsed = k.Limit, &used
 	}
-	return u
 }

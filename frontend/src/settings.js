@@ -1,6 +1,6 @@
 // Settings: version, devices, keys, web search, backups, archived channels.
 
-import {loadUsageBars} from "./usagebars.js";
+import {loadProviders} from "./providers.js";
 import {locale, t} from "./i18n.js";
 import {$, conn, go, state} from "./core.js";
 import {errText} from "./notices.js";
@@ -329,8 +329,7 @@ export async function openSettings(section) {
     $("cn-url").value = saved.url || "";
     $("cn-token").value = "";
     loadKeys().catch(() => null).then((ks) => {
-        loadOpenRouterKey(ks);
-        loadClaudeKey();
+        loadProviders();
         loadWebSearch();
         loadPDFReader();
         loadVoiceSettings();
@@ -400,108 +399,6 @@ async function loadKeys() {
     }
     return keyInfo;
 }
-
-async function loadOpenRouterKey(ks) {
-    $("or-msg").textContent = "";
-    $("or-msg").classList.remove("ok");
-    $("or-key").value = "";
-    const settable = !!ks && !ks.openRouterFromEnv;
-    $("or-keyrow").classList.toggle("hidden", !settable);
-    $("or-save").classList.toggle("hidden", !settable);
-    showOpenRouterStatus(ks);
-    loadUsageBars();
-}
-
-function showOpenRouterStatus(ks) {
-    $("or-status").innerHTML = !ks
-        ? `<span class="hint">${t("openrouter.update_server")}</span>`
-        : (ks.openRouter
-            ? `<span><span class="dot on"></span>${esc(t("openrouter.key_set"))}</span>`
-            : `<span><span class="dot off"></span>${esc(t("openrouter.no_key"))}</span>`) +
-          (ks.openRouterFromEnv ? `<span class="hint">${esc(t("openrouter.from_env", {name: "OPENROUTER_API_KEY"}))}</span>` : "");
-}
-
-$("or-save").onclick = async () => {
-    const key = $("or-key").value.trim();
-    const msg = (text, ok = false) => { $("or-msg").textContent = text; $("or-msg").classList.toggle("ok", ok); };
-    if (!key) return msg(t("openrouter.enter_key"));
-    try {
-        await go.saveOpenRouterKey(key);
-        $("or-key").value = "";
-        showOpenRouterStatus(await loadKeys());
-        msg(t("openrouter.saved"), true);
-    } catch (err) {
-        msg(errText(err));
-    }
-};
-
-// ---------- settings: Claude (Anthropic API key) ----------
-
-// Claude models with the user's own Anthropic API key (claude/… models).
-// The server only says whether a key is set; it never sends it back.
-let claudeSettable = false;
-
-async function loadClaudeKey() {
-    $("cl-msg").textContent = "";
-    $("cl-msg").classList.remove("ok");
-    $("cl-key").value = "";
-    let st = null;
-    try {
-        st = await go.claudeStatus();
-    } catch (err) {
-        if (!oldServer(err)) $("cl-msg").textContent = errText(err);
-    }
-    claudeSettable = !!st;
-    showClaudeStatus(st);
-}
-
-function showClaudeStatus(st) {
-    $("cl-keyrow").classList.toggle("hidden", !claudeSettable);
-    $("cl-save").classList.toggle("hidden", !claudeSettable);
-    $("cl-remove").classList.toggle("hidden", !st?.hasKey);
-    if (!st) {
-        $("cl-status").innerHTML = `<span class="hint">${esc(t("claude.update_server"))}</span>`;
-        return;
-    }
-    if (!st.hasKey) {
-        $("cl-status").innerHTML = `<span><span class="dot off"></span>${esc(t("claude.no_key"))}</span>`;
-        return;
-    }
-    $("cl-status").innerHTML = st.error
-        ? `<span><span class="dot warn"></span>${esc(t("claude.key_set_list_failed", {error: st.error}))}</span>`
-        : `<span><span class="dot on"></span>${esc(t("claude.key_set", {n: st.models}))}</span>`;
-}
-
-function claudeMsg(text, ok = false) {
-    $("cl-msg").textContent = text;
-    $("cl-msg").classList.toggle("ok", ok);
-}
-
-$("cl-save").onclick = async () => {
-    const key = $("cl-key").value.trim();
-    if (!key) return claudeMsg(t("openrouter.enter_key"));
-    claudeMsg(t("claude.checking"));
-    $("cl-save").disabled = true;
-    try {
-        const st = await go.saveAnthropicKey(key);
-        $("cl-key").value = "";
-        showClaudeStatus(st);
-        claudeMsg(t("claude.saved"), true);
-    } catch (err) {
-        claudeMsg(errText(err));
-    } finally {
-        $("cl-save").disabled = false;
-    }
-};
-
-$("cl-remove").onclick = async () => {
-    try {
-        showClaudeStatus(await go.saveAnthropicKey(""));
-        claudeMsg(t("claude.removed"), true);
-    } catch (err) {
-        claudeMsg(errText(err));
-    }
-};
 
 // ---------- settings: web search ----------
 

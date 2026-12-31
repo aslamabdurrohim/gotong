@@ -40,7 +40,7 @@ const anthropicVersion = "2023-06-01"
 const claudeMaxTokens = 32000
 
 // ErrNoClaudeKey: a claude/… model was asked for without an Anthropic key.
-var ErrNoClaudeKey = errors.New("no Anthropic API key: add one in Settings → Models → Claude, or give this agent another model")
+var ErrNoClaudeKey = errors.New("no Anthropic API key: add one in Settings → Models → Providers, or give this agent another model")
 
 // IsClaude reports whether model is served with the Anthropic API key.
 func IsClaude(model string) bool {
@@ -97,6 +97,20 @@ type ClaudeModel struct {
 // without one can't be counted in the budget, so it is left out).
 func (c *Client) ListClaudeModels(ctx context.Context) ([]ClaudeModel, error) {
 	return c.listClaudeModels(ctx, c.anthropicKey())
+}
+
+// ListClaudeModelsOn lists the Claude models of the Anthropic connection
+// conn, with that connection's model IDs.
+func (c *Client) ListClaudeModelsOn(ctx context.Context, conn string) ([]ClaudeModel, error) {
+	x, ok := c.conn(conn)
+	if !ok || x.Provider != ProviderAnthropic {
+		return nil, errNoConn(ProviderAnthropic, conn)
+	}
+	ms, err := c.listClaudeModels(ctx, x.Key)
+	for i := range ms {
+		ms[i].ID = ConnModel(ProviderAnthropic, conn, strings.TrimPrefix(ms[i].ID, ClaudePrefix))
+	}
+	return ms, err
 }
 
 // CheckAnthropicKey asks Anthropic whether key works (it lists the models).
@@ -163,13 +177,12 @@ func (c *Client) listClaudeModels(ctx context.Context, key string) ([]ClaudeMode
 	return out, nil
 }
 
-// streamClaude runs one request on Anthropic's Messages API.
-func (c *Client) streamClaude(ctx context.Context, req Request, onDelta func(Delta)) (*Result, error) {
-	key := c.anthropicKey()
+// streamClaude runs one request on Anthropic's Messages API with key, for
+// model (Anthropic's own ID, without claude/).
+func (c *Client) streamClaude(ctx context.Context, key, model string, req Request, onDelta func(Delta)) (*Result, error) {
 	if key == "" {
 		return nil, ErrNoClaudeKey
 	}
-	model := strings.TrimPrefix(req.Model, ClaudePrefix)
 	body, err := json.Marshal(claudeBody(model, req))
 	if err != nil {
 		return nil, fmt.Errorf("encode request: %w", err)

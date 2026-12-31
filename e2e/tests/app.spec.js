@@ -1562,60 +1562,82 @@ test("files: an agent opens a file sent earlier with read_file", async ({ page }
   await page.screenshot({ path: testInfo.outputPath("read-file.png") });
 });
 
-test("model picker: tapping a filter keeps the list open", async ({ page }, testInfo) => {
+test("model picker: provider first, then its models; tapping a filter keeps the list open", async ({ page }, testInfo) => {
   const who = isPhone(testInfo) ? "writer" : "assistant";
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   await press(page.locator("#agents-btn"), testInfo);
   await page.locator(`#agent-list li[data-h="${who}"]`).click();
-  await expect(page.locator("#af-model")).not.toHaveValue("");
+  await expect(page.locator("#af-model")).toHaveValue("local/fake");
   await press(page.locator("#af-model"), testInfo);
   const panel = page.locator(".mp-panel:not(.hidden)");
   await expect(panel).toHaveCount(1);
-  for (const name of ["Local", "Free", "All"]) {
+  // It opens on the agent's own provider, with a way back to all of them.
+  await expect(panel.locator(".mp-title")).toHaveText("Local models");
+  await expect(panel.locator(".mp-row", { hasText: "local/fake" })).toBeVisible();
+  for (const name of ["Free", "All"]) {
     await press(panel.locator(".mp-chip", { hasText: name }), testInfo);
     await expect(panel).toHaveCount(1); // still open
     await expect(panel.locator(".mp-chip.on")).toHaveText(name);
   }
-  await press(panel.locator(".mp-chip", { hasText: "Local" }), testInfo);
+  await press(panel.locator(".mp-back"), testInfo);
+  const conns = panel.locator(".mp-conn");
+  await expect(conns.filter({ hasText: "OpenRouter" })).toHaveCount(1);
+  await expect(conns.filter({ hasText: "Local models" })).toContainText("1 models");
+  await page.screenshot({ path: testInfo.outputPath("picker-providers.png") });
+  await press(conns.filter({ hasText: "OpenRouter" }), testInfo);
+  await expect(panel.locator(".mp-title")).toHaveText("OpenRouter");
+  await expect(panel.locator(".mp-row").first()).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: testInfo.outputPath("picker-filter.png") });
+  await press(panel.locator(".mp-back"), testInfo);
+  await press(conns.filter({ hasText: "Local models" }), testInfo);
   await press(panel.locator(".mp-row", { hasText: "local/fake" }).first(), testInfo);
   await expect(page.locator(".mp-panel:not(.hidden)")).toHaveCount(0); // picking closes it
   await expect(page.locator("#af-model")).toHaveValue("local/fake");
   await press(page.locator("#agent-close"), testInfo);
 });
 
-test("Claude models: add an Anthropic key in Settings → Models, pick a Claude model, the agent replies", async ({ page }, testInfo) => {
-  const handle = `cl${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+test("providers: add Anthropic twice with its own names, pick a model from the second, it replies and its spending shows", async ({ page }, testInfo) => {
+  const tag = `${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  const handle = `cl${tag}`, nameA = `Claude A ${tag}`, nameB = `Claude B ${tag}`;
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   await openSettings(page, testInfo, "models");
-  const field = page.locator("#cl-key"), msg = page.locator("#cl-msg");
-  await field.scrollIntoViewIfNeeded();
-  await expect(field).toHaveAttribute("type", "password");
-  // Not an Anthropic key, then a key Anthropic refuses: nothing is saved.
-  await field.fill("sk-or-v1-wrong-place");
-  await press(page.locator("#cl-save"), testInfo);
-  await expect(msg).toContainText("starts with sk-ant-");
-  await field.fill("sk-ant-e2e-wrong");
-  await press(page.locator("#cl-save"), testInfo);
-  await expect(msg).toContainText("Anthropic did not accept the key");
-  // Both sizes run at once on one server and save the same good key.
-  await field.fill("sk-ant-e2e-good");
-  await press(page.locator("#cl-save"), testInfo);
-  await expect(msg).toHaveText("Saved. Claude models are now in the model list.");
-  await expect(field).toHaveValue(""); // the saved key never comes back
-  await expect(page.locator("#cl-status")).toContainText("A key is set: 2 Claude models");
-  await expect(page.locator("#cl-remove")).toBeVisible();
+  const add = async (name, key) => {
+    await press(page.locator("#pv-add"), testInfo);
+    await expect(page.locator("#pv-catalog .pv-cat")).toHaveText([/OpenRouter/, /Anthropic \(Claude\)/, /Local server/]);
+    await press(page.locator("#pv-catalog .pv-cat", { hasText: "Anthropic" }), testInfo);
+    await expect(page.locator("#pv-form-title")).toHaveText("Add Anthropic (Claude)");
+    await expect(page.locator("#pv-name")).toHaveValue(/^Anthropic/);
+    await page.locator("#pv-name").fill(name);
+    await expect(page.locator("#pv-key")).toHaveAttribute("type", "password");
+    await page.locator("#pv-key").fill(key);
+    await press(page.locator("#pv-save"), testInfo);
+  };
+  // Not an Anthropic key, then a key Anthropic refuses: nothing is added.
+  await add(nameA, "sk-or-v1-wrong-place");
+  await expect(page.locator("#pv-form-msg")).toContainText("starts with sk-ant-");
+  await page.locator("#pv-key").fill("sk-ant-e2e-wrong");
+  await press(page.locator("#pv-save"), testInfo);
+  await expect(page.locator("#pv-form-msg")).toContainText("Anthropic did not accept the key");
+  await page.locator("#pv-key").fill("sk-ant-e2e-good");
+  await press(page.locator("#pv-save"), testInfo);
+  await expect(page.locator("#pv-msg")).toHaveText("Added. Its models are now in the model list.");
+  await add(nameB, "sk-ant-e2e-good");
+  await expect(page.locator("#pv-msg")).toHaveText("Added. Its models are now in the model list.");
+  const rowA = page.locator(".pv-row", { hasText: nameA }), rowB = page.locator(".pv-row", { hasText: nameB });
+  await expect(rowA.locator(".pv-status")).toContainText("2 models"); // the model without a known price is left out
+  await expect(rowB.locator(".pv-kind")).toHaveText("Anthropic (Claude)");
   const box = await page.locator("#settings-modal .json-body").boundingBox();
-  const f = await page.locator("#cl-section").boundingBox();
-  expect(f.x + f.width).toBeLessThanOrEqual(box.x + box.width + 1);
-  await page.locator("#cl-section").screenshot({ path: testInfo.outputPath("claude-key.png") });
+  const r = await rowB.boundingBox();
+  expect(r.x + r.width).toBeLessThanOrEqual(box.x + box.width + 1);
+  await rowB.scrollIntoViewIfNeeded();
+  await page.locator("#pv-section").screenshot({ path: testInfo.outputPath("providers-list.png") });
   await press(page.locator("#settings-close"), testInfo);
 
-  // A new agent picks a Claude model by its name, like any other model.
+  // A new agent: pick the provider first, then its model.
   await openMenu(page, testInfo);
   await press(page.locator("#agents-btn"), testInfo);
   await page.locator('#agent-list li[data-h=""]').click();
@@ -1625,17 +1647,18 @@ test("Claude models: add an Anthropic key in Settings → Models, pick a Claude 
   await page.locator("#af-model").fill("");
   await press(page.locator("#af-model"), testInfo);
   const panel = page.locator(".mp-panel:not(.hidden)");
-  await press(panel.locator(".mp-chip", { hasText: "Claude" }), testInfo);
+  await expect(panel.locator(".mp-title")).toHaveText("Pick a provider");
+  await press(panel.locator(".mp-conn", { hasText: nameB }), testInfo);
+  await expect(panel.locator(".mp-title")).toHaveText(nameB);
   const rows = panel.locator(".mp-row");
-  await expect(rows).toHaveCount(2); // the model without a known price is left out
-  const opus = rows.filter({ hasText: "claude/claude-opus-5-6" });
+  await expect(rows).toHaveCount(2);
+  const opus = rows.filter({ hasText: "claude-opus-5-6" });
   await expect(opus.locator(".mp-name")).toHaveText("Claude Opus 5.6");
   expect((await opus.locator(".mp-name").boundingBox()).width).toBeGreaterThan(60); // the name is not squeezed out
-  await expect(opus.locator(".mp-meta")).toContainText("your Anthropic key · $4 in · $20 out /M");
-  await expect(panel.locator(".mp-group").first()).toHaveText("claude");
-  await page.screenshot({ path: testInfo.outputPath("claude-picker.png") });
+  await expect(opus.locator(".mp-meta")).toContainText("$4 in · $20 out /M");
+  await page.screenshot({ path: testInfo.outputPath("providers-picker.png") });
   await press(opus, testInfo);
-  await expect(page.locator("#af-model")).toHaveValue("claude/claude-opus-5-6");
+  await expect(page.locator("#af-model")).toHaveValue(/@.+\/claude-opus-5-6$/); // the second one names its provider
   await page.locator("#agent-modal button[type=submit]").click();
   await expect(page.locator("#af-error")).toHaveText("Saved.");
   await press(page.locator("#agent-close"), testInfo);
@@ -1643,8 +1666,34 @@ test("Claude models: add an Anthropic key in Settings → Models, pick a Claude 
   await send(page, `@${handle} hello ${handle}`);
   const reply = page.locator("#messages .msg.agent", { hasText: "Claude here:" }).filter({ hasText: `hello ${handle}` });
   await expect(reply).toHaveCount(1);
-  await reply.scrollIntoViewIfNeeded();
-  await reply.screenshot({ path: testInfo.outputPath("claude-reply.png") });
+
+  // Its spending is counted for the second one only; rename; remove both.
+  await openMenu(page, testInfo);
+  await openSettings(page, testInfo, "models");
+  await expect(rowB.locator(".pv-status")).toContainText("$0.01 this month");
+  await expect(rowB.locator(".pv-status")).toContainText("1 agents use it");
+  await expect(rowA.locator(".pv-status")).toContainText("$0.00 this month");
+  await press(rowB.locator(".pv-rename"), testInfo);
+  await rowB.locator(".pv-edit-name").fill(`${nameB} Work`);
+  await press(rowB.locator(".pv-edit-save"), testInfo);
+  await expect(page.locator(".pv-row", { hasText: `${nameB} Work` })).toHaveCount(1);
+  await press(rowA.locator(".pv-remove"), testInfo);
+  await expect(rowA.locator(".pv-confirm")).toHaveText(`Remove ${nameA} and its key?`);
+  await press(rowA.locator(".pv-edit-save"), testInfo);
+  await expect(page.locator(".pv-row", { hasText: nameA })).toHaveCount(0);
+  const rowB2 = page.locator(".pv-row", { hasText: `${nameB} Work` });
+  await press(rowB2.locator(".pv-remove"), testInfo);
+  await expect(rowB2.locator(".pv-confirm")).toContainText(`@${handle}`);
+  await rowB2.screenshot({ path: testInfo.outputPath("providers-remove.png") });
+  await press(rowB2.locator(".pv-edit-save"), testInfo);
+  await expect(page.locator(".pv-row", { hasText: nameB })).toHaveCount(0);
+  // The test agent goes too (its provider is gone; the setup check would list it).
+  const del = await page.evaluate(async (h) => {
+    const r = await fetch("/v1/rpc/DeleteAgent", { method: "POST", headers: {
+      Authorization: "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" }, body: JSON.stringify([h]) });
+    return r.ok;
+  }, handle);
+  expect(del).toBe(true);
 });
 
 // mine finds your message with this text in #main and shows its buttons.
@@ -1807,23 +1856,24 @@ test("settings: set the server's keys from the app, never see them", async ({ pa
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   await openSettings(page, testInfo, "models");
-  await expect(page.locator("#or-status")).toContainText("A key is set on the server");
-  const field = page.locator("#or-key");
+  // The server's OpenRouter key is a provider; its key is never shown.
+  const row = page.locator('#pv-list .pv-row[data-id="openrouter"]');
+  await expect(row.locator(".pv-name")).toHaveText("OpenRouter");
+  await press(row.locator(".pv-key"), testInfo);
+  const field = row.locator(".pv-edit-key");
   await field.scrollIntoViewIfNeeded();
-  await expect(field).toHaveValue(""); // the saved key never comes back
+  await expect(field).toHaveValue("");
   await expect(field).toHaveAttribute("type", "password");
   const box = await page.locator("#settings-modal .json-body").boundingBox();
   const f = await field.boundingBox();
   expect(f.x + f.width).toBeLessThanOrEqual(box.x + box.width);
-  // An empty key is not sent.
-  await press(page.locator("#or-save"), testInfo);
-  await expect(page.locator("#or-msg")).toHaveText("Enter the new key first.");
-  // (both sizes run at once on one server: each saves its own fake key)
-  await field.fill(`sk-or-v1-e2e-${testInfo.project.name}-${Date.now()}`);
-  await press(page.locator("#or-save"), testInfo);
-  await expect(page.locator("#or-msg")).toHaveText("Saved. Agents use the new key from now on.");
-  await expect(field).toHaveValue("");
-  await expect(page.locator("#or-status")).toContainText("A key is set on the server");
+  // An empty key is not sent; a key OpenRouter refuses is not saved.
+  await press(row.locator(".pv-edit-save"), testInfo);
+  await expect(row.locator(".pv-rowmsg")).toHaveText("Enter the key first.");
+  await field.fill(`sk-or-v1-e2e-refused-${testInfo.project.name}`);
+  await press(row.locator(".pv-edit-save"), testInfo);
+  await expect(row.locator(".pv-rowmsg")).toContainText("OpenRouter did not accept the key", { timeout: 30_000 });
+  await press(row.locator(".pv-edit-cancel"), testInfo);
   await page.screenshot({ path: testInfo.outputPath("keys-openrouter.png") });
 
   // The Tavily key can be set here too (Agents).
@@ -1844,7 +1894,7 @@ test("settings: set the server's keys from the app, never see them", async ({ pa
   // Each section of Settings, for a person to check the layout, and each
   // section's button sits on the right.
   for (const [group, id, btn] of [["skills", "ws-section"], ["skills", "proj-section", "#proj-add"],
-    ["models", "or-section", "#or-save"], ["models", "lm-section"], ["skills", "cc-section", "#cc-save"]]) {
+    ["models", "pv-section", "#pv-add"], ["models", "lm-section"], ["skills", "cc-section", "#cc-save"]]) {
     if (!(await page.locator(`.set-group[data-group="${group}"]`).isVisible())) await settingsGroup(page, testInfo, group);
     await page.locator(`#${id}`).scrollIntoViewIfNeeded();
     await page.locator(`#${id}`).screenshot({ path: testInfo.outputPath(`keys-layout-${id}.png`) });
@@ -3553,7 +3603,7 @@ test.describe("setup check", () => {
     const open = key.locator("button", { hasText: "Open" });
     if (await open.count()) {
       await press(open, testInfo);
-      await expect(page.locator("#or-section")).toBeInViewport();
+      await expect(page.locator("#pv-section")).toBeInViewport();
     }
   });
 
@@ -4701,12 +4751,12 @@ test.describe("usage bars", () => {
   await expect(credits.locator(".ub-bar")).toHaveClass(/high/);
   await expect(box.locator('[data-bar="key"] .ub-bar')).toHaveClass(/full/);
   // Everything fits the screen.
-  const sec = await page.locator("#or-section").boundingBox();
+  const sec = await page.locator("#pv-section").boundingBox();
   for (const row of await box.locator(".ub-row").all()) {
     const r = await row.boundingBox();
     expect(r.x + r.width).toBeLessThanOrEqual(sec.x + sec.width + 1);
   }
-  await page.locator("#or-section").screenshot({ path: testInfo.outputPath("usage-bars.png") });
+  await page.locator("#pv-section").screenshot({ path: testInfo.outputPath("usage-bars.png") });
 
   // No monthly limit: no bar for the month, and a button to set one.
   usage = { ...usage, monthlyCapUsd: 0, creditsTotal: undefined, creditsUsed: undefined, keyLimit: undefined, keyUsed: undefined };
@@ -4715,7 +4765,7 @@ test.describe("usage bars", () => {
   await expect.poll(() => calls).toBeGreaterThan(before);
   await expect(month).toContainText("$4.50 spent, no monthly limit.");
   await expect(box.locator(".ub-row")).toHaveCount(1);
-  await page.locator("#or-section").screenshot({ path: testInfo.outputPath("usage-bars-nolimit.png") });
+  await page.locator("#pv-section").screenshot({ path: testInfo.outputPath("usage-bars-nolimit.png") });
   await press(month.locator(".ub-set"), testInfo);
   await expect(page.locator("#tl-month")).toBeVisible();
 });

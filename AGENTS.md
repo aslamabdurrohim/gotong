@@ -31,7 +31,7 @@ Read next, when you need them:
 | `core/app` | `Start` wires everything; built-in tools (`FuncTool`s); settings-backed features. |
 | `core/service` | The headless core: channels, threads, routing, approvals, routines, files, tasks. |
 | `core/agent` | The agent loop, limits, tool policies. |
-| `core/llm` | OpenRouter and local (`local/…`, `local@name/…`) model client. |
+| `core/llm` | The model client: OpenRouter, Anthropic, local servers (`local/…`, `local@name/…`) and provider connections (`<provider>@<connection>/…`, `conns.go`). |
 | `core/store`, `core/store/sqlitestore` | Storage interface; SQLite (pure Go, `modernc.org/sqlite`) and an in-memory store for tests. |
 | `core/backend` | Every RPC method the apps call (plain Go methods). |
 | `core/api`, `core/hub` | HTTP API, device tokens, pairing; events to clients. |
