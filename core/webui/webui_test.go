@@ -34,6 +34,10 @@ func TestHandler(t *testing.T) {
 	if w := get("/sw.js"); w.Code != 200 {
 		t.Fatalf("sw.js: %d", w.Code)
 	}
+	font := get("/fonts/plus-jakarta-sans-6.0.2-latin.woff2")
+	if font.Code != 200 || font.Header().Get("Content-Type") != "font/woff2" || !strings.Contains(font.Header().Get("Cache-Control"), "immutable") {
+		t.Fatalf("font: %d %q %q", font.Code, font.Header().Get("Content-Type"), font.Header().Get("Cache-Control"))
+	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, httptest.NewRequest("POST", "/", nil))
 	if w.Code != 405 {

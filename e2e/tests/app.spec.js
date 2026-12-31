@@ -933,7 +933,7 @@ test("appearance: light theme from Settings, kept after a reload; System follows
   const bg = () => page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
-  expect(await bg()).toBe("rgb(24, 24, 27)"); // dark: the test browser asks for dark
+  expect(await bg()).toBe("rgb(18, 26, 34)"); // dark: the test browser asks for dark
   await openMenu(page, testInfo);
   await openSettings(page, testInfo, "general");
   await expect(page.locator('input[name="theme"][value="system"]')).toBeChecked();
@@ -971,14 +971,44 @@ test("appearance: light theme from Settings, kept after a reload; System follows
   await expect(page.locator('input[name="theme"][value="light"]')).toBeChecked();
   await press(page.locator(".theme-pick label", { hasText: "System" }), testInfo);
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.*/);
-  expect(await bg()).toBe("rgb(24, 24, 27)");
+  expect(await bg()).toBe("rgb(18, 26, 34)");
   // Each tag has its own theme's colour again, so the phone switches the status bar by itself.
-  await expect(darkTag).toHaveAttribute("content", "#18181b");
+  await expect(darkTag).toHaveAttribute("content", "#121a22");
   await expect(lightTag).toHaveAttribute("content", "#ffffff");
   await page.emulateMedia({ colorScheme: "light" });
   expect(await bg()).toBe("rgb(255, 255, 255)");
   await page.emulateMedia({ colorScheme: "dark" });
-  expect(await bg()).toBe("rgb(24, 24, 27)");
+  expect(await bg()).toBe("rgb(18, 26, 34)");
+});
+
+test("font: the app loads its own font, and screens fit with it", async ({ page }, testInfo) => {
+  const outside = [];
+  page.on("request", (r) => { if (/^https?:/.test(r.url()) && !r.url().startsWith("http://127.0.0.1:")) outside.push(r.url()); });
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const loaded = () => page.evaluate(async () => {
+    await document.fonts.ready;
+    return [...document.fonts].some((f) => f.family.includes("Plus Jakarta Sans") && f.status === "loaded");
+  });
+  await expect.poll(loaded).toBe(true);
+  expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain("Plus Jakarta Sans");
+  // Buttons and fields too, and the message box matches the mirror behind it that paints mentions.
+  const font = (sel) => page.locator(sel).evaluate((el) => { const c = getComputedStyle(el); return [c.fontFamily, c.fontSize, c.wordSpacing].join("|"); });
+  expect(await font("#composer button[type=submit]")).toContain("Plus Jakarta Sans");
+  expect(await font("#composer textarea")).toBe(await font("#composer .input-mirror"));
+  // Nothing sticks out sideways: the page, then every Settings group.
+  const fits = (sel) => page.locator(sel).evaluate((el) => el.scrollWidth <= el.clientWidth + 1);
+  expect(await fits("html")).toBe(true);
+  await openMenu(page, testInfo);
+  expect(await fits(".sidebar")).toBe(true);
+  await page.screenshot({ path: testInfo.outputPath("font-menu.png") });
+  await openSettings(page, testInfo, "general");
+  for (const group of ["general", "models", "spending", "skills", "server"]) {
+    await settingsGroup(page, testInfo, group);
+    expect(await fits(".set-content"), group).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath(`font-settings-${group}.png`) });
+  }
+  expect(outside).toEqual([]);
 });
 
 test("enter key: Settings picks Send or New line for this device", async ({ page }, testInfo) => {

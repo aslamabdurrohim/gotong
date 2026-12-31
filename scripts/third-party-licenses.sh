@@ -10,6 +10,7 @@
 #     (some modules carry copied code with its own license in a sub-folder);
 #   - the Go standard library;
 #   - npm: the packages in frontend/ that go into the web app (not the build tools).
+#   - the Plus Jakarta Sans font files in frontend/public/fonts.
 # It stops with an error when a Go module or npm package has no license text, so
 # someone looks at it before the release.
 #
@@ -48,6 +49,13 @@ echo "Go standard library ($(go env GOVERSION))"
 echo "$LINE"
 echo
 cat "$(go env GOROOT)/LICENSE"
+echo
+
+echo "$LINE"
+echo "Plus Jakarta Sans 6.0.2 (font files from @fontsource-variable/plus-jakarta-sans)"
+echo "$LINE"
+echo
+cat frontend/public/fonts/OFL.txt
 echo
 
 missing=""
