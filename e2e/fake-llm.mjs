@@ -353,6 +353,9 @@ http.createServer((req, res) => {
     }
     // A watcher's smart filter (core/app/watchers.go): NO when the question has SMARTNO.
     if (text.includes("Answer YES or NO.")) return send(res, r.model, { content: text.includes("SMARTNO") ? "NO" : "YES" }, "stop");
+    // "E2E pass <agent> <word>": hand the work to <agent>, which echoes <word>.
+    const pass = text.match(/E2E pass (\S+) (\S+)/);
+    if (pass) return send(res, r.model, { content: `@${pass[1]} E2E echo ${pass[2]}` }, "stop");
     const echo = text.match(/E2E echo (\S+)/);
     if (echo) return send(res, r.model, { content: `Echo: ${echo[1]}` }, "stop");
     if (text.includes("E2E ask")) return send(res, r.model, { content: "@you should I use **blue** or green?" }, "stop");

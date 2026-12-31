@@ -162,7 +162,7 @@ The full list, with what each format holds today, is in
 - Both sizes run at the same time on one test server: give everything a test makes a
   unique name (`testInfo.project.name` + `Date.now()`).
 - The fake model (`e2e/fake-llm.mjs`) answers fixed phrases, for example `E2E echo
-  <word>`, `E2E write <path>`, `E2E claude <job>`, `E2E slow`, `E2E approve`,
+  <word>`, `E2E pass <agent> <word>`, `E2E write <path>`, `E2E claude <job>`, `E2E slow`, `E2E approve`,
   `E2E fix <repair>`, `E2E fail`, `E2E install <name>`, `E2E aboutme <text>`, `E2E whoami`
   (the fake model also serves a fake
   GitHub tarball through `GOTONG_GITHUB_API`). Add a

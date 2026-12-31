@@ -5,6 +5,7 @@
 // padding and wrapping, so the letters line up exactly.
 
 import {state} from "./core.js";
+import {agentColor} from "./sidebar.js";
 
 const fields = new Set(); // repaint functions of the message boxes
 
@@ -17,7 +18,7 @@ export function paintMentions(text, handles) {
     return escape(text).replace(/(^|[^\w@])@([A-Za-z0-9_-]+)/g, (all, pre, h) => {
         const k = h.toLowerCase();
         if (k === "you") return `${pre}<span class="field-mention you">@${h}</span>`;
-        return handles.has(k) ? `${pre}<span class="field-mention">@${h}</span>` : all;
+        return handles.has(k) ? `${pre}<span class="field-mention c-${agentColor(k)}">@${h}</span>` : all;
     });
 }
 

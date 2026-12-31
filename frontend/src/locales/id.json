@@ -824,6 +824,8 @@
     "yesterday_at": "Kemarin {time}"
   },
   "message": {
+    "answer": "Jawab",
+    "more": "Tindakan lain",
     "you": "kamu",
     "deleted": "Pesan ini sudah dihapus.",
     "edited": "diedit",

@@ -42,6 +42,14 @@ export async function press(locator, testInfo) {
   return isPhone(testInfo) ? locator.tap() : locator.click();
 }
 
+// msgAction uses one of a message's buttons ("pin", "edit", "save", …): on a
+// computer they show when you point at the message, on the phone behind "…".
+export async function msgAction(msg, act, testInfo) {
+  if (isPhone(testInfo)) await msg.locator(".msg-more").tap();
+  else await msg.hover();
+  await press(msg.locator(`.msg-actions [data-act="${act}"]`), testInfo);
+}
+
 export async function send(page, text) {
   const box = page.locator("#composer textarea");
   await box.fill(text);
