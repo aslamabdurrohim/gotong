@@ -43,9 +43,9 @@ function statusLine(p) {
     if (!p.hasKey) return `<span class="dot off"></span>${esc(t("providers.no_key"))}`;
     const parts = [];
     if (p.error) parts.push(t("providers.list_failed", {error: p.error}));
-    else parts.push(t("providers.n_models", {n: p.models}));
+    else parts.push(p.models === 1 ? t("providers.one_model") : t("providers.n_models", {n: p.models}));
     parts.push(t("providers.spent", {amount: money(p.monthSpentUsd)}));
-    if (p.agents.length) parts.push(t("providers.n_agents", {n: p.agents.length}));
+    if (p.agents.length) parts.push(p.agents.length === 1 ? t("providers.one_agent") : t("providers.n_agents", {n: p.agents.length}));
     return `<span class="dot ${p.error ? "warn" : "on"}"></span>${esc(parts.join(" · "))}`;
 }
 
@@ -56,7 +56,7 @@ function render() {
     }
     $("pv-list").innerHTML = list.map((p) => `<div class="pv-row" data-id="${esc(p.id)}">
         <div class="pv-head"><b class="pv-name">${esc(p.name)}</b><small class="pv-kind">${esc(p.providerName || p.provider)}</small></div>
-        <div class="pv-status wh-info">${statusLine(p)}</div>
+        <div class="pv-status">${statusLine(p)}</div>
         ${p.fromEnv ? `<small class="hint">${esc(t("providers.from_env", {name: "OPENROUTER_API_KEY"}))}</small>` : ""}
         <div class="pv-credits"></div>
         <div class="pv-edit hidden"></div>

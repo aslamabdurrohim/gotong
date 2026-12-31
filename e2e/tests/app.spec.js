@@ -1584,7 +1584,7 @@ test("model picker: provider first, then its models; tapping a filter keeps the 
   await press(panel.locator(".mp-back"), testInfo);
   const conns = panel.locator(".mp-conn");
   await expect(conns.filter({ hasText: "OpenRouter" })).toHaveCount(1);
-  await expect(conns.filter({ hasText: "Local models" })).toContainText("1 models");
+  await expect(conns.filter({ hasText: "Local models" })).toContainText("1 model");
   await page.screenshot({ path: testInfo.outputPath("picker-providers.png") });
   await press(conns.filter({ hasText: "OpenRouter" }), testInfo);
   await expect(panel.locator(".mp-title")).toHaveText("OpenRouter");
@@ -1671,7 +1671,7 @@ test("providers: add Anthropic twice with its own names, pick a model from the s
   await openMenu(page, testInfo);
   await openSettings(page, testInfo, "models");
   await expect(rowB.locator(".pv-status")).toContainText("$0.01 this month");
-  await expect(rowB.locator(".pv-status")).toContainText("1 agents use it");
+  await expect(rowB.locator(".pv-status")).toContainText("1 agent uses it");
   await expect(rowA.locator(".pv-status")).toContainText("$0.00 this month");
   await press(rowB.locator(".pv-rename"), testInfo);
   await rowB.locator(".pv-edit-name").fill(`${nameB} Work`);

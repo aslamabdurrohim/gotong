@@ -813,7 +813,7 @@ p.hint { margin: 0; }
 .pv-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
 .pv-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .pv-kind { color: var(--muted); font-size: 12px; flex: none; }
-.pv-status { overflow-wrap: anywhere; }
+.pv-status { font-size: 12px; overflow-wrap: anywhere; }
 .pv-actions { flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .pv-actions .pv-rowmsg { margin-right: auto; }
 .pv-edit { display: flex; flex-direction: column; gap: 6px; }

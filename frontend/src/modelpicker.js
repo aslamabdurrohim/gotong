@@ -144,7 +144,7 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
         else if (!searching && step === "providers") {
             head = `<span class="mp-title">${esc(t("picker.pick_provider"))}</span>`;
             rows = ps.map((p, i) => `<div class="mp-row mp-conn${i === active ? " active" : ""}" role="option" data-i="${i}">` +
-                `<span class="mp-name">${esc(p.name)}</span><span class="mp-meta">${esc(t("picker.n_models", {n: p.n}))}</span></div>`).join("");
+                `<span class="mp-name">${esc(p.name)}</span><span class="mp-meta">${esc(p.n === 1 ? t("picker.one_model") : t("picker.n_models", {n: p.n}))}</span></div>`).join("");
         } else if (!shown.length) rows = `<div class="mp-note">${esc(t("picker.no_match"))}</div>`;
         else {
             let last = "";

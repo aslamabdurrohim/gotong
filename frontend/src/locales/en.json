@@ -536,8 +536,10 @@
     "none": "No providers yet. Add one so your agents have models to use.",
     "no_key": "No key",
     "n_models": "{n} models",
+    "one_model": "1 model",
     "spent": "{amount} this month",
     "n_agents": "{n} agents use it",
+    "one_agent": "1 agent uses it",
     "list_failed": "Could not list its models: {error}",
     "from_env": "The key comes from {name} on the server. Change it there.",
     "credits": "Credits: {left} left of {total}",
@@ -1150,6 +1152,7 @@
     "other": "other",
     "pick_provider": "Pick a provider",
     "n_models": "{n} models",
+    "one_model": "1 model",
     "all_providers": "Providers"
   },
   "ca": {

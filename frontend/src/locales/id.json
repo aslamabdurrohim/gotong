@@ -536,8 +536,10 @@
     "none": "Belum ada provider. Tambahkan satu supaya agen punya model untuk dipakai.",
     "no_key": "Tidak ada key",
     "n_models": "{n} model",
+    "one_model": "1 model",
     "spent": "{amount} bulan ini",
     "n_agents": "dipakai {n} agen",
+    "one_agent": "dipakai 1 agen",
     "list_failed": "Tidak bisa mengambil daftar model: {error}",
     "from_env": "Key berasal dari {name} di server. Ubah di sana.",
     "credits": "Kredit: sisa {left} dari {total}",
@@ -1150,6 +1152,7 @@
     "other": "lainnya",
     "pick_provider": "Pilih provider",
     "n_models": "{n} model",
+    "one_model": "1 model",
     "all_providers": "Provider"
   },
   "ca": {
