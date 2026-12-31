@@ -259,6 +259,9 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
         if (open !== api) show(); // (resets the state below)
         typed = true;
         active = 0;
+        // An emptied field starts again from the providers.
+        const ps = providers();
+        if (!query() && ps.length > 1 && ps.every((p) => p.conn)) step = "providers";
         render();
     });
     input.addEventListener("keydown", (e) => {
