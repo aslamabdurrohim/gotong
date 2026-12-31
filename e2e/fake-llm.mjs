@@ -65,7 +65,44 @@ function fakeAnthropic(req, res, body) {
   ]));
 }
 
+// Fake OpenAI-compatible provider (GOTONG_PROVIDER_URL_OPENAI = /oai/v1):
+// the key sk-e2e-good works; it answers "OpenAI here: <your words>". And a
+// small models.dev catalog (GOTONG_MODELSDEV_URL = /modelsdev.json):
+// gpt-e2e has a price, gpt-e2e-new has none.
+function fakeOpenAI(req, res, body) {
+  if (req.headers.authorization !== "Bearer sk-e2e-good") {
+    res.writeHead(401, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ error: { message: "Incorrect API key provided" } }));
+  }
+  if (req.method === "GET") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify({ data: [{ id: "gpt-e2e" }, { id: "gpt-e2e-new" }, { id: "gpt-e2e-image" }] }));
+  }
+  const r = JSON.parse(body || "{}");
+  const last = r.messages?.at(-1);
+  const text = typeof last?.content === "string" ? last.content : (last?.content || []).map((p) => p.text || "").join(" ");
+  const words = String(text).split("\n").pop().replace(/^.*?:\s*/, "").trim();
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  const chunk = (o) => `data: ${JSON.stringify(o)}\n\n`;
+  res.end(chunk({ id: "c1", model: r.model, choices: [{ delta: { content: `OpenAI here: ${words}` }, finish_reason: "stop" }] }) +
+    chunk({ id: "c1", choices: [], usage: { prompt_tokens: 1000, completion_tokens: 100 } }) + "data: [DONE]\n\n");
+}
+const modelsDev = { openai: { models: {
+  "gpt-e2e": { name: "GPT E2E", tool_call: true, reasoning: true, attachment: false, cost: { input: 3, output: 12 },
+    limit: { context: 200000 }, modalities: { input: ["text", "image"], output: ["text"] } },
+  "gpt-e2e-image": { name: "GPT E2E Image", tool_call: false, modalities: { input: ["text"], output: ["image"] } },
+} } };
+
 http.createServer((req, res) => {
+  if (req.url === "/modelsdev.json") {
+    res.writeHead(200, { "Content-Type": "application/json" });
+    return res.end(JSON.stringify(modelsDev));
+  }
+  if (req.url.startsWith("/oai/")) {
+    let body = "";
+    req.on("data", (d) => (body += d));
+    return req.on("end", () => fakeOpenAI(req, res, body));
+  }
   if (req.url.startsWith("/anthropic/")) {
     let body = "";
     req.on("data", (d) => (body += d));

@@ -20,6 +20,9 @@ import (
 const (
 	ProviderOpenRouter = "openrouter"
 	ProviderAnthropic  = "anthropic"
+	ProviderOpenAI     = "openai"
+	ProviderGemini     = "gemini"
+	ProviderXAI        = "xai"
 )
 
 // API kinds: how Gotong talks to a provider.
@@ -39,6 +42,11 @@ type ProviderInfo struct {
 	KeyPrefix string `json:"keyPrefix,omitempty"` // a key must start with this ("" = any)
 	KeyURL    string `json:"keyUrl,omitempty"`    // where to make a key
 	NeedsURL  bool   `json:"needsUrl,omitempty"`  // the user types the address (Other)
+	// ModelsDev is the provider's ID on models.dev, where prices and
+	// abilities of its models come from ("" = none there).
+	ModelsDev string `json:"-"`
+	// ReadsFiles: the API takes PDFs as "file" parts.
+	ReadsFiles bool `json:"-"`
 }
 
 // Providers is the list the user picks from (Settings → Models → Add
@@ -46,6 +54,12 @@ type ProviderInfo struct {
 var Providers = []ProviderInfo{
 	{ID: ProviderOpenRouter, Name: "OpenRouter", API: APIOpenRouter, KeyHint: "sk-or-v1-…", KeyURL: "https://openrouter.ai/settings/keys"},
 	{ID: ProviderAnthropic, Name: "Anthropic (Claude)", API: APIAnthropic, KeyHint: "sk-ant-…", KeyPrefix: "sk-ant-", KeyURL: "https://platform.claude.com/settings/keys"},
+	{ID: ProviderOpenAI, Name: "OpenAI", API: APIChat, BaseURL: "https://api.openai.com/v1", KeyHint: "sk-…", KeyPrefix: "sk-",
+		KeyURL: "https://platform.openai.com/api-keys", ModelsDev: "openai", ReadsFiles: true},
+	{ID: ProviderGemini, Name: "Google Gemini", API: APIChat, BaseURL: "https://generativelanguage.googleapis.com/v1beta/openai", KeyHint: "AIza…",
+		KeyURL: "https://aistudio.google.com/app/apikey", ModelsDev: "google"},
+	{ID: ProviderXAI, Name: "xAI (Grok)", API: APIChat, BaseURL: "https://api.x.ai/v1", KeyHint: "xai-…", KeyPrefix: "xai-",
+		KeyURL: "https://console.x.ai", ModelsDev: "xai"},
 }
 
 // ProviderByID finds a supported provider.

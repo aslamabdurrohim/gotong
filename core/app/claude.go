@@ -119,47 +119,59 @@ func (a *App) claudeOptions(ctx context.Context) ([]ModelOption, error) {
 	return ms, err
 }
 
-// claudeList is one Anthropic connection's cached model list.
-type claudeList struct {
+// connList is one connection's cached model list.
+type connList struct {
 	opts []ModelOption
 	at   time.Time
 	err  error
 }
 
-// claudeOptionsOn lists an Anthropic connection's models for the picker
-// (cached for an hour; a failure is kept for a minute).
-func (a *App) claudeOptionsOn(ctx context.Context, conn string) ([]ModelOption, error) {
+// cachedConnOptions keeps a connection's model list for an hour (a
+// failure for a minute, so the picker doesn't ask on every opening).
+func (a *App) cachedConnOptions(conn string, fetch func() ([]ModelOption, error)) ([]ModelOption, error) {
 	a.modelsMu.Lock()
 	defer a.modelsMu.Unlock()
-	if a.claudeModels == nil {
-		a.claudeModels = map[string]claudeList{}
+	if a.connModels == nil {
+		a.connModels = map[string]connList{}
 	}
-	l := a.claudeModels[conn]
+	l := a.connModels[conn]
 	if l.err == nil && l.opts != nil && time.Since(l.at) < time.Hour {
 		return append([]ModelOption(nil), l.opts...), nil
 	}
 	if l.err != nil && time.Since(l.at) < time.Minute {
-		return nil, l.err // don't ask again on every picker open
+		return nil, l.err
 	}
-	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
-	defer cancel()
-	ms, err := a.LLM.ListClaudeModelsOn(ctx, conn)
-	l = claudeList{at: time.Now(), err: err}
-	if err == nil {
-		l.opts = make([]ModelOption, 0, len(ms))
+	opts, err := fetch()
+	l = connList{opts: opts, at: time.Now(), err: err}
+	if err == nil && l.opts == nil {
+		l.opts = []ModelOption{}
+	}
+	a.connModels[conn] = l
+	if err != nil {
+		return nil, err
+	}
+	return append([]ModelOption(nil), l.opts...), nil
+}
+
+// claudeOptionsOn lists an Anthropic connection's models for the picker.
+func (a *App) claudeOptionsOn(ctx context.Context, conn string) ([]ModelOption, error) {
+	return a.cachedConnOptions(conn, func() ([]ModelOption, error) {
+		ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		defer cancel()
+		ms, err := a.LLM.ListClaudeModelsOn(ctx, conn)
+		if err != nil {
+			return nil, err
+		}
+		opts := make([]ModelOption, 0, len(ms))
 		for _, m := range ms {
-			l.opts = append(l.opts, ModelOption{
+			opts = append(opts, ModelOption{
 				ID: m.ID, Name: m.Name, ContextLength: m.ContextLength,
 				PromptPerM: m.Price.Input, CompletionPerM: m.Price.Output,
 				Images: true, PDFs: true, Thinks: true,
 			})
 		}
-	}
-	a.claudeModels[conn] = l
-	if err != nil {
-		return nil, err
-	}
-	return append([]ModelOption(nil), l.opts...), nil
+		return opts, nil
+	})
 }
 
 // anthropicURL is the Anthropic API root: GOTONG_ANTHROPIC_URL in tests,

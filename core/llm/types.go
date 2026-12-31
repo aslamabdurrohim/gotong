@@ -123,6 +123,9 @@ type ToolCall struct {
 	ID       string       `json:"id"`
 	Type     string       `json:"type"` // always "function"
 	Function FunctionCall `json:"function"`
+	// ExtraContent is provider data that must go back with the call
+	// (Gemini's thought signature).
+	ExtraContent json.RawMessage `json:"extra_content,omitempty"`
 }
 
 // FunctionCall holds the function name and its JSON-encoded arguments.
@@ -168,6 +171,9 @@ type Request struct {
 	CacheControl *CacheControl `json:"cache_control,omitempty"`
 	// Reasoning asks the model to think first (nil = the model's default).
 	Reasoning *Reasoning `json:"reasoning,omitempty"`
+	// ReasoningEffort is the same for plain Chat Completions APIs (OpenAI,
+	// Gemini, xAI …), which don't know OpenRouter's "reasoning".
+	ReasoningEffort string `json:"reasoning_effort,omitempty"`
 }
 
 // CacheControl asks the provider to cache the prompt so later steps of the

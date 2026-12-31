@@ -1153,7 +1153,9 @@
     "pick_provider": "Pilih provider",
     "n_models": "{n} model",
     "one_model": "1 model",
-    "all_providers": "Provider"
+    "all_providers": "Provider",
+    "no_price": "Tanpa harga",
+    "price_unknown": "harga tidak diketahui: biayanya tidak dihitung"
   },
   "ca": {
     "no_shell": "Hanya membaca dan mengedit file di folder tugas dan tidak menjalankan perintah, jadi agen menjalankan pengecekan sendiri setelahnya. Gotong memeriksa pengaturan {name} sebelum setiap pekerjaan.",

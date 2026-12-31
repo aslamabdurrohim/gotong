@@ -57,10 +57,11 @@ type App struct {
 
 	vision visionCache // which local models can see images
 
-	modelsMu     sync.Mutex // guards the model lists below
-	models       []ModelOption
-	modelsAt     time.Time
-	claudeModels map[string]claudeList // models each Anthropic connection can use
+	modelsMu   sync.Mutex // guards the model lists below
+	models     []ModelOption
+	modelsAt   time.Time
+	connModels map[string]connList // models of each Anthropic or Chat Completions connection
+	modelsDev  modelsDev           // prices and abilities from models.dev
 
 	settingsMu sync.Mutex // guards settings
 	settings   config.Settings
@@ -92,6 +93,9 @@ type ModelOption struct {
 	// a local server; ConnName is its name, for the picker's first step.
 	Conn     string `json:"conn,omitempty"`
 	ConnName string `json:"connName,omitempty"`
+	// PriceUnknown: models.dev has no price for it, so its cost can't be
+	// counted. The model list hides these unless asked.
+	PriceUnknown bool `json:"priceUnknown,omitempty"`
 }
 
 // Models lists OpenRouter models that support tool calling (cached for an
@@ -172,6 +176,7 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 	client := &llm.Client{APIKey: key, BaseURL: os.Getenv("OPENROUTER_BASE_URL"), AppTitle: "Gotong", AnthropicURL: anthropicURL()}
 	host := tools.NewMulti()
 	a := &App{LLM: client, dir: dir, host: host, emit: emit, builtin: tools.Builtins(), web: newWebState(dir), push: newPushState(dir), view: newViewers()}
+	client.PriceOf = a.chatPrice // Chat Completions providers send no cost
 	a.tg = newTelegram(a)
 	a.applyProviders()
 	var svc *service.Service // set below; the built-in tools run only after that
@@ -338,6 +343,9 @@ func (a *App) Close() {
 // readsPDFs reports whether an OpenRouter model reads PDFs itself (from the
 // cached model list).
 func (a *App) readsPDFs(model string) bool {
+	if m, info, ok := a.chatModel(model); ok {
+		return info.ReadsFiles && hasString(m.Modalities.Input, "pdf")
+	}
 	model = openRouterOwn(model)
 	if llm.IsLocal(model) {
 		return false
@@ -363,6 +371,12 @@ func (a *App) readsPDFs(model string) bool {
 // cached model list). Local models are not sent images: most can't see
 // them, and the local server doesn't say which can.
 func (a *App) seesImages(model string) bool {
+	if m, _, ok := a.chatModel(model); ok {
+		return hasString(m.Modalities.Input, "image")
+	}
+	if p, _, _, ok := llm.SplitConn(model); ok && p != llm.ProviderOpenRouter && p != llm.ProviderAnthropic {
+		return false // not on models.dev: don't send pictures it may refuse
+	}
 	model = openRouterOwn(model)
 	if llm.IsLocal(model) {
 		return a.localSeesImages(context.Background(), model)
@@ -400,4 +414,18 @@ func isClaudeModel(model string) bool {
 	}
 	p, _, _, ok := llm.SplitConn(model)
 	return ok && p == llm.ProviderAnthropic
+}
+
+// chatModel finds a Chat Completions provider's model on models.dev.
+func (a *App) chatModel(model string) (devModel, llm.ProviderInfo, bool) {
+	p, _, rest, ok := llm.SplitConn(model)
+	if !ok {
+		return devModel{}, llm.ProviderInfo{}, false
+	}
+	info, _ := llm.ProviderByID(p)
+	if info.API != llm.APIChat {
+		return devModel{}, info, false
+	}
+	m, found := a.devModelOf(context.Background(), p, rest)
+	return m, info, found
 }

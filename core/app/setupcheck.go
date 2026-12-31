@@ -298,6 +298,17 @@ func (a *App) connModelProblem(provider, id, rest, model string, known map[strin
 			}
 		}
 		return doctor.Problem, model + " is not in the list of models " + conns[i].Name + " can use. Pick another model in the agent editor."
+	default:
+		ms, err := a.connOptions(context.Background(), conns[i])
+		if err != nil {
+			return doctor.Problem, conns[i].Name + " did not list its models: " + err.Error() + ". Check the key in Settings → Models → Providers."
+		}
+		for _, m := range ms {
+			if m.ID == model {
+				return "", ""
+			}
+		}
+		return doctor.Problem, model + " is not in the list of models " + conns[i].Name + " can use. Pick another model in the agent editor."
 	}
 	return "", ""
 }

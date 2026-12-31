@@ -1607,8 +1607,8 @@ test("providers: add Anthropic twice with its own names, pick a model from the s
   await openSettings(page, testInfo, "models");
   const add = async (name, key) => {
     await press(page.locator("#pv-add"), testInfo);
-    await expect(page.locator("#pv-catalog .pv-cat")).toHaveText([/OpenRouter/, /Anthropic \(Claude\)/, /Local server/]);
-    await press(page.locator("#pv-catalog .pv-cat", { hasText: "Anthropic" }), testInfo);
+    await expect(page.locator("#pv-catalog .pv-cat")).toContainText(["OpenRouter", "Anthropic (Claude)", "Local server"]);
+    await press(page.locator('#pv-catalog .pv-cat[data-p="anthropic"]'), testInfo);
     await expect(page.locator("#pv-form-title")).toHaveText("Add Anthropic (Claude)");
     await expect(page.locator("#pv-name")).toHaveValue(/^Anthropic/);
     await page.locator("#pv-name").fill(name);
@@ -1694,6 +1694,70 @@ test("providers: add Anthropic twice with its own names, pick a model from the s
     return r.ok;
   }, handle);
   expect(del).toBe(true);
+});
+
+test("providers: OpenAI with prices from models.dev; a model without a price is hidden until asked", async ({ page }, testInfo) => {
+  const tag = `${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  const handle = `oa${tag}`, name = `OpenAI ${tag}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await openSettings(page, testInfo, "models");
+  await press(page.locator("#pv-add"), testInfo);
+  await expect(page.locator("#pv-catalog .pv-cat")).toContainText(["OpenRouter", "Anthropic (Claude)", "OpenAI", "Google Gemini", "xAI (Grok)", "Local server"]);
+  await page.locator("#pv-catalog").screenshot({ path: testInfo.outputPath("providers-catalog.png") });
+  await press(page.locator('#pv-catalog .pv-cat[data-p="openai"]'), testInfo);
+  await expect(page.locator("#pv-keyhint a")).toHaveAttribute("href", "https://platform.openai.com/api-keys");
+  await page.locator("#pv-name").fill(name);
+  await page.locator("#pv-key").fill("sk-e2e-wrong");
+  await press(page.locator("#pv-save"), testInfo);
+  await expect(page.locator("#pv-form-msg")).toContainText("OpenAI did not accept the key");
+  await page.locator("#pv-key").fill("sk-e2e-good");
+  await press(page.locator("#pv-save"), testInfo);
+  await expect(page.locator("#pv-msg")).toHaveText("Added. Its models are now in the model list.");
+  const row = page.locator(".pv-row", { hasText: name });
+  await expect(row.locator(".pv-status")).toContainText("2 models"); // the image model is left out
+  await press(page.locator("#settings-close"), testInfo);
+
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator('#agent-list li[data-h=""]').click();
+  await page.locator("#af-handle").fill(handle);
+  await page.locator("#af-name").fill("OpenAI Test");
+  await page.locator("#af-prompt").fill("You are a test agent.");
+  await page.locator("#af-model").fill("");
+  await press(page.locator("#af-model"), testInfo);
+  const panel = page.locator(".mp-panel:not(.hidden)");
+  await expect(panel.locator(".mp-conn", { hasText: name })).toContainText("1 model"); // the one without a price is hidden
+  await press(panel.locator(".mp-conn", { hasText: name }), testInfo);
+  await expect(panel.locator(".mp-row")).toHaveCount(1);
+  const gpt = panel.locator(".mp-row", { hasText: "GPT E2E" });
+  await expect(gpt.locator(".mp-meta")).toContainText("$3 in · $12 out /M · 200k ctx · thinks");
+  await press(panel.locator(".mp-chip", { hasText: "No price" }), testInfo);
+  await expect(panel.locator(".mp-row")).toHaveCount(1);
+  await expect(panel.locator(".mp-row .mp-meta")).toContainText("price unknown");
+  await page.screenshot({ path: testInfo.outputPath("providers-noprice.png") });
+  await press(panel.locator(".mp-chip", { hasText: "All" }), testInfo);
+  await press(gpt, testInfo);
+  await expect(page.locator("#af-model")).toHaveValue(/^openai@.+\/gpt-e2e$/);
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator("#af-error")).toHaveText("Saved.");
+  await press(page.locator("#agent-close"), testInfo);
+
+  await send(page, `@${handle} hello ${handle}`);
+  const reply = page.locator("#messages .msg.agent", { hasText: "OpenAI here:" }).filter({ hasText: `hello ${handle}` });
+  await expect(reply).toHaveCount(1);
+  // 1000 × $3 + 100 × $12 per million = $0.0042, from models.dev's price.
+  await expect(reply.locator(".usage")).toContainText("$0.004");
+
+  await openMenu(page, testInfo);
+  await openSettings(page, testInfo, "models");
+  await expect(row.locator(".pv-status")).toContainText("$0.00 this month · 1 agent uses it");
+  await press(row.locator(".pv-remove"), testInfo);
+  await press(row.locator(".pv-edit-save"), testInfo);
+  await expect(page.locator(".pv-row", { hasText: name })).toHaveCount(0);
+  await page.evaluate(async (h) => fetch("/v1/rpc/DeleteAgent", { method: "POST", headers: {
+    Authorization: "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" }, body: JSON.stringify([h]) }), handle);
 });
 
 // mine finds your message with this text in #main and shows its buttons.
