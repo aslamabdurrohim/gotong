@@ -44,7 +44,8 @@ function statusLine(p) {
     const parts = [];
     if (p.error) parts.push(t("providers.list_failed", {error: p.error}));
     else parts.push(p.models === 1 ? t("providers.one_model") : t("providers.n_models", {n: p.models}));
-    parts.push(t("providers.spent", {amount: money(p.monthSpentUsd)}));
+    parts.push(p.monthlyCapUsd ? t("providers.spent_of", {amount: money(p.monthSpentUsd), cap: money(p.monthlyCapUsd)})
+        : t("providers.spent", {amount: money(p.monthSpentUsd)}));
     if (p.agents.length) parts.push(p.agents.length === 1 ? t("providers.one_agent") : t("providers.n_agents", {n: p.agents.length}));
     return `<span class="dot ${p.error ? "warn" : "on"}"></span>${esc(parts.join(" · "))}`;
 }
@@ -62,6 +63,7 @@ function render() {
         <div class="pv-edit hidden"></div>
         <div class="row pv-actions"><span class="pv-rowmsg key-error"></span>
             <button type="button" class="small pv-rename">${esc(t("providers.rename"))}</button>
+            <button type="button" class="small pv-limit">${esc(t("providers.limit"))}</button>
             ${p.fromEnv ? "" : `<button type="button" class="small pv-key">${esc(t("providers.replace_key"))}</button>
             <button type="button" class="small danger pv-remove">${esc(t("providers.remove"))}</button>`}</div>
     </div>`).join("");
@@ -112,6 +114,13 @@ function wireRow(row, p) {
             await loadProviders();
             msg("pv-msg", t("providers.renamed"), true);
         });
+    row.querySelector(".pv-limit").onclick = () => open(
+        `<label>${esc(t("providers.limit_label"))} <input class="pv-edit-limit" type="number" min="0" step="1" inputmode="decimal" value="${p.monthlyCapUsd || 0}"/></label>`,
+        async (v) => {
+            await go.setProviderLimit(p.id, Number(v || 0));
+            await loadProviders();
+            msg("pv-msg", t("providers.renamed"), true);
+        });
     row.querySelector(".pv-key")?.addEventListener("click", () => open(
         `<label>${esc(t("providers.new_key"))} <input class="pv-edit-key" type="password" autocomplete="off" spellcheck="false"/></label>`,
         async (key) => {
@@ -123,7 +132,7 @@ function wireRow(row, p) {
         }));
     row.querySelector(".pv-remove")?.addEventListener("click", () => open(
         `<p class="pv-confirm">${esc(p.agents.length
-            ? t("providers.remove_used", {name: p.name, n: p.agents.length, agents: p.agents.map((h) => "@" + h).join(", ")})
+            ? t(p.agents.length === 1 ? "providers.remove_used_one" : "providers.remove_used", {name: p.name, n: p.agents.length, agents: p.agents.map((h) => "@" + h).join(", ")})
             : t("providers.remove_confirm", {name: p.name}))}</p>`,
         async () => {
             await go.removeProvider(p.id);

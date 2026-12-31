@@ -548,10 +548,14 @@
     "remove": "Remove",
     "remove_confirm": "Remove {name} and its key?",
     "remove_used": "Remove {name} and its key? {n} agents use it ({agents}): they stop working until you give them another model.",
+    "remove_used_one": "Remove {name} and its key? 1 agent uses it ({agents}): it stops working until you give it another model.",
     "renamed": "Saved.",
     "key_replaced": "Saved. The new key is in use.",
     "removed": "Removed.",
-    "update_server": "To add providers, update the server."
+    "update_server": "To add providers, update the server.",
+    "spent_of": "{amount} of {cap} this month",
+    "limit": "Monthly limit",
+    "limit_label": "Its own monthly limit in dollars (0 = no limit)"
   },
   "claude": {
     "claude_api_key": "Claude (Anthropic API key)",
@@ -1228,6 +1232,7 @@
     "by_chain_cost": "Cost limit for one message",
     "by_hops": "Hand-off limit",
     "by_monthly": "Monthly limit",
+    "by_provider_monthly": "Provider's monthly limit",
     "by_goal_budget": "Goal budget",
     "by_goal_rounds": "Goal rounds",
     "n_steps": "{n} of {cap} steps",

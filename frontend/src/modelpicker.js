@@ -44,7 +44,7 @@ function context(m) {
 // ownID drops the connection part ("openrouter@work/openai/gpt-5.6" →
 // "openai/gpt-5.6"), so models group by who made them.
 const ownID = (m) => m.id.replace(/^[a-z]+@[^/]+\//, "");
-const maker = (m) => (ownID(m).includes("/") ? ownID(m).split("/")[0] : t("picker.other"));
+const maker = (m) => (ownID(m).includes("/") ? ownID(m).split("/")[0] : ""); // "" = no group heading
 const connOf = (m) => m.conn || "";
 
 let open = null; // the picker that is showing
@@ -161,8 +161,8 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
             const many = ps.length > 1;
             shown.forEach((m, i) => {
                 // Searching all providers: say whose list each group is.
-                const p = searching && many ? `${m.connName || connOf(m)} · ${maker(m)}` : maker(m);
-                if (p !== last) {
+                const p = searching && many ? [m.connName || connOf(m), maker(m)].filter(Boolean).join(" · ") : maker(m);
+                if (p && p !== last) {
                     rows += `<div class="mp-group">${esc(p)}</div>`;
                     last = p;
                 }

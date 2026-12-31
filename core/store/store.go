@@ -104,6 +104,9 @@ type Pause struct {
 	Cap   float64 `json:"cap,omitempty"`   // the limit
 	Cost  float64 `json:"cost,omitempty"`  // dollars so far (for limits that are not dollars)
 	Agent string  `json:"agent,omitempty"` // the agent that stopped, or that did not get to answer
+	// Provider names the provider whose own limit stopped it
+	// (PauseProviderMonthly).
+	Provider string `json:"provider,omitempty"`
 }
 
 // What a Pause can be "by". The first four are an agent's limits for one
@@ -118,6 +121,9 @@ const (
 	PauseMonthly    = "monthly"     // the monthly limit
 	PauseGoalBudget = "goal_budget" // a goal's own budget
 	PauseGoalRounds = "goal_rounds" // a goal's rounds
+	// PauseProviderMonthly: the monthly limit of the provider the agent's
+	// model is on (Settings → Models → Providers).
+	PauseProviderMonthly = "provider_monthly"
 )
 
 // StatusDeleted marks a message you deleted: its text and files are gone;

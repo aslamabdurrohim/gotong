@@ -211,7 +211,10 @@ phone clears the number on the desktop too. After an upgrade every channel start
   provider and keeps it on the server, never showing it again. **You can add the same
   provider more than once** ("OpenRouter Work" and "OpenRouter Private"), and the
   spending of each is counted apart: each row shows its models, what it spent this
-  month and which agents use it. Rename, Replace key and Remove are on each row.
+  month and which agents use it. Rename, Monthly limit, Replace key and Remove are on
+  each row. A provider's **own monthly limit** stops the agents on it once it has
+  spent that much this month (a "Paused by" card says so); the team's monthly limit
+  in Settings → Usage still counts for everything.
   Removing one asks first and names the agents that use it.
 - **Picking a model:** in the agent editor (and every other model field) you pick the
   provider first, then its model, so the list stays short. Typing searches every

@@ -303,3 +303,25 @@ func TestCheckProviderAddress(t *testing.T) {
 		t.Errorf("only Other takes an address: %q %v", got, err)
 	}
 }
+
+func TestProviders_OwnMonthlyLimit(t *testing.T) {
+	a := providerApp(t)
+	if _, err := a.AddProvider(context.Background(), "openrouter", "OpenRouter", "sk-or-1", ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.SetProviderLimit("openrouter", -1); err == nil {
+		t.Error("a negative limit must be refused")
+	}
+	if err := a.SetProviderLimit("nope", 5); err == nil {
+		t.Error("unknown provider")
+	}
+	if err := a.SetProviderLimit("openrouter", 5); err != nil {
+		t.Fatal(err)
+	}
+	if conns := providerConns(a.dir); conns[0].MonthlyCapUSD != 5 {
+		t.Errorf("conns = %+v", conns)
+	}
+	if v := a.Providers(context.Background()); v[0].MonthlyCapUSD != 5 {
+		t.Errorf("view = %+v", v[0])
+	}
+}
