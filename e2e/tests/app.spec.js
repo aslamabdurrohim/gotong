@@ -1607,8 +1607,8 @@ test("providers: add Anthropic twice with its own names, pick a model from the s
   await openSettings(page, testInfo, "models");
   const add = async (name, key) => {
     await press(page.locator("#pv-add"), testInfo);
-    await expect(page.locator("#pv-catalog .pv-cat")).toHaveText([/OpenRouter/, /Anthropic \(Claude\)/, /Local server/]);
-    await press(page.locator("#pv-catalog .pv-cat", { hasText: "Anthropic" }), testInfo);
+    await expect(page.locator("#pv-catalog .pv-cat")).toContainText(["OpenRouter", "Anthropic (Claude)", "Local server"]);
+    await press(page.locator('#pv-catalog .pv-cat[data-p="anthropic"]'), testInfo);
     await expect(page.locator("#pv-form-title")).toHaveText("Add Anthropic (Claude)");
     await expect(page.locator("#pv-name")).toHaveValue(/^Anthropic/);
     await page.locator("#pv-name").fill(name);
@@ -1706,7 +1706,7 @@ test("providers: OpenAI with prices from models.dev; a model without a price is 
   await press(page.locator("#pv-add"), testInfo);
   await expect(page.locator("#pv-catalog .pv-cat")).toContainText(["OpenRouter", "Anthropic (Claude)", "OpenAI", "Google Gemini", "xAI (Grok)", "Local server"]);
   await page.locator("#pv-catalog").screenshot({ path: testInfo.outputPath("providers-catalog.png") });
-  await press(page.locator("#pv-catalog .pv-cat", { hasText: "OpenAI" }), testInfo);
+  await press(page.locator('#pv-catalog .pv-cat[data-p="openai"]'), testInfo);
   await expect(page.locator("#pv-keyhint a")).toHaveAttribute("href", "https://platform.openai.com/api-keys");
   await page.locator("#pv-name").fill(name);
   await page.locator("#pv-key").fill("sk-e2e-wrong");
@@ -1782,7 +1782,7 @@ test("providers: Other (OpenAI-compatible) with its own address; its models have
   await openSettings(page, testInfo, "models");
   await press(page.locator("#pv-add"), testInfo);
   await expect(page.locator("#pv-catalog .pv-cat")).toContainText(["DeepSeek", "Mistral", "Kimi (Moonshot AI)", "Qwen (Alibaba Cloud)", "Other (OpenAI-compatible)"]);
-  await press(page.locator("#pv-catalog .pv-cat", { hasText: "Other" }), testInfo);
+  await press(page.locator('#pv-catalog .pv-cat[data-p="other"]'), testInfo);
   await expect(page.locator("#pv-urlrow")).toBeVisible();
   await page.locator("#pv-name").fill(name);
   await page.locator("#pv-url").fill("ftp://example.com");
