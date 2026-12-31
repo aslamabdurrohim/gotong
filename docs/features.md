@@ -95,9 +95,11 @@ Everything Gotong does, in more detail than the [README](../README.md).
 
 ## The side menu
 
-Channels, then **Agents** (tap one to chat with it; the button on the heading opens the
-agent editor), then **Scheduled** (your scheduled tasks; tap one to open it), then **Needs you** (when an agent
-waits for you), **Skills** and **Tools**. On a phone it slides out from ☰.
+**Needs you** comes first (only when an agent waits for you), then Channels, then **Agents**
+(tap one to chat with it; an agent that is working says so; the button on the heading opens
+the agent editor), then Saved and Reminders when you have any. At the bottom are **Scheduled**,
+**Skills** and **Tools**: tap one to open its list, or its button to add and change things. The
+app remembers on this device which ones are open. On a phone it slides out from ☰.
 
 **Settings** is split into groups. On a computer the groups are listed on the left; on a phone
 Settings opens on the list (tap a group, ‹ to go back). Where each section is:

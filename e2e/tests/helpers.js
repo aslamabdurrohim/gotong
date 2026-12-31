@@ -37,6 +37,14 @@ export async function openMenu(page, testInfo) {
   }
 }
 
+// openFold opens "scheduled", "skills" or "tools" at the bottom of the side
+// menu (closed until you open them; the menu must be open).
+export async function openFold(page, name, testInfo) {
+  const b = page.locator(`.fold-btn[aria-controls="fold-${name}"]`);
+  if ((await b.getAttribute("aria-expanded")) !== "true") await press(b, testInfo);
+  await expect(page.locator(`#fold-${name}`)).toBeVisible();
+}
+
 // tap on the phone (touch), click on desktop.
 export async function press(locator, testInfo) {
   return isPhone(testInfo) ? locator.tap() : locator.click();

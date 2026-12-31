@@ -803,6 +803,7 @@
     "pick_model": "Pick a model first."
   },
   "sidebar": {
+    "working": "Working",
     "reminder": "Reminder",
     "read_only": "read-only",
     "could_not_start": "{name} could not start: {error}",

@@ -26,6 +26,7 @@ export async function loadSkills() {
 }
 
 function renderSkillsSide() {
+    $("fold-skills-count").textContent = skills.length || "";
     $("skills-side").innerHTML = skills.length
         ? skills.map((k) => `<li data-id="${esc(k.id)}" title="${esc(k.description)}">${esc(k.name)}</li>`).join("")
         : `<li class="hint empty">${esc(t("common.none_yet"))}</li>`;

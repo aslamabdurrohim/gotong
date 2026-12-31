@@ -1,6 +1,6 @@
 // Gotong web app: the flows people use most and the ones that broke before.
 // Runs twice: "iphone" (WebKit, touch, 390 px wide) and "desktop" (Chromium).
-import { test, expect, isPhone, msgAction, openMenu, openSettings, press, send, settingsGroup, state } from "./helpers.js";
+import { test, expect, isPhone, msgAction, openFold, openMenu, openSettings, press, send, settingsGroup, state } from "./helpers.js";
 import { test as plain } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -31,6 +31,7 @@ test("side menu: tools groups open in place and the menu stays open", async ({ p
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
+  await openFold(page, "tools", testInfo);
   const builtin = page.locator("#tools details", { hasText: "Built-in" });
   await expect(builtin.locator(".tool-count")).toHaveText(/\d+/);
   await expect(builtin).not.toHaveAttribute("open", "");
@@ -332,6 +333,7 @@ test("agent tools: one closed section per server; a new agent starts with server
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   // The test setup adds gotools -readonly as the server "gotools".
+  await openFold(page, "tools", testInfo);
   const sideGroup = page.locator('#tools details[data-src="Gotools"]');
   await expect(sideGroup.locator(".ro-label")).toHaveText("read-only");
   await page.screenshot({ path: testInfo.outputPath("sidebar.png") });
@@ -761,6 +763,12 @@ test("Answer: a question for you is yellow with an Answer button until you answe
   await expect(answer).toBeInViewport();
   await expect(msg.locator(".hand-line.to-you")).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath("ask-open.png") });
+  // Opening the channel shows all of it, not half under the message box.
+  await page.reload();
+  await expect(answer).toHaveText("Answer");
+  await expect(answer).toBeInViewport({ ratio: 1 });
+  const bottom = async (l) => { const b = await l.boundingBox(); return b.y + b.height; };
+  await expect.poll(async () => (await bottom(answer)) <= (await page.locator("#composer").boundingBox()).y).toBe(true);
   // Answer opens the thread, ready to write.
   await press(answer, testInfo);
   await expect(page.locator("#thread")).toBeVisible();
@@ -807,6 +815,64 @@ test("message menu: one button on a phone, icons on a computer", async ({ page }
   await menu.locator('[data-act="pin"]').tap(); // so does a choice
   await expect(mine.locator(".pinned-mark")).toBeVisible();
   await expect(mine.locator(".msg-actions")).toBeHidden();
+});
+
+test("side menu: Needs you comes first; Scheduled, Skills and Tools are folded and stay as you left them", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, "@assistant E2E ask");
+  await expect(page.locator("#messages .msg.asks-you").last()).toHaveClass(/ask-open/, { timeout: 15_000 });
+  await openMenu(page, testInfo);
+  const y = async (sel) => (await page.locator(sel).boundingBox()).y;
+  expect(await y("#asks-section")).toBeLessThan(await y("#channels"));
+  expect(await y("#channels")).toBeLessThan(await y("#dms"));
+  expect(await y("#dms")).toBeLessThan(await y("#routines-btn"));
+  await expect(page.locator("#fold-tools")).toBeHidden();
+  await expect(page.locator("#fold-tools-count")).toHaveText(/^\d+$/);
+  // A name sits in the middle of its row.
+  const row = await page.locator("#channels li").first().boundingBox(), label = await page.locator("#channels li .nav-label").first().boundingBox();
+  expect(Math.abs(row.y + row.height / 2 - (label.y + label.height / 2))).toBeLessThanOrEqual(1.5);
+  await page.screenshot({ path: testInfo.outputPath("menu-new.png") });
+  await openFold(page, "tools", testInfo); // the menu stays open on a phone
+  await expect(page.locator("#tools details").first()).toBeVisible();
+  await page.reload();
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await expect(page.locator("#fold-tools")).toBeVisible(); // kept on this device
+  await press(page.locator('.fold-btn[aria-controls="fold-tools"]'), testInfo);
+  await expect(page.locator("#fold-tools")).toBeHidden();
+});
+
+test("side menu: an agent that is working says so", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, "@assistant E2E slow");
+  await expect(page.locator(".msg.agent.running")).toBeVisible();
+  const tag = page.locator('#dms li[data-id="dm-assistant"] .working');
+  await expect(tag).toHaveText("Working");
+  await expect(tag).toHaveCount(0, { timeout: 15_000 });
+});
+
+test("message box: the text has the whole width, the tools are below it", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const form = await page.locator("#composer").boundingBox();
+  const box = page.locator("#composer textarea");
+  const b = await box.boundingBox(), sendBtn = await page.locator("#composer button[type=submit]").boundingBox();
+  expect(b.width).toBeGreaterThan(form.width * 0.9);
+  for (const sel of [".attach-btn", ".mode-pick", ".later-btn", "button[type=submit]"]) {
+    const t = await page.locator(`#composer ${sel}`).boundingBox();
+    expect(t.y, sel).toBeGreaterThanOrEqual(b.y + b.height - 1);
+    expect(t.height, sel).toBeGreaterThanOrEqual(isPhone(testInfo) ? 38 : 34);
+  }
+  expect(form.x + form.width - (sendBtn.x + sendBtn.width)).toBeLessThanOrEqual(12); // Send is on the right
+  // It grows with the text and stays on the screen.
+  await box.fill(Array(30).fill("one more line").join("\n"));
+  const g = await page.locator("#composer").boundingBox();
+  expect(g.height).toBeGreaterThan(form.height + 60);
+  expect(g.y + g.height).toBeLessThanOrEqual(page.viewportSize().height);
+  await page.screenshot({ path: testInfo.outputPath("composer-long.png") });
+  await box.fill("");
 });
 
 test("@you asks: Needs you shows plain text, and the DM link opens the agent's DM", async ({ page }, testInfo) => {
@@ -2061,6 +2127,7 @@ test("sidebar: Agents lists the agents (tap = chat with it); Routines lists rout
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   await expect(page.locator("#dms li", { hasText: "@assistant" })).toBeVisible();
+  await openFold(page, "scheduled", testInfo);
   await expect(page.locator("#routines-side li").first()).toBeVisible(); // a routine or "None yet"
   await page.screenshot({ path: testInfo.outputPath("sidebar.png") });
   await press(page.locator("#dms li", { hasText: "@assistant" }), testInfo);
@@ -2113,6 +2180,7 @@ test("an agent can create a skill and a routine, after you approve a readable ca
   await card.screenshot({ path: testInfo.outputPath("skill-card.png") });
   await press(card.getByRole("button", { name: "Create" }), testInfo);
   await openMenu(page, testInfo);
+  await openFold(page, "skills", testInfo);
   await expect(page.locator("#skills-side li", { hasText: `notes-${tag}` })).toBeVisible();
   if (testInfo.project.name === "iphone") await page.locator("#nav-scrim").click({ force: true });
 
@@ -2123,6 +2191,7 @@ test("an agent can create a skill and a routine, after you approve a readable ca
   await rcard.screenshot({ path: testInfo.outputPath("routine-card.png") });
   await press(rcard.getByRole("button", { name: "Create" }), testInfo);
   await openMenu(page, testInfo);
+  await openFold(page, "scheduled", testInfo);
   await expect(page.locator("#routines-side li", { hasText: `standup-${tag}` })).toBeVisible();
 });
 
@@ -2884,6 +2953,7 @@ test("install skills from GitHub: a readable card, then the skill and its files 
 
   // The skill is in the list, with its file.
   await openMenu(page, testInfo);
+  await openFold(page, "skills", testInfo);
   await press(page.locator("#skills-side li", { hasText: name }), testInfo);
   await expect(page.locator("#skill-modal")).toBeVisible();
   await expect(page.locator("#sf-name")).toHaveValue(name);

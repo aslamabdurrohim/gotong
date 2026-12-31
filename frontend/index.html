@@ -28,6 +28,11 @@
         <button type="button" id="catchup-btn" class="catchup-btn hidden" data-i18n-title="app.a_short_summary_of_the"><span data-i18n="app.what_did_i_miss"></span> <span id="catchup-count" class="count"></span></button>
 
 
+        <section id="asks-section" class="asks hidden">
+            <h2><span data-i18n="asks.needs_you"></span> <span id="asks-count" class="count"></span></h2>
+            <ul id="asks" class="nav"></ul>
+        </section>
+
         <section>
             <h2><span data-i18n="app.channels"></span> <button id="new-channel-btn" class="icon-btn" data-i18n-title="app.new_channel" data-icon="plus"></button></h2>
             <ul id="channels" class="nav"></ul>
@@ -36,11 +41,6 @@
         <section>
             <h2><span data-i18n="common.agents"></span> <button id="agents-btn" class="icon-btn" data-i18n-title="app.create_and_edit_agents" data-icon="agents"></button></h2>
             <ul id="dms" class="nav" data-i18n-aria-label="app.chat_with_an_agent"></ul>
-        </section>
-
-        <section>
-            <h2><span data-i18n="app.scheduled"></span> <button id="routines-btn" class="icon-btn" data-i18n-title="app.scheduled_tasks" data-icon="routine"></button></h2>
-            <ul id="routines-side" class="skills-side routines-side"></ul>
         </section>
 
         <section id="saved-section" class="saved hidden">
@@ -53,22 +53,22 @@
             <ul id="timers-list" class="nav timers-list"></ul>
         </section>
 
-        <section id="asks-section" class="asks hidden">
-            <h2><span data-i18n="asks.needs_you"></span> <span id="asks-count" class="count"></span></h2>
-            <ul id="asks" class="nav"></ul>
-        </section>
-
-        <section>
-            <h2><span data-i18n="app.skills"></span> <button id="skills-btn" class="icon-btn" data-i18n-title="app.skills" data-icon="skill"></button></h2>
-            <ul id="skills-side" class="skills-side"></ul>
-        </section>
-
-        <section>
-            <h2><span data-i18n="app.tools"></span> <button id="mcp-btn" class="icon-btn" data-i18n-title="app.tools_and_mcp_servers" data-icon="plug"></button></h2>
-            <ul id="tools" class="tools"></ul>
-            <ul id="mcp-errors" class="errors"></ul>
-        </section>
-
+        <!-- What you set up once and look at now and then: closed until you open it. -->
+        <div class="side-foot">
+            <section class="fold">
+                <h2><button type="button" class="fold-btn" aria-expanded="false" aria-controls="fold-scheduled"><span data-i18n="app.scheduled"></span> <span id="fold-scheduled-count" class="fold-count"></span></button> <button id="routines-btn" class="icon-btn" data-i18n-title="app.scheduled_tasks" data-icon="routine"></button></h2>
+                <div id="fold-scheduled" class="fold-body hidden"><ul id="routines-side" class="skills-side routines-side"></ul></div>
+            </section>
+            <section class="fold">
+                <h2><button type="button" class="fold-btn" aria-expanded="false" aria-controls="fold-skills"><span data-i18n="app.skills"></span> <span id="fold-skills-count" class="fold-count"></span></button> <button id="skills-btn" class="icon-btn" data-i18n-title="app.skills" data-icon="skill"></button></h2>
+                <div id="fold-skills" class="fold-body hidden"><ul id="skills-side" class="skills-side"></ul></div>
+            </section>
+            <section class="fold">
+                <h2><button type="button" class="fold-btn" aria-expanded="false" aria-controls="fold-tools"><span data-i18n="app.tools"></span> <span id="fold-tools-count" class="fold-count"></span></button> <button id="mcp-btn" class="icon-btn" data-i18n-title="app.tools_and_mcp_servers" data-icon="plug"></button></h2>
+                <div id="fold-tools" class="fold-body hidden"><ul id="tools" class="tools"></ul></div>
+                <ul id="mcp-errors" class="errors"></ul>
+            </section>
+        </div>
     </aside>
 
     <main class="chat">

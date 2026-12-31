@@ -5,7 +5,7 @@ import {t} from "./i18n.js";
 import {icon, toolName, toolSource} from "./icons.js";
 import {$, go, on, state} from "./core.js";
 import {askDiagnose, errText, showBanner} from "./notices.js";
-import {channelLabel, YOU_RE} from "./sidebar.js";
+import {channelLabel, markWorking, YOU_RE} from "./sidebar.js";
 import {addApprovalCard, bumpReplies, isArchived, markUnread, targetList} from "./channels.js";
 import {
     addEndReact, addMsgActions, addThreadLinks, foldSteered, messageEl, render, scrollDown,
@@ -471,6 +471,7 @@ function startRun(r) {
     const run = {channelId: r.channelId, threadRootId: r.threadRootId || "", agent: r.agent, el, body: el.querySelector(".body"), text: "", reasoning: "", tools: new Map()};
     run.body.innerHTML = THINKING;
     state.runs.set(r.runId, run);
+    markWorking();
     const list = targetList(run.channelId, run.threadRootId);
     if (list) {
         list.appendChild(el);
@@ -492,6 +493,7 @@ export function syncRuns(id, active) {
             state.runs.delete(runId);
         }
     }
+    markWorking();
     for (const r of active) {
         if (state.runs.has(r.runId)) continue;
         const run = startRun(r);
@@ -588,6 +590,7 @@ on("run:end", (ev) => {
     const run = state.runs.get(e.runId);
     if (!run) return;
     state.runs.delete(e.runId);
+    markWorking();
     run.el.querySelector(".stop")?.remove();
     run.el.querySelector(".research-tag")?.remove(); // a saved reply has no label either
     run.el.querySelector(".goal-tag")?.remove();
@@ -628,7 +631,7 @@ on("run:end", (ev) => {
     // Every agent message counts, thread replies too (like the server).
     if (e.message && e.message.status !== "deleted") markUnread(run.channelId);
     if (e.message && !isArchived(e.message.channelId)) addEndReact(run.el, e.message);
-    markAsks(run.el.parentElement || undefined);
+    markAsks();
     scrollIfShown(run);
 });
 

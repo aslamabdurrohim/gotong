@@ -141,7 +141,7 @@ export function renderSidebar() {
             state.asks.some((a) => a.channelId === c.id) ? "needs-you" : ""].join(" ");
         const bot = c.kind === "dm" ? botIcon(c.dmAgent) : "";
         const badge = n ? `<span class="unread-count" title="${n} new">${n > 99 ? "99+" : n}</span>` : "";
-        return `<li class="${cls}" data-id="${esc(c.id)}">${badge}${bot}${esc(channelLabel(c))}</li>`;
+        return `<li class="${cls}" data-id="${esc(c.id)}">${bot}<span class="nav-label">${esc(channelLabel(c))}</span>${badge}</li>`;
     };
     // Archived channels are listed in Settings, not here.
     $("channels").innerHTML = state.channels.filter((c) => c.kind === "channel" && !c.archived).map(item).join("");
@@ -150,6 +150,7 @@ export function renderSidebar() {
     for (const li of document.querySelectorAll(".nav li[data-id]")) {
         li.onclick = () => openChannel(li.dataset.id);
     }
+    markWorking();
     // "What did I miss?" shows while agents' replies wait unread.
     let unread = 0;
     for (const n of state.unread.values()) unread += n;
@@ -157,11 +158,51 @@ export function renderSidebar() {
     $("catchup-count").textContent = unread > 99 ? "99+" : String(unread);
 }
 
+// markWorking says which agents are working now, next to their name. It
+// changes only that word, so a tap on the list is never lost to a redraw.
+export function markWorking() {
+    const busy = new Set([...state.runs.values()].map((r) => r.agent));
+    for (const li of $("dms").querySelectorAll("li[data-id]")) {
+        const works = busy.has(li.dataset.id.replace(/^dm-/, ""));
+        const tag = li.querySelector(".working");
+        if (works && !tag) li.querySelector(".nav-label").insertAdjacentHTML("afterend", `<small class="working">${esc(t("sidebar.working"))}</small>`);
+        if (!works) tag?.remove();
+    }
+}
+
+// Scheduled, Skills and Tools are folded at the bottom of the menu; which
+// ones are open is kept on this device.
+const FOLDS_KEY = "gotong.folds";
+function openFolds() {
+    try {
+        return new Set(JSON.parse(localStorage.getItem(FOLDS_KEY) || "[]"));
+    } catch {
+        return new Set();
+    }
+}
+for (const b of document.querySelectorAll(".fold-btn")) {
+    const id = b.getAttribute("aria-controls");
+    const show = (open) => {
+        b.setAttribute("aria-expanded", String(open));
+        $(id).classList.toggle("hidden", !open);
+    };
+    show(openFolds().has(id));
+    b.onclick = () => {
+        const open = b.getAttribute("aria-expanded") !== "true";
+        show(open);
+        const all = openFolds();
+        if (open) all.add(id); else all.delete(id);
+        try { localStorage.setItem(FOLDS_KEY, JSON.stringify([...all])); } catch { /* no storage: until the page reloads */ }
+        if (open) $(id).scrollIntoView({block: "nearest"});
+    };
+}
+
 // The sidebar shows one line per tool source ("Built-in · 13"); tap it to
 // see the tools. Which ones are open is kept while the app runs.
 const openToolGroups = new Set();
 export function renderTools(st) {
     lastRenderSt = st;
+    $("fold-tools-count").textContent = (st.info.tools || []).length || "";
     $("tools").innerHTML = groupTools(st.info.tools || []).map(([source, ids]) =>
         `<li class="tool-group"><details data-src="${esc(source)}"${openToolGroups.has(source) ? " open" : ""}>` +
         `<summary><span class="tool-source">${esc(source)}</span>${readOnlyServers.has(serverOf(ids[0])) ? `<span class="ro-label">${esc(t("sidebar.read_only"))}</span>` : ""}<span class="tool-count">${ids.length}</span></summary><ul>` +
