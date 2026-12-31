@@ -12,6 +12,8 @@ Read next, when you need them:
 - [docs/architecture.md](docs/architecture.md): how the parts fit, the message flow, storage.
 - [docs/features.md](docs/features.md): what the app does today. It, `server-setup.md` and `webhook.md` are
   built into the server (`docs/docs.go`) for the `gotong_help` tool: keep them right and plain.
+- [docs/DESIGN.md](docs/DESIGN.md): how the app looks and why: colors, font, parts, phone rules.
+  **Read it before you change anything a person sees.**
 - [docs/TESTING.md](docs/TESTING.md): every check, the UI tests, manual checklists.
 - [docs/compatibility.md](docs/compatibility.md): the formats that may only grow after v1.0.
 - [SECURITY.md](SECURITY.md): the security rules the code keeps.
@@ -123,6 +125,12 @@ Say which checks you could not run.
 - Examples that users see (placeholders, hints, team templates) use made-up names like
   "Sam", never the owner's or another real person's name.
 
+**Design** (see [docs/DESIGN.md](docs/DESIGN.md))
+
+- Follow it for every UI change: use the existing parts and CSS variables, never a color
+  written directly in a rule, and keep yellow for what needs the user or stopped.
+- When a change adds a part or changes a rule, update `docs/DESIGN.md` in the same PR.
+
 **Compatibility (v1.0 freeze)**
 
 The full list, with what each format holds today, is in
@@ -178,7 +186,7 @@ The full list, with what each format holds today, is in
 | Something the apps can call | A method on `core/backend.Backend`, a line in the `go` object in `frontend/src/core.js`. |
 | A stored field | A new migration (appended), the store interface, `sqlitestore` and the in-memory store, tests for both. |
 | A setting | A field in `config.Settings` (`omitempty`), load/save under `settingsMu`, RPC to read and set it. |
-| UI | `frontend/index.html`, the file in `src/` for that part of the screen (a new part gets its own file, imported in `main.js`), `public/style.css`; use the existing CSS variables (`--accent`, `--line`, `--panel`, …) and patterns (modals, `.hint`, `.key-error`). |
+| UI | Read `docs/DESIGN.md` first. `frontend/index.html`, the file in `src/` for that part of the screen (a new part gets its own file, imported in `main.js`), `public/style.css`; use the existing CSS variables (`--accent`, `--line`, `--panel`, …) and patterns (modals, `.hint`, `.key-error`). |
 | An agent event | `s.emit.Emit(name, payload)` in the service and `on(name, …)` in the `src/` file that shows it. |
 | The logo or icons | `docs/icon-gen.py` holds one slice of the logo (one hand, forearm and elbow) as SVG shapes and copies it five times, turned 72 degrees. `python3 scripts/make-icons.py` remakes every icon (Mac, Windows, phone, menu bar). Change the drawing or the script, not the PNGs. |
 
