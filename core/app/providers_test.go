@@ -285,3 +285,21 @@ func TestProviders_ChatProviderWithModelsDev(t *testing.T) {
 		t.Errorf("gone model: %q", d)
 	}
 }
+
+func TestCheckProviderAddress(t *testing.T) {
+	other, _ := llm.ProviderByID("other")
+	for raw, ok := range map[string]bool{"https://api.example.com/v1/": true, "http://127.0.0.1:8080/v1": true,
+		"": false, "ftp://x": false, "https://user:pw@example.com/v1": false, "example.com": false} {
+		got, err := checkProviderAddress(other, raw)
+		if (err == nil) != ok {
+			t.Errorf("%q: %v", raw, err)
+		}
+		if ok && strings.HasSuffix(got, "/") {
+			t.Errorf("%q: keep no trailing slash: %q", raw, got)
+		}
+	}
+	openai, _ := llm.ProviderByID("openai")
+	if got, err := checkProviderAddress(openai, "https://evil.example/v1"); err != nil || got != "" {
+		t.Errorf("only Other takes an address: %q %v", got, err)
+	}
+}

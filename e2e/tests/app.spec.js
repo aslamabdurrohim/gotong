@@ -1760,6 +1760,59 @@ test("providers: OpenAI with prices from models.dev; a model without a price is 
     Authorization: "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" }, body: JSON.stringify([h]) }), handle);
 });
 
+test("providers: Other (OpenAI-compatible) with its own address; its models have no price but still show", async ({ page }, testInfo) => {
+  const tag = `${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  const handle = `ot${tag}`, name = `My server ${tag}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await openMenu(page, testInfo);
+  await openSettings(page, testInfo, "models");
+  await press(page.locator("#pv-add"), testInfo);
+  await expect(page.locator("#pv-catalog .pv-cat")).toContainText(["DeepSeek", "Mistral", "Kimi (Moonshot AI)", "Qwen (Alibaba Cloud)", "Other (OpenAI-compatible)"]);
+  await press(page.locator("#pv-catalog .pv-cat", { hasText: "Other" }), testInfo);
+  await expect(page.locator("#pv-urlrow")).toBeVisible();
+  await page.locator("#pv-name").fill(name);
+  await page.locator("#pv-url").fill("ftp://example.com");
+  await page.locator("#pv-key").fill("sk-e2e-good");
+  await press(page.locator("#pv-save"), testInfo);
+  await expect(page.locator("#pv-form-msg")).toContainText("address: give the API's address");
+  await page.locator("#pv-url").fill("http://127.0.0.1:8799/oai/v1"); // fake-llm.mjs (FAKE_PORT in global-setup.js)
+  await page.locator("#pv-form").screenshot({ path: testInfo.outputPath("providers-other.png") });
+  await press(page.locator("#pv-save"), testInfo);
+  await expect(page.locator("#pv-msg")).toHaveText("Added. Its models are now in the model list.");
+  await expect(page.locator(".pv-row", { hasText: name }).locator(".pv-status")).toContainText("3 models");
+  await press(page.locator("#settings-close"), testInfo);
+
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator('#agent-list li[data-h=""]').click();
+  await page.locator("#af-handle").fill(handle);
+  await page.locator("#af-name").fill("Other Test");
+  await page.locator("#af-prompt").fill("You are a test agent.");
+  await page.locator("#af-model").fill("");
+  await press(page.locator("#af-model"), testInfo);
+  const panel = page.locator(".mp-panel:not(.hidden)");
+  await expect(panel.locator(".mp-conn", { hasText: name })).toContainText("3 models without a price");
+  await press(panel.locator(".mp-conn", { hasText: name }), testInfo);
+  await expect(panel.locator(".mp-row")).toHaveCount(3);
+  await press(panel.locator(".mp-row", { hasText: "gpt-e2e" }).first(), testInfo);
+  await expect(page.locator("#af-model")).toHaveValue(/^other@.+\/gpt-e2e$/);
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator("#af-error")).toHaveText("Saved.");
+  await press(page.locator("#agent-close"), testInfo);
+  await send(page, `@${handle} hello ${handle}`);
+  await expect(page.locator("#messages .msg.agent", { hasText: "OpenAI here:" }).filter({ hasText: `hello ${handle}` })).toHaveCount(1);
+
+  await openMenu(page, testInfo);
+  await openSettings(page, testInfo, "models");
+  const row = page.locator(".pv-row", { hasText: name });
+  await press(row.locator(".pv-remove"), testInfo);
+  await press(row.locator(".pv-edit-save"), testInfo);
+  await expect(page.locator(".pv-row", { hasText: name })).toHaveCount(0);
+  await page.evaluate(async (h) => fetch("/v1/rpc/DeleteAgent", { method: "POST", headers: {
+    Authorization: "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" }, body: JSON.stringify([h]) }), handle);
+});
+
 // mine finds your message with this text in #main and shows its buttons.
 async function mine(page, testInfo, text) {
   const el = page.locator("#messages .msg.user", { hasText: text }).last();

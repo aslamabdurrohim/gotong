@@ -203,7 +203,9 @@ phone clears the number on the desktop too. After an upgrade every channel start
 - Any [OpenRouter](https://openrouter.ai) model that supports tools.
 - **Providers** (Settings → Models → Providers): the places your agents get models
   from, each with your own name and API key. **+ Add provider** lists the providers
-  Gotong supports: OpenRouter, Anthropic (Claude), OpenAI, Google Gemini and xAI (Grok).
+  Gotong supports: OpenRouter, Anthropic (Claude), OpenAI, Google Gemini, xAI (Grok),
+  DeepSeek, Mistral, Kimi (Moonshot AI), Qwen (Alibaba Cloud), and **Other**: any
+  server with an OpenAI-compatible API, where you also give its address.
   Pick one, give it a name
   (for example "OpenRouter Work") and paste its key; Gotong checks the key with the
   provider and keeps it on the server, never showing it again. **You can add the same
