@@ -605,24 +605,6 @@
                 <div id="or-usage" class="usage-bars hidden" aria-live="polite"></div>
                 <hr/>
                 </div>
-                <div id="cc-section" class="hidden">
-                <b>Claude Code</b>
-                <p class="hint" data-i18n-html="claude_code.agents_in_coding_tasks_can"></p>
-                <div id="cc-status" class="wh-info"></div>
-                <label class="check"><input id="cc-on" type="checkbox"/><span data-i18n="claude_code.let_agents_use_claude_code"></span></label>
-                <div id="cc-opts" class="sub-fields">
-                    <label>Program <input id="cc-cmd" data-i18n-placeholder="claude_code.claude_or_its_full_path" autocomplete="off" spellcheck="false"/></label>
-                    <label>Model <input id="cc-model" data-i18n-placeholder="claude_code.empty_claude_code_s_default" autocomplete="off" spellcheck="false"/></label>
-                    <label class="check"><input id="cc-shell" type="checkbox"/><span data-i18n="claude_code.also_let_it_run_commands"></span></label>
-                    <label><span data-i18n="claude_code.time_limit_per_job_minutes"></span> <input id="cc-min" type="number" min="1" max="60" inputmode="numeric" placeholder="20"/></label>
-                </div>
-                <div class="row"><span id="cc-msg" class="key-error"></span>
-                    <button type="button" id="cc-save" class="small" data-i18n="common.save"></button></div>
-                <hr/>
-                </div>
-                <div id="ca-section" class="hidden">
-                <div id="ca-list"></div>
-                </div>
                 <div id="lm-section">
                 <b data-i18n="local_models.local_models"></b>
                 <p class="hint" data-i18n-html="local_models.use_models_running_on_this"></p>
@@ -671,6 +653,24 @@
                 <div class="row"><span id="proj-msg" class="key-error"></span>
                     <button type="button" id="proj-add" class="small" data-i18n="proj.add_a_project"></button></div>
                 <hr/>
+                </div>
+                <div id="cc-section" class="hidden">
+                <b>Claude Code</b>
+                <p class="hint" data-i18n-html="claude_code.agents_in_coding_tasks_can"></p>
+                <div id="cc-status" class="wh-info"></div>
+                <label class="check"><input id="cc-on" type="checkbox"/><span data-i18n="claude_code.let_agents_use_claude_code"></span></label>
+                <div id="cc-opts" class="sub-fields">
+                    <label>Program <input id="cc-cmd" data-i18n-placeholder="claude_code.claude_or_its_full_path" autocomplete="off" spellcheck="false"/></label>
+                    <label>Model <input id="cc-model" data-i18n-placeholder="claude_code.empty_claude_code_s_default" autocomplete="off" spellcheck="false"/></label>
+                    <label class="check"><input id="cc-shell" type="checkbox"/><span data-i18n="claude_code.also_let_it_run_commands"></span></label>
+                    <label><span data-i18n="claude_code.time_limit_per_job_minutes"></span> <input id="cc-min" type="number" min="1" max="60" inputmode="numeric" placeholder="20"/></label>
+                </div>
+                <div class="row"><span id="cc-msg" class="key-error"></span>
+                    <button type="button" id="cc-save" class="small" data-i18n="common.save"></button></div>
+                <hr/>
+                </div>
+                <div id="ca-section" class="hidden">
+                <div id="ca-list"></div>
                 </div>
                 <div id="ws-section">
                 <b data-i18n="web_search.web_search"></b>

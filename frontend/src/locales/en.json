@@ -445,10 +445,10 @@
     "general": "General",
     "theme_about_me_quick_prompts": "Theme, About me, Quick prompts, Notifications",
     "models": "Models",
-    "openrouter_key_claude_code_codex": "OpenRouter key, Claude Code, Codex and other coding agents, Local models",
+    "openrouter_key_claude_code_codex": "OpenRouter key, Local models",
     "usage": "Usage",
     "monthly_limit_cost_and_hand": "Monthly limit, cost and hand-off limits",
-    "projects_web_search_pdf_reader": "Projects, Web search, PDF reader, Voice notes, Spoken replies, Pictures, Weekly review",
+    "projects_web_search_pdf_reader": "Projects, Claude Code, Codex and other coding agents, Web search, PDF reader, Voice notes, Spoken replies, Pictures, Weekly review",
     "setup_check_server_devices_webhook": "Setup check, Server, Devices, Webhook, Backups, Archived channels, Version"
   },
   "theme": {

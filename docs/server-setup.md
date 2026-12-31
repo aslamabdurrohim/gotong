@@ -262,7 +262,7 @@ you still choose Keep or Undo.
    (`claude`, then `/login`), as the same user that runs gotong-server. It uses that
    Claude subscription: Gotong removes `ANTHROPIC_API_KEY` and `ANTHROPIC_AUTH_TOKEN`
    from its environment, so it never bills an API key by mistake.
-2. **Settings → Models → Claude Code:** tick **Let agents use Claude Code** and Save.
+2. **Settings → Agents → Claude Code:** tick **Let agents use Claude Code** and Save.
    Gotong checks that `claude --version` runs. If the server can't find it (a
    launchd service has a short PATH), enter the full path from `which claude`.
 3. Optional: **Also let it run commands** lets Claude Code run shell commands
@@ -290,7 +290,7 @@ tool, on your ChatGPT plan (Plus, Pro, Business…).
    in a terminal there, as the same user that runs gotong-server; choose **Sign in with
    ChatGPT**. Gotong removes `OPENAI_API_KEY` and `CODEX_API_KEY` from its environment,
    so it uses that sign-in, not an API key.
-2. **Settings → Models → Codex:** tick **Let agents use Codex**
+2. **Settings → Agents → Codex:** tick **Let agents use Codex**
    and Save. Gotong checks that `codex --version` runs; if the server can't find it,
    enter the full path from `which codex`. **Model** (optional, like `gpt-5-codex`) is
    passed as `-m`; empty uses Codex's own default. **Time limit per job:** 1–60 minutes.
@@ -318,7 +318,7 @@ Copilot plan.
    (Copilot can also use the GitHub CLI's sign-in). Gotong removes
    `COPILOT_GITHUB_TOKEN`, `GH_TOKEN` and `GITHUB_TOKEN` from its environment, so it
    uses that sign-in and its commands get no GitHub token.
-2. **Settings → Models → Copilot CLI:** tick **Let agents use
+2. **Settings → Agents → Copilot CLI:** tick **Let agents use
    Copilot CLI** and Save (Gotong checks `copilot --version`; use the full path from
    `which copilot` if needed). **Model** is passed as `--model` (`auto` lets Copilot pick).
 
@@ -347,7 +347,7 @@ Google AI Pro and Ultra) in June 2026. Gotong hands it coding jobs with the
    terminal there as the same user that runs gotong-server; sign in with your Google
    account. Gotong removes `GEMINI_API_KEY`, `GOOGLE_API_KEY` and `AGY_ADC_AUTH` from
    its environment, so it uses that sign-in, not an API key.
-2. **Settings → Models → Antigravity CLI:** tick **Let agents
+2. **Settings → Agents → Antigravity CLI:** tick **Let agents
    use Antigravity CLI** and Save (Gotong checks `agy --version`). **Model** is passed as
    `--model` (a name from `agy models`).
 
@@ -376,7 +376,7 @@ the rules below were checked against it (but not run against a real account).
    as the same user that runs gotong-server (`grok login --device-auth` without a
    browser). Gotong removes `XAI_API_KEY` from its environment, so it uses that
    sign-in, not an API key.
-2. **Settings → Models → Grok Build:** tick **Let agents use
+2. **Settings → Agents → Grok Build:** tick **Let agents use
    Grok Build** and Save (Gotong checks `grok --version`). **Model** is passed as
    `--model`. Tick **Also let it run commands** if it should run builds and tests.
 
@@ -408,7 +408,7 @@ checked against OpenCode's source (but not run against a real account).
 
 1. Install it on the server machine and run `opencode auth login` once in a terminal
    there, as the same user that runs gotong-server.
-2. **Settings → Models → OpenCode:** tick **Let agents use
+2. **Settings → Agents → OpenCode:** tick **Let agents use
    OpenCode** and Save (Gotong checks `opencode --version`). **Model** is
    `provider/model`, as `opencode models` lists it (for example
    `anthropic/claude-sonnet-5-5`).

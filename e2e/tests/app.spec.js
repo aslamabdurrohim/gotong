@@ -1568,7 +1568,7 @@ test("settings: set the server's keys from the app, never see them", async ({ pa
   // Each section of Settings, for a person to check the layout, and each
   // section's button sits on the right.
   for (const [group, id, btn] of [["skills", "ws-section"], ["skills", "proj-section", "#proj-add"],
-    ["models", "or-section", "#or-save"], ["models", "lm-section"], ["models", "cc-section", "#cc-save"]]) {
+    ["models", "or-section", "#or-save"], ["models", "lm-section"], ["skills", "cc-section", "#cc-save"]]) {
     if (!(await page.locator(`.set-group[data-group="${group}"]`).isVisible())) await settingsGroup(page, testInfo, group);
     await page.locator(`#${id}`).scrollIntoViewIfNeeded();
     await page.locator(`#${id}`).screenshot({ path: testInfo.outputPath(`keys-layout-${id}.png`) });
@@ -2444,7 +2444,7 @@ test("Claude Code: turn it on in Settings, an agent in a coding task hands it a 
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await openSettings(page, testInfo, "models");
+  await openSettings(page, testInfo, "skills");
   const cc = page.locator("#cc-section");
   await cc.scrollIntoViewIfNeeded();
   await expect(cc).toBeVisible();
@@ -3868,7 +3868,7 @@ test("Codex: turn it on in Settings, an agent in a coding task hands it a job in
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await openSettings(page, testInfo, "models");
+  await openSettings(page, testInfo, "skills");
   const item = page.locator('#ca-list .ca-item[data-id="codex"]');
   await item.scrollIntoViewIfNeeded();
   await expect(item).toBeVisible();
@@ -3961,7 +3961,7 @@ test("Copilot CLI: turn it on with commands allowed; a job runs with file tools 
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await openSettings(page, testInfo, "models");
+  await openSettings(page, testInfo, "skills");
   const item = page.locator('#ca-list .ca-item[data-id="copilot"]');
   await item.scrollIntoViewIfNeeded();
   await expect(item).toContainText("/login");
@@ -4033,7 +4033,7 @@ test("Antigravity CLI: files only; a job runs in accept-edits mode with Antigrav
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await openSettings(page, testInfo, "models");
+  await openSettings(page, testInfo, "skills");
   const item = page.locator('#ca-list .ca-item[data-id="antigravity"]');
   await item.scrollIntoViewIfNeeded();
   await expect(item).toContainText("Google account");
@@ -4101,7 +4101,7 @@ test("Grok Build: a run-commands choice with the macOS note; a job runs in the s
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await openSettings(page, testInfo, "models");
+  await openSettings(page, testInfo, "skills");
   const item = page.locator('#ca-list .ca-item[data-id="grok"]');
   await item.scrollIntoViewIfNeeded();
   await expect(item).toContainText("xAI account");
@@ -4171,7 +4171,7 @@ test("OpenCode: files only; a job runs on a private server with project config o
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await openSettings(page, testInfo, "models");
+  await openSettings(page, testInfo, "skills");
   const item = page.locator('#ca-list .ca-item[data-id="opencode"]');
   await item.scrollIntoViewIfNeeded();
   await expect(item).toContainText("opencode auth login");
@@ -4289,7 +4289,7 @@ test("settings groups: the phone shows the list first; a computer shows the list
     await expect(nav).toBeVisible();
     await expect(page.locator(".set-content")).toBeHidden();
     await expect(page.locator("#settings-back")).toBeHidden();
-    await expect(nav.locator('[data-group="models"] small')).toContainText("Claude Code");
+    await expect(nav.locator('[data-group="skills"] small')).toContainText("Claude Code");
     // Settings covers the whole phone screen.
     const win = await page.locator("#settings-modal .settings-box").boundingBox();
     expect(win.width).toBeGreaterThanOrEqual(page.viewportSize().width - 1);
