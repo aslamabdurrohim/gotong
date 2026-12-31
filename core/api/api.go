@@ -40,7 +40,7 @@ var Hidden = map[string]bool{
 
 // Logged methods are written to the server log with the device that called
 // them (never their arguments): changes to the server's keys and bots.
-var Logged = map[string]bool{"SaveOpenRouterKey": true, "SaveTavilyKey": true, "SaveLocalModelsURL": true, "SaveAnthropicKey": true,
+var Logged = map[string]bool{"SaveOpenRouterKey": true, "SaveTavilyKey": true, "SaveLocalModelsURL": true, "SaveAnthropicKey": true, "AddProvider": true, "SetProviderKey": true, "RemoveProvider": true,
 	"SetTelegramBot": true, "RemoveTelegramBot": true, "UnlinkTelegram": true,
 	"LinkTelegramGroup": true, "UnlinkTelegramGroup": true,
 	"StartMCPSignIn": true, "SignOutMCP": true, "SetWatchMailPassword": true}

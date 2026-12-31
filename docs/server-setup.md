@@ -93,7 +93,7 @@ an SSH tunnel: `ssh -L 8788:127.0.0.1:8788 <server>`, then run
 
 You can also set or replace both keys from a paired device: when a new server has
 no key yet, the app asks for it (or for a local models address) right after pairing;
-later, **Settings → OpenRouter key** and **Settings → Web search**. A device can
+later, **Settings → Models → Providers** and **Settings → Web search**. A device can
 never see a key, only whether it is set. The setup page listens on this computer only, on its own port that
 is never shared over Tailscale, and needs the sign-in link from
 `gotong-server setup`. The link works once, for 2 minutes; run the command again
@@ -135,7 +135,7 @@ installer takes from the machine (check with `gotong-server info`).
 
 | Task | How |
 |---|---|
-| Set or replace a key | setup page (`gotong-server setup`), or a paired device: Settings → OpenRouter key / Web search |
+| Set or replace a key | setup page (`gotong-server setup`), or a paired device: Settings → Models → Providers / Web search |
 | Add a device | setup page → New pairing code, `gotong-server pair [name]`, or a paired device: Settings → Devices → Pair a new device |
 | Lost a device | setup page → Remove, `gotong-server token revoke <name>`, or another paired device: Settings → Devices → Unpair |
 | Backups | automatic once a day, newest 14 kept in `<data>/backups`. Make one now from any device (Settings → Backups → Back up now) or on the server (`gotong-server backup`). They stay on the server |
@@ -143,7 +143,7 @@ installer takes from the machine (check with `gotong-server info`).
 | Update | `bash install.sh` |
 | Webhook from a script (guide: [webhook.md](webhook.md)) | `curl -X POST http://127.0.0.1:8787/v1/message -H "Authorization: Bearer <device token>" -d '{"channel":"main","agent":"assistant","text":"hi"}'` |
 | Start one scheduled task from a script | Scheduled → the task → Make link, then `curl -X POST <link> -d 'any text or JSON'` (no device token; the link only starts that task) |
-| Use Claude models with your own key | Settings → Models → Claude: paste an API key from the Claude Console (`sk-ant-…`), **Check and save**. Agents can then pick `claude/…` models; the cost counts in the monthly limit. Remove it there too |
+| Add a provider (OpenRouter, Anthropic), or a second key of one | Settings → Models → Providers → **+ Add provider**: pick it, give it a name (like "OpenRouter Work"), paste its key, **Check and save**. Each one's spending is counted apart. Rename, Replace key and Remove are on its row |
 | Use local models | Settings → Local models, e.g. `http://127.0.0.1:11434/v1` for Ollama on the server machine (models `local/…`). Add a server on another computer in your network with **Add a server**, a short name and its address (models `local@name/…`; on that computer, let Ollama listen on the network: `OLLAMA_HOST=0.0.0.0`). Give Ollama a context of at least 16,000 tokens (`OLLAMA_CONTEXT_LENGTH=16384`); Settings warns when it is smaller |
 | Local models only, no OpenRouter key | the app's "OpenRouter key needed" screen → Or only local models, setup page → Local models, or `gotong-server set-local-models http://127.0.0.1:11434/v1` and restart. Then give each agent a `local/…` model |
 | Limit monthly spending | Settings → Agent teams → Monthly limit |

@@ -274,7 +274,7 @@ func checkKey(e Env, s config.Settings) Finding {
 		f.Status, f.Detail = OK, "not set; local models are on"
 	default:
 		f.Status = Problem
-		f.Detail = "not set, and no local models: agents can't answer. Set it on the setup page (gotong-server setup), from a paired device (Settings → OpenRouter key), or with gotong-server set-key."
+		f.Detail = "not set, and no local models: agents can't answer. Set it on the setup page (gotong-server setup), from a paired device (Settings → Models → Providers), or with gotong-server set-key."
 	}
 	return f
 }

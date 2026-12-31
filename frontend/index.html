@@ -593,30 +593,24 @@
                 </div>
             </div>
             <div class="set-group" data-group="models" hidden>
-                <div id="or-section">
-                <b data-i18n="openrouter.openrouter_key"></b>
-                <p class="hint" data-i18n="openrouter.agents_use_openrouter_models_with"></p>
-                <div id="or-status" class="wh-info"></div>
-                <div id="or-keyrow" class="hidden">
-                    <label><span data-i18n="openrouter.new_key"></span> <input id="or-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-or-v1-…"/></label>
-                    <small class="hint" data-i18n-html="openrouter.get_a_key_at_openrouter"></small>
-                </div>
-                <div class="row"><span id="or-msg" class="key-error"></span>
-                    <button type="button" id="or-save" class="small hidden" data-i18n="openrouter.save_key"></button></div>
+                <div id="pv-section">
+                <b data-i18n="providers.title"></b>
+                <p class="hint" data-i18n="providers.intro"></p>
                 <div id="or-usage" class="usage-bars hidden" aria-live="polite"></div>
-                <hr/>
+                <div id="pv-list" class="pv-list" aria-live="polite"></div>
+                <div class="row"><span id="pv-msg" class="key-error"></span>
+                    <button type="button" id="pv-add" class="small" data-i18n="providers.add"></button></div>
+                <div id="pv-catalog" class="pv-catalog hidden" role="list"></div>
+                <div id="pv-form" class="pv-form hidden">
+                    <b id="pv-form-title"></b>
+                    <label><span data-i18n="providers.name"></span> <input id="pv-name" autocomplete="off" maxlength="40"/></label>
+                    <label id="pv-urlrow" class="hidden"><span data-i18n="providers.address"></span> <input id="pv-url" autocomplete="off" spellcheck="false" placeholder="https://…/v1"/></label>
+                    <label><span data-i18n="providers.key"></span> <input id="pv-key" type="password" autocomplete="off" spellcheck="false"/></label>
+                    <small id="pv-keyhint" class="hint"></small>
+                    <div class="row"><span id="pv-form-msg" class="key-error"></span>
+                        <button type="button" id="pv-cancel" class="small" data-i18n="providers.cancel"></button>
+                        <button type="button" id="pv-save" class="small" data-i18n="providers.check_and_save"></button></div>
                 </div>
-                <div id="cl-section">
-                <b data-i18n="claude.claude_api_key"></b>
-                <p class="hint" data-i18n-html="claude.use_claude_models_with"></p>
-                <div id="cl-status" class="wh-info"></div>
-                <div id="cl-keyrow" class="hidden">
-                    <label><span data-i18n="openrouter.new_key"></span> <input id="cl-key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…"/></label>
-                    <small class="hint" data-i18n-html="claude.get_a_key"></small>
-                </div>
-                <div class="row"><span id="cl-msg" class="key-error"></span>
-                    <button type="button" id="cl-remove" class="small hidden" data-i18n="claude.remove_key"></button>
-                    <button type="button" id="cl-save" class="small hidden" data-i18n="claude.check_and_save"></button></div>
                 <hr/>
                 </div>
                 <div id="lm-section">

@@ -77,26 +77,18 @@ func SaveAnthropicKey(ctx context.Context, key string) error {
 	return Keychain.Set(config.AnthropicKeySecret, key)
 }
 
-// SetAnthropicKey saves (or with "" removes) the Anthropic key and uses
-// it for the next model calls, without a restart.
+// SetAnthropicKey saves (or with "" removes) the key of the first
+// Anthropic connection and uses it for the next model calls, without a
+// restart.
 func (a *App) SetAnthropicKey(ctx context.Context, key string) (ClaudeStatus, error) {
 	if err := SaveAnthropicKey(ctx, key); err != nil {
 		return a.ClaudeStatus(ctx), err
 	}
-	a.useAnthropicKey()
+	a.applyProviders()
 	return a.ClaudeStatus(ctx), nil
 }
 
-// useAnthropicKey loads the saved key into the model client.
-func (a *App) useAnthropicKey() {
-	k, _ := anthropicKey()
-	a.LLM.SetAnthropicKey(k)
-	a.modelsMu.Lock()
-	a.claudeModels, a.claudeAt, a.claudeErr = nil, time.Time{}, nil
-	a.modelsMu.Unlock()
-}
-
-// ClaudeStatus reports the Claude setup.
+// ClaudeStatus reports the first Anthropic connection's setup.
 func (a *App) ClaudeStatus(ctx context.Context) ClaudeStatus {
 	st := ClaudeStatus{HasKey: a.LLM.HasAnthropicKey()}
 	if !st.HasKey {
@@ -110,38 +102,64 @@ func (a *App) ClaudeStatus(ctx context.Context) ClaudeStatus {
 	return st
 }
 
-// claudeOptions lists the Claude models for the picker (cached for an
-// hour; nil without a key).
+// claudeOptions lists the models of the Anthropic connection that serves
+// claude/… (nil without one).
 func (a *App) claudeOptions(ctx context.Context) ([]ModelOption, error) {
-	if !a.LLM.HasAnthropicKey() {
+	c, ok := defaultConn(providerConns(a.dir), llm.ProviderAnthropic)
+	if !ok || !a.LLM.HasAnthropicKey() {
 		return nil, nil
 	}
+	ms, err := a.claudeOptionsOn(ctx, c.ID)
+	if c.ID != llm.ProviderAnthropic { // claude/… IDs, as the setup check and old apps expect
+		for i := range ms {
+			_, _, rest, _ := llm.SplitConn(ms[i].ID)
+			ms[i].ID = llm.ClaudePrefix + rest
+		}
+	}
+	return ms, err
+}
+
+// claudeList is one Anthropic connection's cached model list.
+type claudeList struct {
+	opts []ModelOption
+	at   time.Time
+	err  error
+}
+
+// claudeOptionsOn lists an Anthropic connection's models for the picker
+// (cached for an hour; a failure is kept for a minute).
+func (a *App) claudeOptionsOn(ctx context.Context, conn string) ([]ModelOption, error) {
 	a.modelsMu.Lock()
 	defer a.modelsMu.Unlock()
-	if a.claudeModels != nil && time.Since(a.claudeAt) < time.Hour {
-		return a.claudeModels, nil
+	if a.claudeModels == nil {
+		a.claudeModels = map[string]claudeList{}
 	}
-	if a.claudeErr != nil && time.Since(a.claudeAt) < time.Minute {
-		return nil, a.claudeErr // don't ask again on every picker open
+	l := a.claudeModels[conn]
+	if l.err == nil && l.opts != nil && time.Since(l.at) < time.Hour {
+		return append([]ModelOption(nil), l.opts...), nil
+	}
+	if l.err != nil && time.Since(l.at) < time.Minute {
+		return nil, l.err // don't ask again on every picker open
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	ms, err := a.LLM.ListClaudeModels(ctx)
-	a.claudeAt = time.Now()
+	ms, err := a.LLM.ListClaudeModelsOn(ctx, conn)
+	l = claudeList{at: time.Now(), err: err}
+	if err == nil {
+		l.opts = make([]ModelOption, 0, len(ms))
+		for _, m := range ms {
+			l.opts = append(l.opts, ModelOption{
+				ID: m.ID, Name: m.Name, ContextLength: m.ContextLength,
+				PromptPerM: m.Price.Input, CompletionPerM: m.Price.Output,
+				Images: true, PDFs: true, Thinks: true,
+			})
+		}
+	}
+	a.claudeModels[conn] = l
 	if err != nil {
-		a.claudeErr = err
 		return nil, err
 	}
-	out := make([]ModelOption, 0, len(ms))
-	for _, m := range ms {
-		out = append(out, ModelOption{
-			ID: m.ID, Name: m.Name, ContextLength: m.ContextLength,
-			PromptPerM: m.Price.Input, CompletionPerM: m.Price.Output,
-			Images: true, PDFs: true, Thinks: true,
-		})
-	}
-	a.claudeModels, a.claudeErr = out, nil
-	return out, nil
+	return append([]ModelOption(nil), l.opts...), nil
 }
 
 // anthropicURL is the Anthropic API root: GOTONG_ANTHROPIC_URL in tests,

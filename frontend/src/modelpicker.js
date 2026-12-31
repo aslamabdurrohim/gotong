@@ -1,10 +1,12 @@
-// A searchable model dropdown for a text input. It opens on focus or click,
-// filters by what you type, groups models by provider and shows prices.
-// The input stays a normal text field, so any model ID can still be typed.
+// A searchable model dropdown for a text input. It opens on focus or click.
+// With more than one provider (OpenRouter Work, Anthropic, Local models …)
+// you pick the provider first, then its model, so the list stays short;
+// typing searches every provider. The input stays a normal text field, so
+// any model ID can still be typed.
 //
 //   attachModelPicker(input, {load, multi, onPick, only})
 // only(model) keeps a model in the list (for example: reads PDFs).
-//     load():  Promise of [{id, name, contextLength, promptPerM, completionPerM}]
+//     load():  Promise of [{id, name, contextLength, promptPerM, completionPerM, conn, connName}]
 //     multi:   the input holds a comma-separated list (fallbacks); picking
 //              replaces the part being typed
 //     onPick:  called after a model is picked
@@ -13,7 +15,6 @@ import {t} from "./i18n.js";
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
 
 const isLocal = (m) => /^local(\/|@[^/]+\/)./.test(m.id);
-const isClaude = (m) => /^claude\/./.test(m.id); // the user's own Anthropic key
 const isFree = (m) => isLocal(m) || (m.promptPerM === 0 && m.completionPerM === 0);
 const CHEAP = 1; // USD per million input tokens
 
@@ -21,16 +22,13 @@ const FILTERS = [
     ["all", "picker.all", () => true],
     ["free", "picker.free", isFree],
     ["cheap", "picker.cheap", (m) => isFree(m) || m.promptPerM < CHEAP],
-    ["claude", "picker.claude", isClaude],
-    ["local", "picker.local", isLocal],
 ];
 
 function price(m) {
     if (isLocal(m)) return t("picker.local_free");
     if (isFree(m)) return t("picker.free_lower");
     const f = (v) => (v < 0.1 ? v.toFixed(3) : v.toFixed(2)).replace(/\.?0+$/, "") || "0";
-    const p = t("picker.price", {in: f(m.promptPerM), out: f(m.completionPerM)});
-    return isClaude(m) ? `${t("claude.picker_note")} · ${p}` : p;
+    return t("picker.price", {in: f(m.promptPerM), out: f(m.completionPerM)});
 }
 
 function context(m) {
@@ -39,7 +37,11 @@ function context(m) {
     return n >= 1e6 ? `${+(n / 1e6).toFixed(1)}M ctx` : `${Math.round(n / 1000)}k ctx`;
 }
 
-const provider = (m) => (m.id.includes("/") ? m.id.split("/")[0] : t("picker.other"));
+// ownID drops the connection part ("openrouter@work/openai/gpt-5.6" →
+// "openai/gpt-5.6"), so models group by who made them.
+const ownID = (m) => m.id.replace(/^[a-z]+@[^/]+\//, "");
+const maker = (m) => (ownID(m).includes("/") ? ownID(m).split("/")[0] : t("picker.other"));
+const connOf = (m) => m.conn || "";
 
 let open = null; // the picker that is showing
 
@@ -58,7 +60,8 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
     let error = "";
     let filter = "all";
     let active = 0; // index in shown
-    let shown = [];
+    let shown = []; // models, or providers in the first step ({conn, name, n})
+    let step = ""; // "providers", a provider's conn, or "" (no providers: one list)
     let typed = false; // the list filters only after you type
     let picking = false; // pick() is announcing the new value
     let keepSelection = false; // the click that opened the picker must not undo select()
@@ -96,25 +99,59 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
         panel.style.height = "";
     }
 
+    // providers lists who serves the models, in the server's order.
+    function providers() {
+        const out = [];
+        for (const m of models || []) {
+            if (only && !only(m)) continue;
+            const c = connOf(m);
+            let p = out.find((x) => x.conn === c);
+            if (!p) out.push(p = {conn: c, name: m.connName || c || t("picker.other"), n: 0});
+            p.n++;
+        }
+        return out;
+    }
+
+    // startStep opens the field's own provider, or the providers to pick
+    // from (none to pick when there is only one).
+    function startStep() {
+        const ps = providers();
+        const cur = (models || []).find((m) => m.id === current());
+        if (ps.length < 2 || !ps.every((p) => p.conn)) step = "";
+        else step = cur ? connOf(cur) : "providers";
+    }
+
     function render() {
         const q = query();
         const words = q.split(/\s+/).filter(Boolean);
         const pass = FILTERS.find((f) => f[0] === filter)[2];
-        shown = (models || []).filter((m) => pass(m) && (!only || only(m)) &&
-            words.every((w) => m.id.toLowerCase().includes(w) || (m.name || "").toLowerCase().includes(w)));
+        const searching = words.length > 0;
+        const ps = providers();
+        const inConn = !searching && step && step !== "providers";
+        if (!searching && step === "providers") {
+            shown = ps;
+        } else {
+            shown = (models || []).filter((m) => pass(m) && (!only || only(m)) && (!inConn || connOf(m) === step) &&
+                words.every((w) => m.id.toLowerCase().includes(w) || (m.name || "").toLowerCase().includes(w)));
+        }
         if (active >= shown.length) active = Math.max(0, shown.length - 1);
 
-        // The Claude chip only shows when the server has an Anthropic key.
-        const hasClaude = (models || []).some(isClaude);
-        const chips = FILTERS.filter(([key]) => key !== "claude" || hasClaude).map(([key, label]) =>
+        const chips = FILTERS.map(([key, label]) =>
             `<button type="button" class="mp-chip${key === filter ? " on" : ""}" data-filter="${key}">${esc(t(label, {cheap: CHEAP}))}</button>`).join("");
         let rows = "";
+        let head = "";
         if (!models) rows = `<div class="mp-note">${esc(error ? t("picker.load_failed", {error}) : t("picker.loading"))}</div>`;
-        else if (!shown.length) rows = `<div class="mp-note">${esc(t("picker.no_match"))}</div>`;
+        else if (!searching && step === "providers") {
+            head = `<span class="mp-title">${esc(t("picker.pick_provider"))}</span>`;
+            rows = ps.map((p, i) => `<div class="mp-row mp-conn${i === active ? " active" : ""}" role="option" data-i="${i}">` +
+                `<span class="mp-name">${esc(p.name)}</span><span class="mp-meta">${esc(p.n === 1 ? t("picker.one_model") : t("picker.n_models", {n: p.n}))}</span></div>`).join("");
+        } else if (!shown.length) rows = `<div class="mp-note">${esc(t("picker.no_match"))}</div>`;
         else {
             let last = "";
+            const many = ps.length > 1;
             shown.forEach((m, i) => {
-                const p = provider(m);
+                // Searching all providers: say whose list each group is.
+                const p = searching && many ? `${m.connName || connOf(m)} · ${maker(m)}` : maker(m);
                 if (p !== last) {
                     rows += `<div class="mp-group">${esc(p)}</div>`;
                     last = p;
@@ -125,9 +162,14 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
                     <span class="mp-id">${esc(m.id)}</span></div>`;
             });
         }
-        const total = (models || []).filter((m) => !only || only(m)).length;
-        const count = models ? `<span class="mp-count">${esc(t("picker.count", {n: shown.length, total}))}</span>` : "";
-        panel.innerHTML = `<div class="mp-head">${chips}${count}</div><div class="mp-list">${rows}</div>`;
+        if ((models && step !== "providers") || searching) {
+            const total = (models || []).filter((m) => (!only || only(m)) && (!inConn || connOf(m) === step)).length;
+            const count = models ? `<span class="mp-count">${esc(t("picker.count", {n: shown.length, total}))}</span>` : "";
+            const back = inConn ? `<button type="button" class="mp-back" aria-label="${esc(t("picker.all_providers"))}">‹ ${esc(t("picker.all_providers"))}</button>` +
+                `<span class="mp-title">${esc(ps.find((p) => p.conn === step)?.name || "")}</span>` : "";
+            head = (back ? `<div class="mp-step">${back}</div>` : "") + chips + count;
+        }
+        panel.innerHTML = `<div class="mp-head">${head}</div><div class="mp-list">${rows}</div>`;
         panel.querySelector(".mp-row.active")?.scrollIntoView({block: "nearest"});
     }
 
@@ -136,6 +178,7 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
 
     // pointAtCurrent marks the field's model in the full list.
     function pointAtCurrent() {
+        if (step === "providers") return;
         const i = shown.findIndex((m) => m.id === current());
         if (i >= 0) {
             active = i;
@@ -156,12 +199,14 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
         panel.classList.remove("hidden");
         input.setAttribute("aria-expanded", "true");
         place();
+        startStep();
         render();
         pointAtCurrent();
         if (!models) {
             load().then((ms) => {
                 models = ms || [];
                 error = "";
+                startStep();
             }).catch((err) => {
                 error = err?.message || String(err);
             }).finally(() => {
@@ -179,7 +224,16 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
         if (open === api) open = null;
     }
 
+    // openConn shows one provider's models.
+    function openConn(conn) {
+        step = conn;
+        active = 0;
+        render();
+        pointAtCurrent();
+    }
+
     function pick(m) {
+        if (m.n !== undefined && m.conn !== undefined && !m.id) return openConn(m.conn); // a provider
         if (multi) {
             const parts = input.value.split(",").map((s) => s.trim());
             parts[parts.length - 1] = m.id;
@@ -205,6 +259,9 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
         if (open !== api) show(); // (resets the state below)
         typed = true;
         active = 0;
+        // An emptied field starts again from the providers.
+        const ps = providers();
+        if (!query() && ps.length > 1 && ps.every((p) => p.conn)) step = "providers";
         render();
     });
     input.addEventListener("keydown", (e) => {
@@ -216,7 +273,7 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
             e.preventDefault();
             active = Math.max(0, Math.min(shown.length - 1, active + (e.key === "ArrowDown" ? 1 : -1)));
             render();
-        } else if (e.key === "Enter" && shown[active] && (typed || active > 0)) {
+        } else if (e.key === "Enter" && shown[active] && (typed || active > 0 || step === "providers")) {
             e.preventDefault(); // pick instead of submitting the form
             pick(shown[active]);
         } else if (e.key === "Escape") {
@@ -233,6 +290,12 @@ export function attachModelPicker(input, {load, multi = false, onPick, only} = {
         const chip = e.target.closest("[data-filter]");
         if (chip) {
             filter = chip.dataset.filter;
+            active = 0;
+            render();
+            return;
+        }
+        if (e.target.closest(".mp-back")) {
+            step = "providers";
             active = 0;
             render();
             return;

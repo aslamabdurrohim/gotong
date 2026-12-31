@@ -96,6 +96,8 @@ Use these before you make a new one.
 | Message box | `composer.js`, `.composer` | The text has the full width. Tools are plain icons in the row below, Send is on the right. |
 | Choice of 2–4 | `.theme-pick` | One tap, no dropdown. Keep `flex: none`, or a long form presses it flat on a phone. |
 | Dialog | `.modal`, `.modal-box` | Full screen on a phone. The body scrolls, not the page. |
+| Model picker | `modelpicker.js`, `.mp-panel` | With more than one provider, the provider comes first (`.mp-conn` rows), then its models with a back button (`.mp-back`). Typing searches every provider. |
+| Provider row | `providers.js`, `.pv-row` | Name, provider, one status line (models · spent this month · agents), then small buttons. Changes open a small form inside the row; Remove asks there. |
 | Card that asks | `.approval`, `.pause-card` | Say who wants what, then the buttons. The safe choice is as easy to find as the other. |
 
 One main (blue) button per form or dialog. Other buttons are `button.small`. Delete is
