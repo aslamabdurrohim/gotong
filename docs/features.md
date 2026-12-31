@@ -220,14 +220,15 @@ phone clears the number on the desktop too. After an upgrade every channel start
   OpenRouter and Anthropic keep the older IDs (`openai/gpt-5.6`, `claude/…`), so a
   server set up before providers existed keeps working without changes. If you
   remove the first one, those IDs use the next one of the same provider.
-- **Prices for OpenAI, Gemini and xAI** come from [models.dev](https://models.dev), an
+- **Prices for OpenAI, Gemini, xAI, DeepSeek, Mistral, Kimi and Qwen** come from [models.dev](https://models.dev), an
   open database of models (OpenCode uses it too): these providers list their models
   but not their prices. The server asks models.dev at most once a day and keeps the
   last copy (`models-dev.json` in its data folder). Which models exist comes from the
   provider itself; models models.dev knows can't chat or use tools (pictures, speech,
   embeddings) are left out. **A model without a known price is hidden** in the model
   list, because its cost can't be counted; the **No price** chip shows them (their
-  replies then show no cost). PDFs go to OpenAI models that read them; Gemini and xAI
+  replies then show no cost). A provider whose models all lack a price (often Other)
+  shows them all. PDFs go to OpenAI models that read them; the other providers'
   models get a note instead.
 - **Claude models with your own Anthropic API key:** add Anthropic (Claude) as a
   provider with a key from the Claude Console (`sk-ant-…`). Gotong talks to Anthropic
