@@ -132,7 +132,7 @@ function wireRow(row, p) {
         }));
     row.querySelector(".pv-remove")?.addEventListener("click", () => open(
         `<p class="pv-confirm">${esc(p.agents.length
-            ? t("providers.remove_used", {name: p.name, n: p.agents.length, agents: p.agents.map((h) => "@" + h).join(", ")})
+            ? t(p.agents.length === 1 ? "providers.remove_used_one" : "providers.remove_used", {name: p.name, n: p.agents.length, agents: p.agents.map((h) => "@" + h).join(", ")})
             : t("providers.remove_confirm", {name: p.name}))}</p>`,
         async () => {
             await go.removeProvider(p.id);

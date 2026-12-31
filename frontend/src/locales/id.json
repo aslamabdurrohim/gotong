@@ -548,6 +548,7 @@
     "remove": "Hapus",
     "remove_confirm": "Hapus {name} beserta key-nya?",
     "remove_used": "Hapus {name} beserta key-nya? Dipakai {n} agen ({agents}): mereka berhenti bekerja sampai kamu memberi model lain.",
+    "remove_used_one": "Hapus {name} beserta key-nya? Dipakai 1 agen ({agents}): agen itu berhenti bekerja sampai kamu memberi model lain.",
     "renamed": "Tersimpan.",
     "key_replaced": "Tersimpan. Key baru sudah dipakai.",
     "removed": "Dihapus.",

@@ -548,6 +548,7 @@
     "remove": "Remove",
     "remove_confirm": "Remove {name} and its key?",
     "remove_used": "Remove {name} and its key? {n} agents use it ({agents}): they stop working until you give them another model.",
+    "remove_used_one": "Remove {name} and its key? 1 agent uses it ({agents}): it stops working until you give it another model.",
     "renamed": "Saved.",
     "key_replaced": "Saved. The new key is in use.",
     "removed": "Removed.",
