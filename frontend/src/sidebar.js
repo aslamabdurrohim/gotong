@@ -5,7 +5,8 @@ import {groupTools, icon, toolName} from "./icons.js";
 import {$, go, on, state} from "./core.js";
 import {errText, showBanner} from "./notices.js";
 import {openChannel, openThread} from "./channels.js";
-import {esc} from "./markdown.js";
+import {esc, setMentionColor} from "./markdown.js";
+import {linkHands, markAsks} from "./hands.js";
 import {closeNav} from "./webapp.js";
 
 // The MCP server a tool comes from: "repo-go-ro__go_vet" → "repo-go-ro".
@@ -37,6 +38,8 @@ export function agentColor(handle) {
     return COLORS.includes(c) ? c : "none";
 }
 
+setMentionColor((handle) => `c-${agentColor(handle)}`);
+
 // You: a person, never a bot.
 export function youIcon() {
     return `<span class="bot human" aria-hidden="true">${icon("person")}</span>`;
@@ -55,6 +58,10 @@ export function recolorMessages() {
         el.className = el.className.replace(/\bc-[a-z]+\b/g, "").trim() + " " + cls;
         el.querySelector(".meta .bot")?.setAttribute("class", `bot ${cls}`);
     }
+    for (const el of document.querySelectorAll(".msg .mention:not(.you)")) {
+        el.className = `mention c-${agentColor(el.textContent.slice(1).toLowerCase())}`;
+    }
+    for (const id of ["messages", "thread-messages"]) linkHands($(id));
     const c = state.channels.find((x) => x.id === state.current);
     if (c?.kind === "dm") $("chat-title").innerHTML = botIcon(c.dmAgent) + esc(channelLabel(c));
 }
@@ -94,6 +101,7 @@ function renderAsks() {
             `<button class="icon-btn ask-done" title="Done (close without answering)">${icon("close")}</button></li>`;
     }).join("");
     renderSidebar();
+    markAsks();
 }
 
 $("asks").onclick = async (e) => {

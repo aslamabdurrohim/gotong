@@ -100,7 +100,9 @@ export function messageEl(m, topLevel) {
 }
 
 // addMsgActions: Pin on every message; Edit and Delete on yours. (The
-// reaction smiley is at the end of the message: addEndReact.)
+// reaction smiley is at the end of the message: addEndReact.) With a mouse
+// they are icons that show when you point at the message; on a touch screen
+// one "…" button opens the same buttons as a menu with their names.
 export function addMsgActions(el, m) {
     const meta = el.querySelector(".meta");
     const btn = (act, ic, label) => `<button type="button" class="icon-btn" data-act="${act}" title="${label}" aria-label="${label}">${icon(ic)}</button>`;
@@ -112,7 +114,9 @@ export function addMsgActions(el, m) {
         (m.authorType === "user" ? btn("edit", "edit", t("message.edit")) + btn("delete", "trash", t("message.delete")) : "") +
         (m.authorType === "agent" && state.speechOn ? btn("listen", "speaker", t("message.listen")) : "") +
         (m.authorType === "agent" ? btn("retry", "refresh", t("retry.try_again_with_another_model")) : "") +
-        `</span>`);
+        `</span><button type="button" class="icon-btn msg-more" aria-haspopup="true" aria-expanded="false" title="${esc(t("message.more"))}" aria-label="${esc(t("message.more"))}">${icon("more")}</button>`);
+    const more = meta.querySelector(".msg-more");
+    more.onclick = () => (more.getAttribute("aria-expanded") === "true" ? closeActions() : openActions(more));
     meta.querySelector('[data-act="pin"]').onclick = () => setPin(m, !m.pinnedAt);
     const sb = meta.querySelector('[data-act="save"]');
     sb.classList.toggle("on", !!m.savedAt);
@@ -133,6 +137,34 @@ export function addMsgActions(el, m) {
         meta.querySelector('[data-act="delete"]').onclick = () => confirmDelete(el, m);
     }
 }
+
+// The "…" menu of a message: its action buttons, opened next to the "…".
+let openMore = null;
+function closeActions() {
+    if (!openMore) return;
+    openMore.setAttribute("aria-expanded", "false");
+    openMore.parentElement?.querySelector(".msg-actions")?.classList.remove("open");
+    openMore = null;
+}
+function openActions(more) {
+    closeActions();
+    const menu = more.parentElement.querySelector(".msg-actions");
+    more.setAttribute("aria-expanded", "true");
+    menu.classList.add("open");
+    const a = more.getBoundingClientRect(), h = menu.offsetHeight;
+    menu.style.left = `${Math.max(8, a.right - menu.offsetWidth)}px`;
+    menu.style.top = `${Math.max(8, a.bottom + 4 + h > innerHeight ? Math.min(a.top - h - 4, innerHeight - h - 8) : a.bottom + 4)}px`;
+    openMore = more;
+}
+// A choice closes the menu after its button has worked: the time and language
+// menus take their place from that button.
+document.addEventListener("click", (e) => { if (openMore && !openMore.contains(e.target)) closeActions(); });
+document.addEventListener("scroll", closeActions, true); // it would stay behind while its message moves
+document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape" || !openMore) return;
+    openMore.focus();
+    closeActions();
+});
 
 // ---------- reactions and pins ----------
 
@@ -458,9 +490,9 @@ export function addThreadLinks(el, m) {
     const n = m.replyCount || 0;
     el.dataset.replies = n;
     el.insertAdjacentHTML("beforeend", `<div class="thread-links">
-        <a class="replies ${n ? "" : "hidden"}">${esc(n === 1 ? t("message.one_reply") : t("message.replies", {n}))}</a>
-        <a class="reply">${esc(t("composer.reply_in_thread"))}</a></div>`);
-    for (const a of el.querySelectorAll(".thread-links a")) a.onclick = () => openThread(m.id);
+        <button type="button" class="replies ${n ? "" : "hidden"}">${esc(n === 1 ? t("message.one_reply") : t("message.replies", {n}))}</button>
+        <button type="button" class="reply">${esc(t("composer.reply_in_thread"))}</button></div>`);
+    for (const a of el.querySelectorAll(".thread-links button:not(.react-end)")) a.onclick = () => openThread(m.id);
 }
 
 export function scrollDown(list) {

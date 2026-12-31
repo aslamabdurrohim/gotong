@@ -824,6 +824,8 @@
     "yesterday_at": "Yesterday {time}"
   },
   "message": {
+    "answer": "Answer",
+    "more": "More actions",
     "you": "you",
     "deleted": "This message was deleted.",
     "edited": "edited",

@@ -1,6 +1,6 @@
 // Gotong web app: the flows people use most and the ones that broke before.
 // Runs twice: "iphone" (WebKit, touch, 390 px wide) and "desktop" (Chromium).
-import { test, expect, isPhone, openMenu, openSettings, press, send, settingsGroup, state } from "./helpers.js";
+import { test, expect, isPhone, msgAction, openMenu, openSettings, press, send, settingsGroup, state } from "./helpers.js";
 import { test as plain } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -150,6 +150,10 @@ test("hand-off: an agent set to hand off passes its finished reply to the next a
   await expect(page.locator(".msg.agent", { hasText: `Echo: baton${tag}` })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(".msg", { hasText: `@${first} hands off to @${second}.` })).toBeVisible({ timeout: 15_000 });
   await expect(page.locator(`.msg.agent[data-author="${second}"]`).first()).toBeVisible({ timeout: 15_000 });
+  // The line runs from first's icon, past the notice, to second's icon.
+  const passed = page.locator(`#messages .msg.agent[data-author="${first}"]`);
+  await expect(passed.locator(":scope > .hand-line")).toHaveCount(1);
+  await expect(page.locator("#messages .msg.system", { hasText: `hands off to @${second}.` }).locator(".hand-line.through")).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath("handoff-chat.png") });
 });
 
@@ -707,6 +711,102 @@ test("share a team by link: Export copies a link; opening it shows the team in I
   await press(page.locator("#team-check"), testInfo);
   await expect(page.locator("#json-msg")).toContainText("broken or cut off");
   await press(page.locator("#json-close"), testInfo);
+});
+
+test("handoff line: joins an agent to the one it mentions, in that agent's color; also after a reload", async ({ page }, testInfo) => {
+  const word = `pass${testInfo.project.name}${Date.now()}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, `@assistant E2E pass writer ${word}`);
+  const from = page.locator('#messages .msg.agent[data-author="assistant"]', { hasText: word });
+  const to = page.locator('#messages .msg.agent[data-author="writer"]', { hasText: `Echo: ${word}` });
+  await expect(to).toBeVisible({ timeout: 15_000 });
+  const check = async () => {
+    const line = from.locator(":scope > .hand-line");
+    await expect(line).toHaveCount(1);
+    await expect(to.locator(":scope > .hand-line")).toHaveCount(0); // writer passed nothing on
+    // From just under one icon to just above the next, in the middle of both.
+    const l = await line.boundingBox(), a = await from.locator(".meta > .bot").boundingBox(), b = await to.locator(".meta > .bot").boundingBox();
+    expect(l.y - (a.y + a.height)).toBeGreaterThanOrEqual(0);
+    expect(l.y - (a.y + a.height)).toBeLessThanOrEqual(8);
+    expect(b.y - (l.y + l.height)).toBeGreaterThanOrEqual(0);
+    expect(b.y - (l.y + l.height)).toBeLessThanOrEqual(8);
+    expect(Math.abs(l.x + l.width / 2 - (a.x + a.width / 2))).toBeLessThanOrEqual(1);
+    // The line and the mention have the color of the agent that takes over.
+    const color = await to.locator(".meta .who").evaluate((e) => getComputedStyle(e).color);
+    expect(await line.evaluate((e) => getComputedStyle(e).backgroundColor)).toBe(color);
+    expect(await from.locator(".mention", { hasText: "@writer" }).evaluate((e) => getComputedStyle(e).color)).toBe(color);
+  };
+  await check();
+  await page.reload();
+  await expect(to).toBeVisible();
+  await check();
+  await page.screenshot({ path: testInfo.outputPath("handoff-line.png") });
+  // Your own message starts something new: no line goes past it.
+  await send(page, `@writer E2E echo again${word}`);
+  await expect(page.locator(".msg.agent", { hasText: `Echo: again${word}` })).toBeVisible({ timeout: 15_000 });
+  await expect(to.locator(":scope > .hand-line")).toHaveCount(0);
+});
+
+test("Answer: a question for you is yellow with an Answer button until you answer it", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, "@assistant E2E ask");
+  const ask = page.locator("#messages .msg.asks-you").last();
+  await expect(ask).toHaveClass(/ask-open/, { timeout: 15_000 });
+  const id = await ask.getAttribute("data-id");
+  const msg = page.locator(`#messages .msg[data-id="${id}"]`);
+  const answer = msg.locator(".thread-links .reply");
+  await expect(answer).toHaveText("Answer");
+  await expect(answer).toBeInViewport();
+  await expect(msg.locator(".hand-line.to-you")).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath("ask-open.png") });
+  // Answer opens the thread, ready to write.
+  await press(answer, testInfo);
+  await expect(page.locator("#thread")).toBeVisible();
+  const box = page.locator("#thread-composer textarea");
+  await expect(box).toBeFocused();
+  await box.fill("Blue, please");
+  await press(page.locator("#thread-composer button[type=submit]"), testInfo);
+  await expect(page.locator("#thread-messages .msg.user", { hasText: "Blue, please" })).toBeVisible();
+  await press(page.locator("#thread-close"), testInfo);
+  // Answered: it looks like any other reply again.
+  await expect(msg).not.toHaveClass(/ask-open/);
+  await expect(answer).toHaveText("Reply in thread");
+  await expect(msg.locator(".hand-line.to-you, .hand-you")).toHaveCount(0);
+});
+
+test("message menu: one button on a phone, icons on a computer", async ({ page }, testInfo) => {
+  const word = `menu${testInfo.project.name}${Date.now()}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, `@assistant E2E echo ${word}`);
+  await expect(page.locator(".msg.agent", { hasText: `Echo: ${word}` })).toBeVisible({ timeout: 15_000 });
+  const mine = page.locator("#messages .msg.user", { hasText: word });
+  const menu = mine.locator(".msg-actions"), more = mine.locator(".msg-more");
+  if (!isPhone(testInfo)) {
+    await expect(more).toBeHidden();
+    await mine.hover();
+    await expect(menu.locator('[data-act="pin"]')).toBeVisible();
+    return;
+  }
+  await expect(menu).toBeHidden();
+  await more.tap();
+  await expect(menu).toBeVisible();
+  await expect(more).toHaveAttribute("aria-expanded", "true");
+  const b = await menu.boundingBox(), vp = page.viewportSize();
+  expect(b.x).toBeGreaterThanOrEqual(0);
+  expect(b.y).toBeGreaterThanOrEqual(0);
+  expect(b.x + b.width).toBeLessThanOrEqual(vp.width);
+  expect(b.y + b.height).toBeLessThanOrEqual(vp.height);
+  for (const act of await menu.locator("button").all()) expect((await act.boundingBox()).height).toBeGreaterThanOrEqual(40);
+  await page.screenshot({ path: testInfo.outputPath("message-menu.png") });
+  await page.locator("#chat-title").tap(); // a tap elsewhere closes it
+  await expect(menu).toBeHidden();
+  await more.tap();
+  await menu.locator('[data-act="pin"]').tap(); // so does a choice
+  await expect(mine.locator(".pinned-mark")).toBeVisible();
+  await expect(mine.locator(".msg-actions")).toBeHidden();
 });
 
 test("@you asks: Needs you shows plain text, and the DM link opens the agent's DM", async ({ page }, testInfo) => {
@@ -1499,7 +1599,7 @@ test("edit your own message; agents' replies have no edit button", async ({ page
   await expect(agents).toHaveCount(before + 1);
   await expect(agents.last().locator('[data-act="edit"], [data-act="delete"]')).toHaveCount(0);
   let msg = await mine(page, testInfo, `typo here ${tag}`);
-  await press(msg.locator('[data-act="edit"]'), testInfo);
+  await msgAction(msg, "edit", testInfo);
   const box = msg.locator(".edit-box textarea");
   await expect(box).toHaveValue(`@assistant typo here ${tag}`);
   await box.fill(`@assistant fixed text ${tag}`);
@@ -1512,7 +1612,7 @@ test("edit your own message; agents' replies have no edit button", async ({ page
   await expect(agents).toHaveCount(before + 1); // editing does not ask the agent again
   // Esc cancels an edit.
   msg = await mine(page, testInfo, `fixed text ${tag}`);
-  await press(msg.locator('[data-act="edit"]'), testInfo);
+  await msgAction(msg, "edit", testInfo);
   await msg.locator(".edit-box textarea").fill("never saved");
   await msg.locator(".edit-box textarea").press("Escape");
   await expect(msg.locator(".edit-box")).toHaveCount(0);
@@ -1531,12 +1631,12 @@ test("delete your own message after confirming", async ({ page }, testInfo) => {
   await send(page, `@assistant please forget ${tag}`);
   await expect(agents).toHaveCount(before + 1);
   const msg = await mine(page, testInfo, `please forget ${tag}`);
-  await press(msg.locator('[data-act="delete"]'), testInfo);
+  await msgAction(msg, "delete", testInfo);
   await expect(msg.locator(".confirm-delete")).toContainText("Delete this message?");
   await page.screenshot({ path: testInfo.outputPath("delete-confirm.png") });
   await press(msg.locator(".confirm-delete [data-cancel]"), testInfo);
   await expect(msg.locator(".confirm-delete")).toHaveCount(0);
-  await press(msg.locator('[data-act="delete"]'), testInfo);
+  await msgAction(msg, "delete", testInfo);
   await press(msg.locator(".confirm-delete [data-delete]"), testInfo);
   await expect(page.locator("#messages .msg", { hasText: `please forget ${tag}` })).toHaveCount(0);
   await page.reload();
@@ -1568,7 +1668,7 @@ test("deleting a message that started a thread keeps the thread", async ({ page 
   root = await mine(page, testInfo, `thread start ${tag}`);
   await expect(root.locator(".thread-links .replies")).toContainText("2 replies");
   const id = await root.getAttribute("data-id");
-  await press(root.locator('[data-act="delete"]'), testInfo);
+  await msgAction(root, "delete", testInfo);
   await press(root.locator(".confirm-delete [data-delete]"), testInfo);
   const gone = page.locator(`#messages .msg[data-id="${id}"]`);
   await expect(gone).toHaveClass(/deleted/);
@@ -2309,7 +2409,7 @@ test("reactions and pins: react to an agent's reply, pin it, see it under Pinned
   await expect(msg.locator('.reactions [data-act="react"]')).toHaveCount(1);
   await msg.screenshot({ path: testInfo.outputPath("react-end-with.png") });
 
-  await press(msg.locator('[data-act="pin"]'), testInfo);
+  await msgAction(msg, "pin", testInfo);
   await expect(msg.locator(".pinned-mark")).toBeVisible();
   // The pinned message's text stays in line with the others (the bar is in
   // the gap to its left, not on the text).
@@ -2336,7 +2436,7 @@ test("reactions and pins: react to an agent's reply, pin it, see it under Pinned
   await expect(again.locator(".reactions .reaction")).toHaveText(["👍"]);
   await press(again.locator(".reactions .reaction"), testInfo);
   await expect(again.locator(".reactions")).toHaveCount(0);
-  await press(again.locator('[data-act="pin"]'), testInfo);
+  await msgAction(again, "pin", testInfo);
   await expect(again.locator(".pinned-mark")).toHaveCount(0);
 });
 
@@ -3158,7 +3258,7 @@ test("try a reply again with another model: once, below, after a note", async ({
   // Only agents' replies have it.
   await expect(page.locator(".msg.user", { hasText: word }).locator('[data-act="retry"]')).toHaveCount(0);
   await first.hover();
-  await press(first.locator('[data-act="retry"]'), testInfo);
+  await msgAction(first, "retry", testInfo);
   await expect(page.locator("#retry-modal")).toBeVisible();
   await expect(page.locator("#retry-what")).toContainText("@assistant answers again");
   // No model: says so.
@@ -3474,7 +3574,7 @@ test.describe("spoken replies", () => {
     await expect(msg).toBeVisible({ timeout: 15_000 });
     const listenBtn = msg.locator('[data-act="listen"]');
     await msg.hover().catch(() => {});
-    await press(listenBtn, testInfo);
+    await msgAction(msg, "listen", testInfo);
     await expect.poll(() => spoken.length).toBe(1);
     expect(spoken[0]).toBe(await msg.getAttribute("data-id"));
     await expect(page.locator("#banner")).not.toContainText("Can't read this reply aloud");
@@ -3646,7 +3746,7 @@ test("saved items: Save for later on a message lists it under Saved in the side 
   await msg.hover().catch(() => {});
   const saveBtn = msg.locator('[data-act="save"]');
   await expect(saveBtn).toHaveAttribute("title", "Save for later");
-  await press(saveBtn, testInfo);
+  await msgAction(msg, "save", testInfo);
   await expect(msg.locator('[data-act="save"]')).toHaveAttribute("title", "Remove from Saved");
   await expect(msg.locator('[data-act="save"]')).toHaveClass(/on/);
 
@@ -3670,7 +3770,7 @@ test("saved items: Save for later on a message lists it under Saved in the side 
 
   // Remove it: the list forgets it.
   await msg.hover().catch(() => {});
-  await press(msg.locator('[data-act="save"]'), testInfo);
+  await msgAction(msg, "save", testInfo);
   await expect(msg.locator('[data-act="save"]')).toHaveAttribute("title", "Save for later");
   await expect(page.locator("#saved-list li", { hasText: word })).toHaveCount(0);
 });
@@ -3686,7 +3786,7 @@ test("remind me and send later: both show under Reminders and later, with the ti
 
   // Remind me about this → In 3 hours.
   await msg.hover().catch(() => {});
-  await press(msg.locator('[data-act="remind"]'), testInfo);
+  await msgAction(msg, "remind", testInfo);
   const picker = page.locator(".time-picker");
   await expect(picker).toBeVisible();
   await picker.screenshot({ path: testInfo.outputPath("remind-picker.png") });
@@ -3824,14 +3924,14 @@ test("translate: a message shown in English or Bahasa Indonesia under it, only f
   const msg = page.locator(".msg.agent", { hasText: `Echo: ${word}` });
   await expect(msg).toBeVisible({ timeout: 15000 });
   await msg.hover().catch(() => {});
-  await press(msg.locator('[data-act="translate"]'), testInfo);
+  await msgAction(msg, "translate", testInfo);
   await press(page.locator(".lang-picker button", { hasText: "Bahasa Indonesia" }), testInfo);
   const tr = msg.locator(".translation");
   await expect(tr).toContainText(`[ID] Echo: ${word}`);
   await expect(tr).toContainText("Translated to Bahasa Indonesia (only you see this)");
   await msg.screenshot({ path: testInfo.outputPath("translate-message.png") });
   await msg.hover().catch(() => {});
-  await press(msg.locator('[data-act="translate"]'), testInfo);
+  await msgAction(msg, "translate", testInfo);
   await press(page.locator(".lang-picker button", { hasText: "English" }), testInfo);
   await expect(tr).toContainText(`[EN] Echo: ${word}`);
   await press(tr.locator(".translation-hide"), testInfo);

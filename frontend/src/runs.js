@@ -12,6 +12,7 @@ import {
     steerStepHTML, timeHTML, toolPicsHTML,
 } from "./messages.js";
 import {wireFiles} from "./composer.js";
+import {markAsks} from "./hands.js";
 import {esc} from "./markdown.js";
 import {loadModels, openAgentDraft} from "./agenteditor.js";
 import {routines} from "./routines.js";
@@ -627,6 +628,7 @@ on("run:end", (ev) => {
     // Every agent message counts, thread replies too (like the server).
     if (e.message && e.message.status !== "deleted") markUnread(run.channelId);
     if (e.message && !isArchived(e.message.channelId)) addEndReact(run.el, e.message);
+    markAsks(run.el.parentElement || undefined);
     scrollIfShown(run);
 });
 

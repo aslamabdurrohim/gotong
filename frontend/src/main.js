@@ -5,6 +5,7 @@ import {fillIcons} from "./icons.js";
 import {startI18n} from "./i18n.js";
 import {errText, showBanner} from "./notices.js";
 import {init} from "./startup.js";
+import {watchHands} from "./hands.js";
 import "./core.js";
 import "./sidebar.js";
 import "./channels.js";
@@ -31,4 +32,5 @@ import "./timers.js";
 
 startI18n(); // first: fillIcons copies titles into aria-labels
 fillIcons();
+watchHands();
 init().catch((err) => showBanner(errText(err)));

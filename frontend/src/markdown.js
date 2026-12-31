@@ -3,6 +3,13 @@
 const MD_LIST = /^(\s*)([-*+]|\d{1,3}[.)])\s+(.*)$/;
 const MD_TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
 
+// The class that gives a mention its agent's color (sidebar.js knows the
+// agents; this file only formats text).
+let mentionColor = () => "";
+export function setMentionColor(fn) {
+    mentionColor = fn;
+}
+
 export function mdBlocks(src) {
     const lines = src.split("\n");
     const out = [];
@@ -119,7 +126,7 @@ function mdInline(text) {
             .replace(/(^|[^\w])_([^_\s](?:[^_\n]*[^_\s])?)_(?!\w)/g, "$1<i>$2</i>")
             .replace(/~~([^~\n]+)~~/g, "<s>$1</s>")
             .replace(/(^|\s)@([a-zA-Z0-9_-]+)/g, (_, pre, h) =>
-                `${pre}<span class="mention${h.toLowerCase() === "you" ? " you" : ""}">@${h}</span>`);
+                `${pre}<span class="mention ${h.toLowerCase() === "you" ? "you" : mentionColor(h.toLowerCase())}">@${h}</span>`);
         return t.replace(/\u0000(\d+)\u0000/g, (_, n) => keep[Number(n)]);
     }).join("");
 }
