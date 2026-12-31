@@ -223,7 +223,7 @@ Use the **installed** app, not `wails3 dev`. Tick each item.
 - [ ] Coding task: Settings → Projects → add a git folder; link a channel (channel menu → Project); ask an agent
       for a small change: the thread opens, the card shows the diff; Keep, then Merge into main (the folder has
       the change) or Push branch; a second task at the same time doesn't see the first one's files
-- [ ] Claude Code: on the server, `claude` signed in; Settings → Models → Claude Code → tick, Save (shows the
+- [ ] Claude Code: on the server, `claude` signed in; Settings → Agents → Claude Code → tick, Save (shows the
       version; a wrong program path shows an error); in a project channel ask an agent to "use claude_code to add …":
       the card shows Claude Code's change; with commands off, a job that needs a build says it couldn't run it
 - [ ] Terminal: `gotong-cli pair <server> <code>`, then `gotong-cli` (an answer streams in; `/c @writer` switches;

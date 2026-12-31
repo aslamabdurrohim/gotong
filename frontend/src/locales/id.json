@@ -52,7 +52,8 @@
     "remove": "Hapus",
     "none_yet": "Belum ada",
     "click_again_delete": "Klik lagi untuk menghapus",
-    "click_again_remove": "Klik lagi untuk menghapus"
+    "click_again_remove": "Klik lagi untuk menghapus",
+    "edit": "Ubah"
   },
   "saved": {
     "saved": "Disimpan"
@@ -445,10 +446,10 @@
     "general": "Umum",
     "theme_about_me_quick_prompts": "Tema, Tentang saya, Prompt cepat, Notifikasi",
     "models": "Model",
-    "openrouter_key_claude_code_codex": "Kunci OpenRouter, Claude Code, Codex dan agen coding lain, Model lokal",
+    "openrouter_key_claude_code_codex": "Kunci OpenRouter, Model lokal",
     "usage": "Pemakaian",
     "monthly_limit_cost_and_hand": "Batas bulanan, batas biaya dan serah terima",
-    "projects_web_search_pdf_reader": "Proyek, Pencarian web, Pembaca PDF, Pesan suara, Balasan suara, Gambar, Tinjauan mingguan",
+    "projects_web_search_pdf_reader": "Proyek, Claude Code, Codex dan agen coding lain, Pencarian web, Pembaca PDF, Pesan suara, Balasan suara, Gambar, Tinjauan mingguan",
     "setup_check_server_devices_webhook": "Cek pengaturan, Server, Perangkat, Webhook, Backup, Saluran arsip, Versi"
   },
   "theme": {

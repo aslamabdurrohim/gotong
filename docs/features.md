@@ -510,11 +510,11 @@ agent's own bot chat. When Telegram turns the group into a supergroup, the link 
   screenshots. A preview stops after 30 minutes or with `stop_preview`; at most 3 run at
   once. The agent needs the browser's tools ticked in its editor (new servers are on only
   for @assistant).
-- **Claude Code in tasks:** with Settings → Models → Claude Code turned on, an agent in
+- **Claude Code in tasks:** with Settings → Agents → Claude Code turned on, an agent in
   a task can hand a coding job to Claude Code (`claude_code`), which runs `claude -p` in
   the task's folder on the server's Claude subscription; its changes join the task's
   diff. See [server-setup.md](server-setup.md#claude-code-in-tasks-optional).
-- **Codex in tasks:** Settings → Models → Codex works the same way
+- **Codex in tasks:** Settings → Agents → Codex works the same way
   with OpenAI's Codex CLI (`codex exec`) on your ChatGPT plan, through the `codex` tool (asks
   first). Its commands always run in Codex's own sandbox: no network, writes only in the
   task's folder, and Gotong's data folder, your keys and Codex's sign-in can't be read. See
