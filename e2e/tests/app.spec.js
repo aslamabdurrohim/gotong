@@ -1415,6 +1415,7 @@ test("Claude models: add an Anthropic key in Settings → Models, pick a Claude 
   await expect(rows).toHaveCount(2); // the model without a known price is left out
   const opus = rows.filter({ hasText: "claude/claude-opus-5-6" });
   await expect(opus.locator(".mp-name")).toHaveText("Claude Opus 5.6");
+  expect((await opus.locator(".mp-name").boundingBox()).width).toBeGreaterThan(60); // the name is not squeezed out
   await expect(opus.locator(".mp-meta")).toContainText("your Anthropic key · $4 in · $20 out /M");
   await expect(panel.locator(".mp-group").first()).toHaveText("claude");
   await page.screenshot({ path: testInfo.outputPath("claude-picker.png") });
@@ -1425,8 +1426,10 @@ test("Claude models: add an Anthropic key in Settings → Models, pick a Claude 
   await press(page.locator("#agent-close"), testInfo);
 
   await send(page, `@${handle} hello ${handle}`);
-  await expect(page.locator("#messages .msg.agent", { hasText: `Claude here:` }).last()).toContainText(handle);
-  await page.screenshot({ path: testInfo.outputPath("claude-reply.png") });
+  const reply = page.locator("#messages .msg.agent", { hasText: "Claude here:" }).filter({ hasText: `hello ${handle}` });
+  await expect(reply).toHaveCount(1);
+  await reply.scrollIntoViewIfNeeded();
+  await reply.screenshot({ path: testInfo.outputPath("claude-reply.png") });
 });
 
 // mine finds your message with this text in #main and shows its buttons.
