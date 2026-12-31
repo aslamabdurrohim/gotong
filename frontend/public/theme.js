@@ -6,7 +6,7 @@ try {
     if (t === "light" || t === "dark") {
         document.documentElement.dataset.theme = t;
         // The status bar takes the chosen theme's colour, whatever the system's.
-        for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = t === "light" ? "#ffffff" : "#18181b";
+        for (const m of document.querySelectorAll('meta[name="theme-color"]')) m.content = t === "light" ? "#ffffff" : "#121a22";
     }
 } catch {
     // No storage (private mode): follow the system.

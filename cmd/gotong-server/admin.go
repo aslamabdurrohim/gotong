@@ -266,9 +266,9 @@ func (a *adminServer) page(w http.ResponseWriter, r *http.Request) {
 	if !a.signedIn(r) {
 		w.WriteHeader(http.StatusForbidden)
 		fmt.Fprint(w, `<!doctype html><meta charset="utf-8"><title>Gotong Server</title>
-<body style="font:15px -apple-system,sans-serif;background:#18181b;color:#e4e4e7;padding:40px;max-width:560px">
+<body style="font:15px -apple-system,sans-serif;background:#121a22;color:#e6ecf0;padding:40px;max-width:560px">
 <h2>Gotong Server setup</h2><p>To open this page, run this in Terminal on this computer:</p>
-<pre style="background:#111113;padding:12px;border-radius:8px">gotong-server setup</pre>
+<pre style="background:#0c1319;padding:12px;border-radius:8px">gotong-server setup</pre>
 <p>It opens the page with a sign-in link.</p></body>`)
 		return
 	}

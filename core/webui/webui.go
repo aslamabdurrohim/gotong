@@ -28,7 +28,7 @@ const CSP = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inl
 
 const notBuilt = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>Gotong</title>
 <meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="font-family:sans-serif;background:#16161a;color:#ddd;padding:24px">
+<body style="font-family:sans-serif;background:#121a22;color:#e6ecf0;padding:24px">
 <h3>Gotong server is running</h3><p>This build has no web app. Build it with
 <code>scripts/build-web.sh</code>, then build gotong-server again.</p></body></html>`
 
@@ -59,8 +59,8 @@ func Handler() http.Handler {
 		switch {
 		case p == "index.html" || p == "sw.js" || p == "manifest.webmanifest":
 			h.Set("Cache-Control", "no-cache") // always check for a new version
-		case strings.HasPrefix(p, "assets/"):
-			h.Set("Cache-Control", "public, max-age=31536000, immutable") // names contain a hash
+		case strings.HasPrefix(p, "assets/"), strings.HasPrefix(p, "fonts/"):
+			h.Set("Cache-Control", "public, max-age=31536000, immutable") // names contain a hash (fonts: a version)
 		}
 		if p == "manifest.webmanifest" {
 			h.Set("Content-Type", "application/manifest+json")
