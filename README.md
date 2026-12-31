@@ -94,8 +94,8 @@ device can do, what backups contain, and how to report a problem privately.
 ## Development
 
 New here, or an AI coding agent? Start with [AGENTS.md](AGENTS.md) (how to build, test
-and change Gotong) and [docs/architecture.md](docs/architecture.md) (how it fits
-together).
+and change Gotong), [docs/architecture.md](docs/architecture.md) (how it fits
+together) and [docs/DESIGN.md](docs/DESIGN.md) (how it looks and why).
 
 ### Build
 
