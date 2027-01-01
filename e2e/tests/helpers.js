@@ -82,12 +82,13 @@ export async function settingsGroup(page, testInfo, group) {
   await expect(page.locator(`.set-group[data-group="${group}"]`)).toBeVisible();
 }
 
-// allMembers adds every agent in the new-channel dialog, so the channel
-// works like before agents were members (tests about other things).
-export async function allMembers(page) {
-  const add = page.locator("#new-channel-members .member-add-btn");
-  while (await add.count()) {
-    await add.click();
-    await page.locator("#new-channel-members .member-pick-item").first().click();
+// addMembers adds agents (default: @assistant) in the new-channel dialog,
+// for tests about other things that mention them in the new channel.
+export async function addMembers(page, ...handles) {
+  const box = page.locator("#new-channel-members");
+  for (const h of handles.length ? handles : ["assistant"]) {
+    if (await box.locator(".member-name", { hasText: new RegExp(`^@${h}$`) }).count()) continue; // the default agent
+    await box.locator(".member-add-btn").click();
+    await box.getByRole("button", { name: `Add @${h}`, exact: true }).click();
   }
 }
