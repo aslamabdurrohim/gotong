@@ -51,6 +51,7 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 
 	pairing := &api.Pairing{Tokens: tokens}
 	srv := &api.Server{Target: b, Hub: h, Tokens: tokens, Pairing: pairing, Version: Version, Log: log.Printf,
+		Users: usersStore(dir),
 		Address: func() string { // the Tailscale address, when the server is shared in the tailnet
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()

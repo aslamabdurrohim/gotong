@@ -24,6 +24,7 @@ import {loadReviewSettings} from "./review.js";
 import {loadPictureSettings} from "./pictures.js";
 import {loadSpeechSettings} from "./speech.js";
 import {showSetupSection} from "./setupcheck.js";
+import {loadAccount} from "./account.js";
 
 // ---------- settings ----------
 
@@ -233,15 +234,23 @@ async function loadDevices() {
     $("dv-pair").classList.remove("hidden");
     $("dv-status").innerHTML = `<span><span class="dot on"></span>${esc(t(ds.length === 1 ? "devices.paired_one" : "devices.paired", {n: ds.length}))}</span>`;
     $("dv-list").innerHTML = ds.map((d) => d.this ? thisDeviceRow(d, web) :
-        `<li><b>${esc(d.name)}</b>` +
+        `<li><b>${esc(d.name)}</b>` + signedInTag(d) +
         `<span title="${esc(new Date(d.createdAt).toLocaleString(locale()))}">${esc(t("devices.added", {when: friendlyWhen(new Date(d.createdAt))}))}</span>` +
         `<button type="button" class="small secondary-btn dv-remove" data-name="${esc(d.name)}">${esc(t("devices.unpair"))}</button>` +
         `</li>`).join("");
 }
 
+// signedInTag marks a session made by signing in (it ends by itself after
+// 30 days unused), with when it was last used.
+function signedInTag(d) {
+    if (d.kind !== "login") return "";
+    const used = d.lastUsed ? ", " + t("devices.last_used", {when: friendlyWhen(new Date(d.lastUsed))}) : "";
+    return `<small class="dv-kind">${esc(t("devices.signed_in") + used)}</small>`;
+}
+
 // This device's row: in the web app it has Log out (other devices have Unpair).
 function thisDeviceRow(d, web) {
-    return `<li><b>${esc(d.name)}</b><span class="dv-this">${esc(t("devices.this_device_lower"))}</span>` +
+    return `<li><b>${esc(d.name)}</b><span class="dv-this">${esc(t("devices.this_device_lower"))}</span>` + signedInTag(d) +
         (web ? `<button type="button" class="small secondary-btn dv-logout">${esc(t("devices.log_out"))}</button>` : "") + `</li>`;
 }
 
@@ -348,6 +357,7 @@ export async function openSettings(section) {
     loadVersion();
     loadBackups();
     loadDevices();
+    loadAccount();
     renderArchived();
     $("server-where").innerHTML = `<div>${t("server.address", {address: `<code>${esc(conn.url || "")}</code>`})}</div>` +
         (state.configDir ? `<div>${t("server.data_folder", {folder: `<code>${esc(state.configDir)}</code>`})}</div>` : "");

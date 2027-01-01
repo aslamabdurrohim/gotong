@@ -124,7 +124,7 @@ Settings opens on the list (tap a group, ‹ to go back). Where each section is:
 | Models | OpenRouter key, Claude Code, Codex and the other coding agents, Local models |
 | Usage | Agent teams (hand-offs, cost per message, monthly limit) |
 | Agents | Projects, Web search, PDF reader, Voice notes, Spoken replies, Pictures, Weekly review |
-| Server | Setup check, Server, Devices, Webhook, Backups, Archived channels, Version |
+| Server | Setup check, Server, Account, Devices, Webhook, Backups, Archived channels, Version |
 
 So "Settings → Web search" is in Agents.
 
@@ -545,7 +545,10 @@ agent's own bot chat. When Telegram turns the group into a supergroup, the link 
   app in Settings → Devices), made on the setup page, by
   `gotong-server pair`, or by a device that
   is already paired (**Settings → Devices**, which also lists devices, unpairs them and logs this browser out); access is private through
-  Tailscale. See [server-setup.md](server-setup.md).
+  Tailscale. **Settings → Account** can set up sign-in: a username and password
+  (and a 2FA code from an authenticator app, with 10 backup codes). Then a browser can
+  sign in with them instead of a pairing code, and risky changes ask "Confirm it's you"
+  first. See [server-setup.md](server-setup.md).
 - **Doctor:** `gotong-server doctor` checks the data folder, config files, key,
   database, disk, backups and the running server, even when it won't start.
   `-fix` offers known repairs (put back the last config that worked, move a broken

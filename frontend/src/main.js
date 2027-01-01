@@ -21,6 +21,7 @@ import "./search.js";
 import "./routines.js";
 import "./aboutme.js";
 import "./settings.js";
+import "./account.js";
 import "./localmodels.js";
 import "./projects.js";
 import "./webapp.js";

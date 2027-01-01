@@ -18,8 +18,10 @@ import (
 	"net/http"
 	"reflect"
 	"strings"
+	"sync"
 	"time"
 
+	"github.com/aslamabdurrohim/gotong/core/auth"
 	"github.com/aslamabdurrohim/gotong/core/hub"
 	"github.com/aslamabdurrohim/gotong/core/mcpserver"
 	"github.com/aslamabdurrohim/gotong/core/service"
@@ -76,13 +78,21 @@ type Server struct {
 	Version    string
 	Ping       time.Duration // keep-alive for /v1/events; default 25s
 	Log        func(format string, args ...any)
+	// Users is optional: the accounts people sign in with (login.go). With
+	// none, only paired devices get in, as before.
+	Users *auth.Store
+	// Limiter slows down wrong sign-in tries (nil = auth.NewLimiter()).
+	Limiter *auth.Limiter
+
+	limOnce   sync.Once
+	confirmed confirms
 }
 
 var errorType = reflect.TypeOf((*error)(nil)).Elem()
 
 var serverMethodNames = func() map[string]struct{} {
 	m := map[string]struct{}{}
-	for _, n := range ServerMethods {
+	for _, n := range append(append([]string(nil), ServerMethods...), AccountMethods...) {
 		m[n] = struct{}{}
 	}
 	return m
@@ -105,7 +115,9 @@ func (s *Server) Handler() http.Handler {
 		_, err := s.Target.Svc()
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "ready": err == nil, "version": s.Version})
 	})
-	mux.HandleFunc("/v1/pair", s.handlePair) // no token yet: the pairing code is the proof
+	mux.HandleFunc("/v1/pair", s.handlePair)   // no token yet: the pairing code is the proof
+	mux.HandleFunc("/v1/login", s.handleLogin) // no token yet: the password (and 2FA code) is the proof
+	mux.HandleFunc("/v1/logout", s.auth(s.handleLogout))
 	mux.HandleFunc("/v1/rpc/", s.auth(s.rpc))
 	if s.OAuthCallback != nil {
 		mux.HandleFunc("/v1/oauth/callback", s.OAuthCallback)
@@ -161,14 +173,34 @@ func bearer(r *http.Request) string {
 	return strings.TrimSpace(strings.TrimPrefix(h, "Bearer "))
 }
 
+// token returns the request's session: the bearer token, or the web app's
+// session cookie (fromCookie).
+func token(r *http.Request) (tok string, fromCookie bool) {
+	if t := bearer(r); t != "" {
+		return t, false
+	}
+	if c, err := r.Cookie(SessionCookie); err == nil && c.Value != "" {
+		return c.Value, true
+	}
+	return "", false
+}
+
 func (s *Server) auth(next func(http.ResponseWriter, *http.Request, string)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		device, ok := s.Tokens.Check(bearer(r))
+		tok, fromCookie := token(r)
+		d, ok := s.Tokens.CheckDevice(tok)
 		if !ok {
-			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "missing or wrong device token (Authorization: Bearer <token>)"})
+			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "missing or wrong device token (Authorization: Bearer <token>), or your session has ended: sign in again"})
 			return
 		}
-		next(w, r, device)
+		// A browser sends the cookie with every request to this address,
+		// also one a page on another site makes it send; only Gotong's own
+		// page may change something with it.
+		if fromCookie && r.Method != http.MethodGet && r.Method != http.MethodHead && !sameOrigin(r) {
+			writeJSON(w, http.StatusForbidden, map[string]string{"error": "this request didn't come from Gotong's own page"})
+			return
+		}
+		next(w, r, d.Name)
 	}
 }
 
@@ -182,6 +214,10 @@ func (s *Server) rpc(w http.ResponseWriter, r *http.Request, device string) {
 	_, own := serverMethodNames[name]
 	if !own && (!s.allowed(name) || !m.IsValid()) {
 		writeJSON(w, http.StatusNotFound, map[string]string{"error": fmt.Sprintf("no method %q", name)})
+		return
+	}
+	if NeedsConfirm[name] && s.signInOn() && !s.confirmed.ok(device) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"error": confirmNeeded, "code": "confirm_needed"})
 		return
 	}
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, MaxRPCBody))
@@ -262,13 +298,13 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request, device string) {
 	}
 	tick := time.NewTicker(ping)
 	defer tick.Stop()
-	token := bearer(r)
+	tok, _ := token(r)
 	for {
 		select {
 		case <-r.Context().Done():
 			return
 		case <-tick.C:
-			if _, ok := s.Tokens.Check(token); !ok {
+			if _, ok := s.Tokens.Check(tok); !ok {
 				return // revoked
 			}
 			fmt.Fprint(w, ": ping\n\n")

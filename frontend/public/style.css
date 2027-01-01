@@ -1333,3 +1333,24 @@ p.hint { margin: 0; }
 .member-answer { color: var(--muted); font-size: 12px; margin-top: 4px; }
 .member-answer.ok { color: var(--ok-text); }
 .mention-menu .not-member { color: var(--muted); font-size: 12px; font-style: italic; }
+
+/* Sign-in (login screen) and Settings → Account (account.js) */
+.key-setup .signin-form { flex-direction: column; flex-wrap: nowrap; margin: 0 0 18px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.key-setup .signin-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.key-setup .signin-form button { padding: 11px 14px; align-self: flex-start; }
+.key-setup .signin-form .signin-or { margin: 6px 0 0; font-size: 12px; }
+.dv-list li .dv-kind { color: var(--muted); font-size: 11px; }
+.ac-body { display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+.ac-body p { margin: 4px 0; }
+.ac-role { margin-left: 6px; color: var(--muted); font-size: 12px; }
+.ac-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.ac-buttons { flex-wrap: wrap; }
+.ac-form { display: flex; flex-direction: column; gap: 8px; }
+.ac-form label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.ac-panel { margin-top: 6px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; }
+.ac-qr { width: 200px; max-width: 100%; border-radius: 8px; overflow: hidden; background: #fff; }
+.ac-qr svg { display: block; width: 100%; height: auto; }
+.ac-secret { word-break: break-all; user-select: all; -webkit-user-select: all; }
+.ac-codes { list-style: none; margin: 6px 0; padding: 0; display: grid; grid-template-columns: repeat(2, max-content); gap: 4px 20px; }
+.ac-codes code { font-size: 13px; user-select: all; -webkit-user-select: all; }
+#ac-section .row { margin-top: 6px; }

@@ -6,6 +6,11 @@ export const platform = "web";
 export const openURL = (url) => window.open(url, "_blank", "noopener");
 
 const TOKEN_KEY = "gotong.token";
+// COOKIE in place of a token: this browser signed in, and its session is an
+// HttpOnly cookie the page can't read (the browser sends it by itself).
+export const COOKIE = "cookie";
+// authHeader is the token's header; none for the cookie.
+const authHeader = (tok) => tok && tok !== COOKIE ? {"Authorization": `Bearer ${tok}`} : {};
 export const token = {
     get: () => { try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; } },
     set: (t) => { try { localStorage.setItem(TOKEN_KEY, t); } catch { /* private mode */ } },
@@ -33,7 +38,7 @@ export async function rpc(method, args, tok = token.get()) {
     try {
         res = await fetch(`/v1/rpc/${method}`, {
             method: "POST",
-            headers: {"Authorization": `Bearer ${tok}`, "Content-Type": "application/json"},
+            headers: {...authHeader(tok), "Content-Type": "application/json"},
             body: JSON.stringify(args),
         });
     } catch {
@@ -65,6 +70,44 @@ export async function pair(code, device) {
     try { body = await res.json(); } catch { /* not JSON */ }
     if (!res.ok) throw serverError(body, res);
     return body.token;
+}
+
+// signInOn asks whether this server has accounts (then the sign-in form shows).
+export async function signInOn() {
+    try {
+        const res = await fetch("/v1/login");
+        return res.ok && (await res.json()).enabled === true;
+    } catch {
+        return false;
+    }
+}
+
+// signIn trades a username, password and (with 2FA) a code for a session
+// cookie. An error with need = "code" asks for the code.
+export async function signIn(username, password, code, device) {
+    let res;
+    try {
+        res = await fetch("/v1/login", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({username, password, code, device, cookie: true}),
+        });
+    } catch {
+        throw unreachable();
+    }
+    let body = {};
+    try { body = await res.json(); } catch { /* not JSON */ }
+    if (!res.ok) throw Object.assign(serverError(body, res), {need: body.need || ""});
+    token.set(COOKIE);
+    return body.device;
+}
+
+// signOut ends this browser's session on the server (the cookie too).
+export async function signOut() {
+    try {
+        await fetch("/v1/logout", {method: "POST", headers: authHeader(token.get())});
+    } catch { /* offline: the token is forgotten here anyway */ }
+    token.clear();
 }
 
 export const Call = {
@@ -109,7 +152,7 @@ async function startStream() {
     for (;;) {
         try {
             abort = new AbortController();
-            const res = await fetch("/v1/events", {headers: {"Authorization": `Bearer ${token.get()}`}, signal: abort.signal});
+            const res = await fetch("/v1/events", {headers: authHeader(token.get()), signal: abort.signal});
             if (res.status === 401) {
                 streamUp = false;
                 emit("conn:state", {up: false, fatal: true, error: t("conn.token_refused_short")});

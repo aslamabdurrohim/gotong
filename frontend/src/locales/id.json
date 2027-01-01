@@ -738,7 +738,9 @@
     "then_listed": "Lalu perangkat baru muncul di daftar di atas.",
     "qr_label": "Kode QR untuk tautan pasangan",
     "select_link": "Pilih tautannya lalu salin",
-    "confirm_unpair": "Putuskan \"{name}\"? Perangkat itu langsung berhenti bekerja dan perlu kode pasangan baru untuk tersambung lagi."
+    "confirm_unpair": "Putuskan \"{name}\"? Perangkat itu langsung berhenti bekerja dan perlu kode pasangan baru untuk tersambung lagi.",
+    "signed_in": "masuk dengan kata sandi",
+    "last_used": "dipakai {when}"
   },
   "backup": {
     "backups": "Backup",
@@ -1277,5 +1279,60 @@
     "not_member": "tidak di saluran ini",
     "add_member": "Tambah anggota",
     "add_agent_named": "Tambahkan @{agent}"
+  },
+  "signin": {
+    "sign_in": "Masuk",
+    "username": "Nama pengguna",
+    "password": "Kata sandi",
+    "code": "Kode 2FA",
+    "code_placeholder": "Kode 6 angka atau kode cadangan",
+    "or_pair": "Atau hubungkan perangkat ini dengan kode pasangan:",
+    "session_ended": "Sesimu sudah berakhir. Masuk lagi."
+  },
+  "account": {
+    "account": "Akun",
+    "off_hint": "Masuk dengan kata sandi belum aktif: setiap perangkat yang dipasangkan bisa masuk tanpa kata sandi. Buat nama pengguna dan kata sandi untuk masuk dari browser, dan supaya diminta kata sandi sebelum perubahan berisiko (kunci, alat, memasangkan perangkat).",
+    "new_password": "Kata sandi baru",
+    "repeat_password": "Ulangi kata sandi",
+    "password_rules": "Minimal 12 karakter. Beberapa kata digabung mudah diingat dan sulit ditebak.",
+    "set_up": "Aktifkan masuk",
+    "set_up_done": "Masuk dengan kata sandi sudah aktif. Aktifkan juga 2FA: akunmu tetap aman walaupun ada yang tahu kata sandinya.",
+    "passwords_differ": "Kedua kata sandi tidak sama.",
+    "signed_in_as": "Kamu {name}",
+    "role_owner": "pemilik",
+    "role_admin": "admin",
+    "role_member": "anggota",
+    "twofa": "Masuk dua langkah (2FA)",
+    "twofa_on": "Aktif",
+    "twofa_off": "Mati",
+    "twofa_hint": "Dengan 2FA, masuk juga butuh kode 6 angka dari aplikasi autentikator di ponselmu (Google Authenticator, 1Password, Aegis, …).",
+    "backup_left": "Sisa {n} kode cadangan",
+    "backup_left_one": "Sisa 1 kode cadangan",
+    "change_password": "Ganti kata sandi",
+    "new_codes": "Kode cadangan baru",
+    "twofa_turn_on": "Aktifkan 2FA",
+    "twofa_turn_off": "Matikan 2FA",
+    "twofa_off_confirm": "Matikan 2FA? Masuk hanya akan butuh kata sandi.",
+    "twofa_now_off": "2FA sudah mati.",
+    "twofa_now_on": "2FA sudah aktif. Simpan kode cadangan di tempat yang aman.",
+    "current_password": "Kata sandi sekarang",
+    "others_sign_out": "Perangkat lain yang masuk dengan kata sandi lama harus masuk lagi.",
+    "save_password": "Simpan kata sandi",
+    "password_changed": "Kata sandi sudah diganti. Perangkat lain yang sedang masuk sudah dikeluarkan.",
+    "twofa_steps": "Masukkan kata sandimu. Lalu pindai kode QR dengan aplikasi autentikator dan ketik kode yang muncul.",
+    "next": "Lanjut",
+    "scan_qr": "Pindai kode QR ini dengan aplikasi autentikatormu:",
+    "or_type_secret": "Atau ketik kunci ini di aplikasi:",
+    "first_code": "Kode 6 angka dari aplikasi",
+    "qr_label": "Kode QR untuk menambahkan Gotong ke aplikasi autentikator",
+    "backup_codes": "Kode cadangan",
+    "backup_hint": "Tiap kode bisa dipakai sekali, sebagai ganti kode aplikasi, kalau ponselmu hilang. Kode ini hanya ditampilkan sekarang: salin ke pengelola kata sandi atau cetak.",
+    "copy_codes": "Salin kode",
+    "saved_them": "Sudah saya simpan"
+  },
+  "confirm_it": {
+    "title": "Pastikan ini kamu",
+    "hint": "Perubahan ini dilindungi. Masukkan kata sandimu (dan kode 2FA, kalau aktif) untuk lanjut. Di perangkat ini berlaku selama 10 menit.",
+    "confirm": "Konfirmasi"
   }
 }

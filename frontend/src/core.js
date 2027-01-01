@@ -18,8 +18,27 @@ export function setConn(c) {
     conn = c;
 }
 
-export const call = (method, ...args) =>
+const rawCall = (method, ...args) =>
     conn.mode === "remote" && !LOCAL_ONLY.has(method) ? local("RemoteCall", method, args) : local(method, ...args);
+
+// Once sign-in is on, risky calls (keys, tools, pairing) answer
+// "confirm_needed" until the person enters their password again
+// (account.js sets the hook that asks); then the call is tried once more.
+let confirmHook = null;
+export function setConfirmHook(fn) {
+    confirmHook = fn;
+}
+
+export const call = async (method, ...args) => {
+    try {
+        return await rawCall(method, ...args);
+    } catch (err) {
+        const text = String(err?.message ?? err);
+        if (!confirmHook || method === "ConfirmIdentity" || !text.includes("confirm_needed")) throw err;
+        if (!await confirmHook()) throw new Error(text.replace(/^.*?confirm_needed:\s*/, ""));
+        return rawCall(method, ...args);
+    }
+};
 
 export const on = (name, fn) => Events.On(name, fn);
 
@@ -142,6 +161,14 @@ export const go = {
     skillMarkdown: (sk) => call("SkillMarkdown", sk),
     connection: () => call("Connection"),
     devices: () => call("Devices"),
+    me: () => call("Me"),
+    setupSignIn: (username, password) => call("SetupSignIn", username, password),
+    changePassword: (current, next) => call("ChangePassword", current, next),
+    startTwoFactor: (password) => call("StartTwoFactor", password),
+    confirmTwoFactor: (code) => call("ConfirmTwoFactor", code),
+    turnOffTwoFactor: () => call("TurnOffTwoFactor"),
+    newBackupCodes: () => call("NewBackupCodes"),
+    confirmIdentity: (password, code) => call("ConfirmIdentity", password, code),
     newPairCode: (name) => call("NewPairCode", name),
     removeDevice: (name) => call("RemoveDevice", name),
     setConnection: (url, token) => call("SetConnection", url, token),

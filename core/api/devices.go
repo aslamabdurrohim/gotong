@@ -20,6 +20,9 @@ type DeviceInfo struct {
 	Name      string    `json:"name"`
 	CreatedAt time.Time `json:"createdAt"`
 	This      bool      `json:"this"` // the device that asked
+	// Kind is "login" for a signed-in session (it ends by itself), else "".
+	Kind     string    `json:"kind,omitempty"`
+	LastUsed time.Time `json:"lastUsed,omitempty"`
 }
 
 // ServerMethods are the RPC methods the API server answers itself.
@@ -65,7 +68,7 @@ func (s *Server) serverMethod(name string, raw []json.RawMessage, device string)
 		}
 		out := make([]DeviceInfo, 0, len(ds))
 		for _, d := range ds {
-			out = append(out, DeviceInfo{Name: d.Name, CreatedAt: d.CreatedAt, This: d.Name == device})
+			out = append(out, DeviceInfo{Name: d.Name, CreatedAt: d.CreatedAt, This: d.Name == device, Kind: d.Kind, LastUsed: d.LastUsed})
 		}
 		return out, nil, true
 	case "NewPairCode":
@@ -115,5 +118,5 @@ func (s *Server) serverMethod(name string, raw []json.RawMessage, device string)
 		s.logf("RemoveDevice %q from device %q", target, device)
 		return true, nil, true
 	}
-	return nil, nil, false
+	return s.accountMethod(name, raw, device)
 }
