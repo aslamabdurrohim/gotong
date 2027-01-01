@@ -163,7 +163,7 @@ function showTurnOn() {
                 <div class="ac-qr"></div>
                 <p class="hint">${esc(t("account.or_type_secret"))} <code class="ac-secret">${esc(setup.secret.replace(/(.{4})/g, "$1 ").trim())}</code></p>
                 ${field("ac-2fa-code", t("account.first_code"), "text", "one-time-code", `inputmode="numeric" placeholder="123456"`)}
-                <div class="row"><button type="submit" class="small">${esc(t("account.twofa_turn_on"))}</button></div>
+                <div class="row"><button type="submit" class="small">${esc(t("account.check_code"))}</button></div>
             </form>`);
         p.querySelector(".ac-qr").append(qrSVG(setup.uri, t("account.qr_label")));
         $("ac-2fa-code").focus();

@@ -1328,7 +1328,8 @@
     "backup_codes": "Backup codes",
     "backup_hint": "Each code works once, in place of the app's code, if you lose your phone. They are shown only now: copy them to a password manager or print them.",
     "copy_codes": "Copy codes",
-    "saved_them": "I saved them"
+    "saved_them": "I saved them",
+    "check_code": "Check the code"
   },
   "confirm_it": {
     "title": "Confirm it's you",

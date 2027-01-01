@@ -1328,7 +1328,8 @@
     "backup_codes": "Kode cadangan",
     "backup_hint": "Tiap kode bisa dipakai sekali, sebagai ganti kode aplikasi, kalau ponselmu hilang. Kode ini hanya ditampilkan sekarang: salin ke pengelola kata sandi atau cetak.",
     "copy_codes": "Salin kode",
-    "saved_them": "Sudah saya simpan"
+    "saved_them": "Sudah saya simpan",
+    "check_code": "Cek kode"
   },
   "confirm_it": {
     "title": "Pastikan ini kamu",
