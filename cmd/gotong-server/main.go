@@ -68,6 +68,13 @@ TAVILY_API_KEY (overrides set-tavily-key).
 func main() {
 	log.SetFlags(log.LstdFlags)
 	os.Args = takeDataFlag(os.Args)
+	// gotools is an MCP server the agents use on a project folder. It needs
+	// no data folder, and it runs without GOTONG_HOME (childenv), so it must
+	// not make the default one.
+	if len(os.Args) > 1 && os.Args[1] == "gotools" {
+		goToolsCmd(os.Args[2:])
+		return
+	}
 	dir, err := config.Dir()
 	if err != nil {
 		fatal(err)
@@ -108,8 +115,6 @@ func main() {
 		info(dir, tokens)
 	case "doctor":
 		doctorCmd(dir, args)
-	case "gotools":
-		goToolsCmd(args)
 	case "version":
 		fmt.Println(Version)
 	case "help", "-h", "--help":

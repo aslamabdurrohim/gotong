@@ -976,6 +976,22 @@ test("message box: the text has the whole width, the tools are below it", async 
   await box.fill("");
 });
 
+test("message box: Send with only blank lines clears them and the box shrinks back", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const box = page.locator("#composer textarea");
+  const small = (await box.boundingBox()).height;
+  const before = await page.locator("#messages .msg").count();
+  await box.fill("\n\n\n\n");
+  await expect.poll(async () => (await box.boundingBox()).height).toBeGreaterThan(small + 40);
+  await page.screenshot({ path: testInfo.outputPath("composer-blank-lines.png") });
+  await press(page.locator("#composer button[type=submit]"), testInfo);
+  await expect(box).toHaveValue("");
+  await expect.poll(async () => (await box.boundingBox()).height).toBeLessThanOrEqual(small + 1);
+  expect(await page.locator("#messages .msg").count()).toBe(before); // nothing was sent
+  await page.screenshot({ path: testInfo.outputPath("composer-cleared.png") });
+});
+
 test("@you asks: Needs you shows plain text, and the DM link opens the agent's DM", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");

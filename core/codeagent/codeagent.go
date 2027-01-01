@@ -25,6 +25,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/aslamabdurrohim/gotong/core/childenv"
 )
 
 // Settings are the user's choices (Settings → Projects → Claude Code).
@@ -248,30 +250,14 @@ func rulePath(p string) string {
 	}, p)
 }
 
-// privateEnv are removed from Claude Code's environment: Gotong's own keys,
-// and Anthropic API credentials (with one, Claude Code bills the API, not
-// the user's subscription). CLAUDECODE marks a Claude Code session and
-// makes a nested claude refuse to start.
-var privateEnv = map[string]bool{
-	"OPENROUTER_API_KEY":   true,
-	"TAVILY_API_KEY":       true,
-	"ANTHROPIC_API_KEY":    true,
-	"ANTHROPIC_AUTH_TOKEN": true,
-	"CLAUDECODE":           true,
-}
+// privateEnv are removed from the coding agents' environment, besides
+// Gotong's own secrets (childenv): Anthropic API credentials (with one,
+// Claude Code bills the API, not the user's subscription), and CLAUDECODE,
+// which marks a Claude Code session and makes a nested claude refuse to start.
+var privateEnv = []string{"ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDECODE"}
 
 // Env is the environment for Claude Code, from the server's own.
-func Env(parent []string) []string {
-	out := make([]string, 0, len(parent))
-	for _, kv := range parent {
-		k, _, _ := strings.Cut(kv, "=")
-		if privateEnv[strings.ToUpper(k)] {
-			continue
-		}
-		out = append(out, kv)
-	}
-	return out
-}
+func Env(parent []string) []string { return childenv.Without(parent, privateEnv...) }
 
 // Result is what one job came to.
 type Result struct {

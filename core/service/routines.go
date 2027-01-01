@@ -265,7 +265,7 @@ func (s *Service) Tick(now time.Time) int {
 func (s *Service) StartScheduler(ctx context.Context, interval time.Duration) {
 	s.schedOnce.Do(func() {
 		go func() {
-			s.Tick(s.clock()) // catch up right away
+			s.safeTick() // catch up right away
 			t := time.NewTicker(interval)
 			defer t.Stop()
 			for {
@@ -273,9 +273,16 @@ func (s *Service) StartScheduler(ctx context.Context, interval time.Duration) {
 				case <-ctx.Done():
 					return
 				case <-t.C:
-					s.Tick(s.clock())
+					s.safeTick()
 				}
 			}
 		}()
 	})
+}
+
+// safeTick runs one scheduler check. A panic there is logged and the next
+// check still comes: one broken routine must not stop every other one.
+func (s *Service) safeTick() {
+	defer keepGoing("the scheduler")
+	s.Tick(s.clock())
 }

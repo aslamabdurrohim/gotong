@@ -132,7 +132,12 @@ func (g Dir) EditFile(rel, old, new string, all bool) (string, error) {
 	if len(text) > MaxWrite {
 		return "", fmt.Errorf("the file would be too big (at most %d bytes)", MaxWrite)
 	}
-	st, _ := os.Stat(full)
+	// The file can be gone by now (another agent, a checkout): say so
+	// instead of crashing on a nil file info.
+	st, err := os.Stat(full)
+	if err != nil {
+		return "", fmt.Errorf("%s changed while editing: read it again and try again", clean)
+	}
 	if err := os.WriteFile(full, []byte(text), st.Mode().Perm()); err != nil {
 		return "", err
 	}

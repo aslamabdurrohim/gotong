@@ -557,3 +557,30 @@ func TestPolicyFor_AccessLevels(t *testing.T) {
 		t.Error(`ValidAccess("auto") = true`)
 	}
 }
+
+// A tool that panics (a bug) becomes a tool error the model can read; the
+// turn goes on and the server keeps running.
+func TestRun_ToolPanicIsAToolError(t *testing.T) {
+	host := tools.NewFuncHost(tools.FuncTool{
+		Tool: tools.Tool{Name: "broken"},
+		Fn: func(context.Context, json.RawMessage) (string, error) {
+			var m map[string]int
+			m["x"] = 1 // nil map: panics
+			return "", nil
+		},
+	})
+	llmFake := &scripted{results: []*llm.Result{
+		{ToolCalls: []llm.ToolCall{call("c1", "broken", `{}`)}},
+		{Content: "sorry, that tool is broken"},
+	}}
+	var got tools.Result
+	out, err := (&Runner{LLM: llmFake, Tools: host}).Run(context.Background(), Agent{Model: "m", UseTools: true},
+		[]llm.Message{{Role: llm.RoleUser, Content: "go"}},
+		Hooks{OnToolResult: func(_ llm.ToolCall, r tools.Result) { got = r }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !got.IsError || !strings.Contains(got.Text, "crashed") || out.Final != "sorry, that tool is broken" {
+		t.Fatalf("result=%+v final=%q", got, out.Final)
+	}
+}

@@ -239,3 +239,26 @@ func TestPreviewCommand(t *testing.T) {
 		t.Errorf("args = %q", got)
 	}
 }
+
+// git (and the hooks and aliases it may run) gets the server's environment
+// without Gotong's secrets.
+func TestGitEnvHasNoSecrets(t *testing.T) {
+	p := repo(t)
+	t.Setenv("OPENROUTER_API_KEY", "sk-or-secret")
+	t.Setenv("GOTONG_TOKEN", "gts_secret")
+	if out, err := git(context.Background(), p.Dir, "config", "alias.showenv", "!env"); err != nil {
+		t.Fatal(err, out)
+	}
+	out, err := git(context.Background(), p.Dir, "showenv")
+	if err != nil {
+		t.Fatal(err, out)
+	}
+	if !strings.Contains(out, "GIT_TERMINAL_PROMPT=0") {
+		t.Fatalf("alias output is not git's environment:\n%s", out)
+	}
+	for _, k := range []string{"OPENROUTER_API_KEY=", "GOTONG_TOKEN="} {
+		if strings.Contains(out, k) {
+			t.Errorf("%s reached git", k)
+		}
+	}
+}

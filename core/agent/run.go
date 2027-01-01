@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
+	"runtime/debug"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -529,7 +531,7 @@ func (r *Runner) execTool(ctx context.Context, call llm.ToolCall, own time.Durat
 	}
 	tctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
-	res, err := r.Tools.Call(tctx, call.Function.Name, args)
+	res, err := callTool(tctx, r.Tools, call.Function.Name, args)
 	if err != nil {
 		if errors.Is(tctx.Err(), context.DeadlineExceeded) {
 			return tools.Result{Text: fmt.Sprintf("Tool timed out after %s.", timeout), IsError: true}
@@ -555,4 +557,17 @@ func toLLMTools(ts []tools.Tool) []llm.Tool {
 		})
 	}
 	return out
+}
+
+// callTool calls a tool, and turns a panic (a bug in a tool or in Gotong)
+// into an error the model reads. Tools run in the agent's goroutine, where
+// a panic would otherwise stop the whole server and every other agent.
+func callTool(ctx context.Context, host tools.Host, name string, args json.RawMessage) (res tools.Result, err error) {
+	defer func() {
+		if p := recover(); p != nil {
+			log.Printf("panic in tool %s (a bug; the server keeps running): %v\n%s", name, p, debug.Stack())
+			err = fmt.Errorf("the tool crashed (a bug in the tool or in Gotong): %v", p)
+		}
+	}()
+	return host.Call(ctx, name, args)
 }

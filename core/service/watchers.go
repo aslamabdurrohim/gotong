@@ -365,7 +365,7 @@ func (s *Service) smartFilterSaysYes(r Routine, fresh []watch.Item) bool {
 		ok, model, usage, err := ask(ctx, r.Watch.Ask, watch.Text(fresh, WatchMaxItems, WatchMaxChars))
 		cancel()
 		if model != "" {
-			_ = s.st.AddRun(context.Background(), store.Run{
+			s.recordRun(store.Run{
 				ID: s.newID("run"), Agent: "gotong", ChannelID: r.ChannelID, Model: model, Status: "watch-filter",
 				PromptTokens: usage.PromptTokens, CompletionTokens: usage.CompletionTokens, CostUSD: usage.Cost,
 				StartedAt: started, FinishedAt: time.Now(),

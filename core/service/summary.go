@@ -103,6 +103,7 @@ func (s *Service) maybeSummarize(channelID, threadRootID, handle string) {
 	s.bg.Add(1)
 	go func() {
 		defer s.bg.Done()
+		defer keepGoing("a conversation summary")
 		defer func() {
 			s.mu.Lock()
 			delete(s.summarizing, key)
@@ -144,7 +145,7 @@ func (s *Service) maybeSummarize(channelID, threadRootID, handle string) {
 			text, model, usage, err := f(ctx, sum.Text, lines)
 			cancel()
 			if model != "" {
-				_ = s.st.AddRun(context.Background(), store.Run{
+				s.recordRun(store.Run{
 					ID: s.newID("run"), Agent: "gotong", ChannelID: channelID, Model: model, Status: "summary",
 					PromptTokens: usage.PromptTokens, CompletionTokens: usage.CompletionTokens, CostUSD: usage.Cost,
 					StartedAt: started, FinishedAt: time.Now(),

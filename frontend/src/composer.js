@@ -352,7 +352,16 @@ function setupComposer(form, send) {
             return;
         }
         const ids = files.ready();
-        if ((!text && !ids.length) || !state.current) return;
+        if (!text && !ids.length) {
+            // Only blank lines (the return key on a phone adds them): nothing
+            // to send, but clear them so the box shrinks back.
+            if (input.value) {
+                input.value = "";
+                autoGrow();
+            }
+            return;
+        }
+        if (!state.current) return;
         input.value = "";
         autoGrow();
         hideMenu();

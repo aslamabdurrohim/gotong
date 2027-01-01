@@ -150,8 +150,8 @@ type Service struct {
 	agents     map[string]agent.Agent // by handle
 	order      []string               // handles in display order
 	defAgent   string
-	locks      map[string]*sync.Mutex // one active turn per channel/thread
-	steer      map[string]*steerBox   // channel/thread -> the agent working there now
+	locks      map[string]*turnLock // one active turn per channel/thread (turnlock.go)
+	steer      map[string]*steerBox // channel/thread -> the agent working there now
 	runs       map[string]context.CancelFunc
 	pending    map[string]pendingApproval // approval ID -> waiting run
 	limits     Limits
@@ -252,7 +252,7 @@ func New(runner *agent.Runner, st store.Store, seed []agent.Agent, defaultHandle
 		active:  active,
 		links:   &agent.SeenLinks{},
 		agents:  map[string]agent.Agent{},
-		locks:   map[string]*sync.Mutex{},
+		locks:   map[string]*turnLock{},
 		steer:   map[string]*steerBox{},
 		runs:    map[string]context.CancelFunc{},
 		pending: map[string]pendingApproval{},
@@ -565,16 +565,13 @@ func (s *Service) sendMsgOpts(channelID, threadRootID, text string, files []stor
 			return SendResult{Message: msg, Agents: []string{handle}, Steered: true}, nil
 		}
 	}
-	lock := s.locks[key]
-	if lock == nil {
-		lock = &sync.Mutex{}
-		s.locks[key] = lock
-	}
+	var lock *turnLock
 	stopping := s.stopping && len(handles) > 0
 	if stopping {
 		handles = nil
 	} else if len(handles) > 0 {
 		s.working++
+		lock = s.takeTurnLock(key)
 	}
 	s.mu.Unlock()
 	s.emit.Emit(EvMessage, msg)
@@ -588,11 +585,13 @@ func (s *Service) sendMsgOpts(channelID, threadRootID, text string, files []stor
 	if len(handles) > 0 {
 		started = true
 		go func() {
+			defer keepGoing("an agent turn")
 			defer func() {
 				s.mu.Lock()
 				s.working--
 				s.mu.Unlock()
 			}()
+			defer s.dropTurnLock(key, lock)
 			if done != nil {
 				defer done()
 			}
@@ -654,12 +653,6 @@ func (s *Service) route(ch Channel, text string) (handles, outsiders []string) {
 		return []string{ch.DefaultAgent}, nil
 	}
 	return nil, nil
-}
-
-// runAgent runs one agent turn. hop is 0 for agents you mentioned, and
-// counts up when agents pass work to each other.
-func (s *Service) runAgent(ch Channel, threadRootID, handle string, hop int) RunEnd {
-	return s.runAgentWith(ch, threadRootID, handle, hop, runOpts{})
 }
 
 // runOpts change one run (Retry): another model, and the conversation as
@@ -781,7 +774,7 @@ func (s *Service) runAgentWith(ch Channel, threadRootID, handle string, hop int,
 	s.saveReply(&end, &run, ch, threadRootID, a.Handle, replyText(out.Final, end.Status), steps, replyPause(a, out, time.Since(started)))
 	// After the reply (the run names it) and before EvRunEnd, so whoever
 	// reacts to the end (the Activity view) finds the run.
-	_ = s.st.AddRun(context.Background(), run)
+	s.recordRun(run)
 	s.emit.Emit(EvRunEnd, end)
 	if ch.Project != "" && threadRootID != "" {
 		// The task card shows what this reply changed.

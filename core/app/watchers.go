@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aslamabdurrohim/gotong/core/childenv"
 	"github.com/aslamabdurrohim/gotong/core/imapwatch"
 	"github.com/aslamabdurrohim/gotong/core/llm"
 	"github.com/aslamabdurrohim/gotong/core/mcphost"
@@ -60,7 +61,7 @@ const watchOutputMax = 2 << 20
 func runWatchCommand(ctx context.Context, program string, args []string, dir string) (string, error) {
 	cmd := exec.CommandContext(ctx, program, args...)
 	cmd.Dir = dir
-	cmd.Env = watchEnv(os.Environ())
+	cmd.Env = childenv.Without(os.Environ()) // without Gotong's keys
 	var out, errOut limitedBuffer
 	out.max, errOut.max = watchOutputMax, 4096
 	cmd.Stdout, cmd.Stderr = &out, &errOut
@@ -75,21 +76,6 @@ func runWatchCommand(ctx context.Context, program string, args []string, dir str
 		return "", errors.New("the command failed: " + msg)
 	}
 	return out.String(), nil
-}
-
-// watchEnv is the environment for a watcher's program: the server's own,
-// without Gotong's keys (OPENROUTER_API_KEY, TAVILY_API_KEY, GOTONG_*).
-func watchEnv(parent []string) []string {
-	out := make([]string, 0, len(parent))
-	for _, kv := range parent {
-		k, _, _ := strings.Cut(kv, "=")
-		k = strings.ToUpper(k)
-		if k == "OPENROUTER_API_KEY" || k == "TAVILY_API_KEY" || strings.HasPrefix(k, "GOTONG_") {
-			continue
-		}
-		out = append(out, kv)
-	}
-	return out
 }
 
 // fetchFeed reads an RSS or Atom feed from a public address (not this
