@@ -148,7 +148,7 @@ func (s *Server) Handler() http.Handler {
 		}
 		webhook.MessageHandler(svc)(w, r)
 	}))
-	return noCORS(mux)
+	return noCORS(bodyDeadline(mux))
 }
 
 // noCORS answers preflight requests without allowing any other origin. The
