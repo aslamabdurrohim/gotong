@@ -100,7 +100,7 @@ Use these before you make a new one.
 | Provider row | `providers.js`, `.pv-row` | Name, provider, one status line (models · spent this month · agents), then small buttons. Changes open a small form inside the row; Remove asks there. |
 | Card that asks | `.approval`, `.pause-card` | Say who wants what, then the buttons. The safe choice is as easy to find as the other. |
 | Not in this channel | `members.js`, `.member-card` | A `.pause-card` with **Add to channel** and **Don't add**. Once answered it goes quiet (no yellow) and says the answer. |
-| Members list | `members.js`, `.member-row` | One row per agent in its color; the default agent says so and has no Remove. Add is a select and a small button under the list. |
+| Members list | `members.js` `memberList`, `.member-row` | One row per member in its color; the default agent says so and has no Remove. **+ Add member** under the list opens the other agents (`.member-pick`); tap one to add it. The same in New channel and channel settings. |
 
 One main (blue) button per form or dialog. Other buttons are `button.small`. Delete is
 `.danger`, and asks again before it deletes.

@@ -175,16 +175,23 @@ test("channel members: only members answer; mentioning another agent offers Add 
   await expect(page.locator(`.sidebar li[data-id="dm-${helper}"]`)).toHaveCount(1);
   await press(page.locator("#agent-close"), testInfo);
 
-  // New channel: the default agent is ticked and can't be unticked.
+  // New channel: the default agent is in the list and can't be removed;
+  // "+ Add member" adds one (here added, then removed again).
   await openMenu(page, testInfo);
   await press(page.locator("#new-channel-btn"), testInfo);
   await page.locator("#new-channel-name").fill(name);
   await page.locator("#new-channel-agent").selectOption("assistant");
   const picker = page.locator("#new-channel-members");
-  await expect(picker.locator('input[value="assistant"]')).toBeChecked();
-  await expect(picker.locator('input[value="assistant"]')).toBeDisabled();
-  await expect(picker.locator(`input[value="${helper}"]`)).not.toBeChecked();
+  await expect(picker.locator(".member-row")).toHaveCount(1);
+  await expect(picker.locator(".member-row")).toContainText("@assistant");
+  await expect(picker.locator(".member-row").getByRole("button")).toHaveCount(0);
+  await press(picker.getByRole("button", { name: "Add member" }), testInfo);
+  await page.locator("#channel-modal .modal-box").screenshot({ path: testInfo.outputPath("members-new-channel-pick.png") });
+  await press(picker.getByRole("button", { name: `Add @${helper}` }), testInfo);
+  await expect(picker.locator(".member-row")).toHaveCount(2);
   await page.locator("#channel-modal .modal-box").screenshot({ path: testInfo.outputPath("members-new-channel.png") });
+  await press(picker.getByRole("button", { name: `Remove @${helper} from this channel` }), testInfo);
+  await expect(picker.locator(".member-row")).toHaveCount(1);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await expect(page.locator("#chat-hint")).toContainText("1 agent");
@@ -210,7 +217,7 @@ test("channel members: only members answer; mentioning another agent offers Add 
 
   // Settings → Members: the default agent stays; remove the other one.
   await press(page.locator("#channel-opts-btn"), testInfo);
-  const list = page.locator("#co-members-list");
+  const list = page.locator("#co-members-box");
   await expect(list.locator(".member-row")).toHaveCount(2);
   await expect(list.locator(".member-row", { hasText: "@assistant" })).toContainText("answers when nobody is mentioned");
   await expect(list.locator(".member-row", { hasText: "@assistant" }).getByRole("button")).toHaveCount(0);
@@ -219,8 +226,8 @@ test("channel members: only members answer; mentioning another agent offers Add 
   await press(list.getByRole("button", { name: `Remove @${helper} from this channel` }), testInfo);
   await expect(list.locator(".member-row")).toHaveCount(1);
   // … and add it back.
-  await page.locator("#co-members-pick").selectOption(helper);
-  await press(page.locator("#co-members-addbtn"), testInfo);
+  await press(list.getByRole("button", { name: "Add member" }), testInfo);
+  await press(list.getByRole("button", { name: `Add @${helper}` }), testInfo);
   await expect(list.locator(".member-row")).toHaveCount(2);
   await press(list.getByRole("button", { name: `Remove @${helper} from this channel` }), testInfo);
   await expect(list.locator(".member-row")).toHaveCount(1);

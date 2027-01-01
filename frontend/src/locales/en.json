@@ -1259,7 +1259,6 @@
     "default": "answers when nobody is mentioned",
     "remove": "Remove",
     "remove_agent": "Remove @{agent} from this channel",
-    "add": "Add",
     "add_agent": "Agent to add",
     "one_agent": "1 agent",
     "n_agents": "{n} agents",
@@ -1275,6 +1274,8 @@
     "dont_add": "Don't add",
     "added": "Added to #{channel}",
     "not_added": "Not added",
-    "not_member": "not in this channel"
+    "not_member": "not in this channel",
+    "add_member": "Add member",
+    "add_agent_named": "Add @{agent}"
   }
 }

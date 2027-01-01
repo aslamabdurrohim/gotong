@@ -18,7 +18,7 @@ import {renderAgentList} from "./agenteditor.js";
 import {renderArchived} from "./settings.js";
 import {repaintMentions} from "./mentionfield.js";
 import {fillProjectSelect, hideTask, loadTask} from "./projects.js";
-import {channelHint, fillMembers, wireMembers} from "./members.js";
+import {channelHint, fillMembers} from "./members.js";
 
 // ---------- channel view ----------
 
@@ -314,7 +314,6 @@ $("channel-opts-btn").onclick = () => {
     $("channel-opts-modal").classList.remove("hidden");
 };
 $("co-close").onclick = closeChannelOpts;
-wireMembers(() => coChannel);
 
 // exportFileName: <channel-name>-<YYYY-MM-DD>.md, with this device's date.
 function exportFileName(c, now = new Date()) {

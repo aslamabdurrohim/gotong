@@ -1259,7 +1259,6 @@
     "default": "menjawab kalau tidak ada yang disebut",
     "remove": "Hapus",
     "remove_agent": "Keluarkan @{agent} dari saluran ini",
-    "add": "Tambah",
     "add_agent": "Agen yang ditambahkan",
     "one_agent": "1 agen",
     "n_agents": "{n} agen",
@@ -1275,6 +1274,8 @@
     "dont_add": "Jangan tambah",
     "added": "Ditambahkan ke #{channel}",
     "not_added": "Tidak ditambahkan",
-    "not_member": "tidak di saluran ini"
+    "not_member": "tidak di saluran ini",
+    "add_member": "Tambah anggota",
+    "add_agent_named": "Tambahkan @{agent}"
   }
 }
