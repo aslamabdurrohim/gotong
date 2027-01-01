@@ -56,6 +56,11 @@ function showSetup() {
     };
 }
 
+// roleName spells out each key, so the i18n check finds them all.
+function roleName(role) {
+    return {owner: t("account.role_owner"), admin: t("account.role_admin"), member: t("account.role_member")}[role] || role;
+}
+
 function showAccount() {
     const u = me.user;
     const twoFA = u.twoFactor
@@ -63,7 +68,7 @@ function showAccount() {
            <span class="hint">${esc(t(u.backupCodesLeft === 1 ? "account.backup_left_one" : "account.backup_left", {n: u.backupCodesLeft || 0}))}</span>`
         : `<span><span class="dot off"></span>${esc(t("account.twofa_off"))}</span>`;
     $("ac-body").innerHTML = `<p>${t("account.signed_in_as", {name: `<b>@${esc(u.username)}</b>`})}
-            <span class="ac-role">${esc(t("account.role_" + u.role))}</span></p>
+            <span class="ac-role">${esc(roleName(u.role))}</span></p>
         <div class="ac-row"><b>${esc(t("account.twofa"))}</b>${twoFA}</div>
         <p class="hint">${esc(t("account.twofa_hint"))}</p>
         <div class="row ac-buttons">
