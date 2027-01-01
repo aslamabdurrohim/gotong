@@ -1,7 +1,7 @@
 // The web app: push notifications, log out, phone menu.
 
 import {t} from "./i18n.js";
-import {token as webToken} from "gotong-runtime";
+import {signOut, token as webToken} from "gotong-runtime";
 import {$, call} from "./core.js";
 import {errText} from "./notices.js";
 import {esc} from "./markdown.js";
@@ -130,9 +130,11 @@ $("np-test").onclick = async () => {
 
 // ---------- web app: log out, phone menu ----------
 
-// Settings → Devices → this device → Log out.
-export function logOut() {
-    webToken?.clear();
+// Settings → Devices → this device → Log out. A signed-in browser's
+// session also ends on the server (its cookie can't be read from here).
+export async function logOut() {
+    if (signOut) await signOut();
+    else webToken?.clear();
     location.reload();
 }
 

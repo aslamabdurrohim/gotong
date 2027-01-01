@@ -79,6 +79,18 @@ Use this as the starting point. When you add something, add it here too.
   gained `files` (path and size).
 - **Server RPC methods** (`api.ServerMethods`, answered by the API server itself,
   not the backend): `Devices`, `NewPairCode`, `RemoveDevice`. Same rule: only add.
+  Sign-in added `Me` (`signIn`, `user`: `id`, `username`, `role`, `twoFactor`,
+  `backupCodesLeft`; `device`, `session`), `SetupSignIn`, `ChangePassword`,
+  `StartTwoFactor` (`secret`, `uri`), `ConfirmTwoFactor` (returns the backup codes),
+  `TurnOffTwoFactor`, `NewBackupCodes`, `ConfirmIdentity`. `Devices` items gained
+  `kind` (`"login"` for a sign-in session, empty for a paired device) and `lastUsed`.
+  Once sign-in is set up, risky calls answer `confirm_needed: …` until `ConfirmIdentity`.
+- **Sign-in:** `GET /v1/login` (`{enabled}`), `POST /v1/login` (JSON `username`,
+  `password`, `code`, `device`, `cookie`; answers `need: "code"` when 2FA is on and no
+  code came, 429 with `Retry-After` after too many tries), `POST /v1/logout`. The
+  session cookie is `gotong_session`. Accounts are in `<data>/users.json`; the tokens
+  file gained the device fields `user`, `kind`, `lastUsed`. `gotong-server reset-login`
+  keeps its arguments.
 - **Setup page:** `POST /api/pair` gained `address` and `link` (the pairing link) next to
   the code. The `NewPairCode` server method gained the same two fields (only when the
   server is shared over Tailscale); apps build the link themselves when they are missing.

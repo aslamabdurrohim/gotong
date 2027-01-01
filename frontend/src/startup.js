@@ -1,7 +1,7 @@
 // Starting the app: pairing, connecting to the server, first load.
 
 import {t} from "./i18n.js";
-import {platform, pair as webPair, rpc as webRpc, token as webToken} from "gotong-runtime";
+import {COOKIE, platform, pair as webPair, rpc as webRpc, signIn, signInOn, token as webToken} from "gotong-runtime";
 import {$, conn, go, local, on, setConn, state} from "./core.js";
 import {errText, hideBanner, noteHealth, noteUpdate, showBanner} from "./notices.js";
 import {noteSetup, setupCheckedHere} from "./setupcheck.js";
@@ -79,8 +79,9 @@ async function initRemote() {
         // The server answered but refused this device's token (removed on
         // the setup page, or from an older server): pair again.
         if (err?.code !== "unreachable" && /wrong device token|refused this device|token/i.test(errText(err)) && !/cannot reach/i.test(errText(err))) {
+            const wasSignedIn = conn.mode === "web" && webToken.get() === COOKIE;
             if (conn.mode === "web") webToken.clear();
-            return showLogin(t("conn.token_not_accepted"));
+            return showLogin(t(wasSignedIn ? "signin.session_ended" : "conn.token_not_accepted"));
         }
         showConnError(t("conn.is_running", {error: errText(err).replace(/[.\s]+$/, "")}));
     }
@@ -97,6 +98,7 @@ function showLogin(message = "") {
     if (desktop && !$("login-url").value) $("login-url").value = conn.url || "";
     $("login-token").placeholder = desktop ? t("conn.code_or_link", {code: "ABCD-EFGH"}) : "ABCD-EFGH";
     showLinkNote(desktop);
+    if (!desktop) showSignIn(message);
     (desktop && !$("login-url").value ? $("login-url") : $("login-token")).focus();
     if (desktop) $("login-url").oninput = $("login-token").oninput = (e) => splitPastedLink(e.target);
     $("login-form").onsubmit = async (e) => {
@@ -123,6 +125,40 @@ function showLogin(message = "") {
             $("login-error").textContent = /refused|wrong device token/.test(errText(err))
                 ? t("conn.token_use_code")
                 : errText(err);
+        }
+    };
+}
+
+// showSignIn shows the username and password form above pairing, when the
+// server has accounts (the owner set up sign-in). A pairing link still
+// goes to the code field below.
+async function showSignIn(message) {
+    const form = $("signin-form");
+    if (!await signInOn()) return;
+    form.classList.remove("hidden");
+    if (message) {
+        $("signin-error").textContent = message;
+        $("login-error").textContent = "";
+    }
+    if (!$("login-token").value) $("signin-user").focus();
+    form.onsubmit = async (e) => {
+        e.preventDefault();
+        const user = $("signin-user").value.trim(), pass = $("signin-pass").value;
+        if (!user || !pass) return;
+        $("signin-error").textContent = t("conn.checking");
+        try {
+            await signIn(user, pass, $("signin-code").value.trim(), deviceName());
+            location.reload();
+        } catch (err) {
+            if (err.need === "code") {
+                const first = $("signin-code-row").classList.contains("hidden");
+                $("signin-code-row").classList.remove("hidden");
+                $("signin-code").focus();
+                // The first time is a question, not a mistake.
+                $("signin-error").textContent = first ? "" : errText(err);
+                return;
+            }
+            $("signin-error").textContent = errText(err);
         }
     };
 }

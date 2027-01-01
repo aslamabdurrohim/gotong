@@ -10,7 +10,8 @@ package main
 // Keys (secrets.json, which also holds MCP servers' tokens since #135) and
 // paired devices (devices.json) are left out on purpose: keys are set again
 // on the new server's setup page (MCP tokens in Tools), and devices pair
-// again with the new address.
+// again with the new address. Sign-in accounts (users.json: password hashes,
+// 2FA secrets) are left out too: set up sign-in again on the new server.
 
 import (
 	"archive/tar"

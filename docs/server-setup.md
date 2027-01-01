@@ -126,6 +126,30 @@ example a lost phone).
 The "Share over Tailscale" button (or `tailscale serve --bg 8787`) needs HTTPS
 certificates turned on once in the Tailscale admin console → DNS.
 
+### Sign in with a password (optional)
+
+In the app, **Settings → Account → Set up sign-in** makes you a username and
+password. Then:
+
+- A browser can open the server's address and sign in with them (no pairing
+  code needed). Its session shows in Settings → Devices as "signed in" and
+  ends after 30 days unused.
+- Risky changes (keys, providers, tools, backups, pairing) ask **Confirm it's
+  you**: your password again, good for 10 minutes on that device.
+- Turn on **2FA** there too: scan the QR code with an authenticator app, and
+  keep the 10 backup codes somewhere safe.
+
+Paired devices keep working without a password.
+
+Forgot the password or lost your phone? On the server:
+
+```sh
+gotong-server reset-login <username>   # asks for a new password, turns 2FA off
+gotong-server reset-login -off         # removes sign-in
+```
+
+Both sign out every signed-in browser.
+
 ## Time zone
 
 Times of scheduled tasks such as `daily 08:00` use the server's time zone, which the

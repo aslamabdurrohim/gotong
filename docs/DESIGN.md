@@ -100,6 +100,8 @@ Use these before you make a new one.
 | Provider row | `providers.js`, `.pv-row` | Name, provider, one status line (models · spent this month · agents), then small buttons. Changes open a small form inside the row; Remove asks there. |
 | Card that asks | `.approval`, `.pause-card` | Say who wants what, then the buttons. The safe choice is as easy to find as the other. |
 | Not in this channel | `members.js`, `.member-card` | A `.pause-card` with **Add to channel** and **Don't add**. Once answered it goes quiet (no yellow) and says the answer. |
+| Confirm it's you | `account.js`, `#confirm-modal` | A small dialog for the password (and the 2FA code when it is on) before a risky change. It opens by itself when the server answers `confirm_needed`, then the change runs again. Cancel leaves everything as it was. |
+| Account | `account.js`, `#ac-section` | In Settings → Server, above Devices. Each change (password, 2FA, backup codes) opens a small form under the buttons (`.ac-panel`), never a new page. Backup codes show once, with Copy. |
 | Members list | `members.js` `memberList`, `.member-row` | One row per member in its color; the default agent says so and has no Remove. **+ Add member** under the list opens the other agents (`.member-pick`); tap one to add it. The same in New channel and channel settings. |
 
 One main (blue) button per form or dialog. Other buttons are `button.small`. Delete is

@@ -738,7 +738,9 @@
     "then_listed": "Then the new device shows up in the list above.",
     "qr_label": "QR code for the pairing link",
     "select_link": "Select the link and copy it",
-    "confirm_unpair": "Unpair \"{name}\"? It stops working at once and needs a new pairing code to connect again."
+    "confirm_unpair": "Unpair \"{name}\"? It stops working at once and needs a new pairing code to connect again.",
+    "signed_in": "signed in",
+    "last_used": "used {when}"
   },
   "backup": {
     "backups": "Backups",
@@ -1277,5 +1279,61 @@
     "not_member": "not in this channel",
     "add_member": "Add member",
     "add_agent_named": "Add @{agent}"
+  },
+  "signin": {
+    "sign_in": "Sign in",
+    "username": "Username",
+    "password": "Password",
+    "code": "2FA code",
+    "code_placeholder": "6-digit code or a backup code",
+    "or_pair": "Or connect this device with a pairing code:",
+    "session_ended": "Your session has ended. Sign in again."
+  },
+  "account": {
+    "account": "Account",
+    "off_hint": "Sign-in is off: every paired device gets in without a password. Set up a username and password to sign in from a browser, and to be asked for your password before risky changes (keys, tools, pairing).",
+    "new_password": "New password",
+    "repeat_password": "Repeat the password",
+    "password_rules": "At least 12 characters. A few words together are easy to remember and hard to guess.",
+    "set_up": "Set up sign-in",
+    "set_up_done": "Sign-in is on. Turn on 2FA too: it keeps your account safe even if someone learns the password.",
+    "passwords_differ": "The two passwords are not the same.",
+    "signed_in_as": "You are {name}",
+    "role_owner": "owner",
+    "role_admin": "admin",
+    "role_member": "member",
+    "twofa": "Two-step sign-in (2FA)",
+    "twofa_on": "On",
+    "twofa_off": "Off",
+    "twofa_hint": "With 2FA, signing in also needs a 6-digit code from an authenticator app on your phone (Google Authenticator, 1Password, Aegis, …).",
+    "backup_left": "{n} backup codes left",
+    "backup_left_one": "1 backup code left",
+    "change_password": "Change password",
+    "new_codes": "New backup codes",
+    "twofa_turn_on": "Turn on 2FA",
+    "twofa_turn_off": "Turn off 2FA",
+    "twofa_off_confirm": "Turn off 2FA? Signing in will need only your password.",
+    "twofa_now_off": "2FA is off.",
+    "twofa_now_on": "2FA is on. Keep the backup codes somewhere safe.",
+    "current_password": "Current password",
+    "others_sign_out": "Other devices signed in with the old password will have to sign in again.",
+    "save_password": "Save password",
+    "password_changed": "Password changed. Other signed-in devices were signed out.",
+    "twofa_steps": "Enter your password. Then scan a QR code with your authenticator app and type the code it shows.",
+    "next": "Next",
+    "scan_qr": "Scan this QR code with your authenticator app:",
+    "or_type_secret": "Or type this key in the app:",
+    "first_code": "The 6-digit code the app shows",
+    "qr_label": "QR code to add Gotong to an authenticator app",
+    "backup_codes": "Backup codes",
+    "backup_hint": "Each code works once, in place of the app's code, if you lose your phone. They are shown only now: copy them to a password manager or print them.",
+    "copy_codes": "Copy codes",
+    "saved_them": "I saved them",
+    "check_code": "Check the code"
+  },
+  "confirm_it": {
+    "title": "Confirm it's you",
+    "hint": "This change is protected. Enter your password (and your 2FA code, if it is on) to go on. It stays confirmed on this device for 10 minutes.",
+    "confirm": "Confirm"
   }
 }

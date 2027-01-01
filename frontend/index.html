@@ -78,6 +78,18 @@
         </header>
         <div id="banner" class="banner hidden"></div>
         <div id="login" class="key-setup hidden">
+            <form id="signin-form" class="signin-form hidden">
+                <h3 data-i18n="signin.sign_in"></h3>
+                <label><span data-i18n="signin.username"></span>
+                    <input id="signin-user" autocomplete="username" autocapitalize="none" spellcheck="false"/></label>
+                <label><span data-i18n="signin.password"></span>
+                    <input id="signin-pass" type="password" autocomplete="current-password"/></label>
+                <label id="signin-code-row" class="hidden"><span data-i18n="signin.code"></span>
+                    <input id="signin-code" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" data-i18n-placeholder="signin.code_placeholder"/></label>
+                <button type="submit" data-i18n="signin.sign_in"></button>
+                <div id="signin-error" class="key-error" role="alert"></div>
+                <p class="hint signin-or" data-i18n="signin.or_pair"></p>
+            </form>
             <h3 data-i18n="login.connect_this_device"></h3>
             <p data-i18n-html="login.enter_a_pairing_code_from"></p>
             <p id="login-link" class="hint login-link hidden" role="status"></p>
@@ -788,6 +800,12 @@
                     <button type="button" id="cn-save" class="small" data-i18n="server.connect"></button></div>
                 <hr/>
                 </div>
+                <div id="ac-section" class="hidden">
+                <b data-i18n="account.account"></b>
+                <div id="ac-body" class="ac-body"></div>
+                <div id="ac-msg" class="key-error" role="alert"></div>
+                <hr/>
+                </div>
                 <div id="dv-section" class="hidden">
                 <b data-i18n="devices.devices"></b>
                 <p class="hint" data-i18n="devices.phones_browsers_and_computers_paired"></p>
@@ -829,6 +847,25 @@
             </div>
             </div>
         </div>
+    </div>
+</div>
+
+<div id="confirm-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="cf-title">
+    <div class="modal-box small-box">
+        <header class="modal-head"><b id="cf-title" data-i18n="confirm_it.title"></b>
+            <button id="cf-close" type="button" class="icon-btn" data-i18n-title="common.close" data-icon="close"></button></header>
+        <form id="cf-form" class="agent-form">
+            <p class="hint" data-i18n="confirm_it.hint"></p>
+            <label><span data-i18n="signin.password"></span>
+                <input id="cf-pass" type="password" autocomplete="current-password"/></label>
+            <label id="cf-code-row" class="hidden"><span data-i18n="signin.code"></span>
+                <input id="cf-code" inputmode="numeric" autocomplete="one-time-code" spellcheck="false" data-i18n-placeholder="signin.code_placeholder"/></label>
+            <div id="cf-msg" class="key-error" role="alert"></div>
+            <div class="row actions">
+                <button type="submit" data-i18n="confirm_it.confirm"></button>
+                <button type="button" id="cf-cancel" class="secondary-btn" data-i18n="common.cancel"></button>
+            </div>
+        </form>
     </div>
 </div>
 

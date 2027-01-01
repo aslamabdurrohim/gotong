@@ -33,6 +33,27 @@ issue. Include what you found and how to reproduce it.
   CORS headers, so a page on another site can't read its answers. The web
   app is served by the server itself, and the desktop app sends its
   requests from Go, so neither needs CORS.
+- **Sign-in (optional).** Settings → Account sets up a username and
+  password for the owner. Then the web app can also sign in with them, and
+  risky calls (keys, providers, MCP servers and apps, coding agents,
+  projects, Telegram, backups, pairing, removing devices, turning 2FA off)
+  need "Confirm it's you" first: the password (and the 2FA code, if it is on)
+  again, which then lasts 10 minutes on that device. Accounts are in
+  `users.json` (mode 600, not in backups). Passwords are hashed with
+  argon2id (64 MiB, 2 passes); they must be 12 to 256 characters, not the
+  username and not a common password. 2FA is a TOTP code (RFC 6238: 6 digits,
+  30 seconds, one step of clock drift; a code works only once) or one of 10
+  backup codes (stored as SHA-256 hashes, each works once). Wrong passwords
+  and codes are limited per username and per address: 5 free tries, then a
+  wait that doubles up to 15 minutes; an unknown username takes as long as a
+  known one. A sign-in makes a session token like a paired device's, shown in
+  Devices as "signed in"; it ends after 30 days unused or 90 days in all, and
+  changing the password ends the other sessions. In the browser the session
+  is an HttpOnly, SameSite=Strict cookie (`Secure` over HTTPS), never in local
+  storage; requests with the cookie that change something must come from the
+  same origin. Forgot the password? `gotong-server reset-login <username>` on
+  the server sets a new one (and turns 2FA off); `reset-login -off` removes
+  sign-in. Paired devices keep working without a password.
 - **A paired device is the owner.** It can do everything the desktop app can,
   including adding MCP servers. An MCP server is a program the server starts,
   so **a paired device can run programs on the server**. Pair only your own

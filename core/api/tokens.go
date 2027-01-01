@@ -3,6 +3,7 @@ package api
 import (
 	"crypto/rand"
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -20,6 +21,35 @@ type Device struct {
 	Name      string    `json:"name"`
 	Hash      string    `json:"hash"`
 	CreatedAt time.Time `json:"createdAt"`
+	// User is the account it belongs to ("" = the owner: every device paired
+	// before accounts existed).
+	User string `json:"user,omitempty"`
+	// Kind is "login" for a session made by signing in (it ends after
+	// SessionIdle without use, or SessionMax); "" for a paired device or a
+	// token, which keeps working until it is removed.
+	Kind     string    `json:"kind,omitempty"`
+	LastUsed time.Time `json:"lastUsed,omitempty"`
+}
+
+// KindLogin marks a session made by signing in.
+const KindLogin = "login"
+
+// How long a signed-in session lasts.
+const (
+	SessionIdle = 30 * 24 * time.Hour
+	SessionMax  = 90 * 24 * time.Hour
+)
+
+// expired reports whether a signed-in session has ended.
+func (d Device) expired(now time.Time) bool {
+	if d.Kind != KindLogin {
+		return false
+	}
+	last := d.LastUsed
+	if last.IsZero() {
+		last = d.CreatedAt
+	}
+	return now.Sub(last) > SessionIdle || now.Sub(d.CreatedAt) > SessionMax
 }
 
 // ErrNoDevice means no device has that name.
@@ -101,6 +131,22 @@ func newToken() (string, error) {
 // is taken. Choosing the name and saving happen under one lock, so two
 // devices pairing at once never get the same name.
 func (t *Tokens) AddUnique(base string) (name, token string, err error) {
+	return t.addUnique(base, Device{})
+}
+
+// AddSession makes a signed-in session for an account, named like AddUnique.
+func (t *Tokens) AddSession(base, user string) (name, token string, err error) {
+	now := time.Now().UTC()
+	return t.addUnique(base, Device{User: user, Kind: KindLogin, LastUsed: now})
+}
+
+// AddFor makes a paired device for an account (a pairing code made by a
+// signed-in person).
+func (t *Tokens) AddFor(base, user string) (name, token string, err error) {
+	return t.addUnique(base, Device{User: user})
+}
+
+func (t *Tokens) addUnique(base string, d Device) (name, token string, err error) {
 	base = strings.TrimSpace(base)
 	if base == "" || strings.ContainsAny(base, " \t\n") {
 		return "", "", errors.New("device name must be one word, e.g. macbook or phone")
@@ -122,7 +168,8 @@ func (t *Tokens) AddUnique(base string) (name, token string, err error) {
 	if token, err = newToken(); err != nil {
 		return "", "", err
 	}
-	ds = append(ds, Device{Name: name, Hash: hashToken(token), CreatedAt: time.Now().UTC()})
+	d.Name, d.Hash, d.CreatedAt = name, hashToken(token), time.Now().UTC()
+	ds = append(ds, d)
 	if err := t.save(ds); err != nil {
 		return "", "", err
 	}
@@ -156,20 +203,74 @@ func (t *Tokens) Revoke(name string) error {
 
 // Check returns the device that owns token.
 func (t *Tokens) Check(token string) (string, bool) {
+	d, ok := t.CheckDevice(token)
+	return d.Name, ok
+}
+
+// touchEvery limits how often a session's last use is written.
+const touchEvery = time.Hour
+
+// CheckDevice returns the device that owns token. A signed-in session that
+// has ended doesn't count (and is removed); one in use gets its last-used
+// time moved forward (at most once an hour, to spare the disk).
+func (t *Tokens) CheckDevice(token string) (Device, bool) {
 	if token == "" {
-		return "", false
+		return Device{}, false
 	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
 	ds, err := t.load()
 	if err != nil {
-		return "", false
+		return Device{}, false
 	}
 	h := hashToken(token)
+	now := time.Now().UTC()
+	for i, d := range ds {
+		if subtle.ConstantTimeCompare([]byte(d.Hash), []byte(h)) != 1 {
+			continue
+		}
+		if d.expired(now) {
+			_ = t.save(append(ds[:i:i], ds[i+1:]...))
+			return Device{}, false
+		}
+		if d.Kind == KindLogin && now.Sub(d.LastUsed) > touchEvery {
+			ds[i].LastUsed = now
+			_ = t.save(ds)
+		}
+		return ds[i], true
+	}
+	return Device{}, false
+}
+
+// Get returns the device with that name.
+func (t *Tokens) Get(name string) (Device, bool) {
+	ds, err := t.List()
+	if err != nil {
+		return Device{}, false
+	}
 	for _, d := range ds {
-		if d.Hash == h {
-			return d.Name, true
+		if d.Name == name {
+			return d, true
 		}
 	}
-	return "", false
+	return Device{}, false
+}
+
+// RevokeSessions ends an account's signed-in sessions, except the one named
+// keep (after a password change, the other devices sign in again).
+func (t *Tokens) RevokeSessions(user, keep string) error {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	ds, err := t.load()
+	if err != nil {
+		return err
+	}
+	out := ds[:0:0]
+	for _, d := range ds {
+		if d.Kind == KindLogin && d.User == user && d.Name != keep {
+			continue
+		}
+		out = append(out, d)
+	}
+	return t.save(out)
 }

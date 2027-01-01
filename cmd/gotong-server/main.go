@@ -44,6 +44,8 @@ Usage:
   gotong-server token add <device>      add a device and print its token (shown once)
   gotong-server token list              list devices
   gotong-server token revoke <device>   remove a device; its token stops working
+  gotong-server reset-login [-off]      the owner's new password (read from stdin), 2FA off;
+                                        -off turns sign-in off (paired devices only)
   gotong-server backup [-dir d] [-keep n]  copy the database now (also done daily while serving)
   gotong-server export [-o file]         one backup file to move this server to another machine
                                         (chats, agents, skills, knowledge, routines, MCP servers,
@@ -94,6 +96,8 @@ func main() {
 		pairCmd(dir, args)
 	case "token":
 		token(tokens, args)
+	case "reset-login":
+		resetLoginCmd(dir, tokens, args)
 	case "backup":
 		backupCmd(dir, args)
 	case "export":
