@@ -624,9 +624,9 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 .swatch input:checked + .bot { border-color: var(--c); background: color-mix(in srgb, var(--c) 28%, transparent); }
 .swatch input:focus-visible + .bot { outline: 2px solid var(--text); outline-offset: 2px; }
 
-/* New channel dialog: a short form, so the box only takes what it needs. */
-#channel-modal .agent-form { overflow: visible; }
-@media (max-width: 760px) { #channel-modal .agent-form { overflow-y: auto; } }
+/* New channel dialog: the box only takes what it needs; with many members
+   the form scrolls inside it (the box stops at 85% of the screen). */
+#channel-modal .agent-form { overflow-y: auto; min-height: 0; }
 
 /* ---- @you: you have a person icon; agents' questions to you stand out ---- */
 .bot.human { --c: #d4d4d8; }
