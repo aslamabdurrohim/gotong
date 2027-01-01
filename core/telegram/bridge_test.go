@@ -971,3 +971,32 @@ func TestBridge_LongAskIsSentWhole(t *testing.T) {
 		t.Errorf("asks = %+v", asks)
 	}
 }
+
+// Linking a group makes the bot's agent a member of the channel; a mention
+// of an agent that is not in it gets Gotong's notice in the group.
+func TestBridge_GroupMembers(t *testing.T) {
+	b, f, svc, _ := setup(t)
+	link(t, b, f, "coder", tok1, 5)
+	link(t, b, f, "writer", tok2, 5)
+	const chat = -1002
+	ch, err := svc.CreateChannelWith("ops", "", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gs, err := b.LinkGroup(ch.ID, "coder")
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.push(tok1, inGroup(chat, 5, "/link "+gs.Code))
+	f.waitSent(t, func(m sentMsg) bool { return m.ChatID == chat && strings.HasPrefix(m.Text, "Linked to") })
+	if got, _ := svc.ChannelMembers(ch.ID); len(got) != 1 || got[0] != "coder" {
+		t.Errorf("members after linking = %v", got)
+	}
+	f.push(tok1, inGroup(chat, 5, "@writer_bot write a poem"))
+	f.waitSent(t, func(m sentMsg) bool {
+		return m.ChatID == chat && m.Token == tok1 && strings.Contains(m.Text, "@writer is not in #ops")
+	})
+	if n := f.count(func(m sentMsg) bool { return strings.HasPrefix(m.Text, "<b>@writer</b>") }); n != 0 {
+		t.Error("a non-member answered")
+	}
+}

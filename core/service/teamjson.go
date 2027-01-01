@@ -23,8 +23,10 @@ import (
 
 // TeamJSONVersion is the version of the JSON team file.
 // Version 3 (#159) added the agent field "thinking", version 4 (#180)
-// "handOff"; versions 2 to 4 read the same way.
-const TeamJSONVersion = 5
+// "handOff", 5 (#195) "access", 6 the channel field "members"; older
+// versions read the same way (a channel without members gets all the
+// file's agents).
+const TeamJSONVersion = 6
 
 // MaxTeamName is the longest team name.
 const MaxTeamName = 100
@@ -320,6 +322,11 @@ func validateTeam(t Team) error {
 		}
 		if c.DefaultAgent != "" && !handleRE.MatchString(normalizeHandle(c.DefaultAgent)) {
 			bad("channels[%d].defaultAgent: %q is not an agent handle", i, c.DefaultAgent)
+		}
+		for _, h := range c.Members {
+			if !handleRE.MatchString(normalizeHandle(h)) {
+				bad("channels[%d].members: %q is not an agent handle", i, h)
+			}
 		}
 		chans[name] = true
 	}

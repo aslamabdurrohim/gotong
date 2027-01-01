@@ -106,6 +106,10 @@ func (s *Service) SaveRoutine(r Routine) (Routine, error) {
 		return r, err
 	}
 	s.emitRoutines()
+	// A scheduled task's agent works in its channel, so it is a member.
+	if r.Agent != "" && r.ChannelID != "" {
+		_, _ = s.AddChannelMembers(r.ChannelID, r.Agent) // DMs and #main: nothing to add
+	}
 	return r, nil
 }
 

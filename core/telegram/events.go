@@ -21,7 +21,7 @@ func (b *Bridge) Emitter(next service.Emitter) service.Emitter {
 		next.Emit(name, data)
 		switch name {
 		case service.EvRunStart, service.EvRunEnd, service.EvAsks, service.EvApproval,
-			service.EvApprovalDone, service.EvMessage, service.EvAgents:
+			service.EvApprovalDone, service.EvMessage, service.EvAgents, service.EvNotice:
 			select {
 			case b.events <- event{name, data}:
 			default:
@@ -97,6 +97,10 @@ func (b *Bridge) handleEvent(ctx context.Context, ev event) {
 		}
 	case service.EvAgents:
 		b.agentsChanged()
+	case service.EvNotice:
+		if m, ok := ev.data.(service.Message); ok && m.NotMember != nil {
+			b.notMemberToGroup(ctx, m)
+		}
 	}
 }
 
@@ -217,6 +221,21 @@ func (b *Bridge) newAsks(ctx context.Context, asks []store.Ask) {
 		}
 		text := strings.TrimSpace(strings.ReplaceAll(b.askText(k), "@you", ""))
 		b.sendMarkdown(ctx, bt, l.ChatID, "<b>Needs you"+escape(b.where(k.ChannelID))+"</b>\n\n", text+"\n\n_Answer it in Gotong._", 0)
+	}
+}
+
+// notMemberToGroup tells the channel's Telegram group that a mentioned
+// agent is not in the channel (Add to channel is in the app).
+func (b *Bridge) notMemberToGroup(ctx context.Context, m service.Message) {
+	g, ok := b.Store.Groups()[m.ChannelID]
+	if !ok {
+		return
+	}
+	b.mu.Lock()
+	bt := b.bots[g.Bot]
+	b.mu.Unlock()
+	if bt != nil {
+		b.reply(ctx, bt, g.ChatID, m.Text)
 	}
 }
 
