@@ -370,7 +370,10 @@ func (s *Mem) ListMessages(_ context.Context, channelID string, limit int) ([]Me
 		}
 		top = append(top, m)
 	}
-	if limit > 0 && len(top) > limit {
+	if limit <= 0 {
+		limit = 200 // as the SQLite store
+	}
+	if len(top) > limit {
 		top = top[len(top)-limit:]
 	}
 	for i := range top {
@@ -474,16 +477,19 @@ func (s *Mem) UsageSince(_ context.Context, since time.Time) ([]UsageRow, error)
 func (s *Mem) Search(_ context.Context, query string, limit int) ([]Message, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	words := strings.Fields(strings.ToLower(query))
+	words := queryWords(query)
 	out := []Message{}
 	if len(words) == 0 {
 		return out, nil
 	}
-	for i := len(s.messages) - 1; i >= 0 && (limit <= 0 || len(out) < limit); i-- {
-		text := strings.ToLower(s.messages[i].Text)
+	if limit <= 0 {
+		limit = 50 // as the SQLite store
+	}
+	for i := len(s.messages) - 1; i >= 0 && len(out) < limit; i-- {
+		toks := textWords(s.messages[i].Text)
 		ok := true
-		for _, w := range words {
-			if !strings.Contains(text, w) {
+		for _, w := range words { // every word, like the SQLite store
+			if !startsAWord(toks, w) {
 				ok = false
 				break
 			}
@@ -493,6 +499,26 @@ func (s *Mem) Search(_ context.Context, query string, limit int) ([]Message, err
 		}
 	}
 	return out, nil
+}
+
+// textWords splits text into lower-case words of letters and digits, as
+// SQLite's full-text search does.
+func textWords(text string) []string {
+	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+}
+
+// queryWords are the words of a search (punctuation dropped).
+func queryWords(query string) []string { return textWords(query) }
+
+// startsAWord reports whether w starts one of the words: the SQLite store
+// searches for "w"* (a word prefix), so "of" finds "offer" but not "coffee".
+func startsAWord(words []string, w string) bool {
+	for _, t := range words {
+		if strings.HasPrefix(t, w) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Mem) ListNotes(_ context.Context, agent string) ([]Note, error) {
@@ -738,12 +764,7 @@ func (s *Mem) DeleteDocument(_ context.Context, id string) error {
 func (s *Mem) SearchDocuments(_ context.Context, agent, query string, limit int) ([]DocumentHit, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	var words []string
-	for _, w := range strings.Fields(strings.ToLower(query)) {
-		if w = strings.TrimFunc(w, func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }); w != "" {
-			words = append(words, w)
-		}
-	}
+	words := queryWords(query)
 	type scored struct {
 		hit   DocumentHit
 		score int
@@ -754,9 +775,9 @@ func (s *Mem) SearchDocuments(_ context.Context, agent, query string, limit int)
 			continue
 		}
 		for _, c := range s.chunks[d.ID] {
-			lc, n := strings.ToLower(c), 0
+			toks, n := textWords(c), 0
 			for _, w := range words { // any word matches, like the SQLite store
-				if strings.Contains(lc, w) {
+				if startsAWord(toks, w) {
 					n++
 				}
 			}
@@ -766,9 +787,12 @@ func (s *Mem) SearchDocuments(_ context.Context, agent, query string, limit int)
 		}
 	}
 	sort.SliceStable(found, func(i, j int) bool { return found[i].score > found[j].score })
+	if limit <= 0 {
+		limit = 5 // as the SQLite store
+	}
 	out := []DocumentHit{}
 	for _, f := range found {
-		if limit > 0 && len(out) >= limit {
+		if len(out) >= limit {
 			break
 		}
 		out = append(out, f.hit)

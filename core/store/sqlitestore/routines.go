@@ -9,7 +9,7 @@ import (
 )
 
 func (s *DB) ListRoutines(ctx context.Context) ([]store.Routine, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT data FROM routines ORDER BY created_at, id`)
+	rows, err := s.rd.QueryContext(ctx, `SELECT data FROM routines ORDER BY created_at, id`)
 	if err != nil {
 		return nil, err
 	}
