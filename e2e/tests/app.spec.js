@@ -1,6 +1,6 @@
 // Gotong web app: the flows people use most and the ones that broke before.
 // Runs twice: "iphone" (WebKit, touch, 390 px wide) and "desktop" (Chromium).
-import { test, expect, allMembers, isPhone, msgAction, openFold, openMenu, openSettings, press, send, settingsGroup, state } from "./helpers.js";
+import { test, expect, addMembers, isPhone, msgAction, openFold, openMenu, openSettings, press, send, settingsGroup, state } from "./helpers.js";
 import { test as plain } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -145,7 +145,7 @@ test("hand-off: an agent set to hand off passes its finished reply to the next a
   await openMenu(page, testInfo);
   await press(page.locator("#new-channel-btn"), testInfo);
   await page.locator("#new-channel-name").fill(`ho-${tag}`);
-  await allMembers(page);
+  await addMembers(page, first, second);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(`ho-${tag}`);
   await send(page, `@${first} E2E echo baton${tag}`);
@@ -268,7 +268,7 @@ test("hand-off limit: a card says which limit stopped the chain and offers the n
   await openMenu(page, testInfo);
   await press(page.locator("#new-channel-btn"), testInfo);
   await page.locator("#new-channel-name").fill(`hl-${tag}`);
-  await allMembers(page);
+  await addMembers(page, first, second);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(`hl-${tag}`);
   await send(page, `@${first} E2E echo loop${tag}`);
@@ -606,7 +606,7 @@ test("telegram group: link a group to a channel; your messages come in, agents' 
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `tg-${testInfo.project.name}-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page, who);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await press(page.locator("#channel-opts-btn"), testInfo);
@@ -1068,7 +1068,7 @@ test("working agent: the model's thinking and the tool call it writes show live"
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `reason-${testInfo.project.name}-${Date.now()}`.toLowerCase();
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-agent").selectOption("assistant");
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
@@ -1117,7 +1117,7 @@ test("steering: a message sent while the agent works shows in its reply, where i
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `steer-${testInfo.project.name}-${Date.now()}`.toLowerCase();
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-agent").selectOption("assistant");
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
@@ -1155,7 +1155,7 @@ test("unread counts: a reply in another channel shows a number; reading it on an
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `unread-${testInfo.project.name}-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-agent").selectOption("assistant");
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
@@ -1347,7 +1347,7 @@ test("an empty channel shows No messages yet", async ({ page }, testInfo) => {
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `empty-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   // Should auto-open the new channel.
   await expect(page.locator("#chat-title")).toContainText(name);
@@ -1457,7 +1457,7 @@ test("file library: every file is listed, search and channel filter work, Show o
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `lib-${u}`;
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await page.locator("#composer .file-input").setInputFiles([
@@ -2224,7 +2224,7 @@ test("channel options: archive makes it read-only, unarchive, then delete for go
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `old-${testInfo.project.name}-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await send(page, "keep this note");
@@ -2291,7 +2291,7 @@ test("channel options: Export to Markdown saves the channel with its thread", as
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `export-${testInfo.project.name}-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await send(page, `@assistant E2E echo ${word}`);
@@ -2429,7 +2429,7 @@ test("a notice has a close button, and goes away when you open another channel",
   await openMenu(page, testInfo);
   await press(page.locator("#new-channel-btn"), testInfo);
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
 
@@ -2874,7 +2874,7 @@ test("coding task: a project channel, the agent writes a file in its own branch;
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `code-${u}`;
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await press(page.locator("#channel-opts-btn"), testInfo);
@@ -2953,7 +2953,7 @@ test("coding task: a task with no changes can be closed, then its channel can be
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `close-${u}`;
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await press(page.locator("#channel-opts-btn"), testInfo);
@@ -3053,7 +3053,7 @@ test("Claude Code: turn it on in Settings, an agent in a coding task hands it a 
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `code-${u}`;
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await press(page.locator("#channel-opts-btn"), testInfo);
@@ -3652,7 +3652,7 @@ test("an agent posts in another channel after you allow it; the post starts no a
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `post-${u}`;
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
 
@@ -4025,7 +4025,7 @@ test("what did I miss: the button shows the unread count, sums up the new replie
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `miss-${testInfo.project.name}-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-agent").selectOption("assistant");
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
@@ -4131,7 +4131,7 @@ test("saved items: Save for later on a message lists it under Saved in the side 
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `saved-${testInfo.project.name}-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
-  await allMembers(page);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await openMenu(page, testInfo);
@@ -4482,7 +4482,7 @@ test("Codex: turn it on in Settings, an agent in a coding task hands it a job in
     await press(page.locator("#new-channel-btn"), testInfo);
     const name = `code-${u}`;
     await page.locator("#new-channel-name").fill(name);
-    await allMembers(page);
+    await addMembers(page);
     await page.locator("#new-channel-form button[type=submit]").click();
     await expect(page.locator("#chat-title")).toContainText(name);
     await press(page.locator("#channel-opts-btn"), testInfo);
@@ -4565,7 +4565,7 @@ test("Copilot CLI: turn it on with commands allowed; a job runs with file tools 
     await press(page.locator("#new-channel-btn"), testInfo);
     const name = `code-${u}`;
     await page.locator("#new-channel-name").fill(name);
-    await allMembers(page);
+    await addMembers(page);
     await page.locator("#new-channel-form button[type=submit]").click();
     await expect(page.locator("#chat-title")).toContainText(name);
     await press(page.locator("#channel-opts-btn"), testInfo);
@@ -4636,7 +4636,7 @@ test("Antigravity CLI: files only; a job runs in accept-edits mode with Antigrav
     await press(page.locator("#new-channel-btn"), testInfo);
     const name = `code-${u}`;
     await page.locator("#new-channel-name").fill(name);
-    await allMembers(page);
+    await addMembers(page);
     await page.locator("#new-channel-form button[type=submit]").click();
     await expect(page.locator("#chat-title")).toContainText(name);
     await press(page.locator("#channel-opts-btn"), testInfo);
@@ -4705,7 +4705,7 @@ test("Grok Build: a run-commands choice with the macOS note; a job runs in the s
     await press(page.locator("#new-channel-btn"), testInfo);
     const name = `code-${u}`;
     await page.locator("#new-channel-name").fill(name);
-    await allMembers(page);
+    await addMembers(page);
     await page.locator("#new-channel-form button[type=submit]").click();
     await expect(page.locator("#chat-title")).toContainText(name);
     await press(page.locator("#channel-opts-btn"), testInfo);
@@ -4777,7 +4777,7 @@ test("OpenCode: files only; a job runs on a private server with project config o
     await press(page.locator("#new-channel-btn"), testInfo);
     const name = `code-${u}`;
     await page.locator("#new-channel-name").fill(name);
-    await allMembers(page);
+    await addMembers(page);
     await page.locator("#new-channel-form button[type=submit]").click();
     await expect(page.locator("#chat-title")).toContainText(name);
     await press(page.locator("#channel-opts-btn"), testInfo);
