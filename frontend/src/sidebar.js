@@ -8,6 +8,7 @@ import {openChannel, openThread} from "./channels.js";
 import {esc, setMentionColor} from "./markdown.js";
 import {linkHands, markAsks} from "./hands.js";
 import {closeNav} from "./webapp.js";
+import {pickedMembers, renderMemberPicker, resetMemberPicker} from "./members.js";
 
 // The MCP server a tool comes from: "repo-go-ro__go_vet" → "repo-go-ro".
 export const serverOf = (tool) => tool.slice(0, tool.indexOf("__"));
@@ -216,18 +217,23 @@ export function renderTools(st) {
 }
 
 export function renderAgentSelect() {
+    const def = $("new-channel-agent").value;
     $("new-channel-agent").innerHTML = `<option value="">${esc(t("sidebar.no_default_agent"))}</option>` +
         state.agents.map((a) => `<option value="${esc(a.handle)}">@${esc(a.handle)}</option>`).join("");
+    if (state.agents.some((a) => a.handle === def)) $("new-channel-agent").value = def;
+    renderMemberPicker();
 }
 
 const closeChannelDialog = () => $("channel-modal").classList.add("hidden");
 $("new-channel-btn").onclick = () => {
     $("new-channel-name").value = "";
     $("new-channel-agent").value = "";
+    resetMemberPicker();
     $("new-channel-error").textContent = "";
     $("channel-modal").classList.remove("hidden");
     $("new-channel-name").focus();
 };
+$("new-channel-agent").onchange = renderMemberPicker;
 $("new-channel-cancel").onclick = closeChannelDialog;
 $("new-channel-close").onclick = closeChannelDialog;
 $("channel-modal").addEventListener("keydown", (e) => { if (e.key === "Escape") closeChannelDialog(); });
@@ -235,7 +241,10 @@ $("new-channel-form").onsubmit = async (e) => {
     e.preventDefault();
     $("new-channel-error").textContent = "";
     try {
-        const c = await go.createChannel($("new-channel-name").value, $("new-channel-agent").value);
+        const name = $("new-channel-name").value, def = $("new-channel-agent").value;
+        const members = pickedMembers().filter((h) => h !== def);
+        // No members picked: the old call, which an older server knows too.
+        const c = members.length ? await go.createChannelWith(name, def, members) : await go.createChannel(name, def);
         closeChannelDialog();
         addChannel(c);
         openChannel(c.id);

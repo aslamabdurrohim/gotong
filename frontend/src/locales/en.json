@@ -274,7 +274,9 @@
     "e_g_marketing": "e.g. marketing",
     "default_agent": "Default agent",
     "answers_messages_that_don_t": "(answers messages that don't @mention anyone)",
-    "create_channel": "Create channel"
+    "create_channel": "Create channel",
+    "members": "Members",
+    "members_hint": "(only these agents answer here; you can change it later)"
   },
   "team_file": {
     "agents_json": "Agents JSON",
@@ -1249,5 +1251,31 @@
     "ask_agent": "Ask @{agent} to go on",
     "change_limits": "Change limits",
     "change_limit": "Change limit"
+  },
+  "members": {
+    "title": "Members",
+    "hint": "Only these agents answer in this channel. Mentioning another agent asks you to add it first.",
+    "main_hint": "Every agent is in #main.",
+    "default": "answers when nobody is mentioned",
+    "remove": "Remove",
+    "remove_agent": "Remove @{agent} from this channel",
+    "add_agent": "Agent to add",
+    "one_agent": "1 agent",
+    "n_agents": "{n} agents",
+    "not_in": "{agents} is not in #{channel}",
+    "not_in_many": "{agents} are not in #{channel}",
+    "asked_not_in": "{by} asked {agents}, who is not in #{channel}",
+    "asked_not_in_many": "{by} asked {agents}, who are not in #{channel}",
+    "add_hint": "Add to the channel to let it answer your message.",
+    "add_hint_many": "Add them to the channel to let them answer your message.",
+    "add_hint_handoff": "Add to the channel to let it take over the work.",
+    "add_hint_handoff_many": "Add them to the channel to let them take over the work.",
+    "add_to_channel": "Add to channel",
+    "dont_add": "Don't add",
+    "added": "Added to #{channel}",
+    "not_added": "Not added",
+    "not_member": "not in this channel",
+    "add_member": "Add member",
+    "add_agent_named": "Add @{agent}"
   }
 }

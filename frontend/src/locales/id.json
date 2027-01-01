@@ -274,7 +274,9 @@
     "e_g_marketing": "mis. marketing",
     "default_agent": "Agen bawaan",
     "answers_messages_that_don_t": "(menjawab pesan yang tidak @mention siapa pun)",
-    "create_channel": "Buat saluran"
+    "create_channel": "Buat saluran",
+    "members": "Anggota",
+    "members_hint": "(hanya agen ini yang menjawab di sini; bisa diubah nanti)"
   },
   "team_file": {
     "agents_json": "JSON agen",
@@ -1249,5 +1251,31 @@
     "ask_agent": "Minta @{agent} lanjut",
     "change_limits": "Ubah batas",
     "change_limit": "Ubah batas"
+  },
+  "members": {
+    "title": "Anggota",
+    "hint": "Hanya agen ini yang menjawab di saluran ini. Kalau kamu menyebut agen lain, kamu diminta menambahkannya dulu.",
+    "main_hint": "Semua agen ada di #main.",
+    "default": "menjawab kalau tidak ada yang disebut",
+    "remove": "Hapus",
+    "remove_agent": "Keluarkan @{agent} dari saluran ini",
+    "add_agent": "Agen yang ditambahkan",
+    "one_agent": "1 agen",
+    "n_agents": "{n} agen",
+    "not_in": "{agents} tidak ada di #{channel}",
+    "not_in_many": "{agents} tidak ada di #{channel}",
+    "asked_not_in": "{by} meminta {agents}, yang tidak ada di #{channel}",
+    "asked_not_in_many": "{by} meminta {agents}, yang tidak ada di #{channel}",
+    "add_hint": "Tambahkan ke saluran supaya bisa menjawab pesanmu.",
+    "add_hint_many": "Tambahkan mereka ke saluran supaya bisa menjawab pesanmu.",
+    "add_hint_handoff": "Tambahkan ke saluran supaya bisa melanjutkan pekerjaan.",
+    "add_hint_handoff_many": "Tambahkan mereka ke saluran supaya bisa melanjutkan pekerjaan.",
+    "add_to_channel": "Tambah ke saluran",
+    "dont_add": "Jangan tambah",
+    "added": "Ditambahkan ke #{channel}",
+    "not_added": "Tidak ditambahkan",
+    "not_member": "tidak di saluran ini",
+    "add_member": "Tambah anggota",
+    "add_agent_named": "Tambahkan @{agent}"
   }
 }

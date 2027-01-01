@@ -3,20 +3,25 @@ package sqlitestore
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
 	"github.com/aslamabdurrohim/gotong/core/store"
 )
 
-const channelCols = `id, kind, name, topic, dm_agent, default_agent, archived, created_at, project`
+const channelCols = `id, kind, name, topic, dm_agent, default_agent, archived, created_at, project, members`
 
 func scanChannel(row interface{ Scan(...any) error }) (store.Channel, error) {
 	var c store.Channel
 	var archived int
 	var created int64
-	err := row.Scan(&c.ID, &c.Kind, &c.Name, &c.Topic, &c.DMAgent, &c.DefaultAgent, &archived, &created, &c.Project)
+	var members string
+	err := row.Scan(&c.ID, &c.Kind, &c.Name, &c.Topic, &c.DMAgent, &c.DefaultAgent, &archived, &created, &c.Project, &members)
 	c.Archived, c.CreatedAt = archived != 0, fromMS(created)
+	if err == nil && members != "" && members != "[]" {
+		_ = json.Unmarshal([]byte(members), &c.Members)
+	}
 	return c, err
 }
 
@@ -47,9 +52,21 @@ func (s *DB) GetChannel(ctx context.Context, id string) (store.Channel, error) {
 
 func (s *DB) CreateChannel(ctx context.Context, c store.Channel) error {
 	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO channels (`+channelCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		c.ID, c.Kind, c.Name, c.Topic, c.DMAgent, c.DefaultAgent, boolInt(c.Archived), ms(c.CreatedAt), c.Project)
+		`INSERT INTO channels (`+channelCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		c.ID, c.Kind, c.Name, c.Topic, c.DMAgent, c.DefaultAgent, boolInt(c.Archived), ms(c.CreatedAt), c.Project, membersJSON(c.Members))
 	return err
+}
+
+func membersJSON(members []string) string {
+	if len(members) == 0 {
+		return "[]"
+	}
+	b, _ := json.Marshal(members)
+	return string(b)
+}
+
+func (s *DB) SetChannelMembers(ctx context.Context, id string, members []string) error {
+	return mustAffect(s.db.ExecContext(ctx, `UPDATE channels SET members = ? WHERE id = ?`, membersJSON(members), id))
 }
 
 func (s *DB) SetDefaultAgent(ctx context.Context, id, handle string) error {

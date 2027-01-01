@@ -221,6 +221,15 @@ var migrations = []string{
 		model = (SELECT r.model FROM runs r WHERE r.message_id = messages.id),
 		steps = (SELECT r.steps FROM runs r WHERE r.message_id = messages.id)
 	 WHERE author_type = 'agent' AND EXISTS (SELECT 1 FROM runs r WHERE r.message_id = messages.id);`,
+
+	// 24: agents as channel members (JSON list of handles). Existing
+	// channels start with every agent that has replied there; the default
+	// agent is a member anyway. And the "not in this channel" notice.
+	`ALTER TABLE channels ADD COLUMN members TEXT NOT NULL DEFAULT '[]';
+	 UPDATE channels SET members = COALESCE((SELECT json_group_array(author) FROM
+		(SELECT DISTINCT author FROM messages WHERE channel_id = channels.id AND author_type = 'agent' ORDER BY author)), '[]')
+	 WHERE kind = 'channel';
+	 ALTER TABLE messages ADD COLUMN not_member TEXT NOT NULL DEFAULT '';`,
 }
 
 func (s *DB) migrate(ctx context.Context) error {

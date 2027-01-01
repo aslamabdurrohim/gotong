@@ -81,3 +81,14 @@ export async function settingsGroup(page, testInfo, group) {
   await press(page.locator(`.set-nav-item[data-group="${group}"]`), testInfo);
   await expect(page.locator(`.set-group[data-group="${group}"]`)).toBeVisible();
 }
+
+// addMembers adds agents (default: @assistant) in the new-channel dialog,
+// for tests about other things that mention them in the new channel.
+export async function addMembers(page, ...handles) {
+  const box = page.locator("#new-channel-members");
+  for (const h of handles.length ? handles : ["assistant"]) {
+    if (await box.locator(".member-name", { hasText: new RegExp(`^@${h}$`) }).count()) continue; // the default agent
+    await box.locator(".member-add-btn").click();
+    await box.getByRole("button", { name: `Add @${h}`, exact: true }).click();
+  }
+}

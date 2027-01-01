@@ -267,6 +267,15 @@
                     <p class="hint" data-i18n="channel_opts.saves_all_messages_and_threads"></p></div>
                 <button type="button" id="co-export" class="small" data-i18n="channel_opts.export_to_markdown"></button>
             </div>
+            <div id="co-members" class="co-manage hidden">
+                <hr/>
+                <div class="co-item">
+                    <div><b data-i18n="members.title"></b>
+                        <p id="co-members-hint" class="hint"></p></div>
+                </div>
+                <div id="co-members-box" class="member-box"></div>
+                <div id="co-members-msg" class="key-error"></div>
+            </div>
             <div id="co-tg" class="co-manage hidden">
                 <hr/>
                 <div class="co-item">
@@ -320,6 +329,8 @@
                 <input id="new-channel-name" required data-i18n-placeholder="new_channel.e_g_marketing" autocomplete="off" autocapitalize="off"/></label>
             <label><span data-i18n="new_channel.default_agent"></span> <small data-i18n="new_channel.answers_messages_that_don_t"></small>
                 <select id="new-channel-agent"></select></label>
+            <div class="nc-members"><span data-i18n="new_channel.members"></span> <small data-i18n="new_channel.members_hint"></small>
+                <div id="new-channel-members" class="member-box"></div></div>
             <div id="new-channel-error" class="key-error"></div>
             <div class="row actions">
                 <button type="submit" data-i18n="new_channel.create_channel"></button>

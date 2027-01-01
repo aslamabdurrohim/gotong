@@ -149,6 +149,7 @@ func (s *Service) DeleteAgent(handle string) error {
 	}
 	s.mu.Unlock()
 	s.emit.Emit(EvAgents, s.Agents())
+	s.removeFromChannels(handle)
 	s.cleanUpAfterAgent(handle)
 	return nil
 }

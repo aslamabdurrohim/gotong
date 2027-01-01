@@ -95,7 +95,11 @@ func buildContext(a agent.Agent, otherHandles []string, isDM bool, notes []store
 		sys.WriteString(" in a group chat with the user")
 	}
 	if len(otherHandles) > 0 {
-		sys.WriteString(" (other AI agents in this workspace: @" + strings.Join(otherHandles, ", @") + ")")
+		where := "this channel" // only members are listed
+		if isDM {
+			where = "this workspace"
+		}
+		sys.WriteString(" (other AI agents in " + where + ": @" + strings.Join(otherHandles, ", @") + ")")
 	}
 	sys.WriteString(". Messages from others start with [@name]. Reply only as yourself, without a [@name] prefix.")
 	if !isDM {

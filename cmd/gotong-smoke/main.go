@@ -402,7 +402,7 @@ func main() {
 		if err != nil {
 			return err
 		}
-		ch, err := svc.CreateChannel("smoke-thinking", "")
+		ch, err := svc.CreateChannelWith("smoke-thinking", "", []string{"thinker"})
 		if err != nil {
 			return err
 		}
@@ -449,7 +449,7 @@ func main() {
 		// tool. A model can still skip the tool: up to 3 tries.
 		var last error
 		for try := 0; try < 3; try++ {
-			ch, err := svc.CreateChannel(fmt.Sprintf("smoke-steps-%d", try+1), "")
+			ch, err := svc.CreateChannelWith(fmt.Sprintf("smoke-steps-%d", try+1), "", []string{"worker"})
 			if err != nil {
 				return err
 			}

@@ -23,7 +23,7 @@ func TestStopping_FinishesWorkStartsNothingNew(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	ch, _ := svc.CreateChannel("work", "writer")
+	ch, _ := svc.CreateChannelWith("work", "writer", []string{"assistant"})
 	if _, err := svc.Send(ch.ID, "", "first job"); err != nil {
 		t.Fatal(err)
 	}

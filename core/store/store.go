@@ -32,6 +32,10 @@ type Channel struct {
 	// see core/project). Each thread is a task with its own worktree.
 	Project   string    `json:"project,omitempty"`
 	CreatedAt time.Time `json:"createdAt"`
+	// Members are the agents in a channel (kind "channel"): only they
+	// answer there. The default agent is always a member, listed or not;
+	// in #main every agent is. DMs have none (the DM agent only).
+	Members []string `json:"members,omitempty"`
 }
 
 // Task is a coding task: a thread in a project channel, worked on in its
@@ -82,6 +86,9 @@ type Message struct {
 	// agent reply that stopped at a limit, or on Gotong's notice when a
 	// limit kept an agent from answering. The app shows a "Paused by" card.
 	Pause *Pause `json:"pause,omitempty"`
+	// NotMember is on Gotong's notice that agents were @mentioned in a
+	// channel they are not in: the app offers Add to channel.
+	NotMember *NotMember `json:"notMember,omitempty"`
 	// Files sent with the message (images, PDFs, text files); the data is
 	// in the files table (GetFile).
 	Files []FileRef `json:"files,omitempty"`
@@ -93,6 +100,16 @@ type Message struct {
 	PinnedAt *time.Time `json:"pinnedAt,omitempty"`
 	// SavedAt is set while you keep the message in your Saved list.
 	SavedAt *time.Time `json:"savedAt,omitempty"`
+}
+
+// NotMember: agents that were @mentioned in a channel they are not in, so
+// they did not answer.
+type NotMember struct {
+	Agents []string `json:"agents"`
+	// By is the agent that mentioned them ("" = you).
+	By string `json:"by,omitempty"`
+	// Answer is "added" or "skipped" once you chose ("" = not yet).
+	Answer string `json:"answer,omitempty"`
 }
 
 // Pause says which limit stopped the work. Spent and Cap are in the
@@ -402,6 +419,10 @@ type Store interface {
 	// SetDefaultAgent changes which agent answers in a channel when nobody
 	// is @mentioned ("" for none).
 	SetDefaultAgent(ctx context.Context, channelID, handle string) error
+	// SetChannelMembers replaces a channel's members.
+	SetChannelMembers(ctx context.Context, channelID string, members []string) error
+	// SetNotMember replaces a notice's NotMember (its answer).
+	SetNotMember(ctx context.Context, messageID string, nm *NotMember) error
 	// SetChannelArchived archives (hides, read-only) or unarchives a channel.
 	SetChannelArchived(ctx context.Context, channelID string, archived bool) error
 	// MarkRead moves a channel's read time forward to at (never back).

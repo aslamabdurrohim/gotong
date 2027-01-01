@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -363,6 +364,12 @@ var channelNameRE = regexp.MustCompile(`[^a-z0-9_-]+`)
 // ("Daily Report" → "daily-report"). defaultAgent may be empty: then
 // only @mentioned agents answer.
 func (s *Service) CreateChannel(name, defaultAgent string) (Channel, error) {
+	return s.CreateChannelWith(name, defaultAgent, nil)
+}
+
+// CreateChannelWith is CreateChannel with the channel's members (agents
+// that may answer there; the default agent is one anyway).
+func (s *Service) CreateChannelWith(name, defaultAgent string, members []string) (Channel, error) {
 	name = strings.Trim(channelNameRE.ReplaceAllString(strings.ToLower(strings.TrimSpace(name)), "-"), "-")
 	if name == "" {
 		return Channel{}, errors.New("channel name is empty")
@@ -379,6 +386,19 @@ func (s *Service) CreateChannel(name, defaultAgent string) (Channel, error) {
 			return Channel{}, fmt.Errorf("unknown agent @%s", defaultAgent)
 		}
 	}
+	var list []string
+	s.mu.Lock()
+	for _, h := range members {
+		h = normalizeHandle(h)
+		if _, ok := s.agents[h]; !ok {
+			s.mu.Unlock()
+			return Channel{}, fmt.Errorf("members: @%s does not exist", h)
+		}
+		if h != defaultAgent && !slices.Contains(list, h) {
+			list = append(list, h)
+		}
+	}
+	s.mu.Unlock()
 	existing, err := s.st.ListChannels(context.Background())
 	if err != nil {
 		return Channel{}, err
@@ -391,7 +411,7 @@ func (s *Service) CreateChannel(name, defaultAgent string) (Channel, error) {
 			return Channel{}, fmt.Errorf("#%s already exists", name)
 		}
 	}
-	c := Channel{ID: s.newID("ch"), Kind: store.KindChannel, Name: name, DefaultAgent: defaultAgent, CreatedAt: time.Now()}
+	c := Channel{ID: s.newID("ch"), Kind: store.KindChannel, Name: name, DefaultAgent: defaultAgent, CreatedAt: time.Now(), Members: list}
 	if err := s.st.CreateChannel(context.Background(), c); err != nil {
 		return Channel{}, err
 	}
@@ -508,15 +528,22 @@ func (s *Service) sendMsgOpts(channelID, threadRootID, text string, files []stor
 	}
 
 	s.mu.Lock()
-	handles := s.route(ch, text)
+	handles, outsiders := s.route(ch, text)
 	if agent = normalizeHandle(agent); agent != "" {
 		if _, ok := s.agents[agent]; ok {
-			// The named agent answers first, plus anyone explicitly
-			// @mentioned; the channel's default agent does not join in.
+			// The named agent answers first (a scheduled task's or a
+			// webhook's agent), plus members explicitly @mentioned; the
+			// channel's default agent does not join in.
 			forced := []string{agent}
+			outsiders = nil
 			for _, h := range s.mentionedLocked(text) {
-				if h != agent && ch.Kind != store.KindDM {
+				if h == agent || ch.Kind == store.KindDM {
+					continue
+				}
+				if isMember(ch, h) {
 					forced = append(forced, h)
+				} else {
+					outsiders = append(outsiders, h)
 				}
 			}
 			handles = forced
@@ -553,6 +580,9 @@ func (s *Service) sendMsgOpts(channelID, threadRootID, text string, files []stor
 	s.emit.Emit(EvMessage, msg)
 	if stopping {
 		s.notice(ch, threadRootID, stoppingNote)
+	}
+	if len(outsiders) > 0 {
+		s.noticeNotMember(ch, threadRootID, "", outsiders)
 	}
 
 	if len(handles) > 0 {
@@ -595,15 +625,16 @@ func withoutCode(text string) string {
 	return codeRE.ReplaceAllStringFunc(text, func(c string) string { return strings.Repeat(" ", len(c)) })
 }
 
-// route returns the agents to run, in mention order. Caller holds s.mu.
-func (s *Service) route(ch Channel, text string) []string {
+// route returns the agents to run, in mention order, and the mentioned
+// agents that are not in the channel (they don't run). Caller holds s.mu.
+func (s *Service) route(ch Channel, text string) (handles, outsiders []string) {
 	if ch.Kind == store.KindDM {
 		// A DM is one-to-one: only its agent answers. @mentions there are
 		// links to other agents' DMs (in the app), not calls.
 		if _, ok := s.agents[ch.DMAgent]; ok {
-			return []string{ch.DMAgent}
+			return []string{ch.DMAgent}, nil
 		}
-		return nil
+		return nil, nil
 	}
 	var out []string
 	seen := map[string]bool{}
@@ -615,16 +646,14 @@ func (s *Service) route(ch Channel, text string) []string {
 		}
 	}
 	if len(out) > 0 {
-		return out
+		// Mentioning only agents that are not here starts no one: the
+		// default agent doesn't answer a message meant for someone else.
+		return splitMembers(ch, out)
 	}
-	fallback := ch.DefaultAgent
-	if ch.Kind == store.KindDM {
-		fallback = ch.DMAgent
+	if _, ok := s.agents[ch.DefaultAgent]; ok {
+		return []string{ch.DefaultAgent}, nil
 	}
-	if _, ok := s.agents[fallback]; ok {
-		return []string{fallback}
-	}
-	return nil
+	return nil, nil
 }
 
 // runAgent runs one agent turn. hop is 0 for agents you mentioned, and
@@ -661,9 +690,11 @@ func (s *Service) runAgentWith(ch Channel, threadRootID, handle string, hop int,
 		a.Model, a.Fallbacks = opts.model, nil
 	}
 	delete(s.built, handle)
+	// In a channel an agent hears of the other members only (it can pass
+	// work to them); in a DM of every agent, so it can suggest one.
 	others := make([]string, 0, len(s.order))
 	for _, h := range s.order {
-		if h != handle {
+		if h != handle && (ch.Kind == store.KindDM || isMember(ch, h)) {
 			others = append(others, h)
 		}
 	}

@@ -1,6 +1,6 @@
 // Gotong web app: the flows people use most and the ones that broke before.
 // Runs twice: "iphone" (WebKit, touch, 390 px wide) and "desktop" (Chromium).
-import { test, expect, isPhone, msgAction, openFold, openMenu, openSettings, press, send, settingsGroup, state } from "./helpers.js";
+import { test, expect, addMembers, isPhone, msgAction, openFold, openMenu, openSettings, press, send, settingsGroup, state } from "./helpers.js";
 import { test as plain } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -145,6 +145,7 @@ test("hand-off: an agent set to hand off passes its finished reply to the next a
   await openMenu(page, testInfo);
   await press(page.locator("#new-channel-btn"), testInfo);
   await page.locator("#new-channel-name").fill(`ho-${tag}`);
+  await addMembers(page, first, second);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(`ho-${tag}`);
   await send(page, `@${first} E2E echo baton${tag}`);
@@ -156,6 +157,89 @@ test("hand-off: an agent set to hand off passes its finished reply to the next a
   await expect(passed.locator(":scope > .hand-line")).toHaveCount(1);
   await expect(page.locator("#messages .msg.system", { hasText: `hands off to @${second}.` }).locator(".hand-line.through")).toHaveCount(1);
   await page.screenshot({ path: testInfo.outputPath("handoff-chat.png") });
+});
+
+test("channel members: only members answer; mentioning another agent offers Add to channel; Members in settings", async ({ page }, testInfo) => {
+  const tag = `${testInfo.project.name.slice(0, 3)}${Date.now() % 100000}`;
+  const helper = `mw${tag}`, name = `mem-${tag}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  // An agent that will not be in the channel.
+  await openMenu(page, testInfo);
+  await press(page.locator("#agents-btn"), testInfo);
+  await page.locator('#agent-list li[data-h=""]').click();
+  await page.locator("#af-handle").fill(helper);
+  await page.locator("#af-model").fill("local/fake");
+  await page.locator("#af-prompt").fill("You are a test agent.");
+  await page.locator("#agent-modal button[type=submit]").click();
+  await expect(page.locator(`.sidebar li[data-id="dm-${helper}"]`)).toHaveCount(1);
+  await press(page.locator("#agent-close"), testInfo);
+
+  // New channel: the default agent is in the list and can't be removed;
+  // "+ Add member" adds one (here added, then removed again).
+  await openMenu(page, testInfo);
+  await press(page.locator("#new-channel-btn"), testInfo);
+  await page.locator("#new-channel-name").fill(name);
+  await page.locator("#new-channel-agent").selectOption("assistant");
+  const picker = page.locator("#new-channel-members");
+  await expect(picker.locator(".member-row")).toHaveCount(1);
+  await expect(picker.locator(".member-row")).toContainText("@assistant");
+  await expect(picker.locator(".member-row").getByRole("button")).toHaveCount(0);
+  await press(picker.getByRole("button", { name: "Add member" }), testInfo);
+  await page.locator("#channel-modal .modal-box").screenshot({ path: testInfo.outputPath("members-new-channel-pick.png") });
+  await press(picker.getByRole("button", { name: `Add @${helper}` }), testInfo);
+  await expect(picker.locator(".member-row")).toHaveCount(2);
+  await page.locator("#channel-modal .modal-box").screenshot({ path: testInfo.outputPath("members-new-channel.png") });
+  await press(picker.getByRole("button", { name: `Remove @${helper} from this channel` }), testInfo);
+  await expect(picker.locator(".member-row")).toHaveCount(1);
+  await page.locator("#new-channel-form button[type=submit]").click();
+  await expect(page.locator("#chat-title")).toContainText(name);
+  await expect(page.locator("#chat-hint")).toContainText("1 agent");
+
+  // The @ list marks agents that are not here.
+  const input = page.locator("#composer textarea");
+  await input.fill(`@${helper}`);
+  await expect(page.locator("#composer .mention-menu .not-member")).toHaveText("not in this channel");
+  await input.fill("");
+
+  // Mentioning it: no answer, a card offers to add it.
+  await send(page, `@${helper} E2E echo hi${tag}`);
+  const card = page.locator(".member-card").last();
+  await expect(card).toContainText(`@${helper} is not in #${name}`);
+  await expect(card.getByRole("button", { name: "Don't add" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("members-card.png") });
+  await expect(page.locator(`.msg.agent[data-author="${helper}"]`)).toHaveCount(0);
+  await press(card.getByRole("button", { name: "Add to channel" }), testInfo);
+  await expect(card).toContainText(`Added to #${name}`);
+  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(page.locator(`.msg.agent[data-author="${helper}"]`, { hasText: `Echo: hi${tag}` })).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("#chat-hint")).toContainText("2 agents");
+
+  // Settings → Members: the default agent stays; remove the other one.
+  await press(page.locator("#channel-opts-btn"), testInfo);
+  const list = page.locator("#co-members-box");
+  await expect(list.locator(".member-row")).toHaveCount(2);
+  await expect(list.locator(".member-row", { hasText: "@assistant" })).toContainText("answers when nobody is mentioned");
+  await expect(list.locator(".member-row", { hasText: "@assistant" }).getByRole("button")).toHaveCount(0);
+  await page.locator("#co-members").scrollIntoViewIfNeeded();
+  await page.locator("#channel-opts-modal .modal-box").screenshot({ path: testInfo.outputPath("members-settings.png") });
+  await press(list.getByRole("button", { name: `Remove @${helper} from this channel` }), testInfo);
+  await expect(list.locator(".member-row")).toHaveCount(1);
+  // … and add it back.
+  await press(list.getByRole("button", { name: "Add member" }), testInfo);
+  await press(list.getByRole("button", { name: `Add @${helper}` }), testInfo);
+  await expect(list.locator(".member-row")).toHaveCount(2);
+  await press(list.getByRole("button", { name: `Remove @${helper} from this channel` }), testInfo);
+  await expect(list.locator(".member-row")).toHaveCount(1);
+  await press(page.locator("#co-close"), testInfo);
+
+  // An agent passing work to a non-member: the card says who asked.
+  await send(page, `@assistant E2E pass ${helper} relay${tag}`);
+  const asked = page.locator(".member-card", { hasText: "asked" }).last();
+  await expect(asked).toContainText(`@assistant asked @${helper}, who is not in #${name}`, { timeout: 15_000 });
+  await press(asked.getByRole("button", { name: "Don't add" }), testInfo);
+  await expect(asked).toContainText("Not added");
+  await expect(page.locator(`.msg.agent[data-author="${helper}"]`, { hasText: `relay${tag}` })).toHaveCount(0);
 });
 
 test("hand-off limit: a card says which limit stopped the chain and offers the next step", async ({ page }, testInfo) => {
@@ -184,6 +268,7 @@ test("hand-off limit: a card says which limit stopped the chain and offers the n
   await openMenu(page, testInfo);
   await press(page.locator("#new-channel-btn"), testInfo);
   await page.locator("#new-channel-name").fill(`hl-${tag}`);
+  await addMembers(page, first, second);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(`hl-${tag}`);
   await send(page, `@${first} E2E echo loop${tag}`);
@@ -521,6 +606,7 @@ test("telegram group: link a group to a channel; your messages come in, agents' 
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `tg-${testInfo.project.name}-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page, who);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await press(page.locator("#channel-opts-btn"), testInfo);
@@ -982,6 +1068,7 @@ test("working agent: the model's thinking and the tool call it writes show live"
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `reason-${testInfo.project.name}-${Date.now()}`.toLowerCase();
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-agent").selectOption("assistant");
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
@@ -1030,6 +1117,7 @@ test("steering: a message sent while the agent works shows in its reply, where i
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `steer-${testInfo.project.name}-${Date.now()}`.toLowerCase();
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-agent").selectOption("assistant");
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
@@ -1067,6 +1155,7 @@ test("unread counts: a reply in another channel shows a number; reading it on an
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `unread-${testInfo.project.name}-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-agent").selectOption("assistant");
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
@@ -1258,6 +1347,7 @@ test("an empty channel shows No messages yet", async ({ page }, testInfo) => {
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `empty-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   // Should auto-open the new channel.
   await expect(page.locator("#chat-title")).toContainText(name);
@@ -1367,6 +1457,7 @@ test("file library: every file is listed, search and channel filter work, Show o
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `lib-${u}`;
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await page.locator("#composer .file-input").setInputFiles([
@@ -2133,6 +2224,7 @@ test("channel options: archive makes it read-only, unarchive, then delete for go
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `old-${testInfo.project.name}-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await send(page, "keep this note");
@@ -2199,6 +2291,7 @@ test("channel options: Export to Markdown saves the channel with its thread", as
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `export-${testInfo.project.name}-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await send(page, `@assistant E2E echo ${word}`);
@@ -2336,6 +2429,7 @@ test("a notice has a close button, and goes away when you open another channel",
   await openMenu(page, testInfo);
   await press(page.locator("#new-channel-btn"), testInfo);
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
 
@@ -2780,6 +2874,7 @@ test("coding task: a project channel, the agent writes a file in its own branch;
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `code-${u}`;
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await press(page.locator("#channel-opts-btn"), testInfo);
@@ -2858,6 +2953,7 @@ test("coding task: a task with no changes can be closed, then its channel can be
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `close-${u}`;
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await press(page.locator("#channel-opts-btn"), testInfo);
@@ -2957,6 +3053,7 @@ test("Claude Code: turn it on in Settings, an agent in a coding task hands it a 
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `code-${u}`;
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await press(page.locator("#channel-opts-btn"), testInfo);
@@ -3555,6 +3652,7 @@ test("an agent posts in another channel after you allow it; the post starts no a
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `post-${u}`;
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
 
@@ -3927,6 +4025,7 @@ test("what did I miss: the button shows the unread count, sums up the new replie
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `miss-${testInfo.project.name}-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-agent").selectOption("assistant");
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
@@ -4032,6 +4131,7 @@ test("saved items: Save for later on a message lists it under Saved in the side 
   await press(page.locator("#new-channel-btn"), testInfo);
   const name = `saved-${testInfo.project.name}-${Date.now()}`;
   await page.locator("#new-channel-name").fill(name);
+  await addMembers(page);
   await page.locator("#new-channel-form button[type=submit]").click();
   await expect(page.locator("#chat-title")).toContainText(name);
   await openMenu(page, testInfo);
@@ -4382,6 +4482,7 @@ test("Codex: turn it on in Settings, an agent in a coding task hands it a job in
     await press(page.locator("#new-channel-btn"), testInfo);
     const name = `code-${u}`;
     await page.locator("#new-channel-name").fill(name);
+    await addMembers(page);
     await page.locator("#new-channel-form button[type=submit]").click();
     await expect(page.locator("#chat-title")).toContainText(name);
     await press(page.locator("#channel-opts-btn"), testInfo);
@@ -4464,6 +4565,7 @@ test("Copilot CLI: turn it on with commands allowed; a job runs with file tools 
     await press(page.locator("#new-channel-btn"), testInfo);
     const name = `code-${u}`;
     await page.locator("#new-channel-name").fill(name);
+    await addMembers(page);
     await page.locator("#new-channel-form button[type=submit]").click();
     await expect(page.locator("#chat-title")).toContainText(name);
     await press(page.locator("#channel-opts-btn"), testInfo);
@@ -4534,6 +4636,7 @@ test("Antigravity CLI: files only; a job runs in accept-edits mode with Antigrav
     await press(page.locator("#new-channel-btn"), testInfo);
     const name = `code-${u}`;
     await page.locator("#new-channel-name").fill(name);
+    await addMembers(page);
     await page.locator("#new-channel-form button[type=submit]").click();
     await expect(page.locator("#chat-title")).toContainText(name);
     await press(page.locator("#channel-opts-btn"), testInfo);
@@ -4602,6 +4705,7 @@ test("Grok Build: a run-commands choice with the macOS note; a job runs in the s
     await press(page.locator("#new-channel-btn"), testInfo);
     const name = `code-${u}`;
     await page.locator("#new-channel-name").fill(name);
+    await addMembers(page);
     await page.locator("#new-channel-form button[type=submit]").click();
     await expect(page.locator("#chat-title")).toContainText(name);
     await press(page.locator("#channel-opts-btn"), testInfo);
@@ -4673,6 +4777,7 @@ test("OpenCode: files only; a job runs on a private server with project config o
     await press(page.locator("#new-channel-btn"), testInfo);
     const name = `code-${u}`;
     await page.locator("#new-channel-name").fill(name);
+    await addMembers(page);
     await page.locator("#new-channel-form button[type=submit]").click();
     await expect(page.locator("#chat-title")).toContainText(name);
     await press(page.locator("#channel-opts-btn"), testInfo);

@@ -131,8 +131,13 @@ func (s *Service) runChainWith(ch Channel, threadRootID string, first []string, 
 		if len(mentioned) == 0 {
 			queue = s.handOff(ch, threadRootID, j, end, lim, queue, queued)
 		}
+		var outsiders []string
 		for _, h := range mentioned {
 			if h == j.handle || queued[h] {
+				continue
+			}
+			if !s.memberNow(ch, h) {
+				outsiders = append(outsiders, h) // you decide: Add to channel
 				continue
 			}
 			if contains(end.built, h) {
@@ -152,6 +157,9 @@ func (s *Service) runChainWith(ch Channel, threadRootID string, first []string, 
 			}
 			queue = append(queue, chainJob{handle: h, hop: j.hop + 1})
 			queued[h] = true
+		}
+		if len(outsiders) > 0 {
+			s.noticeNotMember(ch, threadRootID, j.handle, outsiders)
 		}
 	}
 }
@@ -175,6 +183,9 @@ func (s *Service) handOff(ch Channel, threadRootID string, j chainJob, end RunEn
 		return queue // it asked you: wait for your answer
 	case !nextOK:
 		s.notice(ch, threadRootID, fmt.Sprintf("@%s hands off to @%s, but there is no such agent any more. Change it in @%s's settings.", j.handle, next, j.handle))
+		return queue
+	case !s.memberNow(ch, next):
+		s.noticeNotMember(ch, threadRootID, j.handle, []string{next})
 		return queue
 	case j.hop+1 > lim.MaxHops:
 		s.noticePause(ch, threadRootID, fmt.Sprintf(
