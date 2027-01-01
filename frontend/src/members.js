@@ -71,6 +71,60 @@ export function addMemberCard(el, m) {
     if (links) el.insertBefore(card, links); else el.appendChild(card);
 }
 
+// memberList draws a members list into box: one row per member (the
+// default agent first, with no Remove), then "+ Add member", which opens the
+// other agents to pick one. onAdd and onRemove do the change; the caller
+// draws the list again after it.
+function memberList(box, {members, def, fixedAll, onAdd, onRemove}) {
+    box.innerHTML = "";
+    const list = document.createElement("ul");
+    list.className = "member-list";
+    for (const h of members) {
+        const li = document.createElement("li");
+        li.className = "member-row";
+        li.innerHTML = `<span class="member-name">${at(h)}</span>` +
+            (h === def ? `<span class="member-note">${esc(t("members.default"))}</span>` : "");
+        if (!fixedAll && h !== def) {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = "small secondary-btn";
+            b.textContent = t("members.remove");
+            b.setAttribute("aria-label", t("members.remove_agent", {agent: h}));
+            b.onclick = () => onRemove(h, b);
+            li.appendChild(b);
+        }
+        list.appendChild(li);
+    }
+    box.appendChild(list);
+    const others = state.agents.map((a) => a.handle).filter((h) => !members.includes(h));
+    if (fixedAll || !others.length) return;
+    const add = document.createElement("button");
+    add.type = "button";
+    add.className = "small secondary-btn member-add-btn";
+    add.innerHTML = `${icon("plus")}<span>${esc(t("members.add_member"))}</span>`;
+    add.setAttribute("aria-expanded", "false");
+    const pick = document.createElement("ul");
+    pick.className = "member-pick hidden";
+    pick.setAttribute("aria-label", t("members.add_agent"));
+    for (const h of others) {
+        const li = document.createElement("li");
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "member-pick-item";
+        b.innerHTML = at(h);
+        b.setAttribute("aria-label", t("members.add_agent_named", {agent: h}));
+        b.onclick = () => onAdd(h, b);
+        li.appendChild(b);
+        pick.appendChild(li);
+    }
+    add.onclick = () => {
+        const open = pick.classList.toggle("hidden") === false;
+        add.setAttribute("aria-expanded", String(open));
+        if (open) pick.querySelector("button")?.focus();
+    };
+    box.append(add, pick);
+}
+
 // fillMembers shows the Members part of channel settings for c.
 export function fillMembers(c) {
     const box = $("co-members");
@@ -79,63 +133,45 @@ export function fillMembers(c) {
     const main = c.id === "main";
     $("co-members-hint").textContent = main ? t("members.main_hint") : t("members.hint");
     $("co-members-msg").textContent = "";
-    const members = membersOf(c);
-    const list = $("co-members-list");
-    list.innerHTML = "";
-    for (const h of members) {
-        const li = document.createElement("li");
-        li.className = "member-row";
-        li.innerHTML = `<span class="member-name">${at(h)}</span>` +
-            (h === c.defaultAgent ? `<span class="member-note">${esc(t("members.default"))}</span>` : "");
-        if (!main && h !== c.defaultAgent) {
-            const b = document.createElement("button");
-            b.type = "button";
-            b.className = "small secondary-btn";
-            b.textContent = t("members.remove");
-            b.setAttribute("aria-label", t("members.remove_agent", {agent: h}));
-            b.onclick = () => changeMembers(c, () => go.removeChannelMember(c.id, h), b);
-            li.appendChild(b);
+    const change = async (act, btn) => {
+        btn.disabled = true;
+        $("co-members-msg").textContent = "";
+        try {
+            await act(); // chat:channel-update draws the list again
+        } catch (err) {
+            btn.disabled = false;
+            $("co-members-msg").textContent = errText(err);
         }
-        list.appendChild(li);
-    }
-    const others = state.agents.map((a) => a.handle).filter((h) => !members.includes(h));
-    $("co-members-add").classList.toggle("hidden", main || others.length === 0);
-    $("co-members-pick").innerHTML = others.map((h) => `<option value="${esc(h)}">@${esc(h)}</option>`).join("");
-}
-
-async function changeMembers(c, act, btn) {
-    btn.disabled = true;
-    $("co-members-msg").textContent = "";
-    try {
-        await act(); // chat:channel-update fills the list again
-    } catch (err) {
-        btn.disabled = false;
-        $("co-members-msg").textContent = errText(err);
-    }
-}
-
-// wireMembers connects the Add button; current() is the open channel.
-export function wireMembers(current) {
-    $("co-members-addbtn").onclick = () => {
-        const c = current();
-        const h = $("co-members-pick").value;
-        if (c && h) changeMembers(c, () => go.addChannelMember(c.id, h), $("co-members-addbtn"));
     };
+    memberList($("co-members-box"), {
+        members: membersOf(c), def: c.defaultAgent, fixedAll: main,
+        onAdd: (h, b) => change(() => go.addChannelMember(c.id, h), b),
+        onRemove: (h, b) => change(() => go.removeChannelMember(c.id, h), b),
+    });
 }
 
-// renderMemberPicker fills the new-channel dialog's members: one box per
-// agent; the default agent is always in.
+// The new-channel dialog's members (besides the default agent).
+let picked = [];
+
+// resetMemberPicker empties the new-channel dialog's members.
+export function resetMemberPicker() {
+    picked = [];
+    renderMemberPicker();
+}
+
+// renderMemberPicker draws the new-channel dialog's members: the default
+// agent (always in) and the ones you added.
 export function renderMemberPicker() {
-    const box = $("new-channel-members");
     const def = $("new-channel-agent").value;
-    const picked = new Set([...box.querySelectorAll("input:checked")].map((i) => i.value));
-    box.innerHTML = state.agents.map((a) => {
-        const h = a.handle;
-        const isDef = h === def;
-        return `<label class="member-check"><input type="checkbox" value="${esc(h)}"${isDef || picked.has(h) ? " checked" : ""}${isDef ? " disabled" : ""}/>` +
-            `${at(h)}</label>`;
-    }).join("");
+    const known = new Set(state.agents.map((a) => a.handle));
+    picked = picked.filter((h) => h !== def && known.has(h));
+    const members = state.agents.map((a) => a.handle).filter((h) => h === def || picked.includes(h));
+    memberList($("new-channel-members"), {
+        members, def,
+        onAdd: (h) => { picked.push(h); renderMemberPicker(); $("new-channel-members").querySelector(".member-add-btn")?.focus(); },
+        onRemove: (h) => { picked = picked.filter((x) => x !== h); renderMemberPicker(); },
+    });
 }
 
-// pickedMembers returns the agents checked in the new-channel dialog.
-export const pickedMembers = () => [...$("new-channel-members").querySelectorAll("input:checked")].map((i) => i.value);
+// pickedMembers returns the agents added in the new-channel dialog.
+export const pickedMembers = () => [...picked];

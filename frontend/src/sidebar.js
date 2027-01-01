@@ -8,7 +8,7 @@ import {openChannel, openThread} from "./channels.js";
 import {esc, setMentionColor} from "./markdown.js";
 import {linkHands, markAsks} from "./hands.js";
 import {closeNav} from "./webapp.js";
-import {renderMemberPicker, pickedMembers} from "./members.js";
+import {pickedMembers, renderMemberPicker, resetMemberPicker} from "./members.js";
 
 // The MCP server a tool comes from: "repo-go-ro__go_vet" → "repo-go-ro".
 export const serverOf = (tool) => tool.slice(0, tool.indexOf("__"));
@@ -228,8 +228,7 @@ const closeChannelDialog = () => $("channel-modal").classList.add("hidden");
 $("new-channel-btn").onclick = () => {
     $("new-channel-name").value = "";
     $("new-channel-agent").value = "";
-    $("new-channel-members").innerHTML = "";
-    renderMemberPicker();
+    resetMemberPicker();
     $("new-channel-error").textContent = "";
     $("channel-modal").classList.remove("hidden");
     $("new-channel-name").focus();

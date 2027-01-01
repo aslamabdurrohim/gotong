@@ -82,9 +82,12 @@ export async function settingsGroup(page, testInfo, group) {
   await expect(page.locator(`.set-group[data-group="${group}"]`)).toBeVisible();
 }
 
-// allMembers ticks every agent in the new-channel dialog, so the channel
+// allMembers adds every agent in the new-channel dialog, so the channel
 // works like before agents were members (tests about other things).
 export async function allMembers(page) {
-  const boxes = page.locator("#new-channel-members input:not(:disabled)");
-  for (let i = 0; i < await boxes.count(); i++) await boxes.nth(i).check();
+  const add = page.locator("#new-channel-members .member-add-btn");
+  while (await add.count()) {
+    await add.click();
+    await page.locator("#new-channel-members .member-pick-item").first().click();
+  }
 }
