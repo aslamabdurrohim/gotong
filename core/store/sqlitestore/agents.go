@@ -11,7 +11,7 @@ import (
 )
 
 func (s *DB) ListAgents(ctx context.Context) ([]agent.Agent, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT data FROM agents ORDER BY position, handle`)
+	rows, err := s.rd.QueryContext(ctx, `SELECT data FROM agents ORDER BY position, handle`)
 	if err != nil {
 		return nil, err
 	}
@@ -68,7 +68,7 @@ const runCols = `id, agent, channel_id, model, status, prompt_tokens, completion
 		error, stop_limit, steps, message_id, thread_root_id`
 
 func (s *DB) ListRuns(ctx context.Context, agent string, since time.Time, limit int) ([]store.Run, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+runCols+` FROM runs
+	rows, err := s.rd.QueryContext(ctx, `SELECT `+runCols+` FROM runs
 		WHERE agent = ? AND started_at >= ? ORDER BY started_at DESC LIMIT ?`, agent, ms(since), limit)
 	if err != nil {
 		return nil, err
@@ -89,7 +89,7 @@ func (s *DB) ListRuns(ctx context.Context, agent string, since time.Time, limit 
 }
 
 func (s *DB) UsageSince(ctx context.Context, since time.Time) ([]store.UsageRow, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.rd.QueryContext(ctx, `
 		SELECT agent, model, COUNT(*), SUM(prompt_tokens + completion_tokens), SUM(cost_usd)
 		FROM runs WHERE started_at >= ?
 		GROUP BY agent, model ORDER BY SUM(cost_usd) DESC`, ms(since))

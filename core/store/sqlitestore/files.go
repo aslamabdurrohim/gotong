@@ -13,7 +13,7 @@ import (
 func (s *DB) FileInChannel(ctx context.Context, channelID, fileID string) (bool, error) {
 	// A message lists its files as JSON: [{"id":"file_…",…}].
 	var n int
-	err := s.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages
+	err := s.rd.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages
 		WHERE channel_id = ? AND files != '' AND instr(files, '"id":"' || ? || '"') > 0`, channelID, fileID).Scan(&n)
 	return n > 0, err
 }
@@ -39,7 +39,7 @@ func (s *DB) MessagesWithFiles(ctx context.Context, q store.FileQuery) ([]store.
 		args = append(args, q.Name)
 	}
 	args = append(args, q.Limit)
-	rows, err := s.db.QueryContext(ctx, `SELECT `+prefixed("m", messageCols)+` FROM messages m
+	rows, err := s.rd.QueryContext(ctx, `SELECT `+prefixed("m", messageCols)+` FROM messages m
 		WHERE `+strings.Join(where, " AND ")+` ORDER BY m.created_at DESC LIMIT ?`, args...)
 	if err != nil {
 		return nil, err
@@ -83,7 +83,7 @@ func (s *DB) AddFile(ctx context.Context, f store.File) error {
 func (s *DB) GetFile(ctx context.Context, id string) (store.File, error) {
 	var f store.File
 	var created int64
-	err := s.db.QueryRowContext(ctx, `SELECT id, name, type, size, data, created_at FROM files WHERE id = ?`, id).
+	err := s.rd.QueryRowContext(ctx, `SELECT id, name, type, size, data, created_at FROM files WHERE id = ?`, id).
 		Scan(&f.ID, &f.Name, &f.Type, &f.Size, &f.Data, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return f, store.ErrNotFound

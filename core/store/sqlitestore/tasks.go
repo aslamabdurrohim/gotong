@@ -19,7 +19,7 @@ func scanTask(row interface{ Scan(...any) error }) (store.Task, error) {
 }
 
 func (s *DB) GetTask(ctx context.Context, rootID string) (store.Task, error) {
-	t, err := scanTask(s.db.QueryRowContext(ctx, `SELECT `+taskCols+` FROM tasks WHERE root_id = ?`, rootID))
+	t, err := scanTask(s.rd.QueryRowContext(ctx, `SELECT `+taskCols+` FROM tasks WHERE root_id = ?`, rootID))
 	if errors.Is(err, sql.ErrNoRows) {
 		return t, store.ErrNotFound
 	}
@@ -33,7 +33,7 @@ func (s *DB) SaveTask(ctx context.Context, t store.Task) error {
 }
 
 func (s *DB) ListTasks(ctx context.Context) ([]store.Task, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+taskCols+` FROM tasks ORDER BY created_at DESC`)
+	rows, err := s.rd.QueryContext(ctx, `SELECT `+taskCols+` FROM tasks ORDER BY created_at DESC`)
 	if err != nil {
 		return nil, err
 	}

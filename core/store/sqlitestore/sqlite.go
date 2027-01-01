@@ -17,7 +17,8 @@ import (
 
 // DB is a SQLite-backed store.
 type DB struct {
-	db   *sql.DB
+	db   *sql.DB // the one writer (and migrations)
+	rd   *sql.DB // readers: a slow read doesn't make writes wait
 	path string
 }
 
@@ -29,23 +30,49 @@ func Open(path string) (*DB, error) {
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "busy_timeout(5000)")
 	q.Add("_pragma", "foreign_keys(1)")
+	// With WAL, NORMAL is safe (a power cut can lose the last moment of
+	// work, never corrupt the file) and saves a disk flush per write.
+	q.Add("_pragma", "synchronous(NORMAL)")
 	db, err := sql.Open("sqlite", "file:"+path+"?"+q.Encode())
 	if err != nil {
 		return nil, err
 	}
-	// One connection: SQLite allows one writer anyway, and it keeps
-	// the pragmas above in effect for every query.
+	// One writer: SQLite allows one at a time anyway.
 	db.SetMaxOpenConns(1)
 	s := &DB{db: db, path: path}
 	if err := s.migrate(context.Background()); err != nil {
 		db.Close()
 		return nil, err
 	}
+	// Readers: WAL lets them read while the writer writes, so an export,
+	// a backup listing or a long search doesn't hold up sending a message.
+	// query_only makes a write through them fail instead of slipping past
+	// the single writer.
+	r := url.Values{}
+	r.Add("_pragma", "busy_timeout(5000)")
+	r.Add("_pragma", "foreign_keys(1)")
+	r.Add("_pragma", "query_only(1)")
+	rd, err := sql.Open("sqlite", "file:"+path+"?"+r.Encode())
+	if err != nil {
+		db.Close()
+		return nil, err
+	}
+	rd.SetMaxOpenConns(readers)
+	s.rd = rd
 	return s, nil
 }
 
+// readers is how many reads can run at the same time.
+const readers = 4
+
 // Close closes the database.
-func (s *DB) Close() error { return s.db.Close() }
+func (s *DB) Close() error {
+	rerr := s.rd.Close()
+	if err := s.db.Close(); err != nil {
+		return err
+	}
+	return rerr
+}
 
 func ms(t time.Time) int64 { return t.UnixMilli() }
 

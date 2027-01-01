@@ -42,7 +42,7 @@ func (s *DB) Search(ctx context.Context, query string, limit int) ([]store.Messa
 	if limit <= 0 {
 		limit = 50
 	}
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.rd.QueryContext(ctx, `
 		SELECT `+prefixed("m", messageCols)+`
 		FROM messages_fts f JOIN messages m ON m.rowid = f.rowid
 		WHERE messages_fts MATCH ?

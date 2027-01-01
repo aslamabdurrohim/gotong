@@ -26,7 +26,7 @@ func scanChannel(row interface{ Scan(...any) error }) (store.Channel, error) {
 }
 
 func (s *DB) ListChannels(ctx context.Context) ([]store.Channel, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+channelCols+` FROM channels ORDER BY created_at, rowid`)
+	rows, err := s.rd.QueryContext(ctx, `SELECT `+channelCols+` FROM channels ORDER BY created_at, rowid`)
 	if err != nil {
 		return nil, err
 	}
@@ -43,7 +43,7 @@ func (s *DB) ListChannels(ctx context.Context) ([]store.Channel, error) {
 }
 
 func (s *DB) GetChannel(ctx context.Context, id string) (store.Channel, error) {
-	c, err := scanChannel(s.db.QueryRowContext(ctx, `SELECT `+channelCols+` FROM channels WHERE id = ?`, id))
+	c, err := scanChannel(s.rd.QueryRowContext(ctx, `SELECT `+channelCols+` FROM channels WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return c, store.ErrNotFound
 	}
@@ -92,7 +92,7 @@ func (s *DB) MarkRead(ctx context.Context, id string, at time.Time) error {
 // UnreadCounts counts agent messages (replies in threads too) newer than
 // each channel's read time. Channels with none are left out.
 func (s *DB) UnreadCounts(ctx context.Context) (map[string]int, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT m.channel_id, COUNT(*) FROM messages m
+	rows, err := s.rd.QueryContext(ctx, `SELECT m.channel_id, COUNT(*) FROM messages m
 		JOIN channels c ON c.id = m.channel_id
 		WHERE m.created_at > c.read_at AND m.author_type = 'agent' AND m.status != ?
 		GROUP BY m.channel_id`, store.StatusDeleted)
@@ -115,7 +115,7 @@ func (s *DB) UnreadCounts(ctx context.Context) (map[string]int, error) {
 // ListUnread returns the newest perChannel unread agent messages of each
 // channel (as UnreadCounts counts them), by channel, oldest first.
 func (s *DB) ListUnread(ctx context.Context, perChannel int) ([]store.Message, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+messageCols+` FROM (
+	rows, err := s.rd.QueryContext(ctx, `SELECT `+messageCols+` FROM (
 		SELECT m.*, ROW_NUMBER() OVER (PARTITION BY m.channel_id ORDER BY m.created_at DESC, m.id DESC) AS rn
 		FROM messages m JOIN channels c ON c.id = m.channel_id
 		WHERE m.created_at > c.read_at AND m.author_type = 'agent' AND m.status != ?)
