@@ -495,6 +495,10 @@ the bot answers "🎤 Heard: …" so you see the words, and the agent gets them 
 channels, **Allow / Deny** buttons when it asks before using a tool, and the results of
 its **scheduled tasks**. Bot chats are not end-to-end encrypted.
 
+Telegram shows at most 4,096 characters in one message, so a longer reply (a Needs you
+question too) comes as several messages. Agents whose replies can reach Telegram are told
+this, so they keep replies short or put the main point first.
+
 **Telegram groups (one per channel):** channel settings → **Telegram group** → pick an
 agent's bot (one already linked to you) → **Get a code**. Add that bot to a Telegram group,
 make it an admin (so it sees every message, not only commands), and send `/link CODE`

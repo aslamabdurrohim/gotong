@@ -182,6 +182,7 @@ type Service struct {
 	summarize     Summarizer      // long conversations (summary.go)
 	summarizing   map[string]bool // conversation key -> a summary is being made
 	providerLimit ProviderLimit   // providers' own monthly limits (nil = none)
+	telegramCheck TelegramCheck   // which replies can reach Telegram (nil = none)
 	bg            sync.WaitGroup  // background work (summaries)
 
 	now       func() time.Time // for tests; nil means time.Now
@@ -766,7 +767,8 @@ func (s *Service) withHints(a agent.Agent, ch Channel, threadRootID string) (age
 	notes, _ := s.st.ListNotes(context.Background(), a.Handle) // no notes is fine
 	docs, _ := s.st.ListDocuments(context.Background(), a.Handle)
 	pins, _ := s.st.ListPinned(context.Background(), ch.ID)
-	a.SystemPrompt += aboutMeHint(a, s.aboutMe()) + knowledgeHint(docs) + skillHint(a, s.skillsOf(a)) + builderHint(a, ch.Kind == store.KindDM)
+	a.SystemPrompt += aboutMeHint(a, s.aboutMe()) + knowledgeHint(docs) + skillHint(a, s.skillsOf(a)) + builderHint(a, ch.Kind == store.KindDM) +
+		s.telegramHint(a.Handle, ch.ID)
 	if ch.Project != "" && threadRootID != "" && a.UseTools {
 		if p, ok := s.Project(ch.Project); ok {
 			var task *store.Task

@@ -302,6 +302,10 @@ func (scriptLLM) StreamChat(_ context.Context, req llm.Request, _ func(llm.Delta
 		return &llm.Result{ToolCalls: []llm.ToolCall{{ID: "c1", Type: "function",
 			Function: llm.FunctionCall{Name: "builtin__danger", Arguments: `{"what":"x"}`}}}}, nil
 	}
+	if strings.Contains(text, "long ask") {
+		return &llm.Result{Content: "@you " + strings.Repeat("A long paragraph about the plan. ", 80) + "\n\n" +
+			strings.Repeat("More details here. ", 200) + "\n\nWhich one? END-OF-ASK"}, nil
+	}
 	if strings.Contains(text, "ask me") {
 		return &llm.Result{Content: "@you which color?"}, nil
 	}
@@ -935,5 +939,35 @@ func TestBridge_SpokenReplies(t *testing.T) {
 	f.mu.Unlock()
 	if n != 1 {
 		t.Errorf("voices = %d, want 1", n)
+	}
+}
+
+// A long "Needs you" reply reaches Telegram whole, in several messages,
+// though the ask itself keeps only its first 200 characters.
+func TestBridge_LongAskIsSentWhole(t *testing.T) {
+	b, f, svc, _ := setup(t)
+	link(t, b, f, "coder", tok1, 5)
+	if !b.CanReach("coder", service.MainChannelID) || b.CanReach("nobody", service.MainChannelID) {
+		t.Error("CanReach: coder has a bot, nobody has none")
+	}
+	if _, err := svc.Send(service.MainChannelID, "", "@coder long ask"); err != nil {
+		t.Fatal(err)
+	}
+	f.waitSent(t, func(m sentMsg) bool { return strings.Contains(m.Text, "END-OF-ASK") })
+	if n := f.count(func(m sentMsg) bool {
+		return strings.Contains(m.Text, "A long paragraph") || strings.Contains(m.Text, "More details")
+	}); n < 2 {
+		t.Errorf("the long ask came in %d messages, want at least 2", n)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, m := range f.sent {
+		if len([]rune(m.Text)) > MaxText {
+			t.Errorf("a message has %d characters", len([]rune(m.Text)))
+		}
+	}
+	asks, _ := svc.NeedsYou()
+	if len(asks) != 1 || len([]rune(asks[0].Text)) > 201 {
+		t.Errorf("asks = %+v", asks)
 	}
 }
