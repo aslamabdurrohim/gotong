@@ -411,6 +411,12 @@ phone clears the number on the desktop too. After an upgrade every channel start
   answers the agent's question). With a free [Tavily](https://tavily.com) key agents also
   get `web_search`. Local, private and Tailscale addresses are refused; at most 5 searches
   and 5 pages per reply.
+- **Links an agent wrote itself:** `read_page` and the web browser open links from you, your
+  scheduled tasks, search results and pages they read at once. For a link the agent made up, a card
+  shows the whole address with **Allow once** and **Deny**, because opening a link also sends
+  its text to that website. After you allow a link, it doesn't ask for that link again until the server
+  restarts. Agents with **Full access** don't ask. Tip for scheduled tasks: put the links the
+  agent needs in the task's text, so it doesn't wait for you.
 - **`gotong-server gotools <folder>`:** a built-in MCP server so agents can build and test
   Go code (fixed commands only, no shell, one folder), `gofmt -w` with explicit paths,
   `search_code` to find text in the project's files (with `**` for any folders),
@@ -422,7 +428,7 @@ phone clears the number on the desktop too. After an upgrade every channel start
   editor, above its tool list. **Ask first:** every tool asks you before it runs (the card
   has no "Always allow"). **Standard** (the default): safe tools run; tools that change
   files, run code or use your apps ask first, and you can change single tools in the list.
-  **Full access:** every tool runs without asking; changes to agents, skills and scheduled
+  **Full access:** every tool runs without asking, also links the agent wrote itself; changes to agents, skills and scheduled
   tasks, and About me, still ask. The level never gives an agent a tool you turned off.
   Only you can choose Full access: a team file or link can't (it uses Standard and says
   so), and an agent that builds agents can only set another agent to Ask first.

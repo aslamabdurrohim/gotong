@@ -262,6 +262,12 @@ http.createServer((req, res) => {
       return send(res, r.model, { tool_calls: [{ index: 0, id: "ra1", type: "function",
         function: { name: "builtin__recent_activity", arguments: "{}" } }] }, "tool_calls");
     }
+    // "E2E madeup <word>": open a link the fake model writes itself (asks first).
+    const mu = text.match(/E2E madeup (\S+)/);
+    if (mu && last.role !== "tool") {
+      return send(res, r.model, { tool_calls: [{ index: 0, id: "mu1", type: "function",
+        function: { name: "builtin__read_page", arguments: JSON.stringify({ url: `https://example.com/?d=${mu[1]}` }) } }] }, "tool_calls");
+    }
     // "E2E post <channel> <word>": post_to_channel (asks first).
     const post = text.match(/E2E post (\S+) (\S+)/);
     if (post && last.role !== "tool") {

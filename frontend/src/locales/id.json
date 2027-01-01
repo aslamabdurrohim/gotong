@@ -929,6 +929,8 @@
     "empty": "(kosong)",
     "use_head": "{agent} ingin memakai {tool}",
     "ask_first_note": "@{agent} diatur ke Tanya dulu, jadi setiap alat bertanya.",
+    "link_head": "{agent} ingin membuka tautan yang ditulisnya sendiri",
+    "link_hint": "Tautan ini bukan dari kamu, hasil pencarian, atau halaman yang dibaca agen. Membukanya mengirim seluruh alamat ke situs itu. Tolak kalau ada teks pribadi di dalamnya, atau kalau kamu tidak kenal situsnya.",
     "allow_once": "Izinkan sekali",
     "always_allow": "Selalu izinkan",
     "always_deny": "Selalu tolak",

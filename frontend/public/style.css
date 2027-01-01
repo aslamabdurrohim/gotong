@@ -349,6 +349,7 @@ pre code { background: none; padding: 0; }
 
 .approval { margin: 6px 0; padding: 10px; border: 1px solid var(--warn-line); background: var(--warn-bg); border-radius: 8px; font-size: 13px; }
 .approval pre { margin: 6px 0; }
+.link-approval pre { word-break: break-all; }
 .approval .buttons { display: flex; gap: 6px; flex-wrap: wrap; }
 .fix-approval .fix-detail, .install-approval .fix-detail { margin: 6px 0; overflow-wrap: anywhere; white-space: pre-wrap; }
 .install-approval .fix-detail { max-height: 340px; overflow-y: auto; }

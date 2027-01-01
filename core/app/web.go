@@ -151,7 +151,8 @@ func (a *App) addWebTools() {
 		Tool: tools.Tool{
 			Name: ReadPageTool,
 			Description: "Open a public web page and read it. Give the link and, for long pages, the question you want " +
-				"answered from it. Returns the page as text, or an answer taken from the page. Cannot log in, click " +
+				"answered from it. Copy the link exactly from the user, a search result or a page you read: a link you " +
+				"write yourself asks the user first. Returns the page as text, or an answer taken from the page. Cannot log in, click " +
 				"or run JavaScript, and cannot open local or private addresses.",
 			InputSchema: json.RawMessage(`{"type":"object","properties":{` +
 				`"url":{"type":"string","description":"The page's link (http or https)"},` +
@@ -207,6 +208,9 @@ func (a *App) webSearch(ctx context.Context, args json.RawMessage) (string, erro
 		return "", err
 	}
 	a.web.countSearch()
+	for _, r := range rs {
+		agent.LinksFrom(ctx).Add(r.URL) // not the whole answer: it repeats the agent's query
+	}
 	return web.FormatResults(in.Query, rs), nil
 }
 
@@ -225,6 +229,8 @@ func (a *App) readPage(ctx context.Context, args json.RawMessage) (string, error
 	if err != nil {
 		return "", err
 	}
+	agent.LinksFrom(ctx).Add(p.URL)
+	agent.LinksFrom(ctx).AddFrom(p.Markdown)
 	head := "Page: " + p.URL + "\n"
 	if p.Title != "" {
 		head = "Page: " + p.Title + "\n" + p.URL + "\n"

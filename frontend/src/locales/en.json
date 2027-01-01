@@ -929,6 +929,8 @@
     "empty": "(empty)",
     "use_head": "{agent} wants to use {tool}",
     "ask_first_note": "@{agent} is set to Ask first, so every tool asks.",
+    "link_head": "{agent} wants to open a link it wrote itself",
+    "link_hint": "This link didn't come from you, a search or a page the agent read. Opening it sends the whole address to that website. Deny it if you see private text in it, or if you don't know the site.",
     "allow_once": "Allow once",
     "always_allow": "Always allow",
     "always_deny": "Always deny",

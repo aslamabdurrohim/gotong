@@ -115,7 +115,17 @@ An agent can only use the tools you give it.
   page, a file, a webhook message or an MCP tool result may try to make an
   agent do something you did not ask for. This is why MCP tools, and the
   built-in tools that change things, ask first.
-  Think before you choose "Always allow" for a tool that writes files, sends
+- **Links an agent wrote itself ask first.** Opening a link sends its address to
+  that website, so a bad page could try to make an agent put your private text in one.
+  `read_page` and the web browser open a link without asking only when it came from
+  you (messages, files, About me, the agent's instructions, skills and knowledge
+  files), a scheduled task, a webhook, a search result, or a page an agent opened. Links in
+  agents' own messages don't count. Any other link shows a card with the whole
+  address, **Allow once** and **Deny**.
+  This makes leaks much harder, not impossible: a bad page can offer many
+  links, and the one the agent picks says a little. An agent with **Full access**
+  never asks, and tools of other MCP servers follow their own setting.
+- Think before you choose "Always allow" for a tool that writes files, sends
   messages, or runs code.
 - **`gotong-server gotools`** (go_build, go_test, go_vet, go_mod_tidy, gofmt,
   search_code, read_lines, git_status, git_log)

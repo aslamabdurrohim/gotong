@@ -32,6 +32,10 @@ type ApprovalRequest struct {
 	// AskFirst: the agent's permission level is Ask first, so every tool
 	// asks and the card has no "Always allow" (it would change nothing).
 	AskFirst bool `json:"askFirst,omitempty"`
+	// MadeUpLink is the link this call opens, when the agent wrote it
+	// itself (agent.SeenLinks). Such a card has no "Always" buttons: the
+	// next link can be a different one.
+	MadeUpLink string `json:"madeUpLink,omitempty"`
 }
 
 // ApprovalDone is the payload of EvApprovalDone.
@@ -52,6 +56,7 @@ type pendingApproval struct {
 	answer chan approvalAnswer
 	agent  string
 	tool   string
+	link   bool // asks about a made-up link: only its own card answers it
 }
 
 // approve decides whether a tool call may run, asking the user when the
@@ -66,11 +71,15 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 	}
 	s.mu.Unlock()
 	askFirst := access == agent.AccessAsk
-	switch policy {
-	case agent.PolicyAuto:
-		return true, nil
-	case agent.PolicyDeny:
+	madeUp := ""
+	if access != agent.AccessFull { // Full access: you chose that nothing asks
+		madeUp = s.links.MadeUpLink(call)
+	}
+	switch {
+	case policy == agent.PolicyDeny:
 		return false, nil
+	case policy == agent.PolicyAuto && madeUp == "":
+		return true, nil
 	}
 
 	// Calls that change agents are checked first, so you never approve a
@@ -87,11 +96,14 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 	if describe != nil {
 		detail = describe(call)
 	}
+	if madeUp != "" {
+		detail = "Open a link the agent wrote itself: " + madeUp
+	}
 
 	id := s.newID("appr")
 	answer := make(chan approvalAnswer, 1)
 	s.mu.Lock()
-	s.pending[id] = pendingApproval{answer: answer, agent: a.Handle, tool: call.Function.Name}
+	s.pending[id] = pendingApproval{answer: answer, agent: a.Handle, tool: call.Function.Name, link: madeUp != ""}
 	timeout := s.limits.ApprovalTimeout
 	s.mu.Unlock()
 	defer func() {
@@ -102,7 +114,7 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 
 	s.emit.Emit(EvApproval, ApprovalRequest{
 		ID: id, RunID: runID, ChannelID: ch.ID, ThreadRootID: threadRootID,
-		Agent: a.Handle, Tool: call.Function.Name, Args: call.Function.Arguments, Detail: detail, AskFirst: askFirst,
+		Agent: a.Handle, Tool: call.Function.Name, Args: call.Function.Arguments, Detail: detail, AskFirst: askFirst, MadeUpLink: madeUp,
 	})
 	if timeout <= 0 {
 		timeout = DefaultLimits.ApprovalTimeout
@@ -115,6 +127,12 @@ func (s *Service) approve(ctx context.Context, a agent.Agent, runID string, ch C
 		reason := "user"
 		if ans.always && (agent.AlwaysAsk(call.Function.Name) || (askFirst && ans.allow)) {
 			ans.always = false // asks every time; nothing to remember
+		}
+		if madeUp != "" {
+			ans.always = false // the answer is about this link, not about the tool
+			if ans.allow {
+				s.links.Add(madeUp)
+			}
 		}
 		if ans.always {
 			reason = "always"
@@ -156,7 +174,7 @@ func (s *Service) answerSameTool(skip, agentHandle, tool string, allow bool) {
 	s.mu.Lock()
 	var waiting []chan approvalAnswer
 	for id, p := range s.pending {
-		if id != skip && p.agent == agentHandle && p.tool == tool {
+		if id != skip && p.agent == agentHandle && p.tool == tool && !p.link {
 			waiting = append(waiting, p.answer)
 		}
 	}
