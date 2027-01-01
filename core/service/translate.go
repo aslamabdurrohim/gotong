@@ -89,7 +89,7 @@ func (s *Service) Translate(ctx context.Context, id, lang string) (string, error
 	started := time.Now()
 	out, model, usage, err := h(ctx, strings.ReplaceAll(translatePrompt, "%s", name), text)
 	if model != "" {
-		_ = s.st.AddRun(context.Background(), store.Run{
+		s.recordRun(store.Run{
 			ID: s.newID("run"), Agent: "gotong", ChannelID: m.ChannelID, Model: model, Status: "translate",
 			PromptTokens: usage.PromptTokens, CompletionTokens: usage.CompletionTokens, CostUSD: usage.Cost,
 			StartedAt: started, FinishedAt: time.Now(),

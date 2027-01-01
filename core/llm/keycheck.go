@@ -59,10 +59,6 @@ func (c *Client) CheckKeyWith(ctx context.Context, key string) (KeyInfo, error) 
 	return info, nil
 }
 
-func (c *Client) getJSON(ctx context.Context, path string, out any) error {
-	return c.getJSONKey(ctx, c.apiKey(), path, out)
-}
-
 func (c *Client) getJSONKey(ctx context.Context, key, path string, out any) error {
 	if key == "" {
 		return &APIError{Status: http.StatusUnauthorized, Message: "no OpenRouter key"}

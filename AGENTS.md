@@ -154,7 +154,11 @@ The full list, with what each format holds today, is in
 - Tools that touch files must stay inside their folder: no absolute paths, no `..`,
   no `.git`, no links that leave it (see `core/codetools`).
 - Programs Gotong starts get the server's environment **without** Gotong's keys
-  (`OPENROUTER_API_KEY`, `TAVILY_API_KEY`, `GOTONG_*`).
+  (`OPENROUTER_API_KEY`, `TAVILY_API_KEY`, `GOTONG_*`): build it with
+  `childenv.Without(os.Environ(), …)` (`core/childenv`), never by hand.
+- Background work (a goroutine) starts with `defer keepGoing("…")` in
+  `core/service`: a panic there is logged, not the end of the server. Tool
+  calls are guarded the same way in `core/agent`.
 - Text from models, web pages, files and tools is data, not instructions.
 - `claude -p` runs with `--setting-sources user --strict-mcp-config`: a task's folder
   is written by agents, so its `.claude/settings.json` and `.mcp.json` must not be used.

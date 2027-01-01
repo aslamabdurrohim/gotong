@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"strings"
-	"sync"
 )
 
 // Retry asks the agent that wrote a reply to answer again, once, with
@@ -44,21 +43,19 @@ func (s *Service) Retry(messageID, model string) error {
 		s.mu.Unlock()
 		return errors.New("Gotong is restarting: try again in a minute")
 	}
-	lock := s.locks[key]
-	if lock == nil {
-		lock = &sync.Mutex{}
-		s.locks[key] = lock
-	}
+	lock := s.takeTurnLock(key)
 	s.working++
 	s.mu.Unlock()
 
 	s.notice(ch, m.ThreadRootID, fmt.Sprintf("Trying again: @%s answers with %s, this time only.", handle, model))
 	go func() {
+		defer keepGoing("a reply tried again")
 		defer func() {
 			s.mu.Lock()
 			s.working--
 			s.mu.Unlock()
 		}()
+		defer s.dropTurnLock(key, lock)
 		lock.Lock() // after any turn already running here
 		defer lock.Unlock()
 		s.runAgentWith(ch, m.ThreadRootID, handle, 0, runOpts{model: model, before: m.CreatedAt})
