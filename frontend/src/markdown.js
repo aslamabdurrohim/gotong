@@ -110,8 +110,9 @@ function shortURL(url) {
 const mdLink = (url, label) => `<a href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="${esc(url)}">${label}</a>`;
 
 function mdInline(text) {
-    // `code` first: nothing inside it is formatted.
-    return String(text).split("`").map((seg, i, all) => {
+    // `code` first: nothing inside it is formatted. NUL characters go: links
+    // are held aside below as \u0000<n>\u0000, and text must not fake that.
+    return String(text).replace(/\u0000/g, "").split("`").map((seg, i, all) => {
         if (i % 2 === 1 && i < all.length - 1) return `<code>${esc(seg)}</code>`;
         const raw = i % 2 === 1 ? "`" + seg : seg; // a lone backtick stays as it is
         const keep = []; // finished links, put back at the end

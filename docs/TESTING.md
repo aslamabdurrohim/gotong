@@ -58,11 +58,20 @@ way (see `e2e/fake-llm.mjs`). A failing test leaves a screenshot, notes and a tr
 there for a person to look at.
 
 To find flaky tests, repeat them: `bash scripts/e2e.sh --repeat-each=6`.
-Tests must work when run again on the same test server, and both sizes run at the
-same time against one server, so give what a test makes a unique name.
+Tests must work when run again on the same test server. The two sizes run at the
+same time, each on its own server (`PORTS` in `e2e/playwright.config.js`), but the
+fakes are shared, so give what a test makes a unique name. A test that needs a
+server with special settings (like sign-in on) starts its own, in its own file
+(see `e2e/tests/signin.spec.js`).
 
 Real-iPhone-only behaviour (Home Screen mode, notifications) still needs a
 check on a phone.
+
+### Frontend unit tests
+
+Pure frontend code (today `frontend/src/markdown.js`, which turns agents' text into
+HTML) has fast tests with Node's built-in runner, no browser: `cd frontend && node
+--test` (files in `frontend/test/`). `scripts/e2e.sh` runs them first.
 
 ## 2. Running the checks
 
