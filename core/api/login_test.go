@@ -374,3 +374,26 @@ func TestLogin_SessionsEnd(t *testing.T) {
 		t.Errorf("a paired device ended: %v", err)
 	}
 }
+
+// Log out in the web app ends a sign-in session, but a paired device's token
+// stays: before sign-in existed, Log out only forgot the token in that
+// browser, and the device is unpaired in Devices.
+func TestLogin_LogoutKeepsPairedDevices(t *testing.T) {
+	lt := newLoginTest(t)
+	st, _, _ := lt.post("/v1/logout", nil, map[string]string{"Authorization": "Bearer " + lt.paired.Token})
+	if st != 200 {
+		t.Fatalf("logout: %d", st)
+	}
+	if err := lt.call(lt.paired, "Me", nil); err != nil {
+		t.Fatalf("the paired device was revoked: %v", err)
+	}
+	if err := lt.call(lt.paired, "SetupSignIn", nil, "sam", goodPassword); err != nil {
+		t.Fatal(err)
+	}
+	_, b := lt.login("sam", goodPassword, "")
+	phone := &Client{URL: lt.ts.URL, Token: b["token"].(string)}
+	lt.post("/v1/logout", nil, map[string]string{"Authorization": "Bearer " + phone.Token})
+	if err := lt.call(phone, "Me", nil); err == nil {
+		t.Fatal("the session still works after logout")
+	}
+}

@@ -231,12 +231,17 @@ func (s *Server) handleLogout(w http.ResponseWriter, r *http.Request, device str
 		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "use POST"})
 		return
 	}
-	if err := s.Tokens.Revoke(device); err != nil && !errors.Is(err, ErrNoDevice) {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
+	// Only a sign-in session ends here. A paired device's token stays, as it
+	// did before sign-in existed: the browser forgets it, and the owner
+	// unpairs the device in Devices.
+	if d, ok := s.Tokens.Get(device); ok && d.Kind == KindLogin {
+		if err := s.Tokens.Revoke(device); err != nil && !errors.Is(err, ErrNoDevice) {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
+		}
+		s.logf("sign-in: device %q signed out", device)
 	}
 	http.SetCookie(w, sessionCookie(r, "", -1))
-	s.logf("sign-in: device %q signed out", device)
 	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
 }
 
