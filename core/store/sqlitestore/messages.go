@@ -11,16 +11,16 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/store"
 )
 
-const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit, files, edited_at, reactions, pinned_at, saved_at, cost_usd, model, steps, pause`
+const messageCols = `id, channel_id, thread_root_id, author_type, author, text, status, created_at, tools, stop_limit, files, edited_at, reactions, pinned_at, saved_at, cost_usd, model, steps, pause, not_member`
 
 func scanMessage(row interface{ Scan(...any) error }, extra ...any) (store.Message, error) {
 	var m store.Message
 	var created int64
 	var tools, files, reactions string
 	var edited, pinned, saved int64
-	var pause string
+	var pause, notMember string
 	dest := append([]any{&m.ID, &m.ChannelID, &m.ThreadRootID, &m.AuthorType, &m.Author, &m.Text, &m.Status, &created, &tools, &m.Limit, &files, &edited, &reactions, &pinned, &saved,
-		&m.CostUSD, &m.Model, &m.Steps, &pause}, extra...)
+		&m.CostUSD, &m.Model, &m.Steps, &pause, &notMember}, extra...)
 	err := row.Scan(dest...)
 	m.CreatedAt = fromMS(created)
 	if edited > 0 {
@@ -48,6 +48,12 @@ func scanMessage(row interface{ Scan(...any) error }, extra ...any) (store.Messa
 		var p store.Pause
 		if json.Unmarshal([]byte(pause), &p) == nil {
 			m.Pause = &p
+		}
+	}
+	if err == nil && notMember != "" {
+		var nm store.NotMember
+		if json.Unmarshal([]byte(notMember), &nm) == nil {
+			m.NotMember = &nm
 		}
 	}
 	return m, err
@@ -86,11 +92,31 @@ func (s *DB) AddMessage(ctx context.Context, m store.Message) error {
 		}
 		pause = string(b)
 	}
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+	notMember, err := notMemberJSON(m.NotMember)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.ExecContext(ctx,
+		`INSERT INTO messages (`+messageCols+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		m.ID, m.ChannelID, m.ThreadRootID, m.AuthorType, m.Author, m.Text, m.Status, ms(m.CreatedAt), tools, m.Limit, files, editedMS(m.EditedAt),
-		reactions, editedMS(m.PinnedAt), editedMS(m.SavedAt), m.CostUSD, m.Model, m.Steps, pause)
+		reactions, editedMS(m.PinnedAt), editedMS(m.SavedAt), m.CostUSD, m.Model, m.Steps, pause, notMember)
 	return err
+}
+
+func notMemberJSON(nm *store.NotMember) (string, error) {
+	if nm == nil {
+		return "", nil
+	}
+	b, err := json.Marshal(nm)
+	return string(b), err
+}
+
+func (s *DB) SetNotMember(ctx context.Context, id string, nm *store.NotMember) error {
+	v, err := notMemberJSON(nm)
+	if err != nil {
+		return err
+	}
+	return mustAffect(s.db.ExecContext(ctx, `UPDATE messages SET not_member = ? WHERE id = ?`, v, id))
 }
 
 func editedMS(t *time.Time) int64 {

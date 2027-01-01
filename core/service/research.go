@@ -86,7 +86,7 @@ func (s *Service) Research(channelID, threadRootID, text string) (SendResult, er
 	}
 	s.mu.Lock()
 	ready := s.webReady
-	handles := s.route(ch, text)
+	handles, outsiders := s.route(ch, text)
 	var a agent.Agent
 	if len(handles) > 0 {
 		a = s.agents[handles[0]]
@@ -101,6 +101,8 @@ func (s *Service) Research(channelID, threadRootID, text string) (SendResult, er
 	switch {
 	case len(handles) == 0 && ch.Kind == store.KindDM:
 		return SendResult{}, errors.New("this DM's agent is gone")
+	case len(handles) == 0 && len(outsiders) > 0:
+		return SendResult{}, fmt.Errorf("%s not in #%s: add them in channel settings → Members first", atNames(outsiders), ch.Name)
 	case len(handles) == 0:
 		return SendResult{}, fmt.Errorf("no agent answers in #%s by itself: @mention the agent who should do the research", ch.Name)
 	case !a.UseTools:

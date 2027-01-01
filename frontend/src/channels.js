@@ -18,6 +18,7 @@ import {renderAgentList} from "./agenteditor.js";
 import {renderArchived} from "./settings.js";
 import {repaintMentions} from "./mentionfield.js";
 import {fillProjectSelect, hideTask, loadTask} from "./projects.js";
+import {channelHint, fillMembers, wireMembers} from "./members.js";
 
 // ---------- channel view ----------
 
@@ -38,9 +39,7 @@ export async function openChannel(id) {
     showChannelState(c);
     loadPins();
     reportViewing();
-    $("chat-hint").textContent = c.kind === "dm"
-        ? t("channel.dm_hint")
-        : c.defaultAgent ? t("channel.default_hint", {agent: c.defaultAgent}) : t("channel.mention_hint");
+    $("chat-hint").textContent = channelHint(c);
     $("composer").querySelector("textarea").placeholder =
         c.kind === "dm" ? t("channel.placeholder_dm", {agent: c.dmAgent})
             : matchMedia("(max-width: 760px)").matches ? t("channel.placeholder_short", {channel: c.name})
@@ -248,8 +247,8 @@ export function showChannelState(c) {
 export function setChannel(c) {
     const i = state.channels.findIndex((x) => x.id === c.id);
     const changed = i < 0 || !!state.channels[i].archived !== !!c.archived;
-    // The server leaves "archived" and "project" out when they are empty.
-    c = {...c, archived: !!c.archived, project: c.project || ""};
+    // The server leaves "archived", "project" and "members" out when they are empty.
+    c = {...c, archived: !!c.archived, project: c.project || "", members: c.members || []};
     if (i >= 0) state.channels[i] = {...state.channels[i], ...c};
     else state.channels.push(c);
     renderSidebar();
@@ -258,6 +257,7 @@ export function setChannel(c) {
         openChannel(c.id);
     }
     if (!$("channel-opts-modal").classList.contains("hidden") && coChannel?.id === c.id) fillChannelOpts(c);
+    if (c.id === state.current) $("chat-hint").textContent = channelHint(c);
 }
 
 on("chat:channel-update", (ev) => {
@@ -299,6 +299,7 @@ export function fillChannelOpts(c) {
         : t("channel.archive_hint");
     $("co-archive").textContent = c.archived ? t("archived_bar.unarchive") : t("channel_opts.archive");
     if (canManage(c)) fillProjectSelect(c);
+    fillMembers(c);
     loadGroup(c);
     $("co-confirm").classList.add("hidden");
     $("co-msg").textContent = "";
@@ -313,6 +314,7 @@ $("channel-opts-btn").onclick = () => {
     $("channel-opts-modal").classList.remove("hidden");
 };
 $("co-close").onclick = closeChannelOpts;
+wireMembers(() => coChannel);
 
 // exportFileName: <channel-name>-<YYYY-MM-DD>.md, with this device's date.
 function exportFileName(c, now = new Date()) {
@@ -413,9 +415,7 @@ on("chat:agents", async (ev) => {
         state.channels = st.channels || state.channels;
         renderSidebar();
         const c = state.channels.find((x) => x.id === state.current);
-        if (c && c.kind === "channel") {
-            $("chat-hint").textContent = c.defaultAgent ? t("channel.default_hint", {agent: c.defaultAgent}) : t("channel.mention_hint");
-        }
+        if (c && c.kind === "channel") $("chat-hint").textContent = channelHint(c);
     } catch { /* the next reload will show it */ }
 });
 

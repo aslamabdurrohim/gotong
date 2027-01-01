@@ -13,6 +13,7 @@ import {enterChoice, isSendKey} from "./keys.js";
 import {pickTime} from "./timepick.js";
 import {setupVoice} from "./voice.js";
 import {mirrorMentions} from "./mentionfield.js";
+import {membersOf} from "./members.js";
 
 // ---------- composers + @mention autocomplete ----------
 
@@ -435,10 +436,16 @@ function setupComposer(form, send) {
         if (promptMenu()) return;
         const m = input.value.slice(0, input.selectionStart).match(/(?:^|\s)@([a-zA-Z0-9_-]*)$/);
         if (!m) return hideMenu();
-        const matches = state.agents.filter((a) => a.handle.startsWith(m[1].toLowerCase()));
+        // Members first; agents not in this channel come last, marked (mentioning
+        // one asks you to add it).
+        const ch = state.channels.find((c) => c.id === state.current);
+        const members = ch?.kind === "channel" ? membersOf(ch) : state.agents.map((a) => a.handle);
+        const matches = state.agents.filter((a) => a.handle.startsWith(m[1].toLowerCase()))
+            .sort((a, b) => members.includes(b.handle) - members.includes(a.handle));
         if (!matches.length) return hideMenu();
         menu.innerHTML = matches.map((a, i) =>
-            `<div data-handle="${esc(a.handle)}" class="${i === 0 ? "sel" : ""}">${botIcon(a.handle)}<b>@${esc(a.handle)}</b> ${esc(a.name || "")}</div>`).join("");
+            `<div data-handle="${esc(a.handle)}" class="${i === 0 ? "sel" : ""}">${botIcon(a.handle)}<b>@${esc(a.handle)}</b> ${esc(a.name || "")}` +
+            (members.includes(a.handle) ? "" : ` <span class="not-member">${esc(t("members.not_member"))}</span>`) + `</div>`).join("");
         menu.querySelectorAll("div").forEach((d) =>
             d.addEventListener("mousedown", (ev) => { ev.preventDefault(); complete(d.dataset.handle); }));
         menu.classList.remove("hidden");

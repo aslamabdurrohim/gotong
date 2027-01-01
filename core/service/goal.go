@@ -81,9 +81,11 @@ func (s *Service) Goal(channelID, threadRootID, text string, rounds int, budgetU
 	}
 	s.mu.Lock()
 	h := s.helper
-	handles := s.route(ch, text)
+	handles, outsiders := s.route(ch, text)
 	s.mu.Unlock()
 	switch {
+	case len(handles) == 0 && len(outsiders) > 0:
+		return SendResult{}, fmt.Errorf("%s not in #%s: add them in channel settings → Members first", atNames(outsiders), ch.Name)
 	case h == nil:
 		return SendResult{}, errors.New("goal mode needs the helper model to check progress: set an OpenRouter key first")
 	case len(handles) == 0 && ch.Kind == store.KindDM:

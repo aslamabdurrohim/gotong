@@ -94,6 +94,36 @@ func (s *Mem) SetDefaultAgent(_ context.Context, id, handle string) error {
 	return nil
 }
 
+func (s *Mem) SetChannelMembers(_ context.Context, id string, members []string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.channels[id]
+	if !ok {
+		return ErrNotFound
+	}
+	c.Members = append([]string(nil), members...)
+	s.channels[id] = c
+	return nil
+}
+
+func (s *Mem) SetNotMember(_ context.Context, id string, nm *NotMember) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	for i := range s.messages {
+		if s.messages[i].ID == id {
+			if nm == nil {
+				s.messages[i].NotMember = nil
+			} else {
+				c := *nm
+				c.Agents = append([]string(nil), nm.Agents...)
+				s.messages[i].NotMember = &c
+			}
+			return nil
+		}
+	}
+	return ErrNotFound
+}
+
 func (s *Mem) SetChannelArchived(_ context.Context, id string, archived bool) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()

@@ -45,6 +45,15 @@ Everything Gotong does, in more detail than the [README](../README.md).
   before its next step and can change course. Once it reads it, your message moves into the
   agent's reply at that point of the work (after the tool it was running), so the chat shows
   the work in order; it stays there after a reload.
+- **Channel members:** as in Slack, agents are members of channels, and only members
+  answer there. Pick them when you make a channel; the default agent is always one. The **⋯**
+  button → **Members** lists them, with Remove and Add. Every agent is in `#main`, and a DM is
+  with its one agent. Mentioning an agent that is not in the channel posts your message, but
+  that agent doesn't answer: a card says it is not in the channel, with **Add to channel** (it
+  joins and answers your message) and **Don't add**. When an agent passes work to one that is
+  not in the channel, the same card asks you. The @ list marks agents that are not in the
+  channel. An agent only hears about the other members of the channel. Channels from before
+  this start with their default agent and every agent that has replied there.
 - **Agents working together:** in a channel, an agent that mentions another hands over the
   work, with limits (3 hand-offs, $0.25 per chain; Settings → Usage). A DM stays
   one-to-one: an @mention there is a link to that agent's DM, not a call. A line joins the

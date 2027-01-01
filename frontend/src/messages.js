@@ -15,6 +15,7 @@ import {loadSaved} from "./saved.js";
 import {pickTime} from "./timepick.js";
 import {listen} from "./speech.js";
 import {addPause, addUsage, NOTICE_IN_CARD} from "./pause.js";
+import {addMemberCard} from "./members.js";
 
 // ---------- dates ----------
 
@@ -94,6 +95,7 @@ export function messageEl(m, topLevel) {
     if (m.authorType === "agent" && m.status !== "deleted") addUsage(el, m);
     if (m.pause && m.authorType === "system" && NOTICE_IN_CARD.includes(m.pause.by)) el.querySelector(".body")?.remove();
     if (m.authorType === "agent" || m.pause) addPause(el, m);
+    if (m.notMember && m.authorType === "system") addMemberCard(el, m);
     if (topLevel && m.id && m.authorType !== "system") addThreadLinks(el, m);
     if (live) addEndReact(el, m);
     return el;

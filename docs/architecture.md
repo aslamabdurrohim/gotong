@@ -168,6 +168,8 @@ dropped and reconnects (`core/hub`).
    `chat:message`.
 2. The service picks who answers (`route` in `core/service/service.go`): the
    @mentioned agents in order, the DM's agent, or the channel's default agent.
+   In a channel only its members answer (`core/service/members.go`): a mention of another
+   agent posts a "not in this channel" notice with Add to channel instead.
 3. For each agent, the service builds the context: its instructions and notes, the
    newest messages in full, and a short summary of older ones (written in the
    background by the helper model, the one set in Settings → Web).

@@ -751,8 +751,11 @@ func TestReactionsAndPins(t *testing.T) {
 	}
 }
 
-// undoLast undoes the last migration (23), so a test can run it again.
-var undoLast = []string{
+// undoLast undoes the last migration (24), so a test can run it again.
+var undoLast = []string{"ALTER TABLE channels DROP COLUMN members", "ALTER TABLE messages DROP COLUMN not_member"}
+
+// undo23 undoes migration 23.
+var undo23 = []string{
 	"DROP INDEX runs_message",
 	"ALTER TABLE messages DROP COLUMN cost_usd", "ALTER TABLE messages DROP COLUMN model",
 	"ALTER TABLE messages DROP COLUMN steps", "ALTER TABLE messages DROP COLUMN pause",
@@ -781,7 +784,7 @@ var undo17 = []string{
 }
 
 // undoAfter14 undoes migrations 15 to 22.
-var undoAfter14 = append(append(append(append(append(append(append(append([]string(nil), undoLast...), undo22...), undo21...), undo20...), undo19...), undo18...), undo17...),
+var undoAfter14 = append(append(append(append(append(append(append(append(append([]string(nil), undoLast...), undo23...), undo22...), undo21...), undo20...), undo19...), undo18...), undo17...),
 	"DROP INDEX messages_pinned", "ALTER TABLE messages DROP COLUMN pinned_at", "ALTER TABLE messages DROP COLUMN reactions")
 
 func TestFileInChannel(t *testing.T) {
@@ -1093,6 +1096,54 @@ func TestMessageCostAndPause(t *testing.T) {
 	db.AddMessage(ctx, store.Message{ID: "old", ChannelID: "c", AuthorType: "agent", Author: "a", Text: "y", Status: "done", CreatedAt: now})
 	db.AddRun(ctx, store.Run{ID: "r", Agent: "a", ChannelID: "c", Model: "m/y", Status: "done", CostUSD: 0.5, Steps: 3,
 		StartedAt: now, FinishedAt: now, MessageID: "old"})
+	for _, q := range append(append([]string(nil), undoLast...), undo23...) {
+		if _, err := db.db.Exec(q); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := db.db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(migrations)-2)); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	if db, err = Open(path); err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	m, err = db.GetMessage(ctx, "old")
+	if err != nil || m.CostUSD != 0.5 || m.Model != "m/y" || m.Steps != 3 || m.Pause != nil {
+		t.Errorf("old reply after the upgrade = %+v (%v)", m, err)
+	}
+}
+
+func TestChannelMembersAndNotMember(t *testing.T) {
+	ctx := context.Background()
+	path := filepath.Join(t.TempDir(), "gotong.db")
+	db, err := Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now()
+	for _, c := range []store.Channel{
+		{ID: "c", Kind: store.KindChannel, Name: "c", CreatedAt: now},
+		{ID: "quiet", Kind: store.KindChannel, Name: "quiet", CreatedAt: now},
+		{ID: "dm_a", Kind: store.KindDM, Name: "a", DMAgent: "a", CreatedAt: now},
+	} {
+		if err := db.CreateChannel(ctx, c); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add := func(id, ch, kind, author string) {
+		if err := db.AddMessage(ctx, store.Message{ID: id, ChannelID: ch, AuthorType: kind, Author: author, Text: "x", Status: "done", CreatedAt: now}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("1", "c", "agent", "zed")
+	add("2", "c", "agent", "amy")
+	add("3", "c", "agent", "zed")
+	add("4", "c", "user", "you")
+	add("5", "dm_a", "agent", "a")
+
+	// Before migration 24: existing channels get the agents that replied.
 	for _, q := range undoLast {
 		if _, err := db.db.Exec(q); err != nil {
 			t.Fatal(err)
@@ -1106,8 +1157,44 @@ func TestMessageCostAndPause(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	m, err = db.GetMessage(ctx, "old")
-	if err != nil || m.CostUSD != 0.5 || m.Model != "m/y" || m.Steps != 3 || m.Pause != nil {
-		t.Errorf("old reply after the upgrade = %+v (%v)", m, err)
+	want := map[string]string{"c": "[amy zed]", "quiet": "[]", "dm_a": "[]"}
+	for id, w := range want {
+		c, err := db.GetChannel(ctx, id)
+		if err != nil || fmt.Sprint(c.Members) != w {
+			t.Errorf("%s members = %v (%v), want %s", id, c.Members, err, w)
+		}
+	}
+
+	if err := db.SetChannelMembers(ctx, "quiet", []string{"amy"}); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := db.GetChannel(ctx, "quiet"); fmt.Sprint(c.Members) != "[amy]" {
+		t.Errorf("after set = %v", c.Members)
+	}
+	if err := db.SetChannelMembers(ctx, "nope", nil); err == nil {
+		t.Error("unknown channel: no error")
+	}
+	if err := db.CreateChannel(ctx, store.Channel{ID: "n", Kind: store.KindChannel, Name: "n", CreatedAt: now, Members: []string{"b"}}); err != nil {
+		t.Fatal(err)
+	}
+	if c, _ := db.GetChannel(ctx, "n"); fmt.Sprint(c.Members) != "[b]" {
+		t.Errorf("created with = %v", c.Members)
+	}
+
+	nm := &store.NotMember{Agents: []string{"b"}, By: "amy"}
+	if err := db.AddMessage(ctx, store.Message{ID: "n1", ChannelID: "c", AuthorType: "system", Author: "gotong", Text: "t", Status: "done", CreatedAt: now, NotMember: nm}); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := db.GetMessage(ctx, "n1"); m.NotMember == nil || fmt.Sprint(*m.NotMember) != fmt.Sprint(*nm) {
+		t.Errorf("notice = %+v", m.NotMember)
+	}
+	if err := db.SetNotMember(ctx, "n1", &store.NotMember{Agents: []string{"b"}, By: "amy", Answer: "added"}); err != nil {
+		t.Fatal(err)
+	}
+	if m, _ := db.GetMessage(ctx, "n1"); m.NotMember == nil || m.NotMember.Answer != "added" {
+		t.Errorf("answered notice = %+v", m.NotMember)
+	}
+	if m, _ := db.GetMessage(ctx, "4"); m.NotMember != nil {
+		t.Errorf("plain message has %+v", m.NotMember)
 	}
 }

@@ -1311,3 +1311,23 @@ p.hint { margin: 0; }
     .composer .attach-btn, .composer .later-btn, .composer .mode-pick, .composer .mic-btn { min-width: 40px; min-height: 38px; }
     .composer > button[type=submit] { min-height: 38px; padding: 0 18px; }
 }
+
+/* Channel members (members.js) */
+.nc-members { display: flex; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 600; }
+.nc-members small { font-weight: 400; color: var(--muted); }
+.member-checks { display: flex; flex-wrap: wrap; gap: 6px 14px; font-weight: 400; }
+.member-check { display: flex; align-items: center; gap: 6px; min-height: 32px; cursor: pointer; }
+.member-check input { margin: 0; }
+.member-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.member-row { display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 0 2px; min-width: 0; }
+.member-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.member-note { color: var(--muted); font-size: 12px; margin-right: auto; }
+.member-row button.small { margin-left: auto; min-height: 32px; }
+.member-note + button.small { margin-left: 0; }
+.member-add select { flex: 1; min-width: 0; }
+.member-card .pause-head .icon { color: var(--warn); }
+.member-card.answered { border-color: var(--line); border-left-color: var(--line); background: none; }
+.member-card.answered .pause-head .icon { color: var(--muted); }
+.member-answer { color: var(--muted); font-size: 12px; margin-top: 4px; }
+.member-answer.ok { color: var(--ok-text); }
+.mention-menu .not-member { color: var(--muted); font-size: 12px; font-style: italic; }
