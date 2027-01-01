@@ -4,7 +4,12 @@ import { fileURLToPath } from "node:url";
 import { test as base, expect } from "@playwright/test";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
-export const state = () => JSON.parse(fs.readFileSync(path.join(here, "..", ".run", "state.json"), "utf8"));
+// state is the running test's server: its token, data folder, Codex home
+// and port (each project has its own server).
+export const state = () => {
+  const all = JSON.parse(fs.readFileSync(path.join(here, "..", ".run", "state.json"), "utf8"));
+  return all.servers[base.info().project.name];
+};
 
 // `page` is logged in (device token in localStorage before the app loads).
 export const test = base.extend({

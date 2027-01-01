@@ -58,6 +58,7 @@ gofmt -l core cmd *.go                 # must print nothing
 go vet ./...
 go test ./core/... ./cmd/...           # add -race where cgo works
 for f in frontend/src/*.js; do node --check "$f"; done   # JS syntax, when you changed it
+(cd frontend && node --test)           # unit tests of pure frontend code (markdown.js), no browser
 ```
 
 Full check before a merge (what the owner's Mac runs; see docs/TESTING.md):
@@ -171,8 +172,11 @@ The full list, with what each format holds today, is in
 - **UI changes need a Playwright test on both sizes** (iPhone and desktop) in
   `e2e/tests/app.spec.js`, with real clicks, and someone must look at the
   screenshots (`testInfo.outputPath("name.png")`). Check that things fit the screen.
-- Both sizes run at the same time on one test server: give everything a test makes a
-  unique name (`testInfo.project.name` + `Date.now()`).
+  A test that needs a server with special settings (sign-in on, for example) starts
+  its own server in its own file, like `e2e/tests/signin.spec.js`.
+- Both sizes run at the same time, each on its own test server, but the fakes are
+  shared: give everything a test makes a unique name (`testInfo.project.name` +
+  `Date.now()`). `state()` in `helpers.js` is the running test's own server.
 - The fake model (`e2e/fake-llm.mjs`) answers fixed phrases, for example `E2E echo
   <word>`, `E2E pass <agent> <word>`, `E2E write <path>`, `E2E claude <job>`, `E2E slow`, `E2E approve`,
   `E2E fix <repair>`, `E2E fail`, `E2E install <name>`, `E2E aboutme <text>`, `E2E whoami`
