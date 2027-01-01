@@ -298,6 +298,7 @@ func (a *App) connectService(svc *service.Service, settings config.Settings) {
 	svc.SetSpendAlerts(settings.SpendAlertMonth, settings.SpendAlertLevel, a.spendAlerted)
 	svc.SetImageCheck(a.seesImages)
 	svc.SetProviderLimit(a.providerLimit)
+	svc.SetTelegramCheck(a.tg.CanReach)
 	a.LLM.ReadsPDFs = a.readsPDFs
 	a.LLM.PDFEngine = a.pdfEngine
 	svc.SetPDFReader(a.pdfText)

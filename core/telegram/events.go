@@ -215,9 +215,32 @@ func (b *Bridge) newAsks(ctx context.Context, asks []store.Ask) {
 		if !ok {
 			continue
 		}
-		text := strings.TrimSpace(strings.ReplaceAll(k.Text, "@you", ""))
+		text := strings.TrimSpace(strings.ReplaceAll(b.askText(k), "@you", ""))
 		b.sendMarkdown(ctx, bt, l.ChatID, "<b>Needs you"+escape(b.where(k.ChannelID))+"</b>\n\n", text+"\n\n_Answer it in Gotong._", 0)
 	}
+}
+
+// askText is the whole reply behind an ask: the ask itself keeps only the
+// first 200 characters, for the Needs you list. Long text is sent as several
+// messages (sendMarkdown). A reminder has no reply behind it.
+func (b *Bridge) askText(k store.Ask) string {
+	if svc := b.service(); svc != nil {
+		if m, err := svc.Message(k.ID); err == nil && m.AuthorType == "agent" && strings.TrimSpace(m.Text) != "" {
+			return m.Text
+		}
+	}
+	return k.Text
+}
+
+// CanReach reports whether an agent's reply in a channel can be read in
+// Telegram: the agent's bot is linked to a chat (its DM, scheduled tasks
+// and replies that mention @you go there), or the channel has a group.
+func (b *Bridge) CanReach(handle, channelID string) bool {
+	if _, ok := b.Store.Groups()[channelID]; ok {
+		return true
+	}
+	_, _, ok := b.botFor(handle)
+	return ok
 }
 
 // agentsChanged stops the bots of deleted agents and forgets them.
