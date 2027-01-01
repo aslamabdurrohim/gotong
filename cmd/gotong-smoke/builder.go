@@ -65,7 +65,11 @@ func builderEval(svc *service.Service, rec *recorder) {
 		}
 		var chID string
 		if c.isChannel {
-			ch, err := svc.CreateChannel("eval-"+slug(c.name), "")
+			var all []string // every agent, as before agents were members
+			for _, a := range svc.Agents() {
+				all = append(all, a.Handle)
+			}
+			ch, err := svc.CreateChannelWith("eval-"+slug(c.name), "", all)
 			if err != nil {
 				check("builder: "+c.name, err)
 				continue
