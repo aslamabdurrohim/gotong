@@ -188,7 +188,7 @@ The full list, with what each format holds today, is in
 |---|---|
 | A built-in tool | A `tools.FuncTool` in `core/app` (see `projecttools.go`). `Available` hides it where it makes no sense; `Timeout` if it runs longer than 60 s. Default policy is auto; tools that cost money or run long can ask first (`agent.DefaultPolicy`). |
 | Something the apps can call | A method on `core/backend.Backend`, a line in the `go` object in `frontend/src/core.js`. |
-| A stored field | A new migration (appended), the store interface, `sqlitestore` and the in-memory store, tests for both. |
+| A stored field | A new migration (appended), the store interface, `sqlitestore` and the in-memory store, and a case in `core/store/storetest` (it runs on both stores). Reads use `s.rd`, writes `s.db`. |
 | A setting | A field in `config.Settings` (`omitempty`), load/save under `settingsMu`, RPC to read and set it. |
 | UI | Read `docs/DESIGN.md` first. `frontend/index.html`, the file in `src/` for that part of the screen (a new part gets its own file, imported in `main.js`), `public/style.css`; use the existing CSS variables (`--accent`, `--line`, `--panel`, …) and patterns (modals, `.hint`, `.key-error`). |
 | An agent event | `s.emit.Emit(name, payload)` in the service and `on(name, …)` in the `src/` file that shows it. |

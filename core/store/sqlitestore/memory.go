@@ -13,7 +13,7 @@ import (
 func (s *DB) GetSummary(ctx context.Context, key string) (store.Summary, error) {
 	sum := store.Summary{Key: key}
 	var upTo, updated int64
-	err := s.db.QueryRowContext(ctx, `SELECT text, up_to_id, up_to_at, updated_at FROM summaries WHERE key = ?`, key).
+	err := s.rd.QueryRowContext(ctx, `SELECT text, up_to_id, up_to_at, updated_at FROM summaries WHERE key = ?`, key).
 		Scan(&sum.Text, &sum.UpToID, &upTo, &updated)
 	if errors.Is(err, sql.ErrNoRows) {
 		return store.Summary{}, store.ErrNotFound
@@ -34,7 +34,7 @@ func (s *DB) SaveSummary(ctx context.Context, sum store.Summary) error {
 }
 
 func (s *DB) ListNotes(ctx context.Context, agentHandle string) ([]store.Note, error) {
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.rd.QueryContext(ctx,
 		`SELECT id, agent, text, created_at FROM notes WHERE agent = ? ORDER BY created_at, rowid`, agentHandle)
 	if err != nil {
 		return nil, err
@@ -78,7 +78,7 @@ func (s *DB) ListNoteChanges(ctx context.Context, agentHandle string, limit int)
 	if limit <= 0 {
 		limit = store.MaxNoteChanges
 	}
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.rd.QueryContext(ctx,
 		`SELECT data FROM note_changes WHERE agent = ? ORDER BY at DESC, rowid DESC LIMIT ?`, agentHandle, limit)
 	if err != nil {
 		return nil, err

@@ -11,7 +11,7 @@ import (
 )
 
 func (s *DB) ListSkills(ctx context.Context) ([]store.Skill, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT data FROM skills ORDER BY created_at, id`)
+	rows, err := s.rd.QueryContext(ctx, `SELECT data FROM skills ORDER BY created_at, id`)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (s *DB) SetSkillFiles(ctx context.Context, skillID string, files []store.Sk
 }
 
 func (s *DB) ListSkillFiles(ctx context.Context, skillID string) ([]store.SkillFile, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT path, length(CAST(content AS BLOB)) FROM skill_files WHERE skill_id = ? ORDER BY path`, skillID)
+	rows, err := s.rd.QueryContext(ctx, `SELECT path, length(CAST(content AS BLOB)) FROM skill_files WHERE skill_id = ? ORDER BY path`, skillID)
 	if err != nil {
 		return nil, err
 	}
@@ -91,7 +91,7 @@ func (s *DB) ListSkillFiles(ctx context.Context, skillID string) ([]store.SkillF
 
 func (s *DB) SkillFile(ctx context.Context, skillID, path string) (store.SkillFile, error) {
 	f := store.SkillFile{Path: path}
-	err := s.db.QueryRowContext(ctx, `SELECT content FROM skill_files WHERE skill_id = ? AND path = ?`, skillID, path).Scan(&f.Content)
+	err := s.rd.QueryRowContext(ctx, `SELECT content FROM skill_files WHERE skill_id = ? AND path = ?`, skillID, path).Scan(&f.Content)
 	if errors.Is(err, sql.ErrNoRows) {
 		return f, store.ErrNotFound
 	}

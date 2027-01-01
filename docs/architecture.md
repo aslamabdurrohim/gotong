@@ -61,7 +61,7 @@ Versions are from `go.mod`, `frontend/package.json` and `e2e/package.json`.
 | Desktop app | [Wails v3](https://v3.wails.io) `v3.1.0`, with the OS web view |
 | Frontend | Plain JavaScript (no UI framework), built with Vite `^8.2.4`; `@wailsio/runtime` `3.1.0` for the desktop build; `qrcode-generator` `2.0.4` (MIT, no dependencies) draws pairing QR codes |
 | Web app extras | Service worker (`sw.js`) and web manifest, so it works from a phone's Home Screen |
-| Database | SQLite through `modernc.org/sqlite` `v1.64.0` (pure Go, no cgo), with FTS5 full-text search |
+| Database | SQLite through `modernc.org/sqlite` `v1.64.0` (pure Go, no cgo), with FTS5 full-text search; WAL, one writer connection and a few read-only ones, so a slow read never holds up a write |
 | MCP client | Official Go SDK `github.com/modelcontextprotocol/go-sdk` `v1.9.0` (stdio and streamable HTTP) |
 | Models | OpenRouter (OpenAI-style chat completions with SSE streaming); local OpenAI-compatible servers such as Ollama and LM Studio |
 | Web search | Tavily (optional key), plus a built-in page fetcher that turns HTML into Markdown |
@@ -107,7 +107,7 @@ and `gotong-cli local` both call it, so they behave the same.
 | `core/agent` | The agent loop and the agent definition (handle, model, prompt, limits, tool policies, skills). |
 | `core/service` | The headless core: channels, DMs, threads, @mention routing, hand-offs between agents, approvals, @you asks, routines, files, knowledge, skills, summaries, live events. |
 | `core/schedule` | Parses routine schedules such as `every 30m`, `weekdays 08:00` or `once 2026-12-24 09:00` (in the machine's time zone). |
-| `core/store` | The storage interface, with `sqlitestore` (the real one) and an in-memory store for tests. |
+| `core/store` | The storage interface, with `sqlitestore` (the real one) and an in-memory store for tests. `storetest` holds the cases both must pass, so they behave the same. |
 | `core/backend` | Everything the UI can ask for, as plain Go methods. Also backups and the daily update check. |
 | `core/api` | The server's HTTP API, device tokens, pairing codes, and a Go client for it. |
 | `core/hub` | Sends each core event to every connected client. |

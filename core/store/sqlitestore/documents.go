@@ -25,7 +25,7 @@ func (s *DB) AddDocument(ctx context.Context, d store.Document, chunks []string)
 }
 
 func (s *DB) ListDocuments(ctx context.Context, agentHandle string) ([]store.Document, error) {
-	rows, err := s.db.QueryContext(ctx,
+	rows, err := s.rd.QueryContext(ctx,
 		`SELECT id, agent, name, size, chunks, created_at FROM documents WHERE agent = ? ORDER BY created_at, name`, agentHandle)
 	if err != nil {
 		return nil, err
@@ -72,7 +72,7 @@ func (s *DB) SearchDocuments(ctx context.Context, agentHandle, query string, lim
 	if limit <= 0 {
 		limit = 5
 	}
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.rd.QueryContext(ctx, `
 		SELECT c.document_id, d.name, c.text
 		FROM document_chunks c JOIN documents d ON d.id = c.document_id
 		WHERE document_chunks MATCH ? AND c.agent = ?
