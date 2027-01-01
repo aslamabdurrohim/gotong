@@ -105,7 +105,7 @@ func (s *Service) CatchUp(ctx context.Context) (CatchUp, error) {
 	started := time.Now()
 	text, model, usage, err := h(ctx, catchUpPrompt, "<unread>"+b.String()+"</unread>")
 	if model != "" {
-		_ = s.st.AddRun(context.Background(), store.Run{
+		s.recordRun(store.Run{
 			ID: s.newID("run"), Agent: "gotong", Model: model, Status: "catch-up",
 			PromptTokens: usage.PromptTokens, CompletionTokens: usage.CompletionTokens, CostUSD: usage.Cost,
 			StartedAt: started, FinishedAt: time.Now(),

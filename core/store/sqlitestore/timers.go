@@ -19,7 +19,7 @@ func (s *DB) AddTimer(ctx context.Context, t store.Timer) error {
 }
 
 func (s *DB) ListTimers(ctx context.Context) ([]store.Timer, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT data FROM timers ORDER BY due_at, id`)
+	rows, err := s.rd.QueryContext(ctx, `SELECT data FROM timers ORDER BY due_at, id`)
 	if err != nil {
 		return nil, err
 	}

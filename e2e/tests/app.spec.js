@@ -478,7 +478,7 @@ test("agent tools: one closed section per server; a new agent starts with server
 });
 
 test("agent tools: ticks and permissions are saved; off means the tool is not given; new tools follow the server setting", async ({ page }, testInfo) => {
-  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
+  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two sizes use different agents (the fake Telegram is shared)
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
@@ -518,7 +518,7 @@ test("agent tools: ticks and permissions are saved; off means the tool is not gi
 });
 
 test("telegram: give an agent a bot, link it with the code, chat from Telegram, remove it", async ({ page }, testInfo) => {
-  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
+  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two sizes use different agents (the fake Telegram is shared)
   const id = String(Date.now()).slice(-9);
   const token = `${id}:E2Etoken_${testInfo.project.name}_abcdefghij`;
   const tg = "http://127.0.0.1:8798";
@@ -578,7 +578,7 @@ test("telegram: give an agent a bot, link it with the code, chat from Telegram, 
 });
 
 test("telegram group: link a group to a channel; your messages come in, agents' replies go out; unlink", async ({ page }, testInfo) => {
-  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
+  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two sizes use different agents (the fake Telegram is shared)
   const id = String(Date.now()).slice(-9);
   const token = `${id}:E2Egroup_${testInfo.project.name}_abcdefghij`;
   const tg = "http://127.0.0.1:8798";
@@ -654,7 +654,7 @@ test("telegram group: link a group to a channel; your messages come in, agents' 
 });
 
 test("agent editor: 'Send all tools on every step' is saved", async ({ page }, testInfo) => {
-  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two runs share one server
+  const who = isPhone(testInfo) ? "writer" : "assistant"; // the two sizes use different agents (the fake Telegram is shared)
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
@@ -974,6 +974,22 @@ test("message box: the text has the whole width, the tools are below it", async 
   expect(g.y + g.height).toBeLessThanOrEqual(page.viewportSize().height);
   await page.screenshot({ path: testInfo.outputPath("composer-long.png") });
   await box.fill("");
+});
+
+test("message box: Send with only blank lines clears them and the box shrinks back", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  const box = page.locator("#composer textarea");
+  const small = (await box.boundingBox()).height;
+  const before = await page.locator("#messages .msg").count();
+  await box.fill("\n\n\n\n");
+  await expect.poll(async () => (await box.boundingBox()).height).toBeGreaterThan(small + 40);
+  await page.screenshot({ path: testInfo.outputPath("composer-blank-lines.png") });
+  await press(page.locator("#composer button[type=submit]"), testInfo);
+  await expect(box).toHaveValue("");
+  await expect.poll(async () => (await box.boundingBox()).height).toBeLessThanOrEqual(small + 1);
+  expect(await page.locator("#messages .msg").count()).toBe(before); // nothing was sent
+  await page.screenshot({ path: testInfo.outputPath("composer-cleared.png") });
 });
 
 test("@you asks: Needs you shows plain text, and the DM link opens the agent's DM", async ({ page }, testInfo) => {
@@ -2342,7 +2358,7 @@ test("settings: Back up now makes a backup on the server", async ({ page }, test
   await openSettings(page, testInfo, "server");
   await expect(page.locator("#bk-about")).toContainText("They stay on the server computer");
   await press(page.locator("#bk-now"), testInfo);
-  // Both screen sizes share one server: a second backup within a minute is refused.
+  // A second backup within a minute is refused (a rerun on the same server).
   await expect(page.locator("#bk-msg")).toHaveText(/^Done \(|try again in a minute/);
   await expect(page.locator("#bk-list li").first()).not.toHaveText("No backups yet.");
   // How much space the database and the backups use on the server.
@@ -3141,7 +3157,7 @@ test("devices: pair a new device from Settings, see it in the list, remove it", 
   expect(again).toBeGreaterThanOrEqual(400);
 
   // The new device shows up; its name is whatever it chose when pairing.
-  // (Both screen sizes share one server, so look for it by name, not count.)
+  // (Look for it by name, not count: a rerun on the same server adds more.)
   const newName = await other.evaluate(async () => {
     const r = await fetch("/v1/rpc/Devices", { method: "POST", headers: {
       "Authorization": "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" }, body: "[]" });
@@ -3168,8 +3184,8 @@ test("devices: pair a new device from Settings, see it in the list, remove it", 
   await press(page.locator("#settings-close"), testInfo);
 });
 
-// Both screen sizes share one server and one data folder: take turns for
-// the repair (it changes the data folder).
+// Take turns for the repair (it changes the data folder). Each size has its
+// own server now, so this only matters when tests run more than once at a time.
 async function withDataLock(fn) {
   const lock = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", ".run", "doctor.lock");
   for (let i = 0; ; i++) {
@@ -3390,7 +3406,7 @@ test("pairing link: opens with the code filled in, leaves the address bar, pairs
   await expect(other.locator("#chat-title")).toContainText("main");
   expect(await other.evaluate(() => localStorage.getItem("gotong.token"))).toMatch(/^gts_/);
 
-  // The new device goes away again (both sizes share one server).
+  // The new device goes away again (the list stays the same for a rerun).
   const name = await other.evaluate(async () => {
     const r = await fetch("/v1/rpc/Devices", { method: "POST", headers: {
       "Authorization": "Bearer " + localStorage.getItem("gotong.token"), "Content-Type": "application/json" }, body: "[]" });
@@ -3537,8 +3553,8 @@ test("connect an app: the list of apps; sign in with OAuth on the app's page, to
 });
 
 test.describe("connect an app: the web browser", () => {
-  // The add call is answered here: a real add would start a browser on the
-  // shared test server, and both sizes use the same "browser" name.
+  // The add call is answered here: a real add would start a real browser on
+  // the test server.
   test.use({ serviceWorkers: "block" });
 
   test("Add shows that it is working, then the server's reason when it can't", async ({ page }, testInfo) => {

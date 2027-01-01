@@ -86,7 +86,9 @@ func serve(dir string, tokens *api.Tokens, args []string) {
 	mux.Handle("/v1/", apiHandler)
 	mux.Handle("/healthz", apiHandler)
 	mux.Handle("/", webui.Handler()) // the phone / browser app
-	hs := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	// Bodies have their own deadline per route (api.bodyDeadline); no
+	// WriteTimeout: the event stream stays open.
+	hs := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second, IdleTimeout: idleTimeout}
 	logStartup(dir, ln.Addr(), st, len(devices))
 
 	bctx, stopBackups := context.WithCancel(context.Background())
@@ -148,11 +150,14 @@ func startBackend(dir string, h *hub.Hub, backupDir string, keep int) (*backend.
 	return b, st
 }
 
+// idleTimeout closes a kept-alive connection that sends nothing new.
+const idleTimeout = 2 * time.Minute
+
 // startSetupPage serves the setup page on aln (this computer only) and
 // notes its address for 'gotong-server setup'.
 func startSetupPage(dir string, adm *adminServer, aln net.Listener) *http.Server {
 	_ = os.WriteFile(filepath.Join(dir, adminAddrFile), []byte(aln.Addr().String()+"\n"), 0o600)
-	ahs := &http.Server{Handler: adm.handler(), ReadHeaderTimeout: 10 * time.Second}
+	ahs := &http.Server{Handler: adm.handler(), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: idleTimeout}
 	go func() {
 		if err := ahs.Serve(aln); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			log.Printf("setup page: %v", err)

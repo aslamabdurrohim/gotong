@@ -22,6 +22,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/aslamabdurrohim/gotong/core/childenv"
 	"github.com/aslamabdurrohim/gotong/core/tools"
 )
 
@@ -447,22 +448,12 @@ func (w *prefixWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// privateEnv lists Gotong's own secrets that may be in the server's
-// environment. MCP servers are often third-party programs, so they don't
-// get them, unless the server's own settings set them (cfg.Env).
-var privateEnv = map[string]bool{"OPENROUTER_API_KEY": true, "TAVILY_API_KEY": true}
-
 // ChildEnv is the environment for an MCP server process: the server's
 // environment without Gotong's secrets, plus the server's own settings.
 func ChildEnv(parent []string, own map[string]string) []string {
-	env := make([]string, 0, len(parent)+len(own))
-	for _, kv := range parent {
-		k, _, _ := strings.Cut(kv, "=")
-		if privateEnv[strings.ToUpper(k)] {
-			continue
-		}
-		env = append(env, kv)
-	}
+	// MCP servers are often third-party programs, so they don't get Gotong's
+	// secrets, unless the server's own settings set them (own).
+	env := childenv.Without(parent)
 	for k, v := range own {
 		env = append(env, k+"="+v)
 	}

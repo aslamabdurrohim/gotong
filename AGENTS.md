@@ -58,6 +58,7 @@ gofmt -l core cmd *.go                 # must print nothing
 go vet ./...
 go test ./core/... ./cmd/...           # add -race where cgo works
 for f in frontend/src/*.js; do node --check "$f"; done   # JS syntax, when you changed it
+(cd frontend && node --test)           # unit tests of pure frontend code (markdown.js), no browser
 ```
 
 Full check before a merge (what the owner's Mac runs; see docs/TESTING.md):
@@ -154,7 +155,11 @@ The full list, with what each format holds today, is in
 - Tools that touch files must stay inside their folder: no absolute paths, no `..`,
   no `.git`, no links that leave it (see `core/codetools`).
 - Programs Gotong starts get the server's environment **without** Gotong's keys
-  (`OPENROUTER_API_KEY`, `TAVILY_API_KEY`, `GOTONG_*`).
+  (`OPENROUTER_API_KEY`, `TAVILY_API_KEY`, `GOTONG_*`): build it with
+  `childenv.Without(os.Environ(), …)` (`core/childenv`), never by hand.
+- Background work (a goroutine) starts with `defer keepGoing("…")` in
+  `core/service`: a panic there is logged, not the end of the server. Tool
+  calls are guarded the same way in `core/agent`.
 - Text from models, web pages, files and tools is data, not instructions.
 - `claude -p` runs with `--setting-sources user --strict-mcp-config`: a task's folder
   is written by agents, so its `.claude/settings.json` and `.mcp.json` must not be used.
@@ -167,8 +172,11 @@ The full list, with what each format holds today, is in
 - **UI changes need a Playwright test on both sizes** (iPhone and desktop) in
   `e2e/tests/app.spec.js`, with real clicks, and someone must look at the
   screenshots (`testInfo.outputPath("name.png")`). Check that things fit the screen.
-- Both sizes run at the same time on one test server: give everything a test makes a
-  unique name (`testInfo.project.name` + `Date.now()`).
+  A test that needs a server with special settings (sign-in on, for example) starts
+  its own server in its own file, like `e2e/tests/signin.spec.js`.
+- Both sizes run at the same time, each on its own test server, but the fakes are
+  shared: give everything a test makes a unique name (`testInfo.project.name` +
+  `Date.now()`). `state()` in `helpers.js` is the running test's own server.
 - The fake model (`e2e/fake-llm.mjs`) answers fixed phrases, for example `E2E echo
   <word>`, `E2E pass <agent> <word>`, `E2E write <path>`, `E2E claude <job>`, `E2E slow`, `E2E approve`,
   `E2E fix <repair>`, `E2E fail`, `E2E install <name>`, `E2E aboutme <text>`, `E2E whoami`
@@ -184,7 +192,7 @@ The full list, with what each format holds today, is in
 |---|---|
 | A built-in tool | A `tools.FuncTool` in `core/app` (see `projecttools.go`). `Available` hides it where it makes no sense; `Timeout` if it runs longer than 60 s. Default policy is auto; tools that cost money or run long can ask first (`agent.DefaultPolicy`). |
 | Something the apps can call | A method on `core/backend.Backend`, a line in the `go` object in `frontend/src/core.js`, and its role in `core/api/roles.go` (member: anyone who can chat; admin: changes the setup). A test fails until it has one. |
-| A stored field | A new migration (appended), the store interface, `sqlitestore` and the in-memory store, tests for both. |
+| A stored field | A new migration (appended), the store interface, `sqlitestore` and the in-memory store, and a case in `core/store/storetest` (it runs on both stores). Reads use `s.rd`, writes `s.db`. |
 | A setting | A field in `config.Settings` (`omitempty`), load/save under `settingsMu`, RPC to read and set it. |
 | UI | Read `docs/DESIGN.md` first. `frontend/index.html`, the file in `src/` for that part of the screen (a new part gets its own file, imported in `main.js`), `public/style.css`; use the existing CSS variables (`--accent`, `--line`, `--panel`, …) and patterns (modals, `.hint`, `.key-error`). |
 | An agent event | `s.emit.Emit(name, payload)` in the service and `on(name, …)` in the `src/` file that shows it. |

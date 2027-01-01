@@ -263,19 +263,17 @@ func (s *Service) startAgents(ch Channel, threadRootID string, handles []string)
 		s.mu.Unlock()
 		return
 	}
-	lock := s.locks[key]
-	if lock == nil {
-		lock = &sync.Mutex{}
-		s.locks[key] = lock
-	}
+	lock := s.takeTurnLock(key)
 	s.working++
 	s.mu.Unlock()
 	go func() {
+		defer keepGoing("an agent turn")
 		defer func() {
 			s.mu.Lock()
 			s.working--
 			s.mu.Unlock()
 		}()
+		defer s.dropTurnLock(key, lock)
 		lock.Lock()
 		defer lock.Unlock()
 		s.runChain(ch, threadRootID, handles)

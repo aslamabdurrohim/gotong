@@ -157,7 +157,7 @@ func (s *DB) SetSaved(ctx context.Context, id string, at *time.Time) error {
 }
 
 func (s *DB) ListSaved(ctx context.Context, limit int) ([]store.Message, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+messageCols+` FROM messages
+	rows, err := s.rd.QueryContext(ctx, `SELECT `+messageCols+` FROM messages
 		WHERE saved_at > 0 ORDER BY saved_at DESC LIMIT ?`, limit)
 	if err != nil {
 		return nil, err
@@ -175,7 +175,7 @@ func (s *DB) ListSaved(ctx context.Context, limit int) ([]store.Message, error) 
 }
 
 func (s *DB) ListPinned(ctx context.Context, channelID string) ([]store.Message, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+messageCols+` FROM messages
+	rows, err := s.rd.QueryContext(ctx, `SELECT `+messageCols+` FROM messages
 		WHERE channel_id = ? AND pinned_at > 0 ORDER BY pinned_at`, channelID)
 	if err != nil {
 		return nil, err
@@ -193,7 +193,7 @@ func (s *DB) ListPinned(ctx context.Context, channelID string) ([]store.Message,
 }
 
 func (s *DB) GetMessage(ctx context.Context, id string) (store.Message, error) {
-	m, err := scanMessage(s.db.QueryRowContext(ctx, `SELECT `+messageCols+` FROM messages WHERE id = ?`, id))
+	m, err := scanMessage(s.rd.QueryRowContext(ctx, `SELECT `+messageCols+` FROM messages WHERE id = ?`, id))
 	if errors.Is(err, sql.ErrNoRows) {
 		return m, store.ErrNotFound
 	}
@@ -205,7 +205,7 @@ func (s *DB) ListMessages(ctx context.Context, channelID string, limit int) ([]s
 		limit = 200
 	}
 	// Newest `limit` top-level messages, then flipped to oldest first.
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.rd.QueryContext(ctx, `
 		SELECT * FROM (
 			SELECT `+messageCols+`,
 			       (SELECT COUNT(*) FROM messages r WHERE r.thread_root_id = m.id) AS reply_count,
@@ -233,7 +233,7 @@ func (s *DB) ListMessages(ctx context.Context, channelID string, limit int) ([]s
 }
 
 func (s *DB) ListThread(ctx context.Context, rootID string) ([]store.Message, error) {
-	rows, err := s.db.QueryContext(ctx, `
+	rows, err := s.rd.QueryContext(ctx, `
 		SELECT `+messageCols+` FROM messages
 		WHERE id = ? OR thread_root_id = ?
 		ORDER BY (id <> ?), created_at, rowid`, rootID, rootID, rootID)
@@ -259,7 +259,7 @@ func (s *DB) ListThread(ctx context.Context, rootID string) ([]store.Message, er
 }
 
 func (s *DB) ListAsks(ctx context.Context) ([]store.Ask, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT data FROM asks ORDER BY created_at, id`)
+	rows, err := s.rd.QueryContext(ctx, `SELECT data FROM asks ORDER BY created_at, id`)
 	if err != nil {
 		return nil, err
 	}

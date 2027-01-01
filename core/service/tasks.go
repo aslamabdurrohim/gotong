@@ -283,15 +283,15 @@ func (s *Service) taskOp(rootID string, op func(ctx context.Context, t *store.Ta
 	}
 	// Hold the conversation's turn lock: no agent starts in the task while
 	// its files change under it.
+	key := t.ChannelID + "/" + t.RootID
 	s.mu.Lock()
-	turn := s.locks[t.ChannelID+"/"+t.RootID]
+	turn := s.takeTurnLock(key)
 	s.mu.Unlock()
-	if s.taskBusy(t) || (turn != nil && !turn.TryLock()) {
+	defer s.dropTurnLock(key, turn)
+	if s.taskBusy(t) || !turn.TryLock() {
 		return TaskView{}, errors.New("an agent is working in this task now: wait for it to finish, or stop it")
 	}
-	if turn != nil {
-		defer turn.Unlock()
-	}
+	defer turn.Unlock()
 	l := s.taskLock(rootID)
 	l.Lock()
 	err = op(ctx, &t, p)

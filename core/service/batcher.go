@@ -26,6 +26,7 @@ func newBatcher(every time.Duration, send func(text, reasoning string, tool stri
 	b.wg.Add(1)
 	go func() {
 		defer b.wg.Done()
+		defer keepGoing("streaming a reply")
 		t := time.NewTicker(every)
 		defer t.Stop()
 		for {

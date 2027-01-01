@@ -145,7 +145,7 @@ func (s *Service) checkGoal(g *goalState, reply, limit string) (GoalVerdict, err
 	text, model, usage, err := h(ctx, goalCheckPrompt, b.String())
 	g.spent += usage.Cost
 	if model != "" {
-		_ = s.st.AddRun(context.Background(), store.Run{
+		s.recordRun(store.Run{
 			ID: s.newID("run"), Agent: "gotong", Model: model, Status: "goal-check",
 			PromptTokens: usage.PromptTokens, CompletionTokens: usage.CompletionTokens, CostUSD: usage.Cost,
 			StartedAt: started, FinishedAt: time.Now(),

@@ -48,6 +48,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"num_turns":4,"resul
 	t.Setenv("ANTHROPIC_API_KEY", "sk-ant-test")
 	t.Setenv("OPENROUTER_API_KEY", "sk-or-test")
 	t.Setenv("CLAUDECODE", "1")
+	t.Setenv("GOTONG_TOKEN", "gts_test") // gotong-cli's device token
 
 	r, err := Run(context.Background(), Settings{Enabled: true, Command: cmd}, work, "--add a hello file")
 	if err != nil {
@@ -71,7 +72,7 @@ echo '{"type":"result","subtype":"success","is_error":false,"num_turns":4,"resul
 		}
 	}
 	env := read(t, filepath.Join(log, "env"))
-	for _, k := range []string{"ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "CLAUDECODE"} {
+	for _, k := range []string{"ANTHROPIC_API_KEY", "OPENROUTER_API_KEY", "CLAUDECODE", "GOTONG_TOKEN"} {
 		if strings.Contains(env, k+"=") {
 			t.Errorf("%s reached Claude Code", k)
 		}

@@ -104,6 +104,7 @@ func (s *Service) maybeReview(now time.Time) {
 	s.bg.Add(1)
 	go func() {
 		defer s.bg.Done()
+		defer keepGoing("the weekly review")
 		_, err := s.WeeklyReview(context.Background(), now)
 		s.mu.Lock()
 		s.review.busy = false
@@ -151,7 +152,7 @@ func (s *Service) WeeklyReview(ctx context.Context, now time.Time) (Message, err
 		text, model, usage, err := fn(rctx, a.Handle, facts)
 		cancel()
 		if model != "" {
-			_ = s.st.AddRun(context.Background(), store.Run{
+			s.recordRun(store.Run{
 				ID: s.newID("run"), Agent: "gotong", ChannelID: MainChannelID, Model: model, Status: "weekly-review",
 				PromptTokens: usage.PromptTokens, CompletionTokens: usage.CompletionTokens, CostUSD: usage.Cost,
 				StartedAt: started, FinishedAt: time.Now(),
