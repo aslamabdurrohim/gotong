@@ -222,6 +222,12 @@ func (b *Bridge) linkGroup(ctx context.Context, bt *bot, m *Message, code string
 		return
 	}
 	log.Printf("telegram: group %q is linked to channel %s through @%s's bot", m.Chat.Title, gc.channel, bt.handle)
+	// The bot's agent speaks in the group, so it is a member of the channel.
+	if svc := b.service(); svc != nil {
+		if _, err := svc.AddChannelMembers(gc.channel, bt.handle); err != nil {
+			log.Printf("telegram: could not add @%s to the channel: %v", bt.handle, err)
+		}
+	}
 	b.reply(ctx, bt, m.Chat.ID, "Linked to"+b.where(gc.channel)+".\n\n"+groupHelp(b.where(gc.channel)))
 }
 

@@ -53,7 +53,12 @@ Everything Gotong does, in more detail than the [README](../README.md).
   joins and answers your message) and **Don't add**. When an agent passes work to one that is
   not in the channel, the same card asks you. The @ list marks agents that are not in the
   channel. An agent only hears about the other members of the channel. Channels from before
-  this start with their default agent and every agent that has replied there.
+  this start with their default agent, every agent that has replied there, and the agents of
+  their scheduled tasks. A scheduled task's agent joins the task's channel when you save the
+  task, and linking a Telegram group joins the bot's agent to the channel. In a linked Telegram
+  group, a mention of an agent that is not in the channel gets the notice as text (add it in
+  the app). Team files keep each channel's members; an older team file makes all of its agents
+  members of its channels. In `gotong-cli`, `/add` and `/skip` answer the notice.
 - **Agents working together:** in a channel, an agent that mentions another hands over the
   work, with limits (3 hand-offs, $0.25 per chain; Settings → Usage). A DM stays
   one-to-one: an @mention there is a link to that agent's DM, not a call. A line joins the

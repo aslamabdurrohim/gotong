@@ -43,7 +43,8 @@ const usage = `gotong-cli: Gotong in the terminal
 
 GOTONG_SERVER and GOTONG_TOKEN, if set, are used instead of the saved ones.
 In a chat: /channels, /agents, /c <channel or @agent>, /history [n],
-/allow, /always, /deny (a tool waiting for you), /quit. Ctrl+C stops a
+/allow, /always, /deny (a tool waiting for you), /add, /skip (an agent that is
+not in the channel), /quit. Ctrl+C stops a
 running agent.
 `
 
@@ -467,6 +468,8 @@ type chatState struct {
 	ch       service.Channel
 	runs     map[string]string // run ID → agent, for runs here
 	approval *service.ApprovalRequest
+	// notMember is the newest "not in this channel" notice here (/add, /skip).
+	notMember *service.Message
 }
 
 func chat(c *api.Client, chName string) {
@@ -582,6 +585,18 @@ func (s *chatState) command(ctx context.Context, line string) bool {
 		if err := s.c.Call(ctx, "ResolveApproval", nil, a.ID, cmd != "/deny", cmd == "/always"); err != nil {
 			fmt.Println("error:", err)
 		}
+	case "/add", "/skip":
+		s.mu.Lock()
+		m := s.notMember
+		s.notMember = nil
+		s.mu.Unlock()
+		if m == nil {
+			fmt.Println("No agent is waiting to be added.")
+			break
+		}
+		if err := s.c.Call(ctx, "AnswerNotMember", nil, m.ID, cmd == "/add"); err != nil {
+			fmt.Println("error:", err)
+		}
 	default:
 		fmt.Println("Unknown command. /help lists them.")
 	}
@@ -646,6 +661,12 @@ func (s *chatState) show(ev api.RemoteEvent) {
 			fmt.Printf("\n  [%s] %s", e.Status, e.Error)
 		}
 		fmt.Println()
+	case service.EvNotice:
+		var m service.Message
+		if json.Unmarshal(ev.Data, &m) == nil && m.ChannelID == s.ch.ID && m.ThreadRootID == "" && m.NotMember != nil {
+			s.notMember = &m
+			fmt.Printf("\n  %s\n  /add or /skip\n", m.Text)
+		}
 	case service.EvMessage:
 		var m service.Message
 		// Messages from others (another device, a scheduled task) appear too.

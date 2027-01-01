@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -53,6 +54,9 @@ type teamChannel struct {
 	Name         string `json:"name"`
 	Topic        string `json:"topic,omitempty"`
 	DefaultAgent string `json:"defaultAgent,omitempty"`
+	// Members are the agents in the channel besides the default agent. A
+	// file without it (older files) makes all of its agents members.
+	Members []string `json:"members,omitempty"`
 }
 
 type teamRoutine struct {
@@ -113,7 +117,7 @@ func (s *Service) ExportTeam(name string) (string, error) {
 	}
 	for _, c := range chans {
 		if exportableChannel(c) {
-			t.Channels = append(t.Channels, teamChannel{Name: c.Name, Topic: c.Topic, DefaultAgent: c.DefaultAgent})
+			t.Channels = append(t.Channels, teamChannel{Name: c.Name, Topic: c.Topic, DefaultAgent: c.DefaultAgent, Members: c.Members})
 		}
 	}
 	for _, r := range routines {
@@ -463,11 +467,24 @@ func (im *teamImport) channels() error {
 		if def != "" && !im.agentKnown(def) {
 			note, def = "its default agent @"+def+" is not here", ""
 		}
+		var members []string
+		listed := c.Members
+		if listed == nil { // an older file: all of its agents
+			for _, a := range im.t.Agents {
+				listed = append(listed, a.Handle)
+			}
+		}
+		for _, h := range listed {
+			if h = normalizeHandle(h); im.agentKnown(h) {
+				members = append(members, h)
+			}
+		}
 		im.add("channel", "#"+name, "add", note)
 		if !im.apply {
 			continue
 		}
-		ch, err := im.s.CreateChannel(name, def)
+		members = slices.DeleteFunc(members, func(h string) bool { _, ok := im.s.Agent(h); return !ok }) // one the import skipped
+		ch, err := im.s.CreateChannelWith(name, def, members)
 		if err != nil {
 			return fmt.Errorf("#%s: %w", name, err)
 		}

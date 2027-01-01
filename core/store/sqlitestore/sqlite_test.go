@@ -751,8 +751,12 @@ func TestReactionsAndPins(t *testing.T) {
 	}
 }
 
-// undoLast undoes the last migration (24), so a test can run it again.
-var undoLast = []string{"ALTER TABLE channels DROP COLUMN members", "ALTER TABLE messages DROP COLUMN not_member"}
+// undoLast undoes the last migration (25: it only changes data), so a test
+// can run it again.
+var undoLast = []string{}
+
+// undo24 undoes migration 24.
+var undo24 = []string{"ALTER TABLE channels DROP COLUMN members", "ALTER TABLE messages DROP COLUMN not_member"}
 
 // undo23 undoes migration 23.
 var undo23 = []string{
@@ -784,7 +788,7 @@ var undo17 = []string{
 }
 
 // undoAfter14 undoes migrations 15 to 22.
-var undoAfter14 = append(append(append(append(append(append(append(append(append([]string(nil), undoLast...), undo23...), undo22...), undo21...), undo20...), undo19...), undo18...), undo17...),
+var undoAfter14 = append(append(append(append(append(append(append(append(append(append([]string(nil), undoLast...), undo24...), undo23...), undo22...), undo21...), undo20...), undo19...), undo18...), undo17...),
 	"DROP INDEX messages_pinned", "ALTER TABLE messages DROP COLUMN pinned_at", "ALTER TABLE messages DROP COLUMN reactions")
 
 func TestFileInChannel(t *testing.T) {
@@ -1096,12 +1100,12 @@ func TestMessageCostAndPause(t *testing.T) {
 	db.AddMessage(ctx, store.Message{ID: "old", ChannelID: "c", AuthorType: "agent", Author: "a", Text: "y", Status: "done", CreatedAt: now})
 	db.AddRun(ctx, store.Run{ID: "r", Agent: "a", ChannelID: "c", Model: "m/y", Status: "done", CostUSD: 0.5, Steps: 3,
 		StartedAt: now, FinishedAt: now, MessageID: "old"})
-	for _, q := range append(append([]string(nil), undoLast...), undo23...) {
+	for _, q := range append(append([]string(nil), undo24...), undo23...) {
 		if _, err := db.db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(migrations)-2)); err != nil {
+	if _, err := db.db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(migrations)-3)); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
@@ -1143,13 +1147,22 @@ func TestChannelMembersAndNotMember(t *testing.T) {
 	add("4", "c", "user", "you")
 	add("5", "dm_a", "agent", "a")
 
-	// Before migration 24: existing channels get the agents that replied.
-	for _, q := range undoLast {
+	// A scheduled task whose agent never replied in its channel (25).
+	if err := db.SaveRoutine(ctx, store.Routine{ID: "r1", Name: "Daily", Agent: "bob", ChannelID: "quiet", Prompt: "p", Schedule: "daily 09:00", CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.SaveRoutine(ctx, store.Routine{ID: "r2", Name: "Also", Agent: "amy", ChannelID: "c", Prompt: "p", Schedule: "daily 09:00", CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+
+	// Before migration 24: existing channels get the agents that replied,
+	// and (25) the agents of their scheduled tasks.
+	for _, q := range undo24 {
 		if _, err := db.db.Exec(q); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if _, err := db.db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(migrations)-1)); err != nil {
+	if _, err := db.db.Exec(fmt.Sprintf("PRAGMA user_version = %d", len(migrations)-2)); err != nil {
 		t.Fatal(err)
 	}
 	db.Close()
@@ -1157,7 +1170,7 @@ func TestChannelMembersAndNotMember(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	want := map[string]string{"c": "[amy zed]", "quiet": "[]", "dm_a": "[]"}
+	want := map[string]string{"c": "[amy zed]", "quiet": "[bob]", "dm_a": "[]"}
 	for id, w := range want {
 		c, err := db.GetChannel(ctx, id)
 		if err != nil || fmt.Sprint(c.Members) != w {

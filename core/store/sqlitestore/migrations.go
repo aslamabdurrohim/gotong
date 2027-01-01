@@ -230,6 +230,17 @@ var migrations = []string{
 		(SELECT DISTINCT author FROM messages WHERE channel_id = channels.id AND author_type = 'agent' ORDER BY author)), '[]')
 	 WHERE kind = 'channel';
 	 ALTER TABLE messages ADD COLUMN not_member TEXT NOT NULL DEFAULT '';`,
+
+	// 25: a scheduled task's agent is a member of the task's channel (the
+	// app adds it when the task is saved; this does it for older tasks).
+	`UPDATE channels SET members = (SELECT json_group_array(h) FROM (
+		SELECT value AS h FROM json_each(channels.members)
+		UNION
+		SELECT json_extract(r.data, '$.agent') FROM routines r
+		 WHERE json_extract(r.data, '$.channelId') = channels.id AND COALESCE(json_extract(r.data, '$.agent'), '') != ''
+		ORDER BY h))
+	 WHERE kind = 'channel' AND EXISTS (SELECT 1 FROM routines r WHERE json_extract(r.data, '$.channelId') = channels.id
+		AND COALESCE(json_extract(r.data, '$.agent'), '') != '');`,
 }
 
 func (s *DB) migrate(ctx context.Context) error {

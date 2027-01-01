@@ -1,6 +1,7 @@
 package service
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
@@ -265,5 +266,78 @@ func TestMembers_AddRemove(t *testing.T) {
 	}
 	if got, _ := svc.ChannelMembers(MainChannelID); fmt.Sprint(got) != "[lead dev]" {
 		t.Errorf("#main = %v", got)
+	}
+}
+
+// A scheduled task's agent joins the task's channel.
+func TestMembers_RoutineAddsItsAgent(t *testing.T) {
+	mt := newMemberTest(t)
+	ch, _ := mt.svc.CreateChannelWith("reports", "lead", nil)
+	if _, err := mt.svc.SaveRoutine(Routine{Name: "Daily", Agent: "writer", ChannelID: ch.ID, Prompt: "Write it.", Schedule: "daily 09:00"}); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := mt.svc.ChannelMembers(ch.ID); fmt.Sprint(got) != "[lead writer]" {
+		t.Errorf("members = %v", got)
+	}
+	// In #main there is nothing to add.
+	if _, err := mt.svc.SaveRoutine(Routine{Name: "Main", Agent: "dev", ChannelID: MainChannelID, Prompt: "x", Schedule: "daily 09:00"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// Team files carry members; an older file without them makes all of its
+// agents members of its channels.
+func TestMembers_TeamFile(t *testing.T) {
+	src := newMemberTest(t).svc
+	if _, err := src.CreateChannelWith("build", "lead", []string{"dev"}); err != nil {
+		t.Fatal(err)
+	}
+	file, err := src.ExportTeam("Team")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(file, `"members": [`) {
+		t.Fatalf("export has no members:\n%s", file)
+	}
+	dst := newMemberTest(t).svc
+	if _, err := dst.ImportTeam(file, true); err != nil {
+		t.Fatal(err)
+	}
+	chs, _ := dst.Channels()
+	var build Channel
+	for _, c := range chs {
+		if c.Name == "build" {
+			build = c
+		}
+	}
+	if got, _ := dst.ChannelMembers(build.ID); fmt.Sprint(got) != "[lead dev]" {
+		t.Errorf("imported members = %v", got)
+	}
+
+	// An older file: no "members".
+	var f map[string]any
+	if err := json.Unmarshal([]byte(file), &f); err != nil {
+		t.Fatal(err)
+	}
+	var keep []any
+	for _, c := range f["channels"].([]any) {
+		if m := c.(map[string]any); m["name"] == "build" {
+			delete(m, "members")
+			m["name"] = "old-build"
+			keep = append(keep, m)
+		}
+	}
+	f["channels"] = keep
+	old, _ := json.Marshal(f)
+	if _, err := dst.ImportTeam(string(old), true); err != nil {
+		t.Fatal(err)
+	}
+	chs, _ = dst.Channels()
+	for _, c := range chs {
+		if c.Name == "old-build" {
+			if got, _ := dst.ChannelMembers(c.ID); fmt.Sprint(got) != "[lead dev writer]" {
+				t.Errorf("older file members = %v", got)
+			}
+		}
 	}
 }
