@@ -82,6 +82,10 @@ issue. Include what you found and how to reproduce it.
   you press Pair a new device, and goes away when the code expires. The app draws it
   itself (no outside service sees the link); the server only sends its Tailscale
   address with the code.
+- **Slow clients.** Request headers must arrive within 10 seconds, a request
+  body within 30 seconds (5 minutes for RPC and MCP, which can carry files),
+  and a kept-alive connection that sends nothing for 2 minutes is closed.
+  The event stream has no time limit.
 - **Network.** By default the server listens on `127.0.0.1` and is reached
   from other devices through `tailscale serve` (HTTPS, only inside your
   tailnet). Do not put it on the public internet (for example with Tailscale
