@@ -4,7 +4,9 @@ package llm
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
+	"strings"
 	"time"
 )
 
@@ -312,6 +314,36 @@ func (e *APIError) Retryable() bool {
 		return e.RetryAfter > 0
 	case 0:
 		return e.Provider == "anthropic" && e.Code == "overloaded_error"
+	}
+	return false
+}
+
+// overflowWords are how providers say a request is bigger than the model's
+// context window (OpenAI and OpenRouter "context_length_exceeded",
+// Anthropic "prompt is too long", Gemini "exceeds the maximum number of
+// tokens", llama.cpp "exceeds the available context size", …).
+var overflowWords = []string{
+	"context_length_exceeded", "context length", "context window", "context size",
+	"prompt is too long", "input is too long", "too many tokens", "too many input tokens",
+	"maximum number of tokens", "reduce the length", "request too large",
+}
+
+// IsContextOverflow reports whether err says the request was too long for
+// the model. Only the model's own refusal counts (a 400 or 413, or an
+// error inside the stream), never a network error.
+func IsContextOverflow(err error) bool {
+	var e *APIError
+	if !errors.As(err, &e) {
+		return false
+	}
+	if e.Status != 0 && e.Status != 400 && e.Status != 413 && e.Status != 422 {
+		return false
+	}
+	text := strings.ToLower(fmt.Sprint(e.Code) + " " + e.Message)
+	for _, w := range overflowWords {
+		if strings.Contains(text, w) {
+			return true
+		}
 	}
 	return false
 }

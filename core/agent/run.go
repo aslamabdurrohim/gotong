@@ -64,6 +64,12 @@ type Runner struct {
 	LLM         Chatter
 	Tools       tools.Host    // may be nil: the agent then has no tools
 	ToolTimeout time.Duration // per tool call; default 60s
+	// Saved keeps tool results too big to send whole (see SaveOver).
+	// nil: they are cut instead.
+	Saved SavedResults
+	// ContextOf gives a model's context window in tokens (0: not known).
+	// nil or 0: messages are only shrunk when the provider says "too long".
+	ContextOf func(model string) int
 }
 
 // Run executes one turn: it asks the model, runs the tools it calls, and
@@ -88,6 +94,9 @@ func (r *Runner) Run(ctx context.Context, a Agent, history []llm.Message, h Hook
 		// Limits matter for work in many steps; an agent without tools
 		// answers in one, so its prompt stays as it is.
 		t.msgs = withLimits(t.msgs, a)
+	}
+	if len(t.toolDefs) > 0 && mentionsSaved(history) {
+		t.offerReadSaved()
 	}
 
 	for {
@@ -139,6 +148,7 @@ type turnRun struct {
 	repeats         *repeats
 	textCallRetried bool
 	emptyRetried    bool
+	readSavedOn     bool // ToolReadSaved is offered
 }
 
 // pauseMeterWhileApproving stops the clock while the user decides on an
@@ -205,7 +215,8 @@ func (t *turnRun) askModel(ctx context.Context) (*llm.Result, error) {
 	if t.a.Thinking != "" {
 		req.Reasoning = &llm.Reasoning{Effort: t.a.Thinking}
 	}
-	res, err := t.r.LLM.StreamChat(ctx, req, t.h.OnDelta)
+	req, res, err := t.r.send(ctx, t.a, req, len(t.history), t.h.OnDelta)
+	sent = req.Messages
 	if res != nil {
 		logStep(&t.a, t.out.Steps, sent, t.toolDefs, res)
 		t.out.Usage = t.out.Usage.Add(res.Usage)
@@ -272,6 +283,14 @@ func (t *turnRun) runToolCalls(ctx context.Context, calls []llm.ToolCall) (strin
 		switch {
 		case limit != "":
 			result = tools.Result{Text: "Not run: the limit for this reply was reached.", IsError: true}
+		case call.Function.Name == ToolReadSaved && t.readSavedOn:
+			if t.h.OnToolCall != nil {
+				t.h.OnToolCall(call)
+			}
+			result = t.readSaved(call)
+			if t.h.OnToolResult != nil {
+				t.h.OnToolResult(call, result)
+			}
 		case call.Function.Name == ToolLoadTools && t.groups != nil:
 			if t.h.OnToolCall != nil {
 				t.h.OnToolCall(call)
@@ -285,8 +304,9 @@ func (t *turnRun) runToolCalls(ctx context.Context, calls []llm.ToolCall) (strin
 			if err := ctx.Err(); err != nil {
 				return "", err
 			}
+			// Repeats are judged on the whole result, then a big one is saved.
 			note, stop := t.repeats.add(call, result.Text)
-			result.Text += note
+			result.Text = t.saveIfBig(call, result.Text) + note
 			if stop {
 				limit = LimitRepeat
 			}
@@ -451,7 +471,7 @@ func (r *Runner) wrapUp(ctx context.Context, a Agent, history, msgs []llm.Messag
 		if len(toolDefs) > 0 {
 			req.ToolChoice = "none"
 		}
-		res, err := r.LLM.StreamChat(ctx, req, onDelta)
+		_, res, err := r.send(ctx, a, req, len(history), onDelta)
 		if res != nil {
 			out.Usage = out.Usage.Add(res.Usage)
 		}

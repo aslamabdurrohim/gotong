@@ -24,6 +24,7 @@ import (
 	"github.com/aslamabdurrohim/gotong/core/service"
 	"github.com/aslamabdurrohim/gotong/core/store/sqlitestore"
 	"github.com/aslamabdurrohim/gotong/core/telegram"
+	"github.com/aslamabdurrohim/gotong/core/toolresults"
 	"github.com/aslamabdurrohim/gotong/core/tools"
 )
 
@@ -73,6 +74,9 @@ type App struct {
 	OAuthBases func() []string
 	signIns    signIns    // sign-ins waiting for the browser
 	previews   previewSet // coding tasks' web pages (start_preview)
+
+	toolResults *toolresults.Store // big tool results, saved for the agents to read in parts
+	ctxs        contexts           // models' context windows, for the runner
 }
 
 // ModelOption is one entry in the model picker.
@@ -125,7 +129,7 @@ func (a *App) remoteModels(ctx context.Context) ([]ModelOption, error) {
 	out := make([]ModelOption, 0, len(ms))
 	for _, m := range ms {
 		out = append(out, ModelOption{
-			ID: m.ID, Name: m.Name, ContextLength: m.ContextLength,
+			ID: m.ID, Name: m.Name, ContextLength: m.Context(),
 			PromptPerM: perMillion(m.Pricing.Prompt), CompletionPerM: perMillion(m.Pricing.Completion),
 			Images: m.SupportsImages(), PDFs: m.SupportsFiles(), Thinks: m.SupportsReasoning(),
 		})
@@ -193,7 +197,8 @@ func Start(ctx context.Context, emit service.Emitter) (*App, error) {
 		pool.Close()
 		return nil, fmt.Errorf("open database: %w", err)
 	}
-	runner := &agent.Runner{LLM: client, Tools: host}
+	a.toolResults = toolresults.New(dir)
+	runner := &agent.Runner{LLM: client, Tools: host, Saved: a.toolResults, ContextOf: a.contextOf}
 	svc, err = service.New(runner, db, agentsFile.Agents, agentsFile.Default, a.pushEmitter(a.tg.Emitter(emit)))
 	if err != nil {
 		pool.Close()
@@ -320,6 +325,9 @@ func (a *App) connectService(svc *service.Service, settings config.Settings) {
 	svc.StartScheduler(schedCtx, 30*time.Second)
 	a.tg.Attach(svc)
 	a.tg.Start(schedCtx) // agents' Telegram bots
+	if a.toolResults != nil {
+		go a.cleanToolResults(schedCtx)
+	}
 }
 
 // Close stops MCP servers and closes the database.

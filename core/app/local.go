@@ -204,6 +204,10 @@ func (a *App) localOptions(ctx context.Context) []ModelOption {
 				defer wg.Done()
 				_, name, _ := llm.SplitLocal(m.ID)
 				o := ModelOption{ID: m.ID, ContextLength: m.ContextLength, Images: a.localSeesImages(ctx, m.ID), Conn: llm.ConnOf(m.ID), ConnName: localConnName(st.Name)}
+				if n := st.Contexts[m.ID]; n > 0 {
+					// What it is loaded with now, often far less than it could take.
+					o.ContextLength = n
+				}
 				label := where
 				if o.Images {
 					label += ", sees images"
