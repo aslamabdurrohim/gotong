@@ -1,6 +1,6 @@
 // Gotong web app: the flows people use most and the ones that broke before.
 // Runs twice: "iphone" (WebKit, touch, 390 px wide) and "desktop" (Chromium).
-import { test, expect, addMembers, isPhone, msgAction, openFold, openMenu, openSettings, press, send, settingsGroup, state } from "./helpers.js";
+import { test, expect, addMembers, isPhone, msgAction, openFoot, openMenu, openReactions, openSettings, press, replyInThread, send, settingsGroup, state } from "./helpers.js";
 import { test as plain } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
@@ -27,25 +27,71 @@ test("loads #main and an agent answers a message", async ({ page }) => {
   await expect(page.locator(".msg.agent").last()).toContainText("Hello from the fake model.");
 });
 
-test("side menu: tools groups open in place and the menu stays open", async ({ page }, testInfo) => {
+test("side menu: one row at the bottom opens Scheduled, Skills, Tools, Files and Usage", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
-  await openFold(page, "tools", testInfo);
-  const builtin = page.locator("#tools details", { hasText: "Built-in" });
-  await expect(builtin.locator(".tool-count")).toHaveText(/\d+/);
-  await expect(builtin).not.toHaveAttribute("open", "");
-  await press(builtin.locator("summary"), testInfo);
-  await expect(builtin).toHaveAttribute("open", "");
-  await expect(builtin.locator("ul li").first()).toBeVisible();
-  if (isPhone(testInfo)) {
-    await expect(page.locator("body")).toHaveClass(/nav-open/); // PR #54
-    await press(builtin.locator("ul li").first(), testInfo);
-    await expect(page.locator("body")).toHaveClass(/nav-open/);
-    // Picking a channel still closes the menu.
-    await press(page.locator('.sidebar li[data-id="main"]'), testInfo);
+  // One row, nothing wraps (the language test checks Indonesian).
+  const tops = async () => new Set(await page.locator(".side-foot button").evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().top))));
+  await expect(page.locator(".side-foot button")).toHaveText(["Scheduled", "Skills", "Tools", "Files", "Usage"]);
+  expect((await tops()).size).toBe(1);
+  if (isPhone(testInfo)) expect((await page.locator("#mcp-btn").boundingBox()).height).toBeGreaterThanOrEqual(40);
+  for (const [name, modal] of [["routines", "#routine-modal"], ["skills", "#skill-modal"], ["mcp", "#mcp-modal"]]) {
+    await openFoot(page, name, testInfo);
+    await expect(page.locator(modal)).toBeVisible();
     await expect(page.locator("body")).not.toHaveClass(/nav-open/);
+    if (name === "mcp") await expect(page.locator("#mcp-builtin-tools li").first()).toBeAttached();
+    await press(page.locator(`${modal} .modal-head .icon-btn`).last(), testInfo);
+    await expect(page.locator(modal)).toBeHidden();
   }
+  await openFoot(page, "usage", testInfo);
+  await expect(page.locator("#chat-title, .modal:not(.hidden) .modal-head b").filter({ visible: true }).last()).toContainText(/Usage/i);
+});
+
+test("refresh: a reply cut off half-way (bad signal) is asked again, never a code error", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  let cut = 1, asked = 0;
+  await page.route("**/v1/rpc/Status", (r) => {
+    asked++;
+    return cut-- > 0 ? r.fulfill({ status: 200, contentType: "application/json", body: '{"result":{"ready":true,"agen' }) : r.continue();
+  });
+  const done = expect(page.locator("#refresh-btn:not(.busy)")).toBeVisible();
+  await press(page.locator("#refresh-btn"), testInfo);
+  await done;
+  await expect.poll(() => asked).toBe(2); // once more, by itself
+  await expect(page.locator("#refresh-btn")).toBeEnabled();
+  await expect(page.locator("#banner")).toBeHidden();
+  // Cut off every time: say what happened in plain words.
+  cut = 99;
+  await press(page.locator("#refresh-btn"), testInfo);
+  await expect(page.locator("#banner")).toContainText("The answer from the server was cut off", { timeout: 12_000 });
+  await expect(page.locator("#banner")).not.toContainText("undefined");
+});
+
+test("search: the magnifier opens the field; Enter searches, Escape closes it", async ({ page }, testInfo) => {
+  const word = `find${testInfo.project.name}${Date.now()}`;
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, `@assistant E2E echo ${word}`);
+  await expect(page.locator(".msg.agent", { hasText: `Echo: ${word}` })).toBeVisible({ timeout: 15_000 });
+  await openMenu(page, testInfo);
+  const field = page.locator("#search-input"), btn = page.locator("#search-btn");
+  await expect(field).toBeHidden();
+  await press(btn, testInfo); // the menu stays open on a phone
+  await expect(field).toBeFocused();
+  await expect(btn).toHaveAttribute("aria-expanded", "true");
+  await field.press("Escape");
+  await expect(field).toBeHidden();
+  await press(btn, testInfo);
+  await press(btn, testInfo); // the same button closes it
+  await expect(field).toBeHidden();
+  await press(btn, testInfo);
+  await field.fill(word);
+  await field.press("Enter");
+  await expect(page.locator(".msg.search-hit mark").first()).toHaveText(word);
+  await expect(page.locator("body")).not.toHaveClass(/nav-open/);
+  await page.screenshot({ path: testInfo.outputPath("search.png") });
 });
 
 test("create-agent card: readable preview, no Always allow, Open in editor fills the editor", async ({ page }) => {
@@ -433,10 +479,6 @@ test("agent tools: one closed section per server; a new agent starts with server
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   // The test setup adds gotools -readonly as the server "gotools".
-  await openFold(page, "tools", testInfo);
-  const sideGroup = page.locator('#tools details[data-src="Gotools"]');
-  await expect(sideGroup.locator(".ro-label")).toHaveText("read-only");
-  await page.screenshot({ path: testInfo.outputPath("sidebar.png") });
   await press(page.locator("#agents-btn"), testInfo);
   await page.locator('#agent-list li[data-h=""]').click();
   // The new-agent form is filled (and its tool list drawn) after the
@@ -828,12 +870,10 @@ test("handoff line: joins an agent to the one it mentions, in that agent's color
     const line = from.locator(":scope > .hand-line");
     await expect(line).toHaveCount(1);
     await expect(to.locator(":scope > .hand-line")).toHaveCount(0); // writer passed nothing on
-    // From just under one icon to just above the next, in the middle of both.
+    // From one icon to the next, in the middle of both.
     const l = await line.boundingBox(), a = await from.locator(".meta > .bot").boundingBox(), b = await to.locator(".meta > .bot").boundingBox();
-    expect(l.y - (a.y + a.height)).toBeGreaterThanOrEqual(0);
-    expect(l.y - (a.y + a.height)).toBeLessThanOrEqual(8);
-    expect(b.y - (l.y + l.height)).toBeGreaterThanOrEqual(0);
-    expect(b.y - (l.y + l.height)).toBeLessThanOrEqual(8);
+    expect(Math.abs(l.y - (a.y + a.height))).toBeLessThanOrEqual(1);
+    expect(Math.abs(b.y - (l.y + l.height))).toBeLessThanOrEqual(1);
     expect(Math.abs(l.x + l.width / 2 - (a.x + a.width / 2))).toBeLessThanOrEqual(1);
     // The line and the mention have the color of the agent that takes over.
     const color = await to.locator(".meta .who").evaluate((e) => getComputedStyle(e).color);
@@ -859,10 +899,15 @@ test("Answer: a question for you is yellow with an Answer button until you answe
   await expect(ask).toHaveClass(/ask-open/, { timeout: 15_000 });
   const id = await ask.getAttribute("data-id");
   const msg = page.locator(`#messages .msg[data-id="${id}"]`);
-  const answer = msg.locator(".thread-links .reply");
+  const answer = msg.locator(".ask-card .ask-answer");
   await expect(answer).toHaveText("Answer");
   await expect(answer).toBeInViewport();
-  await expect(msg.locator(".hand-line.to-you")).toHaveCount(1);
+  // The yellow line goes from the agent's icon to yours, next to the card.
+  const gap = async () => {
+    const l = await msg.locator(".hand-line.to-you").boundingBox(), a = await msg.locator(".meta > .bot").boundingBox(), y = await msg.locator(".ask-card > .bot").boundingBox();
+    return Math.max(Math.abs(l.y - (a.y + a.height)), Math.abs(y.y - (l.y + l.height)), Math.abs(l.x + l.width / 2 - (y.x + y.width / 2)));
+  };
+  await expect.poll(gap).toBeLessThanOrEqual(1.5);
   await page.screenshot({ path: testInfo.outputPath("ask-open.png") });
   // Opening the channel shows all of it, not half under the message box.
   await page.reload();
@@ -881,8 +926,29 @@ test("Answer: a question for you is yellow with an Answer button until you answe
   await press(page.locator("#thread-close"), testInfo);
   // Answered: it looks like any other reply again.
   await expect(msg).not.toHaveClass(/ask-open/);
-  await expect(answer).toHaveText("Reply in thread");
-  await expect(msg.locator(".hand-line.to-you, .hand-you")).toHaveCount(0);
+  await expect(msg.locator(".hand-line.to-you, .ask-card, .ask-answer")).toHaveCount(0);
+  await expect(msg.locator(".body")).toContainText("should I use blue or green?");
+});
+
+test("Answer: only the question is in the yellow card, and Needs you shows only the question", async ({ page }, testInfo) => {
+  await page.goto("/");
+  await expect(page.locator("#chat-title")).toContainText("main");
+  await send(page, "@assistant E2E long ask");
+  const msg = page.locator("#messages .msg.ask-open", { hasText: "Fresh from the oven" }).last();
+  const card = msg.locator(".ask-card");
+  await expect(card).toContainText("@you should the menu show prices?", { timeout: 15_000 });
+  await expect(card).not.toContainText("Fresh from the oven");
+  await page.screenshot({ path: testInfo.outputPath("ask-card.png") });
+  // In a long list no message lies over the next one.
+  expect(await page.locator("#messages .msg:not(.folded)").evaluateAll((l) => l.filter((e, i) => l[i + 1] && e.getBoundingClientRect().bottom > l[i + 1].getBoundingClientRect().top + 0.5).length)).toBe(0);
+  expect(await page.locator("#messages .msg:not(.folded)").evaluateAll((l) => l.filter((e) => e.scrollHeight > e.clientHeight + 20).length)).toBe(0);
+  await openMenu(page, testInfo);
+  const ask = page.locator("#asks li", { hasText: "Should the menu show prices?" }).last();
+  await expect(ask).toBeVisible();
+  await expect(ask).not.toContainText("Fresh from the oven");
+  await page.locator("#asks-section").screenshot({ path: testInfo.outputPath("needs-you.png") });
+  await press(ask.locator(".ask-done"), testInfo); // closed without an answer: the card goes too
+  await expect(page.locator("#messages .msg.asks-you", { hasText: "Fresh from the oven" }).last().locator(".ask-card")).toHaveCount(0);
 });
 
 test("message menu: one button on a phone, icons on a computer", async ({ page }, testInfo) => {
@@ -918,7 +984,7 @@ test("message menu: one button on a phone, icons on a computer", async ({ page }
   await expect(mine.locator(".msg-actions")).toBeHidden();
 });
 
-test("side menu: Needs you comes first; Scheduled, Skills and Tools are folded and stay as you left them", async ({ page }, testInfo) => {
+test("side menu: Needs you comes first, then Channels, Agents and the row at the bottom", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await send(page, "@assistant E2E ask");
@@ -928,20 +994,10 @@ test("side menu: Needs you comes first; Scheduled, Skills and Tools are folded a
   expect(await y("#asks-section")).toBeLessThan(await y("#channels"));
   expect(await y("#channels")).toBeLessThan(await y("#dms"));
   expect(await y("#dms")).toBeLessThan(await y("#routines-btn"));
-  await expect(page.locator("#fold-tools")).toBeHidden();
-  await expect(page.locator("#fold-tools-count")).toHaveText(/^\d+$/);
   // A name sits in the middle of its row.
   const row = await page.locator("#channels li").first().boundingBox(), label = await page.locator("#channels li .nav-label").first().boundingBox();
   expect(Math.abs(row.y + row.height / 2 - (label.y + label.height / 2))).toBeLessThanOrEqual(1.5);
   await page.screenshot({ path: testInfo.outputPath("menu-new.png") });
-  await openFold(page, "tools", testInfo); // the menu stays open on a phone
-  await expect(page.locator("#tools details").first()).toBeVisible();
-  await page.reload();
-  await expect(page.locator("#chat-title")).toContainText("main");
-  await openMenu(page, testInfo);
-  await expect(page.locator("#fold-tools")).toBeVisible(); // kept on this device
-  await press(page.locator('.fold-btn[aria-controls="fold-tools"]'), testInfo);
-  await expect(page.locator("#fold-tools")).toBeHidden();
 });
 
 test("side menu: an agent that is working says so", async ({ page }, testInfo) => {
@@ -999,7 +1055,7 @@ test("@you asks: Needs you shows plain text, and the DM link opens the agent's D
   await expect(page.locator(".msg.agent").last()).toContainText("should I use");
   await openMenu(page, testInfo);
   const ask = page.locator("#asks li").last();
-  await expect(ask).toContainText("should I use blue or green?"); // no ** markdown
+  await expect(ask).toContainText("Should I use blue or green?"); // no ** markdown, no @you
   // In a DM, a mention is a link to that agent's DM (PR #48).
   await press(page.locator('.sidebar li[data-id="dm-assistant"]'), testInfo);
   await expect(page.locator("#chat-title")).toContainText("assistant");
@@ -2021,13 +2077,13 @@ test("deleting a message that started a thread keeps the thread", async ({ page 
   await send(page, `@assistant thread start ${tag}`);
   await expect(agents).toHaveCount(before + 1);
   let root = await mine(page, testInfo, `thread start ${tag}`);
-  await press(root.locator(".thread-links .reply"), testInfo);
+  await replyInThread(root, testInfo);
   await expect(page.locator("#thread")).toBeVisible();
   const replies = page.locator("#thread-messages .msg.agent");
   await page.locator("#thread-composer textarea").fill(`@assistant a reply ${tag}`);
   await page.locator("#thread-composer button[type=submit]").click();
   await expect(replies).toHaveCount(1);
-  // A reply in a thread has no "Reply in thread" row: its smiley gets a small row of its own.
+  // A reply in a thread has no "Reply in thread", only the smiley.
   await expect(replies.first()).not.toHaveClass(/running/, { timeout: 15000 });
   await expect(replies.first().locator('.react-row [data-act="react"]')).toHaveCount(1);
   await replies.first().screenshot({ path: testInfo.outputPath("react-end-thread.png") });
@@ -2313,7 +2369,7 @@ test("channel options: Export to Markdown saves the channel with its thread", as
   await send(page, `@assistant E2E echo ${word}`);
   await expect(page.locator("#messages .msg.agent", { hasText: `Echo: ${word}` })).toHaveCount(1);
   const root = await mine(page, testInfo, `E2E echo ${word}`);
-  await press(root.locator(".thread-links .reply"), testInfo);
+  await replyInThread(root, testInfo);
   await expect(page.locator("#thread")).toBeVisible();
   await page.locator("#thread-composer textarea").fill(`thread note ${word}`);
   await page.locator("#thread-composer button[type=submit]").click();
@@ -2426,13 +2482,11 @@ test("agent replies show formatting (links, headings, lists, tables) and a time"
   await again.screenshot({ path: testInfo.outputPath("markdown.png") });
 });
 
-test("sidebar: Agents lists the agents (tap = chat with it); Routines lists routines", async ({ page }, testInfo) => {
+test("sidebar: Agents lists the agents (tap = chat with it)", async ({ page }, testInfo) => {
   await page.goto("/");
   await expect(page.locator("#chat-title")).toContainText("main");
   await openMenu(page, testInfo);
   await expect(page.locator("#dms li", { hasText: "@assistant" })).toBeVisible();
-  await openFold(page, "scheduled", testInfo);
-  await expect(page.locator("#routines-side li").first()).toBeVisible(); // a routine or "None yet"
   await page.screenshot({ path: testInfo.outputPath("sidebar.png") });
   await press(page.locator("#dms li", { hasText: "@assistant" }), testInfo);
   await expect(page.locator("#chat-title")).toContainText("@assistant");
@@ -2484,16 +2538,9 @@ test("an agent can create a skill and a routine, after you approve a readable ca
   await expect(card.getByRole("button", { name: /Always/ })).toHaveCount(0);
   await card.screenshot({ path: testInfo.outputPath("skill-card.png") });
   await press(card.getByRole("button", { name: "Create" }), testInfo);
-  await openMenu(page, testInfo);
-  await openFold(page, "skills", testInfo);
-  await expect(page.locator("#skills-side li", { hasText: `notes-${tag}` })).toBeVisible();
-  if (isPhone(testInfo)) {
-    // Close the menu with a tap beside it (the middle of the screen is a channel in the menu).
-    const vp = page.viewportSize();
-    await page.touchscreen.tap(vp.width - 8, vp.height / 2);
-    await expect(page.locator("body")).not.toHaveClass(/nav-open/);
-    await expect(page.locator("#chat-title")).toContainText("main");
-  }
+  await openFoot(page, "skills", testInfo);
+  await expect(page.locator("#skill-list li", { hasText: `notes-${tag}` })).toBeVisible();
+  await press(page.locator("#skill-close"), testInfo);
 
   await send(page, `@assistant E2E routine standup-${tag}`);
   const rcard = page.locator(".approval", { hasText: "wants to create a scheduled task" }).last();
@@ -2501,9 +2548,8 @@ test("an agent can create a skill and a routine, after you approve a readable ca
   await expect(rcard.locator(".agent-preview")).toContainText("no, paused");
   await rcard.screenshot({ path: testInfo.outputPath("routine-card.png") });
   await press(rcard.getByRole("button", { name: "Create" }), testInfo);
-  await openMenu(page, testInfo);
-  await openFold(page, "scheduled", testInfo);
-  await expect(page.locator("#routines-side li", { hasText: `standup-${tag}` })).toBeVisible();
+  await openFoot(page, "routines", testInfo);
+  await expect(page.locator("#routine-list li", { hasText: `standup-${tag}` })).toBeVisible();
 });
 
 test("local models: add a second server with a name; its models are local@name/…", async ({ page }, testInfo) => {
@@ -2765,16 +2811,12 @@ test("reactions and pins: react to an agent's reply, pin it, see it under Pinned
   await expect(reply).not.toHaveClass(/running/, { timeout: 15000 });
   const msg = page.locator(".msg.agent", { hasText: `Echo: ${word}` }).last();
 
-  // The smiley is at the end of the message (next to "Reply in thread"), not
-  // in the top row, so a long reply needs no scrolling up.
-  await expect(msg.locator('.meta [data-act="react"]')).toHaveCount(0);
-  const smiley = msg.locator('[data-act="react"]');
+  // On a computer the smiley shows under the message you point at and takes
+  // no room; on the phone "Add a reaction" is in the "…" menu.
+  const smiley = msg.locator('.thread-links [data-act="react"]');
   await expect(smiley).toHaveCount(1);
-  await expect(msg.locator('.thread-links [data-act="react"]')).toHaveCount(1);
-  expect((await smiley.boundingBox()).y).toBeGreaterThanOrEqual((await msg.locator(".body").boundingBox()).y +
-    (await msg.locator(".body").boundingBox()).height - 1);
-  await msg.screenshot({ path: testInfo.outputPath("react-end.png") });
-  await press(smiley, testInfo);
+  if (isPhone(testInfo)) await expect(smiley).toBeHidden();
+  await openReactions(msg, testInfo);
   const picker = page.locator(".react-picker");
   await expect(picker.locator("button")).toHaveCount(8);
   for (const b of [await picker.boundingBox()]) {
@@ -2995,7 +3037,7 @@ test("coding task: a task with no changes can be closed, then its channel can be
   await expect(page.locator("#co-msg")).toContainText("open coding task");
   await press(page.locator("#co-close"), testInfo);
   const root = await mine(page, testInfo, `E2E write notes/${u}.md`);
-  await press(root.locator(".thread-links .reply"), testInfo);
+  await replyInThread(root, testInfo);
   await expect(page.locator("#thread")).toBeVisible();
 
   // Close task asks first, then closes (this did nothing before).
@@ -3266,10 +3308,9 @@ test("install skills from GitHub: a readable card, then the skill and its files 
   await expect(page.locator(".msg.agent").last()).toContainText(`Installed 1 skill(s) from github.com/e2e/${name}`);
 
   // The skill is in the list, with its file.
-  await openMenu(page, testInfo);
-  await openFold(page, "skills", testInfo);
-  await press(page.locator("#skills-side li", { hasText: name }), testInfo);
+  await openFoot(page, "skills", testInfo);
   await expect(page.locator("#skill-modal")).toBeVisible();
+  await press(page.locator("#skill-list li", { hasText: name }), testInfo);
   await expect(page.locator("#sf-name")).toHaveValue(name);
   await expect(page.locator("#sf-files")).toContainText("references/more.md");
   await page.locator("#skill-form").screenshot({ path: testInfo.outputPath("skill-files.png") });
@@ -4938,6 +4979,9 @@ test("language: Bahasa Indonesia from Settings; messages stay as written; back t
   await expect(page.locator("html")).toHaveAttribute("lang", "id");
   await expect(page.locator("#chat-title")).toContainText("main");
   await expect(page.locator("#composer button[type=submit]")).toHaveText("Kirim");
+  // The bottom of the side menu is still one row with these longer words.
+  const foot = await page.locator(".side-foot button").evaluateAll((l) => l.map((b) => Math.round(b.getBoundingClientRect().top)));
+  expect(new Set(foot).size).toBe(1);
   // A message's own words are never translated.
   await send(page, "Settings");
   await expect(page.locator(".msg.user .body").last()).toHaveText("Settings");

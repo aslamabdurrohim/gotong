@@ -1,5 +1,6 @@
 {
   "app": {
+    "usage": "Usage",
     "connected_to_your_gotong_server": "Connected to your Gotong server",
     "files": "Files",
     "usage_and_cost": "Usage and cost",
@@ -50,7 +51,6 @@
     "saved": "Saved.",
     "loading": "Loading…",
     "remove": "Remove",
-    "none_yet": "None yet",
     "click_again_delete": "Click again to delete",
     "click_again_remove": "Click again to remove",
     "edit": "Edit"
@@ -852,7 +852,6 @@
   "sidebar": {
     "working": "Working",
     "reminder": "Reminder",
-    "read_only": "read-only",
     "could_not_start": "{name} could not start: {error}",
     "no_default_agent": "None (only @mentioned agents answer)"
   },
@@ -1022,6 +1021,7 @@
     "too_old_key": "This server is too old to take the key from here. On the server computer, run: gotong-server setup",
     "enter_address": "Enter the address first.",
     "too_old_address": "This server is too old to take the address from here. On the server computer, run: gotong-server setup",
+    "cut_off": "The answer from the server was cut off. Check your connection, then try again.",
     "unreachable": "Cannot reach the Gotong server. Check your connection (and Tailscale).",
     "server_status": "Server error {status}",
     "token_refused_short": "the server refused this device's token",

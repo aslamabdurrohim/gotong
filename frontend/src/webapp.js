@@ -143,10 +143,9 @@ export const closeNav = () => document.body.classList.remove("nav-open");
 $("nav-btn").onclick = () => document.body.classList.toggle("nav-open");
 $("nav-scrim").onclick = closeNav;
 document.querySelector(".sidebar").addEventListener("click", (e) => {
-    // The tool lists and the archived fold open and close in place: keep the menu open.
-    if (e.target.closest("#tools, #mcp-errors, .archived-toggle")) return;
-    if (e.target.closest(".fold-btn")) return;
+    // These work in place: keep the menu open.
+    if (e.target.closest("#mcp-errors, .archived-toggle, #search-btn")) return;
     // Cancelling a reminder keeps the menu open (you may cancel a few).
     if (e.target.closest(".timer-cancel")) return;
-    if (e.target.closest("li, .nav a, .brand button, h2 button")) closeNav();
+    if (e.target.closest("li, .nav a, .brand button, h2 button, .side-foot button")) closeNav();
 });

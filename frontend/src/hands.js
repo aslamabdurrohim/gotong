@@ -1,10 +1,11 @@
 // Handoff lines: when an agent passes work to the next one, a line joins
 // their icons, in the color of the agent that takes over. A reply that waits
-// for your answer has a yellow line down to its Answer button.
+// for your answer has a yellow line down to the question, with Answer.
 
 import {t} from "./i18n.js";
 import {$, state} from "./core.js";
 import {agentColor, youIcon} from "./sidebar.js";
+import {openThread} from "./channels.js";
 
 const LISTS = ["messages", "thread-messages"];
 
@@ -66,21 +67,58 @@ function markAsksIn(root) {
     for (const el of root.querySelectorAll(".msg.asks-you")) {
         const waits = open.has(el.dataset.id);
         el.classList.toggle("ask-open", waits);
-        const reply = el.querySelector(".thread-links .reply");
-        if (reply) reply.textContent = t(waits ? "message.answer" : "composer.reply_in_thread");
-        el.querySelector(".hand-line.to-you")?.remove();
-        el.querySelector(".hand-you")?.remove();
-        if (waits && reply) {
-            const you = document.createElement("span");
-            you.className = "hand-you";
-            you.setAttribute("aria-hidden", "true");
-            you.innerHTML = youIcon();
-            reply.parentElement.append(you);
-            el.append(line("none", "to-you"));
-        }
+        if (waits) addAskCard(el, root.id === "messages");
+        else removeAskCard(el);
     }
     if (atEnd) root.scrollTop = root.scrollHeight;
 }
+
+// addAskCard puts the question for you in a yellow card: the part of the
+// reply from the paragraph that says @you to the end. What the agent wrote
+// before it stays as it is. In a channel the card has the Answer button; in
+// a thread the message box is right there.
+function addAskCard(el, withAnswer) {
+    if (el.querySelector(".ask-card")) return;
+    const bodies = el.querySelectorAll(":scope > .body:not(.step-text)");
+    const body = bodies[bodies.length - 1];
+    if (!body) return;
+    const blocks = [...body.childNodes];
+    const at = blocks.findIndex((b) => b.nodeType === 1 && !b.matches("blockquote") && b.querySelector(".mention.you"));
+    const card = document.createElement("div");
+    card.className = "ask-card";
+    card.innerHTML = youIcon();
+    card.append(...blocks.slice(Math.max(at, 0)));
+    body.append(card);
+    if (withAnswer) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "ask-answer";
+        b.textContent = t("message.answer");
+        b.onclick = () => openThread(el.dataset.id);
+        card.append(b);
+    }
+    el.append(line("none", "to-you"));
+    askSizes.observe(el);
+}
+
+function removeAskCard(el) {
+    const card = el.querySelector(".ask-card");
+    if (!card) return;
+    card.querySelector(".ask-answer")?.remove();
+    card.querySelector(":scope > .bot")?.remove();
+    card.replaceWith(...card.childNodes);
+    el.querySelector(".hand-line.to-you")?.remove();
+    askSizes.unobserve(el);
+}
+
+// The line from the agent to you ends at the top of the card, wherever the
+// text above it wraps.
+const askSizes = new ResizeObserver((entries) => {
+    for (const {target} of entries) {
+        const card = target.querySelector(".ask-card"), to = target.querySelector(".hand-line.to-you");
+        if (card && to) to.style.height = `${card.getBoundingClientRect().top - to.getBoundingClientRect().top}px`;
+    }
+});
 
 // Messages come, go and are redrawn in many places: watch the two lists
 // instead of calling linkHands from each of them.

@@ -1,7 +1,7 @@
 // The sidebar: channels, "Needs you", tools and the new-channel dialog.
 
 import {t} from "./i18n.js";
-import {groupTools, icon, toolName} from "./icons.js";
+import {icon} from "./icons.js";
 import {$, go, on, state} from "./core.js";
 import {errText, showBanner} from "./notices.js";
 import {openChannel, openThread} from "./channels.js";
@@ -87,6 +87,15 @@ export function plainText(text) {
         .replace(/`|\*\*|__|~~/g, "").replace(/\s+/g, " ").trim();
 }
 
+// askQuestion is the part of a reply that is for you: from the paragraph
+// that says @you to the end, without the @you in front.
+export function askQuestion(text) {
+    const parts = String(text ?? "").split(/\n\s*\n/);
+    const at = parts.findIndex((p) => YOU_RE.test(p));
+    const q = plainText(at < 0 ? text : parts.slice(at).join("\n\n")).replace(/^@you\b[\s,:]*/i, "");
+    return q ? q[0].toUpperCase() + q.slice(1) : plainText(text);
+}
+
 function renderAsks() {
     const asks = state.asks;
     $("asks-section").classList.toggle("hidden", asks.length === 0);
@@ -95,10 +104,10 @@ function renderAsks() {
         const c = state.channels.find((x) => x.id === a.channelId);
         const where = c ? channelLabel(c) : "";
         // A reminder you set ("Remind me about this") is not an agent.
-        const who = a.agent === "reminder" ? `${icon("routine")}<b>${esc(t("sidebar.reminder"))}</b>` : `${botIcon(a.agent)}<b>@${esc(a.agent)}</b>`;
+        const who = a.agent === "reminder" ? `${icon("routine")}<b>${esc(t("sidebar.reminder"))}</b>` : `<b class="c-${agentColor(a.agent)}">@${esc(a.agent)}</b>`;
         const text = a.agent === "reminder" ? a.text.replace(/^Reminder: /, "") : a.text;
         return `<li data-id="${esc(a.id)}" title="${esc(text)}"><span class="ask-text">` +
-            `${who} <span class="ask-where">${esc(where)}</span><br>${esc(plainText(text))}</span>` +
+            `${who} <span class="ask-where">${esc(where)}</span><br>${esc(a.agent === "reminder" ? plainText(text) : askQuestion(text))}</span>` +
             `<button class="icon-btn ask-done" title="Done (close without answering)">${icon("close")}</button></li>`;
     }).join("");
     renderSidebar();
@@ -166,51 +175,15 @@ export function markWorking() {
     for (const li of $("dms").querySelectorAll("li[data-id]")) {
         const works = busy.has(li.dataset.id.replace(/^dm-/, ""));
         const tag = li.querySelector(".working");
-        if (works && !tag) li.querySelector(".nav-label").insertAdjacentHTML("afterend", `<small class="working">${esc(t("sidebar.working"))}</small>`);
+        if (works && !tag) li.querySelector(".nav-label").insertAdjacentHTML("afterend", `<small class="working c-${agentColor(li.dataset.id.replace(/^dm-/, ""))}">${esc(t("sidebar.working"))}</small>`);
         if (!works) tag?.remove();
     }
 }
 
-// Scheduled, Skills and Tools are folded at the bottom of the menu; which
-// ones are open is kept on this device.
-const FOLDS_KEY = "gotong.folds";
-function openFolds() {
-    try {
-        return new Set(JSON.parse(localStorage.getItem(FOLDS_KEY) || "[]"));
-    } catch {
-        return new Set();
-    }
-}
-for (const b of document.querySelectorAll(".fold-btn")) {
-    const id = b.getAttribute("aria-controls");
-    const show = (open) => {
-        b.setAttribute("aria-expanded", String(open));
-        $(id).classList.toggle("hidden", !open);
-    };
-    show(openFolds().has(id));
-    b.onclick = () => {
-        const open = b.getAttribute("aria-expanded") !== "true";
-        show(open);
-        const all = openFolds();
-        if (open) all.add(id); else all.delete(id);
-        try { localStorage.setItem(FOLDS_KEY, JSON.stringify([...all])); } catch { /* no storage: until the page reloads */ }
-        if (open) $(id).scrollIntoView({block: "nearest"});
-    };
-}
-
-// The sidebar shows one line per tool source ("Built-in · 13"); tap it to
-// see the tools. Which ones are open is kept while the app runs.
-const openToolGroups = new Set();
+// renderTools shows the tool servers that could not start. (The tools
+// themselves are in Tools.)
 export function renderTools(st) {
     lastRenderSt = st;
-    $("fold-tools-count").textContent = (st.info.tools || []).length || "";
-    $("tools").innerHTML = groupTools(st.info.tools || []).map(([source, ids]) =>
-        `<li class="tool-group"><details data-src="${esc(source)}"${openToolGroups.has(source) ? " open" : ""}>` +
-        `<summary><span class="tool-source">${esc(source)}</span>${readOnlyServers.has(serverOf(ids[0])) ? `<span class="ro-label">${esc(t("sidebar.read_only"))}</span>` : ""}<span class="tool-count">${ids.length}</span></summary><ul>` +
-        ids.map((t) => `<li title="${esc(t)}">${esc(toolName(t))}</li>`).join("") + `</ul></details></li>`).join("");
-    for (const d of $("tools").querySelectorAll("details")) {
-        d.ontoggle = () => (d.open ? openToolGroups.add(d.dataset.src) : openToolGroups.delete(d.dataset.src));
-    }
     $("mcp-errors").innerHTML = Object.entries(st.info.mcpErrors || {})
         .map(([k, v]) => `<li title="${esc(v)}">${icon("warning")}<span>${esc(t("sidebar.could_not_start", {name: k, error: v}))}</span></li>`).join("");
     if (st.info.configDir) state.configDir = st.info.configDir;

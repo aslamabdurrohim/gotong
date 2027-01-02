@@ -7,11 +7,30 @@ import {channelLabel, renderSidebar} from "./sidebar.js";
 import {closeThread, openChannel, openThread, showChannelState} from "./channels.js";
 import {messageEl} from "./messages.js";
 import {esc} from "./markdown.js";
+import {closeNav} from "./webapp.js";
+
+// The magnifier opens the search field. It closes again with the magnifier
+// or Escape, and by itself when you leave it empty.
+function showSearch(open) {
+    $("search-form").classList.toggle("hidden", !open);
+    $("search-btn").setAttribute("aria-expanded", String(open));
+    if (open) $("search-input").focus();
+    else $("search-input").value = "";
+}
+$("search-btn").onmousedown = (e) => e.preventDefault(); // keep the focus, or the field closes before the click
+$("search-btn").onclick = () => showSearch($("search-form").classList.contains("hidden"));
+$("search-input").onblur = () => { if (!$("search-input").value.trim()) showSearch(false); };
+$("search-input").onkeydown = (e) => {
+    if (e.key !== "Escape") return;
+    showSearch(false);
+    $("search-btn").focus();
+};
 
 $("search-form").onsubmit = async (e) => {
     e.preventDefault();
     const q = $("search-input").value.trim();
     if (!q) return;
+    closeNav();
     closeThread();
     state.current = null; // leaving the channel view
     renderSidebar();

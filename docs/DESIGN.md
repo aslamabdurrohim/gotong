@@ -33,6 +33,7 @@ The colors come from the logo: glove blue, arm silver and navy.
 | `--accent` | `#5b95f5` | `#1f5fd0` | the main button, links, focus, unread counts |
 | `--on-accent` | `#07111f` | `#ffffff` | text on `--accent` and on green buttons |
 | `--you`, `--you-text` | `#fbbf24`, `#fcd34d` | `#b45309`, `#92400e` | what waits for your answer |
+| `--you-bg` | `#2b2616` | `#fff5df` | behind a question for you, and behind "Needs you" |
 | `--warn` (`-line`, `-bg`) | `#e5b85c` | `#8a5c00` | approvals, stopped work, limits that are near |
 | `--ok`, `--ok-text` | `#4ade80`, `#7fd18b` | `#15803d` | done, allowed, working |
 | `--err` (`-bg`, `-bg-2`) | `#f87171` | `#c62828` | errors, delete |
@@ -87,12 +88,14 @@ Use these before you make a new one.
 
 | Part | Where | Rules |
 |---|---|---|
-| Message | `messages.js`, `.msg` | The icon has its own 36px column, so all text lines up. |
-| Handoff line | `hands.js`, `.hand-line` | Joins an agent to the one that takes over **right after it**, in that agent's color. Notices in between don't break it; your message does. If an agent mentions two agents, only the first to answer gets the line. |
-| Question for you | `hands.js` `markAsks`, `.ask-open` | Yellow frame, a line to your icon and the **Answer** button, only while it is open. |
-| Mention | `markdown.js`, `.mention` | The agent's color, no background. Only `@you` has a background. |
-| Message buttons | `messages.js` `openActions`, `.msg-actions` | Icons on hover with a mouse. On a phone, one "…" menu with names. A new button needs an `aria-label`: the menu shows it as the name. |
-| Side menu | `sidebar.js`, `index.html` | Order: Needs you, Channels, Agents, Saved, Reminders. At the bottom, folded (`.fold`): things you set up once, like Scheduled, Skills and Tools. |
+| Message | `messages.js`, `.msg` | A 30px icon with a thin outline in the author's color, in its own 40px column, so all text lines up. Nothing stands under a message except reactions and "2 replies". |
+| Handoff line | `hands.js`, `.hand-line` | Runs from icon to icon. Joins an agent to the one that takes over **right after it**, in that agent's color. Notices in between don't break it; your message does. If an agent mentions two agents, only the first to answer gets the line. |
+| Question for you | `hands.js` `addAskCard`, `.ask-card` | Only the question is yellow: from the paragraph that says `@you` to the end. The line goes to your icon, next to a yellow card with the question and **Answer**. The rest of the reply stays plain. When it is answered, the card goes away. |
+| Needs you | `sidebar.js` `renderAsks`, `askQuestion` | Who, where, and only the question. Never the start of a long reply. |
+| Tool step | `runs.js` `drawTool`, `.tool` | One quiet line: "✓ Remember, done". Tap it for the details. |
+| Mention | `markdown.js`, `.mention` | The agent's color, no background. `@you` is yellow. |
+| Message buttons | `messages.js` `openActions`, `.msg-actions` | With a mouse: icons on hover, and the smiley and "Reply in thread" in the gap under the message. On a phone: everything in one "…" menu with names (`addToMenu`), nothing under the message. A new button needs an `aria-label`: the menu shows it as the name. |
+| Side menu | `sidebar.js`, `index.html` | Order: Needs you, Channels, Agents, Saved, Reminders. At the bottom, one row of quiet words (`.side-foot`): Scheduled, Skills, Tools, Files, Usage. Each opens its own window. It must stay one row in both languages. Search is an icon that opens the field. |
 | Message box | `composer.js`, `.composer` | The text has the full width. Tools are plain icons in the row below, Send is on the right. |
 | Choice of 2–4 | `.theme-pick` | One tap, no dropdown. Keep `flex: none`, or a long form presses it flat on a phone. |
 | Dialog | `.modal`, `.modal-box` | Full screen on a phone. The body scrolls, not the page. |
@@ -128,7 +131,8 @@ Gotong is used on a phone as much as on a computer. The phone layout starts at 7
 
 - [ ] Dark and light theme, iPhone size and desktop: you looked at the screenshots.
 - [ ] A UI test on both sizes, with real clicks (see [TESTING.md](TESTING.md)). In tests, use
-      `msgAction` for message buttons and `openFold` for the folded sections.
+      `msgAction` for message buttons, `replyInThread` and `openReactions` for those two,
+      and `openFoot` for the row at the bottom of the side menu.
 - [ ] No colors written directly in a rule, no new font size, no new kind of button without
       a reason.
 - [ ] You can reach it with the keyboard, and the focus is visible.

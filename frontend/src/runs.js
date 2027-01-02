@@ -595,7 +595,7 @@ function drawTool(run, t) {
     }
     const label = tr(t.phase === "start" ? "tool.running" : t.isError ? "tool.failed" : "tool.done");
     card.className = `tool ${t.phase === "end" ? (t.isError ? "err" : "ok") : ""}`;
-    card.innerHTML = `<summary title="${esc(t.tool)}">${icon("tool")}<span>${esc(toolName(t.tool))}</span><span class="tool-state">${label}</span></summary>
+    card.innerHTML = `<summary title="${esc(t.tool)}">${icon(t.phase === "start" ? "tool" : t.isError ? "warning" : "check")}<span>${esc(toolName(t.tool))}</span><span class="tool-state">${label}</span></summary>
         <pre>Input: ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}`;
     if (t.phase === "end" && t.files?.length && !card.nextElementSibling?.classList.contains("tool-pics")) {
         card.insertAdjacentHTML("afterend", toolPicsHTML(t.files));
