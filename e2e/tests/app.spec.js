@@ -48,25 +48,29 @@ test("side menu: one row at the bottom opens Scheduled, Skills, Tools, Files and
   await expect(page.locator("#chat-title, .modal:not(.hidden) .modal-head b").filter({ visible: true }).last()).toContainText(/Usage/i);
 });
 
-test("refresh: a reply cut off half-way (bad signal) is asked again, never a code error", async ({ page }, testInfo) => {
-  await page.goto("/");
-  await expect(page.locator("#chat-title")).toContainText("main");
-  let cut = 1, asked = 0;
-  await page.route("**/v1/rpc/Status", (r) => {
-    asked++;
-    return cut-- > 0 ? r.fulfill({ status: 200, contentType: "application/json", body: '{"result":{"ready":true,"agen' }) : r.continue();
+test.describe("bad signal", () => {
+  // The app's service worker would send the RPC past page.route().
+  test.use({ serviceWorkers: "block" });
+  test("refresh: a reply cut off half-way (bad signal) is asked again, never a code error", async ({ page }, testInfo) => {
+    await page.goto("/");
+    await expect(page.locator("#chat-title")).toContainText("main");
+    let cut = 1, asked = 0;
+    await page.route("**/v1/rpc/Status", (r) => {
+      asked++;
+      return cut-- > 0 ? r.fulfill({ status: 200, contentType: "application/json", body: '{"result":{"ready":true,"agen' }) : r.continue();
+    });
+    const done = expect(page.locator("#refresh-btn:not(.busy)")).toBeVisible();
+    await press(page.locator("#refresh-btn"), testInfo);
+    await done;
+    await expect.poll(() => asked).toBe(2); // once more, by itself
+    await expect(page.locator("#refresh-btn")).toBeEnabled();
+    await expect(page.locator("#banner")).toBeHidden();
+    // Cut off every time: say what happened in plain words.
+    cut = 99;
+    await press(page.locator("#refresh-btn"), testInfo);
+    await expect(page.locator("#banner")).toContainText("The answer from the server was cut off", { timeout: 12_000 });
+    await expect(page.locator("#banner")).not.toContainText("undefined");
   });
-  const done = expect(page.locator("#refresh-btn:not(.busy)")).toBeVisible();
-  await press(page.locator("#refresh-btn"), testInfo);
-  await done;
-  await expect.poll(() => asked).toBe(2); // once more, by itself
-  await expect(page.locator("#refresh-btn")).toBeEnabled();
-  await expect(page.locator("#banner")).toBeHidden();
-  // Cut off every time: say what happened in plain words.
-  cut = 99;
-  await press(page.locator("#refresh-btn"), testInfo);
-  await expect(page.locator("#banner")).toContainText("The answer from the server was cut off", { timeout: 12_000 });
-  await expect(page.locator("#banner")).not.toContainText("undefined");
 });
 
 test("search: the magnifier opens the field; Enter searches, Escape closes it", async ({ page }, testInfo) => {
