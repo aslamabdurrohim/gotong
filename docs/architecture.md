@@ -104,7 +104,8 @@ and `gotong-cli local` both call it, so they behave the same.
 | `core/tools` | One `Host` interface for every tool, wherever it lives ("like a USB hub"). Tool names are `server__tool`. |
 | `core/mcphost` | Starts and connects to MCP servers from `mcp.json` and exposes their tools as a `Host`. |
 | `core/web` | `web_search` (Tavily) and `read_page`. The fetcher refuses localhost, private networks and Tailscale addresses. |
-| `core/agent` | The agent loop and the agent definition (handle, model, prompt, limits, tool policies, skills). |
+| `core/agent` | The agent loop and the agent definition (handle, model, prompt, limits, tool policies, skills). Fits each request to the model's context window. |
+| `core/toolresults` | Saves tool results too long to send to a model; the agent reads them in parts. |
 | `core/service` | The headless core: channels, DMs, threads, @mention routing, hand-offs between agents, approvals, @you asks, routines, files, knowledge, skills, summaries, live events. |
 | `core/schedule` | Parses routine schedules such as `every 30m`, `weekdays 08:00` or `once 2026-12-24 09:00` (in the machine's time zone). |
 | `core/store` | The storage interface, with `sqlitestore` (the real one) and an in-memory store for tests. `storetest` holds the cases both must pass, so they behave the same. |
@@ -175,7 +176,11 @@ dropped and reconnects (`core/hub`).
    background by the helper model, the one set in Settings → Web).
 4. The agent loop (`core/agent`) calls the model, streams text out as `run:delta`,
    runs the tools the model asks for, feeds the results back, and repeats until a final
-   answer or a limit (steps, cost, time, repeated calls).
+   answer or a limit (steps, cost, time, repeated calls). Before each call it fits the
+   messages to the model's context window (`core/agent/contextfit.go`; sizes come from
+   the model lists in `core/app/contextfit.go`), and retries once, smaller, when the
+   provider says the request is too long. A tool result over 40,000 characters is saved
+   (`core/toolresults`) and the model gets a preview and `read_saved_result`.
 5. Tool calls follow the agent's tool policy: `auto`, `ask` or `deny`. Built-in tools
    default to `auto`, except `run_go`, `claude_code`, `write_file`, `edit_file`,
    `delete_file` and `remember`, which default to `ask`; other tools (MCP) default to `ask`, which shows an approval card
@@ -233,6 +238,7 @@ Everything lives in one data folder (`GOTONG_HOME`). For the server, `install.sh
 | `devices.json` | Paired devices (token hashes only). |
 | `vapid.json` | The server's Web Push key. |
 | `backups/` | Daily database copies (14 kept by default) and copies made before an upgrade. |
+| `tool-results/` | Tool results too long to send to a model whole (`tr_<id>.txt`, mode 600). Removed after 7 days, at most 200 MB in all; not in backups or exports. |
 | `worktrees/` | One git worktree per open coding task (`worktrees/<project>/<branch>`); removed when the task is merged, pushed or closed. |
 
 The schema is a list of numbered migrations in `core/store/sqlitestore/migrations.go`

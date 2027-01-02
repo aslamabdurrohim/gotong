@@ -251,6 +251,18 @@ An agent can only use the tools you give it.
 - **Team limits** (Settings → Agent teams) stop agents that keep handing work
   to each other: a maximum number of hand-offs and a maximum cost per message.
 
+## Saved tool results
+
+- A tool result longer than 40,000 characters is saved in `<data>/tool-results`
+  (folder mode 700, files 600) so the agent can read it in parts. It can hold
+  what a tool returned, such as a web page or an MCP server's answer.
+- The agent reads them only with `read_saved_result`, which takes a name of the
+  form `tr_` and 12 hex digits: no paths, so it can't read other files. The tool
+  is offered only when this reply saved a result or the chat names one.
+- Files are removed after 7 days, at most 10 MB each and 200 MB in all (oldest
+  first), checked on each save and once a day. They are not in backups or
+  exports.
+
 ## Backups
 
 - A backup file (`gotong-server export`, or "Move this server" on the setup

@@ -230,13 +230,13 @@ func TestProviders_ChatProviderWithModelsDev(t *testing.T) {
 			fmt.Fprint(w, `{"error":{"message":"Incorrect API key provided"}}`)
 			return
 		}
-		fmt.Fprint(w, `{"data":[{"id":"gpt-5.6"},{"id":"gpt-image-2"},{"id":"gpt-new"},{"id":"text-embedding-3"}]}`)
+		fmt.Fprint(w, `{"data":[{"id":"gpt-5.6"},{"id":"gpt-image-2"},{"id":"gpt-new","context_length":64000},{"id":"text-embedding-3"}]}`)
 	}))
 	t.Cleanup(oai.Close)
 	dev := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"openai":{"models":{
 			"gpt-5.6":{"name":"GPT-5.6","tool_call":true,"reasoning":true,"attachment":true,"cost":{"input":2,"output":10,"cache_read":0.2},
-				"limit":{"context":400000},"modalities":{"input":["text","image","pdf"],"output":["text"]}},
+				"limit":{"context":400000,"input":272000},"modalities":{"input":["text","image","pdf"],"output":["text"]}},
 			"gpt-image-2":{"name":"GPT Image 2","tool_call":false,"modalities":{"input":["text"],"output":["image"]}},
 			"text-embedding-3":{"name":"Embedding","tool_call":false,"modalities":{"input":["text"],"output":["text"]}}}}}`)
 	}))
@@ -262,14 +262,21 @@ func TestProviders_ChatProviderWithModelsDev(t *testing.T) {
 	for _, m := range ms {
 		byID[m.ID] = m
 	}
-	if m := byID["openai@openai/gpt-5.6"]; m.Name != "GPT-5.6" || m.PromptPerM != 2 || m.ContextLength != 400000 || !m.Images || !m.PDFs || !m.Thinks || m.PriceUnknown || m.ConnName != "OpenAI Work" {
+	if m := byID["openai@openai/gpt-5.6"]; m.Name != "GPT-5.6" || m.PromptPerM != 2 || m.ContextLength != 272000 || !m.Images || !m.PDFs || !m.Thinks || m.PriceUnknown || m.ConnName != "OpenAI Work" {
 		t.Errorf("gpt-5.6 = %+v", m)
 	}
 	if _, ok := byID["openai@openai/gpt-image-2"]; ok {
 		t.Error("a model that can't chat or use tools must be left out")
 	}
-	if m := byID["openai@openai/gpt-new"]; !m.PriceUnknown {
-		t.Errorf("a model models.dev doesn't know has no price: %+v", m)
+	if m := byID["openai@openai/gpt-new"]; !m.PriceUnknown || m.ContextLength != 64000 {
+		t.Errorf("a model models.dev doesn't know has no price, but the provider's own size: %+v", m)
+	}
+	// The runner reads the same sizes.
+	if n := a.contextOf("openai@openai/gpt-new"); n != 64000 {
+		t.Errorf("contextOf = %d", n)
+	}
+	if n := a.contextOf("openai@openai/unknown"); n != 0 {
+		t.Errorf("unknown model: %d", n)
 	}
 	if p, ok := a.chatPrice("openai", "gpt-5.6"); !ok || p.Output != 10 {
 		t.Errorf("price %+v %v", p, ok)

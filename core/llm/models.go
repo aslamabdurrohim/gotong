@@ -12,9 +12,14 @@ import (
 
 // Model is an entry from GET /models.
 type Model struct {
-	ID                  string   `json:"id"`
-	Name                string   `json:"name"`
-	ContextLength       int      `json:"context_length"`
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	ContextLength int    `json:"context_length"`
+	// TopProvider: OpenRouter's usual provider for the model. It may allow
+	// less than ContextLength; see Context.
+	TopProvider struct {
+		ContextLength int `json:"context_length"`
+	} `json:"top_provider"`
 	SupportedParameters []string `json:"supported_parameters"`
 	// Voices: a text-to-speech model's voice IDs (they differ per model).
 	Voices       []string `json:"supported_voices,omitempty"`
@@ -66,6 +71,17 @@ func (m Model) SupportsTools() bool {
 		}
 	}
 	return false
+}
+
+// Context is how many tokens the model takes (0: not known). On
+// OpenRouter a request may go to a provider that allows less than the
+// model's own window, so the smaller number counts.
+func (m Model) Context() int {
+	n, top := m.ContextLength, m.TopProvider.ContextLength
+	if n == 0 || (top > 0 && top < n) {
+		return top
+	}
+	return n
 }
 
 // ListModels returns available models. If toolsOnly is true, only models

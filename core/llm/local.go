@@ -151,10 +151,98 @@ func (c *Client) LocalContexts(ctx context.Context) (map[string]int, error) {
 	return c.LocalContextsOn(ctx, "")
 }
 
-// LocalContextsOn asks an Ollama server which models are loaded and with
-// how many tokens of context (Ollama's own /api/ps, next to its /v1 API).
-// Other local servers don't have it: then the map is empty and err is set.
+// LocalContextsOn asks a local server how many tokens of context each
+// loaded model runs with: what it was loaded with, which is often far less
+// than what the model could take (LM Studio and Ollama load 4,096 by
+// default). Ollama says it in /api/ps, LM Studio in /api/v0/models
+// (loaded_context_length), llama.cpp in /props (one model per server).
+// Models that aren't loaded are left out; a server that says nothing gives
+// an empty map and an error.
 func (c *Client) LocalContextsOn(ctx context.Context, name string) (map[string]int, error) {
+	m, err := c.ollamaContexts(ctx, name)
+	if err == nil && len(m) > 0 {
+		return m, nil
+	}
+	if m2, err2 := c.lmStudioContexts(ctx, name); err2 == nil && len(m2) > 0 {
+		return m2, nil
+	}
+	if m3, err3 := c.llamaCppContexts(ctx, name); err3 == nil && len(m3) > 0 {
+		return m3, nil
+	}
+	return m, err
+}
+
+// lmStudioContexts reads LM Studio's own model list (/api/v0/models).
+func (c *Client) lmStudioContexts(ctx context.Context, name string) (map[string]int, error) {
+	base, err := c.localBase(name)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Data []struct {
+			ID                  string `json:"id"`
+			State               string `json:"state"`
+			LoadedContextLength int    `json:"loaded_context_length"`
+		} `json:"data"`
+	}
+	if err := c.getLocalJSON(ctx, strings.TrimSuffix(base, "/v1"), "/api/v0/models", &out); err != nil {
+		return nil, err
+	}
+	m := map[string]int{}
+	for _, x := range out.Data {
+		if x.State == "loaded" && x.LoadedContextLength > 0 {
+			m[LocalModelPrefix(name)+x.ID] = x.LoadedContextLength
+		}
+	}
+	return m, nil
+}
+
+// llamaCppContexts reads llama.cpp's /props: the context one request may
+// use. A plain llama.cpp server runs one model, so it counts for the one
+// model the server lists. (In router mode, with several models, the model
+// list itself gives each model's context_length.)
+func (c *Client) llamaCppContexts(ctx context.Context, name string) (map[string]int, error) {
+	base, err := c.localBase(name)
+	if err != nil {
+		return nil, err
+	}
+	var out struct {
+		Settings struct {
+			NCtx int `json:"n_ctx"`
+		} `json:"default_generation_settings"`
+	}
+	if err := c.getLocalJSON(ctx, strings.TrimSuffix(base, "/v1"), "/props", &out); err != nil {
+		return nil, err
+	}
+	if out.Settings.NCtx <= 0 {
+		return nil, nil
+	}
+	ms, err := c.ListLocalModelsOn(ctx, name)
+	if err != nil || len(ms) != 1 {
+		return nil, err
+	}
+	return map[string]int{ms[0].ID: out.Settings.NCtx}, nil
+}
+
+// getLocalJSON GETs a local server's own API.
+func (c *Client) getLocalJSON(ctx context.Context, base, path string, out any) error {
+	req, err := c.newRequest(ctx, http.MethodGet, endpoint{base: base, local: true}, path, nil)
+	if err != nil {
+		return err
+	}
+	resp, err := c.httpClient().Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return readHTTPError(resp)
+	}
+	return json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(out)
+}
+
+// ollamaContexts reads Ollama's own /api/ps (the loaded models).
+func (c *Client) ollamaContexts(ctx context.Context, name string) (map[string]int, error) {
 	base, err := c.localBase(name)
 	if err != nil {
 		return nil, err
