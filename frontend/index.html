@@ -23,15 +23,14 @@
 <div class="app" id="app">
     <div id="nav-scrim" class="nav-scrim"></div>
     <aside class="sidebar">
-        <div class="brand"><span class="brand-name"><img class="brand-mark" src="/icon-192.png?v=3" alt=""/>Gotong <span id="conn-state" class="conn-state hidden" data-i18n-title="app.connected_to_your_gotong_server">server</span></span><span><button id="library-btn" class="icon-btn" data-i18n-title="app.files" data-icon="folder"></button><button id="usage-btn" class="icon-btn" data-i18n-title="app.usage_and_cost" data-icon="usage"></button><button id="settings-btn" class="icon-btn" data-i18n-title="app.settings" data-icon="settings"></button></span></div>
-        <form id="search-form" class="search"><input id="search-input" data-i18n-placeholder="search.search_messages" autocomplete="off"/></form>
-        <button type="button" id="catchup-btn" class="catchup-btn hidden" data-i18n-title="app.a_short_summary_of_the"><span data-i18n="app.what_did_i_miss"></span> <span id="catchup-count" class="count"></span></button>
-
-
+        <div class="brand"><span class="brand-name"><img class="brand-mark" src="/icon-192.png?v=3" alt=""/>Gotong <span id="conn-state" class="conn-state hidden" data-i18n-title="app.connected_to_your_gotong_server">server</span></span><span><button id="search-btn" class="icon-btn" aria-expanded="false" aria-controls="search-form" data-i18n-title="search.search_messages" data-i18n-aria-label="search.search_messages" data-icon="search"></button><button id="settings-btn" class="icon-btn" data-i18n-title="app.settings" data-icon="settings"></button></span></div>
+        <form id="search-form" class="search hidden"><input id="search-input" data-i18n-placeholder="search.search_messages" autocomplete="off"/></form>
         <section id="asks-section" class="asks hidden">
             <h2><span data-i18n="asks.needs_you"></span> <span id="asks-count" class="count"></span></h2>
             <ul id="asks" class="nav"></ul>
         </section>
+
+        <button type="button" id="catchup-btn" class="catchup-btn hidden" data-i18n-title="app.a_short_summary_of_the"><span data-i18n="app.what_did_i_miss"></span> <span id="catchup-count" class="count"></span></button>
 
         <section>
             <h2><span data-i18n="app.channels"></span> <button id="new-channel-btn" class="icon-btn" data-i18n-title="app.new_channel" data-icon="plus"></button></h2>
@@ -53,21 +52,14 @@
             <ul id="timers-list" class="nav timers-list"></ul>
         </section>
 
-        <!-- What you set up once and look at now and then: closed until you open it. -->
+        <ul id="mcp-errors" class="errors"></ul>
+        <!-- What you open now and then: one quiet row, each opens its own window. -->
         <div class="side-foot">
-            <section class="fold">
-                <h2><button type="button" class="fold-btn" aria-expanded="false" aria-controls="fold-scheduled"><span data-i18n="app.scheduled"></span> <span id="fold-scheduled-count" class="fold-count"></span></button> <button id="routines-btn" class="icon-btn" data-i18n-title="app.scheduled_tasks" data-icon="routine"></button></h2>
-                <div id="fold-scheduled" class="fold-body hidden"><ul id="routines-side" class="skills-side routines-side"></ul></div>
-            </section>
-            <section class="fold">
-                <h2><button type="button" class="fold-btn" aria-expanded="false" aria-controls="fold-skills"><span data-i18n="app.skills"></span> <span id="fold-skills-count" class="fold-count"></span></button> <button id="skills-btn" class="icon-btn" data-i18n-title="app.skills" data-icon="skill"></button></h2>
-                <div id="fold-skills" class="fold-body hidden"><ul id="skills-side" class="skills-side"></ul></div>
-            </section>
-            <section class="fold">
-                <h2><button type="button" class="fold-btn" aria-expanded="false" aria-controls="fold-tools"><span data-i18n="app.tools"></span> <span id="fold-tools-count" class="fold-count"></span></button> <button id="mcp-btn" class="icon-btn" data-i18n-title="app.tools_and_mcp_servers" data-icon="plug"></button></h2>
-                <div id="fold-tools" class="fold-body hidden"><ul id="tools" class="tools"></ul></div>
-                <ul id="mcp-errors" class="errors"></ul>
-            </section>
+            <button type="button" id="routines-btn" data-i18n-title="app.scheduled_tasks" data-i18n="app.scheduled"></button>
+            <button type="button" id="skills-btn" data-i18n="app.skills"></button>
+            <button type="button" id="mcp-btn" data-i18n-title="app.tools_and_mcp_servers" data-i18n="app.tools"></button>
+            <button type="button" id="library-btn" data-i18n="app.files"></button>
+            <button type="button" id="usage-btn" data-i18n-title="app.usage_and_cost" data-i18n="app.usage"></button>
         </div>
     </aside>
 

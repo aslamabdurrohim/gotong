@@ -161,7 +161,9 @@ function openActions(more) {
 // A choice closes the menu after its button has worked: the time and language
 // menus take their place from that button.
 document.addEventListener("click", (e) => { if (openMore && !openMore.contains(e.target)) closeActions(); });
-document.addEventListener("scroll", closeActions, true); // it would stay behind while its message moves
+document.addEventListener("scroll", (e) => { // it would stay behind while its message moves
+    if (!e.target.closest?.(".msg-actions")) closeActions(); // (not when the menu itself scrolls)
+}, true);
 document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape" || !openMore) return;
     openMore.focus();
@@ -183,6 +185,7 @@ export function addEndReact(el, m) {
     b.setAttribute("aria-label", t("message.react"));
     b.innerHTML = icon("smile");
     b.onclick = (e) => openReactPicker(e.currentTarget, m);
+    addToMenu(el, "add-reaction", "smile", t("message.react"), (btn) => openReactPicker(btn, m));
     const reactions = el.querySelector(".reactions");
     const links = el.querySelector(".thread-links");
     if (reactions) reactions.append(b);
@@ -193,6 +196,21 @@ export function addEndReact(el, m) {
         row.append(b);
         (el.querySelector(".files") || el.querySelector(".body")).after(row);
     }
+}
+
+// addToMenu puts an action first in the "…" menu of a message. Only phones
+// show it there; with a mouse the same action is at the end of the message.
+function addToMenu(el, act, ic, label, run) {
+    const menu = el.querySelector(".msg-actions");
+    if (!menu) return;
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "icon-btn menu-only";
+    b.dataset.act = act;
+    b.setAttribute("aria-label", label);
+    b.innerHTML = icon(ic);
+    b.onclick = () => run(b);
+    menu.prepend(b);
 }
 
 const REACTIONS = ["👍", "👎", "❤️", "😂", "🎉", "👀", "✅", "🙏"];
@@ -242,7 +260,7 @@ function openReactPicker(anchor, m) {
 }
 
 document.addEventListener("mousedown", (e) => {
-    if (reactPicker && !e.composedPath().includes(reactPicker) && !e.target.closest?.('[data-act="react"]')) closeReactPicker();
+    if (reactPicker && !e.composedPath().includes(reactPicker) && !e.target.closest?.('[data-act="react"], [data-act="add-reaction"]')) closeReactPicker();
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeReactPicker(); });
 
@@ -474,7 +492,7 @@ export function foldSteered(list) {
 }
 
 function toolLogCard(t) {
-    return `<details class="tool ${t.failed ? "err" : "ok"}"><summary title="${esc(t.tool)}">${icon("tool")}` +
+    return `<details class="tool ${t.failed ? "err" : "ok"}"><summary title="${esc(t.tool)}">${icon(t.failed ? "warning" : "check")}` +
         `<span>${esc(toolName(t.tool))}</span><span class="tool-state">${esc(tr(t.failed ? "tool.failed" : "tool.done"))}</span></summary>` +
         `<pre>${esc(tr("tool.input"))} ${esc(t.args || "{}")}</pre>${t.result ? `<pre>${esc(t.result)}</pre>` : ""}</details>` +
         // A made picture is sent with the reply; don't show it twice.
@@ -495,6 +513,7 @@ export function addThreadLinks(el, m) {
         <button type="button" class="replies ${n ? "" : "hidden"}">${esc(n === 1 ? t("message.one_reply") : t("message.replies", {n}))}</button>
         <button type="button" class="reply">${esc(t("composer.reply_in_thread"))}</button></div>`);
     for (const a of el.querySelectorAll(".thread-links button:not(.react-end)")) a.onclick = () => openThread(m.id);
+    addToMenu(el, "reply", "reply", t("composer.reply_in_thread"), () => openThread(m.id));
 }
 
 export function scrollDown(list) {

@@ -14,7 +14,6 @@ $("skill-close").onclick = () => $("skill-modal").classList.add("hidden");
 
 on("chat:skills", (ev) => {
     skills = ev.data || [];
-    renderSkillsSide();
     if (!$("skill-modal").classList.contains("hidden")) renderSkillList();
 });
 
@@ -22,15 +21,6 @@ export async function loadSkills() {
     try {
         skills = (await go.skills()) || [];
     } catch { skills = []; }
-    renderSkillsSide();
-}
-
-function renderSkillsSide() {
-    $("fold-skills-count").textContent = skills.length || "";
-    $("skills-side").innerHTML = skills.length
-        ? skills.map((k) => `<li data-id="${esc(k.id)}" title="${esc(k.description)}">${esc(k.name)}</li>`).join("")
-        : `<li class="hint empty">${esc(t("common.none_yet"))}</li>`;
-    for (const li of $("skills-side").querySelectorAll("li[data-id]")) li.onclick = () => openSkills(li.dataset.id);
 }
 
 async function openSkills(id) {

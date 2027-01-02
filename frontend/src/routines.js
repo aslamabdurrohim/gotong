@@ -18,23 +18,11 @@ $("routine-close").onclick = () => $("routine-modal").classList.add("hidden");
 export async function loadRoutineCount() {
     try {
         routines = (await go.routines()) || [];
-        renderRoutinesSide(routines);
     } catch { /* an older server */ }
-}
-
-// The sidebar lists routines; tap one to open it.
-function renderRoutinesSide(list) {
-    $("fold-scheduled-count").textContent = list.length || "";
-    $("routines-side").innerHTML = list.length
-        ? list.map((r) => `<li data-id="${esc(r.id)}" title="${esc(r.name)}">${icon(r.enabled ? "routine" : "pause")}<span>${esc(r.name)}</span>` +
-            `${routineState(r)}</li>`).join("")
-        : `<li class="empty">${esc(t("common.none_yet"))}</li>`;
-    for (const li of $("routines-side").querySelectorAll("li[data-id]")) li.onclick = () => openRoutines(li.dataset.id);
 }
 
 on("chat:routines", (ev) => {
     routines = ev.data || [];
-    renderRoutinesSide(routines);
     if (!$("routine-modal").classList.contains("hidden")) {
         renderRoutineList();
         const r = routines.find((x) => x.id === editingRoutine);
@@ -48,7 +36,6 @@ async function openRoutines(id) {
     $("rf-agent").innerHTML = state.agents.map((a) => `<option value="${esc(a.handle)}">@${esc(a.handle)}</option>`).join("");
     $("rf-channel").innerHTML = state.channels.filter((c) => c.kind === "channel" || state.agents.some((a) => a.handle === c.dmAgent))
         .map((c) => `<option value="${esc(c.id)}">${esc(channelLabel(c))}</option>`).join("");
-    renderRoutinesSide(routines);
     editRoutine(typeof id === "string" && routines.some((r) => r.id === id) ? id : routines[0]?.id ?? "");
 }
 

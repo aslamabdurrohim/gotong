@@ -29,6 +29,9 @@ const NOT_HERE = new Set(["SetAPIKey", "SetTavilyKey",
 // unreachable is the error when the server can't be reached at all. Its
 // code lets callers tell it apart without reading the (translated) words.
 const unreachable = () => Object.assign(new Error(t("conn.unreachable")), {code: "unreachable"});
+// cutOff is the error when the server answered but the answer didn't arrive
+// whole (the phone lost its signal half-way).
+const cutOff = () => Object.assign(new Error(t("conn.cut_off")), {code: "cut_off"});
 // serverError is a failed call: the server's own words (English) when it
 // sent some, else the HTTP status.
 const serverError = (body, res) => new Error(body.error || t("conn.server_status", {status: res.status}));
@@ -44,12 +47,13 @@ export async function rpc(method, args, tok = token.get()) {
     } catch {
         throw unreachable();
     }
-    let body = {};
-    try { body = await res.json(); } catch { /* not JSON */ }
+    let body = null;
+    try { body = await res.json(); } catch { /* not JSON, or cut off */ }
     if (res.status === 401) {
         emit("conn:state", {up: false, fatal: true, error: t("conn.token_refused_short")});
     }
-    if (!res.ok) throw serverError(body, res);
+    if (!res.ok) throw serverError(body || {}, res);
+    if (!body) throw cutOff();
     return body.result;
 }
 

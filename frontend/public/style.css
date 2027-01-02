@@ -36,6 +36,7 @@
     --mark: #4a3f12;        /* search hits */
     --you: #fbbf24;         /* @you, Needs you */
     --you-text: #fcd34d;
+    --you-bg: #2b2616;      /* behind a question for you */
     --ok-text: #7fd18b;
     --ok-line: #2f5f37;
     --line-soft: #1c2630;
@@ -71,6 +72,7 @@
     --mark: #fde68a;
     --you: #b45309;
     --you-text: #92400e;
+    --you-bg: #fff5df;
     --ok-text: #15803d;
     --ok-line: #9fd8ae;
     --line-soft: #e6ecf0;
@@ -99,6 +101,7 @@
         --mark: #fde68a;
         --you: #b45309;
         --you-text: #92400e;
+        --you-bg: #fff5df;
         --ok-text: #15803d;
         --ok-line: #9fd8ae;
         --line-soft: #e6ecf0;
@@ -140,17 +143,6 @@ html, body { margin: 0; height: 100%; }
 .agents li { display: flex; gap: 8px; align-items: center; padding: 6px; border-radius: 6px; cursor: pointer; }
 .agents li:hover { background: var(--hover); }
 .agents small { display: block; color: var(--muted); font-size: 11px; }
-.tools { display: flex; flex-direction: column; gap: 2px; }
-.tools summary { display: flex; align-items: center; gap: 6px; padding: 4px 6px; border-radius: 6px; cursor: pointer; list-style: none; font-size: 13px; color: var(--text-2); }
-.tools summary::-webkit-details-marker { display: none; }
-.tools summary::before { content: "›"; color: var(--muted); width: 8px; transition: transform .15s; }
-.tools details[open] > summary::before { transform: rotate(90deg); }
-.tools summary:hover { background: var(--hover); }
-.tools .tool-source { flex: 1; }
-.tools .tool-count { font-size: 11px; color: var(--muted); }
-.tools details ul { margin: 2px 0 6px 14px; }
-@media (prefers-reduced-motion: reduce) { .tools summary::before { transition: none; } }
-.tools ul li { font-size: 12.5px; color: var(--text-2); padding: 2px 0 2px 8px; border-left: 1px solid var(--line); }
 .errors li { color: var(--err); font-size: 11px; padding: 2px 0; display: flex; gap: 6px; align-items: flex-start; }
 .errors li .icon { width: 14px; height: 14px; flex: none; margin-top: 1px; }
 
@@ -322,8 +314,7 @@ pre code { background: none; padding: 0; }
 .thread-links button:not(.react-end) { background: none; border: 0; padding: 0; font-size: inherit; color: var(--accent); cursor: pointer; border-radius: 4px; }
 .thread-links button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .thread-links button.reply:not(.react-end) { color: var(--muted); }
-.msg:not(:hover, :focus-within, .ask-open) .thread-links .reply { opacity: 0; }
-@media (hover: none) { .msg:not(:hover, :focus-within, .ask-open) .thread-links .reply { opacity: 1; } } /* a phone has no hover */
+.msg:not(:hover, :focus-within) .thread-links .reply { opacity: 0; }
 
 /* ---- Phase 1b: agent editor, approvals, notices ---- */
 .modal { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: grid; place-items: center; z-index: 10; }
@@ -551,10 +542,6 @@ body.logged-out .composer, body.logged-out .nav-btn { display: none; }
 .mf-tools li { font-size: 12px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 999px; color: var(--text-2); }
 #mcp-list li, #skill-list li { display: flex; align-items: center; }
 #skill-list li .icon { width: 14px; height: 14px; margin-right: 6px; color: var(--muted); }
-.skills-side li { padding: 3px 8px; border-radius: 6px; cursor: pointer; color: var(--text-2); font-size: 13px; }
-.skills-side li:hover { background: var(--hover); }
-.skills-side li.empty { cursor: default; color: var(--muted); font-size: 12px; }
-.skills-side li.empty:hover { background: none; }
 .sf-agents-box .label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .checks { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 .checks label.check { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: 13px; }
@@ -588,10 +575,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 }
 .bot .icon { width: 14px; height: 14px; vertical-align: 0; }
 .msg.agent .meta b { color: var(--c, var(--accent)); }
-.msg.agent .meta .bot { width: 24px; height: 24px; border-radius: 7px; }
-.msg.agent .meta .bot .icon { width: 16px; height: 16px; }
-.nav li .bot { width: 18px; height: 18px; border-radius: 5px; }
-.nav li .bot .icon { width: 13px; height: 13px; }
 .agent-list li .bot .icon { width: 14px; height: 14px; margin: 0; color: var(--c); }
 .mention-menu .bot { margin-right: 8px; }
 #chat-title .bot { width: 22px; height: 22px; }
@@ -630,8 +613,6 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 
 /* ---- @you: you have a person icon; agents' questions to you stand out ---- */
 .bot.human { --c: #d4d4d8; }
-.msg.user .meta .bot { width: 24px; height: 24px; border-radius: 50%; }
-.msg.user .meta .bot .icon { width: 16px; height: 16px; }
 .mention.you { background: color-mix(in srgb, var(--you) 22%, transparent); color: var(--you-text); border-radius: 4px; padding: 0 3px; }
 .nav li.needs-you::after { content: " @"; color: var(--you); font-weight: 700; }
 .asks h2 { color: var(--you-text); }
@@ -648,7 +629,7 @@ input::placeholder, textarea::placeholder { color: var(--muted); opacity: .55; }
 .skill-warn ul { margin: 4px 0 0 16px; padding: 0; }
 .skill-warn li { margin: 2px 0; word-break: break-word; }
 .skill-warn .hint { margin-left: 0; }
-#skill-list li .warn-mark, #skills-side li .warn-mark { color: var(--err); margin-left: 4px; }
+#skill-list li .warn-mark { color: var(--err); margin-left: 4px; }
 
 /* searchable model picker (modelpicker.js) */
 .mp-panel { position: fixed; z-index: 1000; display: flex; flex-direction: column; background: var(--panel);
@@ -795,10 +776,6 @@ p.hint { margin: 0; }
 /* Fields that belong to the option above them (shown only while it is on). */
 .sub-fields { display: flex; flex-direction: column; gap: 8px; padding-left: 24px; }
 .sub-fields.hidden { display: none; }
-.routines-side li:not(.empty) { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
-.routines-side li span { overflow: hidden; text-overflow: ellipsis; }
-.routines-side li .icon { width: 14px; height: 14px; flex: none; color: var(--muted); }
-.routines-side li .hint { margin-left: auto; }
 
 #backup-section .row { margin-top: 6px; }
 .archived-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -851,7 +828,6 @@ p.hint { margin: 0; }
 .msg .react-end { padding: 2px; color: var(--muted); opacity: 0; transition: opacity 0.1s; }
 .msg .react-end .icon { width: 16px; height: 16px; }
 .msg:hover .react-end, .msg .react-end:focus-visible { opacity: 1; }
-@media (hover: none) { .msg .react-end { opacity: 0.55; } }
 @media (prefers-reduced-motion: reduce) { .msg .react-end { transition: none; } }
 .reaction { font-size: 14px; line-height: 1; padding: 4px 8px; border-radius: 12px; border: 1px solid var(--accent); background: color-mix(in srgb, var(--accent) 14%, transparent); cursor: pointer; }
 .reaction:disabled { cursor: default; border-color: var(--line); background: transparent; }
@@ -1227,24 +1203,47 @@ p.hint { margin: 0; }
 /* ---- messages: the icon column and the handoff lines ---- */
 /* Icons have their own column, so the text of all messages lines up and a
    line can run from one icon to the next. */
-.msg { position: relative; padding-left: 36px; }
-.msg > .meta { min-height: 24px; }
-.msg > .meta > .bot { position: absolute; left: 0; top: 0; margin: 0; }
-.thread-links { min-height: 24px; }
+.messages { gap: 18px; }
+.msg { position: relative; flex: none; padding-left: 40px; min-height: 30px; } /* flex: none, or a long list presses messages over each other */
+.msg > .meta { margin-bottom: 2px; }
+.msg.user .meta b { color: var(--text); }
+.msg > .meta > .bot { position: absolute; left: 0; top: 0; }
+.msg > .meta > .bot, .ask-card > .bot { width: 30px; height: 30px; margin: 0; border: 1.5px solid var(--c); border-radius: 9px; background: var(--bg); }
+.msg > .meta > .bot .icon, .ask-card > .bot .icon { width: 18px; height: 18px; }
+.msg > .meta > .bot.human { --c: var(--muted); border-radius: 50%; }
+.mention { font-weight: 700; }
+.mention.you { color: var(--you); background: none; padding: 0; }
 /* A handoff (hands.js): from the icon of the agent that passes the work on, over
-   the 14px gap between messages, to the icon of the one that takes it. */
-.hand-line { position: absolute; left: 11px; top: 28px; bottom: -10px; width: 2px; border-radius: 1px; background: var(--c); }
-.hand-line.through { top: -10px; }
-/* A reply that waits for your answer: the line ends at you. */
-.hand-line.to-you { bottom: 28px; background: var(--you); }
-.hand-you .bot { position: absolute; left: 0; bottom: 0; width: 24px; height: 24px; margin: 0; border-radius: 50%; color: var(--bg); background: var(--you); }
-.hand-you .bot .icon { width: 16px; height: 16px; }
-.msg.ask-open > .body:not(.step-text) { padding: 10px 12px; border: 1px solid color-mix(in srgb, var(--you) 55%, transparent);
-    border-radius: 4px 12px 12px 12px; background: color-mix(in srgb, var(--you) 7%, transparent); }
-.msg.ask-open .thread-links { margin-top: 8px; }
-.msg .thread-links button.reply:not(.react-end) { flex: none; }
-.msg.ask-open .thread-links button.reply:not(.react-end) { order: -1; padding: 5px 16px; border-radius: 8px; font-size: 13px; font-weight: 700;
-    color: var(--bg); background: var(--you); }
+   the 18px gap between messages, to the icon of the one that takes it. */
+.hand-line { position: absolute; left: 14px; top: 30px; bottom: -18px; width: 2px; background: var(--c); }
+.hand-line.through { top: -18px; }
+/* A question for you: the line ends at you, next to the yellow card. */
+.hand-line.to-you { bottom: auto; background: var(--you); }
+.ask-card { position: relative; margin-top: 14px; padding: 10px 12px; border: 1px solid var(--you); border-radius: 4px 14px 14px 14px; background: var(--you-bg); }
+.ask-card > .bot, .ask-card > .bot .icon { color: var(--you); border-color: var(--you); }
+.ask-card > .bot { position: absolute; left: -41px; top: -1px; border-radius: 50%; }
+.ask-card > :nth-last-child(1 of :not(.ask-answer)) { margin-bottom: 0; }
+.ask-open .thread-links .reply { display: none; } /* Answer opens the same thread */
+.ask-answer { display: block; margin-top: 8px; padding: 7px 14px; border: 0; border-radius: 8px; font-weight: 700; color: var(--bg); background: var(--you); cursor: pointer; }
+.ask-answer:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+/* A tool step is one quiet line: what the agent did, and if it worked. */
+.tool { margin: 2px 0 4px; padding-left: 0; border-left: 0; }
+.tool summary { width: fit-content; gap: 5px; }
+.tool .tool-state { text-transform: lowercase; margin-left: -5px; }
+.tool .tool-state::before { content: ", "; }
+.tool.ok .tool-state { color: inherit; opacity: 1; }
+.tool.ok summary .icon { color: var(--ok); }
+.tool.err summary .icon { color: var(--err); }
+
+/* With a mouse, the smiley and "Reply in thread" show in the gap under the
+   message you point at; they take no room of their own. On a phone they are
+   in the "…" menu. */
+.thread-links { min-height: 0; }
+.msg .menu-only { display: none; }
+.thread-links:not(:has(.replies:not(.hidden))), .react-row { position: absolute; left: 40px; bottom: -18px; height: 18px; margin: 0; z-index: 1; }
+@media (hover: none), (max-width: 760px) {
+    .thread-links:not(:has(.replies:not(.hidden))), .react-row, .thread-links .reply, .thread-links .react-end { display: none; }
+}
 
 /* On a touch screen (or a narrow window) the message buttons are one menu,
    with their names, behind "…" (openActions in messages.js). */
@@ -1259,36 +1258,41 @@ p.hint { margin: 0; }
     .msg .msg-actions.open .icon-btn { display: flex; align-items: center; gap: 12px; min-height: 42px; padding: 0 12px; border-radius: 8px;
         color: var(--text); font-size: 14px; line-height: 1.3; text-align: left; }
     .msg .msg-actions.open .icon-btn::after { content: attr(aria-label); }
+    .msg .msg-actions.open { max-height: calc(100vh - 16px); overflow-y: auto; }
     .msg .msg-actions.open .icon-btn.on .icon { color: var(--accent); }
     .msg .msg-actions.open .icon-btn[data-act="delete"] { color: var(--err); }
 }
 
 /* ---- side menu ---- */
-.nav li { display: flex; align-items: center; }
+.brand-name { font-size: 19px; }
+.brand .icon-btn .icon { width: 18px; height: 18px; }
+.nav li { display: flex; align-items: center; min-height: 34px; padding: 0 10px; border-radius: 9px; color: var(--text); font-size: 14px; }
+.nav li.active { font-weight: 700; }
 .nav li .nav-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.nav li .bot { width: 20px; height: 20px; margin-right: 8px; background: none; }
+.nav li .bot .icon { width: 19px; height: 19px; }
 .nav li .unread-count { flex: none; float: none; margin-left: auto; }
 .nav li.needs-you::after { margin-left: 5px; }
-.nav li .working { flex: none; margin-left: auto; padding-left: 8px; font-size: 11.5px; font-weight: 500; color: var(--ok-text); }
+.nav li .working { flex: none; margin-left: auto; padding-left: 8px; font-size: 12px; font-weight: 400; color: var(--c); }
 .nav li .working + .unread-count { margin-left: 8px; }
+.sidebar h2 { font-size: 13px; font-weight: 400; margin-left: 10px; }
 /* Needs you: first in the menu, and the only yellow thing in it. */
-.asks { padding: 10px 10px 6px; border: 1px solid color-mix(in srgb, var(--you) 55%, transparent); border-radius: 12px;
-    background: color-mix(in srgb, var(--you) 7%, transparent); }
-.asks .nav li { padding: 6px 0; }
+.asks { padding: 10px 12px; border: 1px solid var(--you); border-radius: 12px; background: var(--you-bg); }
+.asks h2 { display: flex; justify-content: space-between; margin: 0 0 2px; font-size: 14px; font-weight: 700; color: var(--you); }
+.asks .count { padding: 0; margin: 0; background: none; color: inherit; font-size: 14px; }
+.asks .nav li { min-height: 0; padding: 4px 0; }
 .asks .nav li:hover { background: none; }
 .asks .nav li:hover .ask-text { text-decoration: underline; text-underline-offset: 2px; }
 .asks .nav li + li { border-top: 1px solid var(--line); border-radius: 0; }
-/* Scheduled, Skills and Tools: one line each at the bottom, open on a tap. */
-.side-foot { margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 2px; }
-.sidebar .fold h2 { margin: 0; }
-.fold-btn { flex: 1; display: flex; align-items: center; gap: 6px; min-height: 28px; padding: 0; background: none; border: 0; border-radius: 6px;
-    color: var(--muted); font-size: 12px; font-weight: 600; text-align: left; cursor: pointer; }
-.fold-btn::before { content: "›"; width: 8px; transition: transform .15s; }
-.fold-btn[aria-expanded="true"]::before { transform: rotate(90deg); }
-.fold-btn:hover { color: var(--text); }
-.fold-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.fold-count { font-weight: 400; font-variant-numeric: tabular-nums; }
-.fold-body { padding: 2px 0 8px 6px; }
-@media (prefers-reduced-motion: reduce) { .fold-btn::before { transition: none; } }
+.asks .ask-text { font-size: 14px; line-height: 1.45; -webkit-line-clamp: 6; line-clamp: 6; }
+.asks .ask-text b { color: var(--c, var(--text)); }
+.asks .ask-where { font-size: 12px; }
+.catchup-btn { border-color: var(--line); background: none; margin: 0; width: 100%; }
+/* One quiet row at the bottom: Scheduled, Skills, Tools, Files, Usage. */
+.side-foot { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--line); display: flex; flex-wrap: wrap; justify-content: space-between; }
+.side-foot button { min-height: 32px; padding: 0 3px; border: 0; border-radius: 6px; background: none; color: var(--muted); font-size: 12px; cursor: pointer; }
+.side-foot button:hover { color: var(--text); background: var(--hover); }
+.side-foot button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* ---- message box: the text over the whole width, the tools below it ---- */
 .composer { gap: 6px 4px; margin: 0 20px 16px; padding: 4px 8px 8px; border: 1px solid var(--line); border-radius: 14px; background: var(--panel); }
@@ -1305,8 +1309,8 @@ p.hint { margin: 0; }
 @media (max-width: 760px) {
     .sidebar .nav li { min-height: 40px; }
     .asks .nav li { min-height: 0; }
-    .fold-btn { min-height: 40px; font-size: 13px; }
-    .side-foot { padding-bottom: 12px; }
+    .side-foot button { min-height: 40px; font-size: 13px; padding: 0 4px; }
+    .messages { padding: 16px 14px; }
     .composer, .thread .composer { margin: 0 8px calc(8px + env(safe-area-inset-bottom)); padding: 4px 6px 6px; }
     .composer .attach-btn, .composer .later-btn, .composer .mode-pick, .composer .mic-btn { min-width: 40px; min-height: 38px; }
     .composer > button[type=submit] { min-height: 38px; padding: 0 18px; }

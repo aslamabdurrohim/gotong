@@ -41,17 +41,22 @@ const rpc = async (m, ...args) => {
   if (!r.ok) throw new Error(`${m}: ${j.error}`);
   return j.result;
 };
-for (const a of (await rpc("Status")).agents) await rpc("SaveAgent", { ...a, model: `local/${a.handle === "writer" ? "writer" : "assistant"}`, fallbacks: [] }, false);
+const have = (await rpc("Status")).agents;
+for (const a of have) await rpc("SaveAgent", { ...a, model: `local/${a.handle === "writer" ? "writer" : "assistant"}`, fallbacks: [] }, false);
 for (const [handle, name, color, prompt] of [
   ["pm", "Product manager", "amber", "You plan the work and hand parts to the team."],
   ["dev", "Developer", "blue", "You build web pages."],
+  ["writer", "Writer", "pink", "You write clear, warm text."],
 ]) {
-  await rpc("SaveAgent", { handle, name, color, systemPrompt: prompt, model: `local/${handle}`, useTools: true }, true);
+  if (have.some((a) => a.handle === handle)) continue;
+  await rpc("SaveAgent", { handle, name, color, systemPrompt: prompt, model: `local/${handle}`, useTools: true,
+    toolPolicy: { builtin__remember: "auto" } }, true);
 }
-const ch = await rpc("CreateChannel", "website", "pm");
+// Everyone in the story is a member of #website, so they can answer each other.
+const ch = await rpc("CreateChannelWith", "website", "pm", ["pm", "dev", "writer"]);
 
 const browser = await chromium.launch();
-const page = await browser.newPage({ viewport: { width: 1280, height: 760 }, deviceScaleFactor: 2, colorScheme: "dark" });
+const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, deviceScaleFactor: 2, colorScheme: "dark" });
 await page.addInitScript((t) => localStorage.setItem("gotong.token", t), token);
 await page.goto(`http://127.0.0.1:${PORT}/`);
 await page.locator("#channels li", { hasText: "website" }).click();

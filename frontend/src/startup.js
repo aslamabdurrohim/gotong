@@ -52,12 +52,12 @@ async function initRemote() {
         reportViewing(true); // a restarted server has forgotten what's on screen
         if (wasDown && state.channels.length) {
             wasDown = false;
-            try { refreshAfterReconnect(await go.status()); } catch (err) { showBanner(errText(err)); }
+            try { await refreshAfterReconnect(await freshStatus()); } catch (err) { showBanner(errText(err)); }
         }
     });
     if (conn.error && conn.mode === "remote") return showLogin(t("conn.server_error_code", {error: conn.error}));
     try {
-        const st = await go.status();
+        const st = await freshStatus();
         if (!st.ready) return st.needsKey
             ? showNeedsKey()
             : showConnError(t("conn.not_ready", {error: st.error || t("conn.check_server")}));
@@ -193,6 +193,19 @@ function deviceName() {
     return kind;
 }
 
+// freshStatus reads the server's state; after a bad moment in the signal it
+// asks again (reading twice does no harm).
+async function freshStatus() {
+    for (let tries = 1; ; tries++) {
+        try {
+            return await go.status();
+        } catch (err) {
+            if (tries === 3 || !["cut_off", "unreachable"].includes(err?.code)) throw err;
+            await new Promise((r) => setTimeout(r, tries * 1000));
+        }
+    }
+}
+
 function refreshAfterReconnect(st) {
     noteSpeech();
     state.agents = st.agents || [];
@@ -222,7 +235,7 @@ $("refresh-btn").onclick = async () => {
     b.disabled = true;
     b.classList.add("busy");
     try {
-        await refreshAfterReconnect(await go.status());
+        await refreshAfterReconnect(await freshStatus());
     } catch (err) {
         showBanner(errText(err));
     } finally {

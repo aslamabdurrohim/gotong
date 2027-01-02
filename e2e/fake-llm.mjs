@@ -401,6 +401,7 @@ http.createServer((req, res) => {
     if (pass) return send(res, r.model, { content: `@${pass[1]} E2E echo ${pass[2]}` }, "stop");
     const echo = text.match(/E2E echo (\S+)/);
     if (echo) return send(res, r.model, { content: `Echo: ${echo[1]}` }, "stop");
+    if (text.includes("E2E long ask")) return send(res, r.model, { content: "Hero text:\n\n**Fresh from the oven**, every morning.\n\n@you should the menu show prices?" }, "stop");
     if (text.includes("E2E ask")) return send(res, r.model, { content: "@you should I use **blue** or green?" }, "stop");
     return send(res, r.model, { content: "Hello from the fake model." }, "stop");
   });

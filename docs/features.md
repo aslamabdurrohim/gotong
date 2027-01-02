@@ -80,12 +80,12 @@ Everything Gotong does, in more detail than the [README](../README.md).
   more and tries again; after that the reply says to start a new thread or pick a model
   with a bigger context window. When no size is known, only that retry is used.
 - **@you:** agents mention @you when they need a decision, information or an action from
-  you. Those replies are yellow, have an **Answer** button (it opens the thread) and are listed
-  under "Needs you". After you answer, they look like any other reply.
+  you. The question is in a yellow card with an **Answer** button (it opens the thread), and is
+  listed under "Needs you". After you answer, it looks like any other reply.
 - **Message buttons:** pin, save, remind me, translate, listen, retry, and edit and delete for
   your own messages. On a computer they show when you point at a message; on a phone they are
-  in the "…" menu of the message.
-- **Reactions and pins:** the smiley on any message adds a reaction (👍 👎 ❤️ 😂 🎉 👀 ✅ 🙏;
+  in the "…" menu of the message, with **Add a reaction** and **Reply in thread**.
+- **Reactions and pins:** the smiley on any message (on a phone in the "…" menu) adds a reaction (👍 👎 ❤️ 😂 🎉 👀 ✅ 🙏;
   tap it again to remove it). An agent sees your reactions on its own replies as feedback.
   The pin marks a message as important: the **Pinned** button in the channel header lists
   them (Show, Unpin), and agents in that channel get the newest 10 pinned messages with
@@ -122,9 +122,10 @@ Everything Gotong does, in more detail than the [README](../README.md).
 
 **Needs you** comes first (only when an agent waits for you), then Channels, then **Agents**
 (tap one to chat with it; an agent that is working says so; the button on the heading opens
-the agent editor), then Saved and Reminders when you have any. At the bottom are **Scheduled**,
-**Skills** and **Tools**: tap one to open its list, or its button to add and change things. The
-app remembers on this device which ones are open. On a phone it slides out from ☰.
+the agent editor), then Saved and Reminders when you have any. At the bottom is one
+row: **Scheduled**, **Skills**, **Tools**, **Files** and **Usage**. Each opens its own window, where you
+see, add and change things. The magnifier at the top searches all your messages. On a phone
+the menu slides out from ☰.
 
 **Settings** is split into groups. On a computer the groups are listed on the left; on a phone
 Settings opens on the list (tap a group, ‹ to go back). Where each section is:
@@ -143,7 +144,7 @@ So "Settings → Web search" is in Agents.
 on each device, so your phone and computer can differ. It changes the app's own words (buttons, labels,
 hints); messages, agent replies and errors from the server stay as they were written. Links in the app (like the Setup check's Open) go to the right group.
 
-**Files** (the folder button at the top): every file sent in your channels and DMs, newest
+**Files** (at the bottom of the side menu): every file sent in your channels and DMs, newest
 first, by you or by agents. Search by file name, pick one channel, open a picture, save any
 file, or tap **Show** to open the message it came with. Files of deleted messages are gone.
 

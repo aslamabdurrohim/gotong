@@ -42,12 +42,11 @@ export async function openMenu(page, testInfo) {
   }
 }
 
-// openFold opens "scheduled", "skills" or "tools" at the bottom of the side
-// menu (closed until you open them; the menu must be open).
-export async function openFold(page, name, testInfo) {
-  const b = page.locator(`.fold-btn[aria-controls="fold-${name}"]`);
-  if ((await b.getAttribute("aria-expanded")) !== "true") await press(b, testInfo);
-  await expect(page.locator(`#fold-${name}`)).toBeVisible();
+// openFoot opens "routines" (Scheduled), "skills", "mcp" (Tools), "library"
+// (Files) or "usage" from the row at the bottom of the side menu.
+export async function openFoot(page, name, testInfo) {
+  await openMenu(page, testInfo);
+  await press(page.locator(`.side-foot #${name}-btn`), testInfo);
 }
 
 // tap on the phone (touch), click on desktop.
@@ -61,6 +60,19 @@ export async function msgAction(msg, act, testInfo) {
   if (isPhone(testInfo)) await msg.locator(".msg-more").tap();
   else await msg.hover();
   await press(msg.locator(`.msg-actions [data-act="${act}"]`), testInfo);
+}
+
+// replyInThread opens a message's thread: under the message you point at on
+// a computer, in "…" on the phone. openReactions does the same for the smiley.
+export async function replyInThread(msg, testInfo) {
+  if (isPhone(testInfo)) return msgAction(msg, "reply", testInfo);
+  await msg.hover();
+  await msg.locator(".thread-links .reply").click();
+}
+export async function openReactions(msg, testInfo) {
+  if (isPhone(testInfo)) return msgAction(msg, "add-reaction", testInfo);
+  await msg.hover();
+  await msg.locator('[data-act="react"]').click();
 }
 
 export async function send(page, text) {
