@@ -40,6 +40,7 @@ type devModel struct {
 	} `json:"cost"`
 	Limit struct {
 		Context int `json:"context"`
+		Input   int `json:"input"` // when the input limit is below the context
 	} `json:"limit"`
 	Modalities struct {
 		Input  []string `json:"input"`
@@ -153,12 +154,13 @@ func hasString(list []string, s string) bool {
 // knows that can't chat (images, speech, embeddings) or can't use tools
 // are left out; models it doesn't price are marked PriceUnknown.
 func (a *App) chatOptions(ctx context.Context, c config.ProviderConn) ([]ModelOption, error) {
-	ids, err := a.LLM.ListChatModels(ctx, c.ID)
+	ms, err := a.LLM.ListChatModelInfo(ctx, c.ID)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]ModelOption, 0, len(ids))
-	for _, id := range ids {
+	out := make([]ModelOption, 0, len(ms))
+	for _, cm := range ms {
+		id := cm.ID
 		o := ModelOption{ID: llm.ConnModel(c.Provider, c.ID, id), Name: id}
 		if m, ok := a.devModelOf(ctx, c.Provider, id); ok {
 			if !m.ToolCall || (len(m.Modalities.Output) > 0 && !hasString(m.Modalities.Output, "text")) {
@@ -167,7 +169,7 @@ func (a *App) chatOptions(ctx context.Context, c config.ProviderConn) ([]ModelOp
 			if m.Name != "" {
 				o.Name = m.Name
 			}
-			o.ContextLength = m.Limit.Context
+			o.ContextLength = firstOf(m.Limit.Input, m.Limit.Context)
 			o.Images = hasString(m.Modalities.Input, "image")
 			info, _ := llm.ProviderByID(c.Provider)
 			o.PDFs = info.ReadsFiles && hasString(m.Modalities.Input, "pdf")
@@ -180,7 +182,20 @@ func (a *App) chatOptions(ctx context.Context, c config.ProviderConn) ([]ModelOp
 		} else {
 			o.PriceUnknown = true
 		}
+		if cm.Context > 0 {
+			o.ContextLength = cm.Context // the provider's own word comes first
+		}
 		out = append(out, o)
 	}
 	return out, nil
+}
+
+// firstOf returns the first number above 0, or 0.
+func firstOf(ns ...int) int {
+	for _, n := range ns {
+		if n > 0 {
+			return n
+		}
+	}
+	return 0
 }

@@ -38,6 +38,7 @@ Read next, when you need them:
 | `core/project`, `core/codetools`, `core/codeagent` | Coding tasks: git worktrees, safe code tools, Claude Code hand-off. |
 | `core/telegram` | One Telegram bot per agent (long polling; the chat is the agent's DM). |
 | `core/skillsource` | Finds skills (`SKILL.md` folders and their text files) in a public GitHub repo's tarball, in memory, for `install_skills`. |
+| `core/toolresults` | Tool results too long for a model, saved in `<data>/tool-results` for `read_saved_result`; cleans itself (7 days, 200 MB). |
 | `core/agentfiles` | The Files page's Agent files tab: lists and reads files in agents' folders, read only, no links. |
 | `core/mcphost`, `core/mcpserver` | MCP client (tools from `mcp.json`) and Gotong as an MCP server (`/v1/mcp`). |
 | `core/doctor` | `gotong-server doctor`: checks a server's data folder and offers named repairs. |

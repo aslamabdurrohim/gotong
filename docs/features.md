@@ -68,6 +68,17 @@ Everything Gotong does, in more detail than the [README](../README.md).
   short summary of everything before, written by the helper model (Settings → Web) and
   updated in the background after replies. The summaries' cost shows in the usage view
   as `gotong`.
+- **Long tool results:** a tool result longer than 40,000 characters (a big web page, a
+  long MCP answer) is saved to a file on the server. The agent sees the first 2,000
+  characters and reads the rest in parts with `read_saved_result` when it needs it.
+  Saved results are removed after 7 days (at most 10 MB each and 200 MB in all, oldest
+  first) and are not in backups.
+- **Fits the model:** before each model call, Gotong checks the model's context window
+  (the provider's own number, else models.dev; for local models, the size the model is
+  loaded with) and, when the chat is too long, leaves out older tool results and then the
+  oldest messages, with a note. If the provider still says "too long", it shrinks once
+  more and tries again; after that the reply says to start a new thread or pick a model
+  with a bigger context window. When no size is known, only that retry is used.
 - **@you:** agents mention @you when they need a decision, information or an action from
   you. Those replies are yellow, have an **Answer** button (it opens the thread) and are listed
   under "Needs you". After you answer, they look like any other reply.
